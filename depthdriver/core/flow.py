@@ -1,4 +1,4 @@
-"""Step flow per subject type: Start, the type's steps in order, then Send to the game.
+"""Step flow per subject type: Start, the type's steps in order, then Send to the project.
 
 What each step holds and does comes from the game's type files. Steps run in order; steps that share
 a group open together and may be approved in any order, and the next step waits for the whole group.
@@ -11,7 +11,7 @@ from depthdriver.config.load import Game
 from depthdriver.core import bodyroute, catalog, chain
 
 EMPTY = (None, "", [], {})
-STEP_WORDS = {"start": "Start", "export": "Send to the game"}
+STEP_WORDS = {"start": "Start", "export": "Send to the project"}
 
 
 def prompt_actions() -> set[str]:

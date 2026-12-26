@@ -1,12 +1,12 @@
-// Coverage — "which of the game's slots are filled?" (rebuild
+// Coverage — "which of the project's slots are filled?" (rebuild
 // design §7.9). The first line is the state, in words — "0 of 2
 // slots filled." — and there is no bar: a lone fill echoing its own
 // number is prohibited (§3), so the words carry it. Every slot is a
-// row: its name, what the game needs it for in the game's words, its
+// row: its name, what the project needs it for in the project's words, its
 // state in the canonical words, and one primary action whose label
 // matches what happens. Search and filters are furniture at scale
 // only (rule E6): they appear when the list outgrows a screenful —
-// the legacy page's threshold of 8 — and a 2-slot game gets two
+// the legacy page's threshold of 8 — and a 2-slot project gets two
 // rows, immediately. "What counts as done?" lives behind its
 // one-line disclosure; the zero-slot state keeps its explanation,
 // because explanation belongs where data is absent.
@@ -133,7 +133,7 @@ export function Coverage() {
   }, [all, filterText, filterType]);
 
   if (coverageQuery.isPending) {
-    return <p className="t-body text-ink-2">Reading the game's slots…</p>;
+    return <p className="t-body text-ink-2">Reading the project's slots…</p>;
   }
   if (coverageQuery.isError) {
     if (coverageQuery.error instanceof PinRequired) throw coverageQuery.error;
@@ -147,12 +147,12 @@ export function Coverage() {
 
   if (all.length === 0) {
     // The zero-slot state keeps its explanation: slots are defined
-    // by the game, and until it names any there is nothing to track.
+    // by the project, and until it names any there is nothing to track.
     return (
       <p className="t-body text-ink-2">
-        A slot is something the game uses — a character, a place, a sound —
-        that the studio can make and send back. This game has not named any
-        slots yet: the game names them in its settings file on the PC
+        A slot is something the project uses — a character, a place, a sound —
+        that the studio can make and send back. This project has not named any
+        slots yet: the project names them in its settings file on the PC
         (depthdriver.toml, the coverage list). Until it does, there is
         nothing for Coverage to track — everything you make from Home works
         as usual.
@@ -173,7 +173,7 @@ export function Coverage() {
         </summary>
         <p className="t-small pb-3 text-ink-2">
           A slot is filled when something made here for it has been sent to
-          the game. A subject standing in a slot reads In progress until it
+          the project. A subject standing in a slot reads In progress until it
           is sent; a slot with no subject yet reads Empty. A slot whose
           subject changed after it was sent reads Out of date, and counts as
           unfilled until it is sent again.

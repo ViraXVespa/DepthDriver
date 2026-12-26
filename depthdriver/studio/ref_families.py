@@ -1,7 +1,7 @@
-"""The References door's Families editor: the game's own family declarations.
+"""The References door's Families editor: the project's own family declarations.
 
 Issue #770 (refs slice 6): reference families are two-tier data — the
-shipped catalog plus the game's own `depthdriver/ref-families.yaml`,
+shipped catalog plus the project's own `depthdriver/ref-families.yaml`,
 which replaces a shipped family whole or adds its own. The declarations
 themselves are data-layer facts (`depthdriver.data.refs`); this module is
 only the studio's reading and writing of them. The editor saves one whole
@@ -18,7 +18,7 @@ from depthdriver.data import (facet_ref_note, families_with_origin,
 
 def families_payload(backend) -> dict:
     """The Families block of the References door: every family in force
-    with its origin, plus the game's types for the editor's picker."""
+    with its origin, plus the project's types for the editor's picker."""
     game = backend.game
     return {
         "families": families_with_origin(game),
@@ -43,7 +43,7 @@ def save_family(backend, body: dict) -> dict:
 
 
 def remove_family_decl(backend, body: dict) -> dict:
-    """Take one family out of the game's own file. The answer is the
+    """Take one family out of the project's own file. The answer is the
     families payload, refreshed, with the removal's outcome."""
     from depthdriver.studio.backend import ApiError
 

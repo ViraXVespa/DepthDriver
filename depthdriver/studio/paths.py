@@ -31,7 +31,7 @@ class PathsMixin:
         return self.game.hidden(name)
 
     def resolve_file(self, rel: str) -> Path:
-        """A game-relative path the page may read: scratch, export and subject files only."""
+        """A project-relative path the page may read: scratch, export and subject files only."""
         from depthdriver.studio.backend import ApiError
 
         if not rel or rel.startswith(("/", "\\")) or ".." in Path(rel).parts:

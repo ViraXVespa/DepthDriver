@@ -49,7 +49,7 @@ class ReferencesMixin:
 
         The tree comes from the data layer (computed from the families, never
         stored); this adds what the page needs to show it — a display path per
-        entry whose file is there (the file route's game-relative form), and
+        entry whose file is there (the file route's project-relative form), and
         the pictures in the subject's own folder that no entry names yet, so
         one can be added where it sits instead of uploaded a second time.
         (The stills list is the page's scratch pictures, not the committed

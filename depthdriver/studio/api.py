@@ -207,12 +207,12 @@ class Api:
 
     def info(self, q: dict, body: dict) -> dict:
         busy = self.jobs.busy_gpu()
-        # live_push: the serving shell's capability, not the game's — the
+        # live_push: the serving shell's capability, not the project's — the
         # shell sets the attribute when it builds its Api (#755); a
         # surface that never builds one (the static demo) answers False
         # and the page keeps polling there. Pinned in ShellContract.
         # substrate: this process's own stamp, like live_push the
-        # shell's fact rather than the game's (issue #843) — the
+        # shell's fact rather than the project's (issue #843) — the
         # startup checkout/interpreter/version, the checkout as it
         # stands now, and the divergence named when the two differ.
         return {**self.b.info(), "busy": busy.row() if busy else None,

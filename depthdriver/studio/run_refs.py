@@ -73,7 +73,7 @@ def run_refs(backend, doc: dict, step: str, w: dict,
         try:
             file = backend.rel(entry["file"])
         except ValueError:
-            file = None  # outside the game's own folders: named, not thumbnailed
+            file = None  # outside the project's own folders: named, not thumbnailed
         out = {"path": entry["path"], "name": entry["name"], "chose": entry["chose"],
                "family": entry["family"], "slot": entry["slot"], "file": file}
         if entry.get("via"):

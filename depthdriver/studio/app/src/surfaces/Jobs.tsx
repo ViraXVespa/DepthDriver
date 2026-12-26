@@ -195,7 +195,7 @@ const kindOf = (path: string): "mesh" | "sound" | "video" | "still" =>
         ? "video"
         : "still";
 
-/** A check's words: the label the backend attached from the game's
+/** A check's words: the label the backend attached from the project's
  * own checklist, else the picture's clause text for it, else its
  * own note text — a raw check id never reaches the screen. */
 function checkWords(c: JobCheck, clauses: Record<string, { text?: string }>): string {

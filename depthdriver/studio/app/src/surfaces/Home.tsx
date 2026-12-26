@@ -308,7 +308,7 @@ export function Home() {
             <h2 className="t-title">Nothing here yet</h2>
             <p className="mt-2 text-ink-2">
               Welcome to the studio. Everything here starts as one of the kinds of
-              thing your game is made of — pick one, give it a name, and the studio
+              thing your project is made of — pick one, give it a name, and the studio
               walks you through making it, step by step.
             </p>
             <Link to="/new" className={`${PRIMARY} mt-4 w-full`}>

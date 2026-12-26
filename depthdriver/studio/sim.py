@@ -1,7 +1,7 @@
 """Practice mode (dd studio --simulate): the real store calls on a separate store root, fake long jobs.
 
 The store root is <wip>/_sim with its own subjects, scratch and export folders, so a simulated
-subject, picture, mesh or export never lands in the real records or the game's export folder.
+subject, picture, mesh or export never lands in the real records or the project's export folder.
 Every action runs, including ones not ported yet, so the whole flow can be tried before anything
 real is set up. Long jobs walk through staged progress (DD_SIM_DELAY seconds per stage).
 """
@@ -164,7 +164,7 @@ class SimBackend(Backend):
         self.write_build()
 
     def _seed(self) -> None:
-        """A few sample subjects from the first types in the game's order."""
+        """A few sample subjects from the first types in the project's order."""
         made = []
         for t in self.game.type_ids()[:3]:
             label = self.game.types[t]["label"]

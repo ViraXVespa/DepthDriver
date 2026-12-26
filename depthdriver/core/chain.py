@@ -97,7 +97,7 @@ def _label(game: Game, type_id: str, step_id: str) -> str:
     if step_id == "start":
         return "Start"
     if step_id == "export":
-        return "Send to the game"
+        return "Send to the project"
     spec = game.step_spec(type_id, step_id)
     return spec.get("label") or step_id.replace("-", " ").replace("_", " ").capitalize()
 
@@ -201,7 +201,7 @@ def pack_instances(game: Game, type_id: str) -> list[dict]:
 
 def base_instances(game: Game, type_id: str) -> list[dict]:
     """The type's chain before a subject's own edits, as one ordered list of instances:
-    Start, the type's steps, the pack's default steps, Send to the game.
+    Start, the type's steps, the pack's default steps, Send to the project.
 
     A pack step sits at the end of its stage: after the last step of that stage (the
     export step does not count, so Finish steps land just before it), or, when the
@@ -374,7 +374,7 @@ def apply_edits(game: Game, type_id: str, edits: object) -> tuple[list[dict], li
     - `bypass` switches a step off (later steps stay open past it);
     - `remove` takes it out;
     - `move` puts it at another position (`to`: the step id to sit before, or null for
-      the end of the working chain, just before Send to the game);
+      the end of the working chain, just before Send to the project);
     - `insert` adds a new step of one `kind`, named by `step` (the instance id later
       edits can name), sitting before `to` (or at the end), with optional `params`,
       `stage` and `label`;

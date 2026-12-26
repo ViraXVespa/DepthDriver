@@ -58,7 +58,7 @@ class ServerStatusMixin:
         return out
 
     def registry(self) -> dict:
-        """What the Build page reads: workflows, actions, steps with gaps, game seams."""
+        """What the Build page reads: workflows, actions, steps with gaps, project seams."""
         actions = {a: {"label": s["label"], "wired": bool(s.get("wired")), "recipe": bool(s.get("recipe")), "inputs": s.get("inputs", ""),
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
         smoke = self.smoke_states()
@@ -91,7 +91,7 @@ class ServerStatusMixin:
                 "pack": packs_mod.public_pack(pack) if pack else None}
 
     def model_picks(self) -> dict:
-        """The game's [models] picks, with practice-mode picks overlaid (None clears one)."""
+        """The project's [models] picks, with practice-mode picks overlaid (None clears one)."""
         picks = dict(self.game.models)
         for kind, wid in self._practice_models().items():
             if wid is None:
@@ -104,7 +104,7 @@ class ServerStatusMixin:
         return {}
 
     def set_model(self, body: dict) -> dict:
-        """Pick the workflow for one kind: the game's [models] pick in real mode, a practice pick otherwise."""
+        """Pick the workflow for one kind: the project's [models] pick in real mode, a practice pick otherwise."""
         from depthdriver.studio.backend import ApiError
 
         kind = str(body.get("kind") or "")
@@ -136,5 +136,5 @@ class ServerStatusMixin:
         raise ApiError(400, "model picks are not set up here")
 
     def setup_for(self, kind: str | None) -> str | None:
-        """The workflow an action of this kind uses: the game's [models] pick, else this machine's profile, else the first of that kind."""
+        """The workflow an action of this kind uses: the project's [models] pick, else this machine's profile, else the first of that kind."""
         return profiles.pick(kind, self.model_picks(), self.profile)[0]

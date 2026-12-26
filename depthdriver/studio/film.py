@@ -49,7 +49,7 @@ class FilmMixin:
         entry the way a seam run's step record carries them, so a
         panel's clip says how it was made.
 
-        The route is the game's declared one, resolved the standing way
+        The route is the project's declared one, resolved the standing way
         (drivers/backends.py for_game): the local route runs through
         the studio's ComfyUI client, as the picture jobs do; an agent
         route waits inside the job on the take's own session — one

@@ -69,7 +69,7 @@ def fill_status(backend, subject_id: str) -> dict:
 def fills_payload(backend, doc: dict) -> dict:
     """The fills block of the References door: every fill on the record
     with its picture where it can be shown, the gaps worth filling now
-    (each with the consumer that makes it worth it), the game's
+    (each with the consumer that makes it worth it), the project's
     auto-accept reading, and this subject's run state."""
     store = backend.store
     type_id, subject_id = doc["type"], doc["id"]

@@ -2,7 +2,7 @@
 studio/backend.py (#680): one step's default recipe for the
 viewer/editor sheet and saving it back, together with the style-lock
 LoRA and pack methods that sat inside the section's banner span with
-no banner of their own — the game-wide lock's LoRAs and a type's
+no banner of their own — the project-wide lock's LoRAs and a type's
 effective LoRAs, the pack in force and setting it — moved with it
 unchanged.
 
@@ -28,8 +28,8 @@ class RecipesMixin:
 
     def _recipe_source(self, type_id: str, step: str) -> Path | None:
         """The file a recipe read comes from, or None when the step has none.
-        Real mode reads the game's own recipe file; practice mode reads its
-        own saved copy first and falls back to the game's file."""
+        Real mode reads the project's own recipe file; practice mode reads its
+        own saved copy first and falls back to the project's file."""
         from depthdriver.config.load import recipe_file
 
         real = recipe_file(self.game, type_id, step)
@@ -41,7 +41,7 @@ class RecipesMixin:
 
     def _practice_recipe_file(self, type_id: str, step: str) -> Path:
         """Practice mode's own recipe copies, under the practice store root —
-        a practice save never touches the game's real recipe files (the
+        a practice save never touches the project's real recipe files (the
         _set_practice_model pattern)."""
         return self.layout.subjects.parent / "recipes" / type_id / f"{step}.yaml"
 
@@ -50,14 +50,14 @@ class RecipesMixin:
         contents in plain words (the words, the model pick, the counts of the
         parts the sheet does not edit), the raw YAML the editor works on, and
         the step's action labels — a missing recipe's sheet says what the
-        step's actions would fill it with. A step or type the game does not
+        step's actions would fill it with. A step or type the project does not
         have is a 404 in words."""
         from depthdriver import yamlio
         from depthdriver.config.load import recipe_file
         from depthdriver.studio.backend import ApiError
 
         if type_id not in self.game.types:
-            raise ApiError(404, f"This game has no type {type_id!r}.")
+            raise ApiError(404, f"This project has no type {type_id!r}.")
         if step not in self.game.steps(type_id):
             raise ApiError(404, f"{type_id} has no step {step!r}.")
         spec = self.game.step_spec(type_id, step)
@@ -118,7 +118,7 @@ class RecipesMixin:
                 "text": yamlio.dumps(doc)}
 
     def lock_loras(self) -> list[dict]:
-        """The game-wide style lock's LoRAs, with the practice overlay in practice mode."""
+        """The project-wide style lock's LoRAs, with the practice overlay in practice mode."""
         from depthdriver.config.load import normalize_loras
 
         practice = self._practice_loras()
@@ -130,7 +130,7 @@ class RecipesMixin:
         return None
 
     def effective_loras(self, type_id: str) -> list[dict]:
-        """The style lock's LoRAs for one type: the game-wide lock plus the type's own (extend, or replace), plus the pack's."""
+        """The style lock's LoRAs for one type: the project-wide lock plus the type's own (extend, or replace), plus the pack's."""
         from depthdriver.config.load import normalize_loras
 
         style = self.game.config.get("style") or {}
@@ -141,14 +141,14 @@ class RecipesMixin:
         return normalize_loras(list(base) + list(over.get("loras") or []) + pack_loras)
 
     def active_pack_ref(self) -> str | None:
-        """The pack reference in force: the practice pick in practice mode, else the game's [style] pack."""
+        """The pack reference in force: the practice pick in practice mode, else the project's [style] pack."""
         practice = self._practice_pack()
         if practice is not None:
             return practice.get("pack")
         return (self.game.config.get("style") or {}).get("pack")
 
     def active_pack(self) -> dict | None:
-        """The pack in force, resolved — None when the game names none, or when the named pack is gone."""
+        """The pack in force, resolved — None when the project names none, or when the named pack is gone."""
         ref = self.active_pack_ref()
         if not ref:
             return None
@@ -161,7 +161,7 @@ class RecipesMixin:
         return None
 
     def set_pack(self, body: dict) -> dict:
-        """Set the game-wide style pack: the game's [style] pack in real mode, a practice pick otherwise."""
+        """Set the project-wide style pack: the project's [style] pack in real mode, a practice pick otherwise."""
         from depthdriver.config.load import set_style_pack as write_pack
         from depthdriver.studio.backend import ApiError
 

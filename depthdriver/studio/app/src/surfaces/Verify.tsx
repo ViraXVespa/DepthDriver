@@ -1,7 +1,7 @@
 // Verify — "let me clear what only a human can confirm" (design
 // §7.12, DD #762).
 //
-// Route: "/verify". The page is the remaining work: the game's
+// Route: "/verify". The page is the remaining work: the project's
 // unmarked workflows, step actions and step kinds, grouped and
 // folded, plus the setups whose workflow file is missing and the
 // plan items waiting on hardware — counted in the totals, named
@@ -157,7 +157,7 @@ export function Verify() {
 
   /** A link that takes you to run the thing (§7.12): a workflow
    * opens its setup; an action or a kind opens a step that uses
-   * it, on a subject of the step's type. When the game has no such
+   * it, on a subject of the step's type. When the project has no such
    * subject yet there is no step to open, and the row honestly
    * carries no link. The destinations are the current studio's —
    * the SPA's subject, step and Build surfaces have not landed. */

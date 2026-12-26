@@ -28,7 +28,7 @@ export const REST: Destination[] = [
   {
     key: "coverage",
     word: "Coverage",
-    desc: "Which of the game's slots are filled",
+    desc: "Which of the project's slots are filled",
     appPath: "/coverage",
   },
   {

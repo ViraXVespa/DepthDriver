@@ -105,7 +105,7 @@ class JobsMixin:
             raise ApiError(409, "Something needs a redo. Redo it, or send anyway.", hard=doc["dirty"]["hard"])
         open_steps = [s["label"] for s in self.step_states(doc) if s["id"] != "export" and s["status"] != "done"]
         if open_steps:
-            raise ApiError(409, "Approve every step before sending to the game. Still open: " + ", ".join(open_steps) + ".",
+            raise ApiError(409, "Approve every step before sending to the project. Still open: " + ", ".join(open_steps) + ".",
                            gate="steps", missing=open_steps, cmd="export")
 
     def body_for(self, cmd: str, subject_id: str | None, args: dict):

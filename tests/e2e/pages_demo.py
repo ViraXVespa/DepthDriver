@@ -655,7 +655,7 @@ def main() -> int:
                 pg.get_by_placeholder("What is missing, wrong, or could be better?").fill(
                     "Demo click-through: the hero picture looks fine.")
                 pg.get_by_role("button", name="Send the report").click()
-                pg.get_by_text("It is in the game", exact=False).first.wait_for()
+                pg.get_by_text("It is in the project", exact=False).first.wait_for()
                 pg.get_by_text("Demo click-through", exact=False).first.wait_for()
                 r.check(pg, "feedback")
 

@@ -192,7 +192,7 @@ function FacetBlock({ data, facetId }: { data: SubjectPayload; facetId: string }
     return (
       <div className="rounded-ctl bg-panel-2 p-3">
         <p className="t-body font-semibold">{spec.label}</p>
-        <p className="t-small mt-1 text-ink-2">One tag per line. Short words that describe this subject; they are saved with it and go out with the game's data.</p>
+        <p className="t-small mt-1 text-ink-2">One tag per line. Short words that describe this subject; they are saved with it and go out with the project's data.</p>
         <textarea className={`${inputCls} mt-2`} rows={3} placeholder="One per line" value={text}
           onChange={(e) => setLines(e.target.value)} />
         {error ? <p className="t-small mt-2 text-fail">{error}</p> : null}
@@ -620,8 +620,8 @@ function AddRefControl({ data, target }: { data: SubjectPayload; target?: { fami
     <div className="rounded-ctl bg-panel-2 p-3">
       <p className="t-body font-semibold">{target ? `Add a picture — ${target.label}` : "Add a picture"}</p>
       <p className="t-small mt-1 text-ink-2">
-        {target ? "It lands in this slot. The picture is copied into the subject's own folder, so it stays with the game."
-          : "It lands in the loose pool — place it afterwards to say what it is for. The picture is copied into the subject's own folder, so it stays with the game."}
+        {target ? "It lands in this slot. The picture is copied into the subject's own folder, so it stays with the project."
+          : "It lands in the loose pool — place it afterwards to say what it is for. The picture is copied into the subject's own folder, so it stays with the project."}
       </p>
       <input type="file" accept="image/png,image/jpeg,image/webp" className={`${inputCls} mt-2`}
         onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -907,7 +907,7 @@ function RefsDoor({ data }: { data: SubjectPayload }) {
             </>
           ) : null}
           {(fillsData.auto_accept ?? []).length ? (
-            <p className="t-small text-ink-2">{`Fills in ${fillsData.auto_accept.join(", ")} are approved into the pool on their own in this game. Identity always waits for your word.`}</p>
+            <p className="t-small text-ink-2">{`Fills in ${fillsData.auto_accept.join(", ")} are approved into the pool on their own in this project. Identity always waits for your word.`}</p>
           ) : null}
           {(fillsData.warnings ?? []).map((w) => <p key={w} className="t-small text-ink-2">{w}</p>)}
         </div>
@@ -975,7 +975,7 @@ const blankFamily = (): FamilyDraft => ({
   id: "", label: "", about: "", typesMode: "all", types: [], slots: [{ id: "", label: "", core: false, words: "" }],
 });
 const FAMILY_ORIGIN_WORD: Record<string, string> = {
-  shipped: "Ships with DepthDriver", game: "Declared by this game", "game-replaces": "This game replaces the shipped family",
+  shipped: "Ships with DepthDriver", game: "Declared by this project", "game-replaces": "This project replaces the shipped family",
 };
 interface EditorFamily {
   id: string; label?: string; about?: string; origin?: string;
@@ -993,7 +993,7 @@ function FamiliesBlock({ data }: { data: SubjectPayload }) {
     <div className="space-y-3">
       <p className="t-body font-semibold">Families</p>
       <p className="t-small text-ink-2">
-        The families are the plan every subject's pool is worked against. The shipped set is a starting set: declare a family here to add your own, or declare one with a shipped family's name to replace it whole for this game. The shipped catalog itself never changes.
+        The families are the plan every subject's pool is worked against. The shipped set is a starting set: declare a family here to add your own, or declare one with a shipped family's name to replace it whole for this project. The shipped catalog itself never changes.
       </p>
       {editor.families.map((fam) => (
         <div key={fam.id} className="flex min-h-[var(--tap)] items-center gap-3 rounded-ctl bg-panel-2 p-2">
@@ -1012,7 +1012,7 @@ function FamiliesBlock({ data }: { data: SubjectPayload }) {
               types: fam.types === "all" ? [] : [...fam.types],
               slots: (fam.slots ?? []).map((s) => ({ id: s.id, label: s.label ?? "", core: !!s.core, words: s.words ?? "" })),
             })}>
-            {fam.origin === "shipped" ? "Replace for this game" : "Edit"}
+            {fam.origin === "shipped" ? "Replace for this project" : "Edit"}
           </button>
           {fam.origin !== "shipped" ? (
             <button type="button" className={smallBtnCls}
@@ -1583,7 +1583,7 @@ export function Subject({ subjectId: sid }: SubjectProps) {
         <div className="t-small space-y-1">
           <p>{`Type: ${typeLabel}`}</p>
           {doc.scenario ? <p>{`From scenario: ${data.scenario_label || human(doc.scenario.split("@")[0])}`}</p> : null}
-          <p>{`Sent to the game: ${doc.exported_at ? when(doc.exported_at) : "never"}`}</p>
+          <p>{`Sent to the project: ${doc.exported_at ? when(doc.exported_at) : "never"}`}</p>
           <p>{`Redo flags: ${doc.dirty.hard.length ? doc.dirty.hard.map((r) => human(r)).join(", ") : "none"}`}</p>
           <p>{`Look flags: ${doc.dirty.soft.length ? doc.dirty.soft.map((f) => human(f.source)).join(", ") : "none"}`}</p>
           <p>{`Pictures: ${data.stills.length} · Steps done: ${done} of ${steps.length}`}</p>
