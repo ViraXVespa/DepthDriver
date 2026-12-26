@@ -23,7 +23,8 @@ packs:
   - pack: ComfyUI-Hi3D
     repo: https://github.com/Aero-Ex/ComfyUI-Hi3D
     license: Hi3D Open License Agreement 1.0
-    rev: d1ad696c461893e55e1069bcf956e488c80d2463
+    rev: 25937375c81beeee8ad16d8926f7604943651c06
+    note: "Restated 2026-12-26 (issue #2828): the pin stood at d1ad696c… from the pack's enrolment and was never verified against a host; the proving host's standing pack — the rev every standing proof travelled with, read live on the host 2026-12-25 and again 2026-12-26 — is this rev, so the declaration is restated to stand true of the host. Run records now verify the pin against the host at run time and name any divergence on the record."
     workflows: [hi3d-int8]
   - pack: Direct3D-V3_Comfyui_Nodes
     repo: https://github.com/Mstafa-awad/Direct3D-V3_Comfyui_Nodes

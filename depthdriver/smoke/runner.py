@@ -28,7 +28,8 @@ from depthdriver.config.load import load_game
 from . import artifacts as artifacts_mod
 from . import cases as cases_mod
 from . import coverage as coverage_mod
-from . import fixtures, ledger as ledger_mod, schedule as schedule_mod, verdicts
+from . import fixtures, hoststack as hoststack_mod, ledger as ledger_mod
+from . import schedule as schedule_mod, verdicts
 
 JOB_TIMEOUT = 1800
 
@@ -1686,14 +1687,17 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     if client is None:
         client = Client.from_host(host, game.wip)
     machine = ledger_mod.machine_label(host)
-    # The server build the sweep runs against, read once (issue
-    # #1754): every entry records it beside the machine, so a pass
-    # stands as a fact about a named ComfyUI and its node packs —
-    # the IPAdapter, Hi3D and Direct3D cases are proved against
-    # packs, not against the tool alone. A server that does not
-    # answer states nothing: the fields record None, never a build
-    # the sweep was not told about.
-    server = {"comfyui": client.server_version(), "packs": client.node_packs()}
+    # The host stack the sweep runs against, read once (issues
+    # #1754, #2828): every entry records it beside the machine, so
+    # a pass stands as a fact about a named ComfyUI, its torch
+    # build, the machine's GPU driver and its node packs — the
+    # IPAdapter, Hi3D and Direct3D cases are proved against packs,
+    # not against the tool alone — with each declared pack's
+    # standing revision beside the registry's pin and every
+    # divergence named on the record itself. A source that does
+    # not answer states nothing: the fields record None, never a
+    # build the sweep was not told about.
+    server = hoststack_mod.host_stack(client, host)
     studio: _Studio | None = None
     results: list[dict] = []
     runnable = []

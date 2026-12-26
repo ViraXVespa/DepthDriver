@@ -2123,6 +2123,33 @@ class Harvest(unittest.TestCase):
                 self.assertTrue((home / ref["path"]).is_file(), ref)
             self.assertEqual(setlib.verify_entry(entry, home), [])
 
+    def test_enrolment_carries_the_runs_host_stack(self):
+        # Issue #2828: the recreation record carries the host stack
+        # the enrolled run ran against, from its ledger entry,
+        # beside the ask — and an entry recorded before the stack
+        # was kept enrols the absence as None, never a filled-in one.
+        from depthdriver.smoke import ledger as ledger_mod
+        from tools.meshset import harvest
+        with tempfile.TemporaryDirectory() as tmp:
+            _harvest, _home, _manifest, entry = self._enrol(tmp)
+            self.assertIsNone(entry["recreation"]["host"])
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_file = self._store(tmp)
+            doc = ledger_mod.load(ledger_file)
+            stack = {"comfyui": "0.49.1", "torch": "2.12.1+cu130",
+                     "driver": "621.40", "packs": ["nodes"],
+                     "pack_revs": {"ComfyUI-Hi3D": "25937375"},
+                     "pack_divergences": []}
+            case = doc["cases"]["action:body@character/model"]
+            case["server"] = stack
+            ledger_mod.record("action:body@character/model", case, ledger_file)
+            entry = harvest.enrol_case(
+                ledger_file, Path(tmp) / "set-home", Path(tmp) / "manifest.yaml",
+                case_id="action:body@character/model",
+                entry_id="good-body-test", kind="good", declare=[], claims=[],
+                note="test enrolment")
+            self.assertEqual(entry["recreation"]["host"], stack)
+
     def test_enrolment_declares_the_piece_count(self):
         # Issue #2599: a case enrolment declares its own enrolled
         # piece count; a construction declares its base's resolved

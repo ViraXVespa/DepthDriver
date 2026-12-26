@@ -168,6 +168,35 @@ def apple_cards(runner=subprocess.run) -> list[dict]:
     return cards
 
 
+def driver_version(runner=subprocess.run) -> str | None:
+    """The GPU driver version the vendor's own tool states, or None
+    when no vendor tool answers. A run record names the stack it ran
+    against (issue #2828), and the driver is the one member
+    ComfyUI's /system_stats never states — so the record reads it
+    from the machine the run stands on, through the same vendor
+    tools discovery reads."""
+    smi = shutil.which("nvidia-smi")
+    if smi:
+        try:
+            out = runner([smi, "--query-gpu=driver_version", "--format=csv,noheader"],
+                         capture_output=True, text=True, timeout=5).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        if out:
+            return out.splitlines()[0].strip() or None
+    smi = shutil.which("rocm-smi")
+    if smi:
+        try:
+            out = runner([smi, "--showdriverversion"],
+                         capture_output=True, text=True, timeout=5).stdout or ""
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        m = re.search(r"Driver Version:\s*(\S+)", out)
+        if m:
+            return m.group(1)
+    return None
+
+
 def poll(runner=subprocess.run, opener=urlopen, comfy_url: str | None = None) -> dict | None:
     """The card to profile for, or None when no supported GPU answers.
 
