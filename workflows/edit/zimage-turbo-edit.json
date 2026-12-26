@@ -115,7 +115,7 @@
     ]
    },
    "widgets_values": [
-    "z_image_turbo_int8_convrot.safetensors",
+    "zimage_v3_fullbf16_2k_omni_standalone.safetensors",
     "default"
    ],
    "title": "UNETLoader"
@@ -599,9 +599,9 @@
    "widgets_values": [
     1,
     "fixed",
-    8,
-    1.0,
-    "res_multistep",
+    28,
+    3.5,
+    "euler",
     "simple",
     1.0
    ],
@@ -752,7 +752,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Converted from a graph the old tool built in code. Up to 1 reference picture; unused slots are dropped at run time.\n\nThe picture feeds both TextEncodeZImageOmni encoders (image1, with the VAE): the Omni picture tokens are the edit's conditioning. The Fun ControlNet patch stands removed (issue #870): its conditioning printed grid and checkerboard texture into flat regions, carried none of the picture's content, and the server refuses its chain outright once the encoders carry picture tokens."
+    "Converted from a graph the old tool built in code. Up to 1 reference picture; unused slots are dropped at run time.\n\nThe picture feeds both TextEncodeZImageOmni encoders (image1, with the VAE): the Omni picture tokens are the edit's conditioning. The Fun ControlNet patch stands removed (issue #870): its conditioning printed grid and checkerboard texture into flat regions, carried none of the picture's content, and the server refuses its chain outright once the encoders carry picture tokens.\n\nThe checkpoint is the Z-Image 6B Omni v3 fine-tune (issue #2763): the Turbo checkpoint read the picture tokens as a picture to reproduce, so the named change never landed; the Omni fine-tune is trained on them, and takes its own sampler recipe (28 steps, cfg 3.5, euler)."
    ],
    "title": "How this workflow runs"
   }

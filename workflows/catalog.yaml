@@ -149,15 +149,16 @@ workflows:
 - id: zimage-turbo-edit
   kind: edit
   needs: gpu
-  label: Change a picture (Z-Image Turbo)
+  label: Change a picture (Z-Image Omni)
   file: edit/zimage-turbo-edit.json
   port: M3
-  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
+  models: {plain: "Z-Image 6B Omni v3 bf16 (community fine-tune of Z-Image Base)", files: [zimage_v3_fullbf16_2k_omni_standalone.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors], download: {"zimage_v3_fullbf16_2k_omni_standalone.safetensors": {repo: JoaoZaokk/Z-Image-6B-Omni-v3, path: zimage_v3_fullbf16_2k_omni_standalone.safetensors, folder: diffusion_models, size: 12309874112, license: "Apache-2.0", page: "https://huggingface.co/JoaoZaokk/Z-Image-6B-Omni-v3", gated: false}}}
   family: zimage
-  vram_mib: 12616   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the model and settings)
+  vram_mib: null
   vram_est_mib: null
   native_px: 1024
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
+  note: "The edit checkpoint is the Z-Image 6B Omni v3 fine-tune (JoaoZaokk/Z-Image-6B-Omni-v3, revision 3968d85612eeb6f937219ea38e5a041926e2f218, Apache-2.0) of the released Z-Image Base: a full fine-tune trained on Z-Image's native Omni conditioning, so the picture tokens the encoders carry are read as an edit to perform. It replaced the Turbo checkpoint under issue #2763: on Turbo the picture tokens read as a picture to reproduce and the named change never landed — a faithful redraw, not an edit (the judged re-earn of 2026-12-26 stands as the limit's evidence). The fine-tune takes its own sampler recipe (28 steps, cfg 3.5, euler) where the still twin keeps the Turbo recipe; the pair guard records the divergence (depthdriver/comfy/pairs.py). Z-Image-Omni-Base and Z-Image-Edit stand unreleased; this row adopts neither."
 - id: krea2-turbo
   kind: multi-ref-still
   needs: gpu

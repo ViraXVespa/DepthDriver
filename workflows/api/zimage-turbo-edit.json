@@ -57,7 +57,7 @@
  "2": {
   "class_type": "UNETLoader",
   "inputs": {
-   "unet_name": "z_image_turbo_int8_convrot.safetensors",
+   "unet_name": "zimage_v3_fullbf16_2k_omni_standalone.safetensors",
    "weight_dtype": "default"
   }
  },
@@ -107,7 +107,7 @@
  "8": {
   "class_type": "KSampler",
   "inputs": {
-   "cfg": 1.0,
+   "cfg": 3.5,
    "denoise": 1.0,
    "latent_image": [
     "5",
@@ -125,10 +125,10 @@
     "6",
     0
    ],
-   "sampler_name": "res_multistep",
+   "sampler_name": "euler",
    "scheduler": "simple",
    "seed": 1,
-   "steps": 8
+   "steps": 28
   }
  },
  "9": {

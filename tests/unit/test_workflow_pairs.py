@@ -76,20 +76,41 @@ class CommittedPairs(unittest.TestCase):
         self.assertTrue(any("krea2-turbo" in p and "krea2_style_reference.safetensors" in p
                             for p in problems), problems)
 
+    def test_the_zimage_checkpoint_exemptions_are_load_bearing(self):
+        problems = P.workflow_pair_problems(exemptions={})
+        self.assertTrue(any("zimage-turbo" in p and "z_image_turbo_int8_convrot.safetensors" in p
+                            for p in problems), problems)
+        self.assertTrue(any("zimage-turbo" in p
+                            and "zimage_v3_fullbf16_2k_omni_standalone.safetensors" in p
+                            for p in problems), problems)
+
+    def test_the_zimage_recipe_exemption_is_load_bearing(self):
+        problems = P.workflow_pair_problems(recipe_exemptions={})
+        self.assertTrue(any("zimage-turbo" in p and "the sampling recipe differs" in p
+                            for p in problems), problems)
+
 
 class PlantedDivergence(unittest.TestCase):
     def test_a_planted_recipe_divergence_is_named(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows, base = _pair_tree(tmp, _pair_ui("dd/tiny", "tiny.safetensors", 20),
                                     _pair_ui("dd/tiny-edit", "tiny.safetensors", 99))
-            problems = P.workflow_pair_problems(rows, base, exemptions={})
+            problems = P.workflow_pair_problems(rows, base, exemptions={}, recipe_exemptions={})
         self.assertTrue(any("tiny" in p and "steps=99" in p for p in problems), problems)
+
+    def test_a_planted_recipe_divergence_with_an_exemption_is_quiet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows, base = _pair_tree(tmp, _pair_ui("dd/tiny", "tiny.safetensors", 20),
+                                    _pair_ui("dd/tiny-edit", "tiny.safetensors", 99))
+            problems = P.workflow_pair_problems(rows, base, exemptions={},
+                                                recipe_exemptions={"tiny": "a recorded reason"})
+        self.assertEqual(problems, [])
 
     def test_a_planted_model_file_divergence_is_named(self):
         with tempfile.TemporaryDirectory() as tmp:
             rows, base = _pair_tree(tmp, _pair_ui("dd/tiny", "tiny.safetensors", 20),
                                     _pair_ui("dd/tiny-edit", "other.safetensors", 20))
-            problems = P.workflow_pair_problems(rows, base, exemptions={})
+            problems = P.workflow_pair_problems(rows, base, exemptions={}, recipe_exemptions={})
         self.assertTrue(any("tiny" in p and "other.safetensors" in p
                             for p in problems), problems)
 
@@ -97,7 +118,7 @@ class PlantedDivergence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rows, base = _pair_tree(tmp, _pair_ui("dd/tiny", "tiny.safetensors", 20),
                                     _pair_ui("dd/tiny", "tiny.safetensors", 20))
-            problems = P.workflow_pair_problems(rows, base, exemptions={})
+            problems = P.workflow_pair_problems(rows, base, exemptions={}, recipe_exemptions={})
         self.assertTrue(any("tiny-edit" in p and "SaveImage" in p for p in problems),
                         problems)
 
@@ -105,7 +126,7 @@ class PlantedDivergence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rows, base = _pair_tree(tmp, _pair_ui("dd/tiny", "tiny.safetensors", 20),
                                     _pair_ui("dd/tiny-edit", "tiny.safetensors", 20))
-            self.assertEqual(P.workflow_pair_problems(rows, base, exemptions={}), [])
+            self.assertEqual(P.workflow_pair_problems(rows, base, exemptions={}, recipe_exemptions={}), [])
 
 
 class ExemptionHonesty(unittest.TestCase):
@@ -125,6 +146,27 @@ class ExemptionHonesty(unittest.TestCase):
         problems = P.workflow_pair_problems(exemptions=exemptions)
         self.assertTrue(any("carries no reason" in p for p in problems), problems)
         self.assertFalse(any("krea2_style_reference" in p and "loads model file" in p
+                             for p in problems), problems)
+
+    def test_a_stale_recipe_exemption_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows, base = _pair_tree(tmp, _pair_ui("dd/tiny", "tiny.safetensors", 20),
+                                    _pair_ui("dd/tiny-edit", "tiny.safetensors", 20))
+            problems = P.workflow_pair_problems(rows, base, exemptions={},
+                                                recipe_exemptions={"tiny": "a recorded reason"})
+        self.assertTrue(any("recipe exemption for workflow tiny is stale" in p
+                            for p in problems), problems)
+
+    def test_a_recipe_exemption_for_no_pair_is_named(self):
+        problems = P.workflow_pair_problems(recipe_exemptions={"nope": "a recorded reason"})
+        self.assertTrue(any("nope" in p and "no measured still/edit pair" in p
+                            for p in problems), problems)
+
+    def test_a_reasonless_recipe_exemption_is_named(self):
+        problems = P.workflow_pair_problems(recipe_exemptions={"zimage-turbo": "  "})
+        self.assertTrue(any("recipe exemption for workflow zimage-turbo" in p
+                            and "carries no reason" in p for p in problems), problems)
+        self.assertFalse(any("zimage-turbo" in p and "the sampling recipe differs" in p
                              for p in problems), problems)
 
 

@@ -27,7 +27,7 @@ Saved workflows nobody has marked yet. Run each once from the studio and answer 
 - **Picture from a description (Flux 3 Klein)** (`flux3-klein`, still): Flux 3 Image Klein 5.6B int8 (distilled), with the Qwen3.5 prompt upsampler
 - **Change a picture (Flux 3 Klein)** (`flux3-klein-edit`, edit): Flux 3 Image Klein 5.6B int8 (distilled) edit, with the Qwen3.5 prompt upsampler
 - **Picture from a description (Z-Image Turbo)** (`zimage-turbo`, still): Z-Image Turbo int8
-- **Change a picture (Z-Image Turbo)** (`zimage-turbo-edit`, edit): Z-Image Turbo int8
+- **Change a picture (Z-Image Omni)** (`zimage-turbo-edit`, edit): Z-Image 6B Omni v3 bf16 (community fine-tune of Z-Image Base)
 - **Picture from a description (Krea 2 Turbo)** (`krea2-turbo`, multi-ref-still): Krea 2 Turbo fp8, text encoder on the CPU
 - **Change a picture (Krea 2 Turbo)** (`krea2-turbo-edit`, edit): Krea 2 Turbo fp8
 - **Picture from a description (Stable Diffusion XL)** (`sdxl`, still): Stable Diffusion XL base 1.0, with the fixed SDXL VAE
