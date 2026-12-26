@@ -127,6 +127,20 @@ GODOT = Target(
 # previous delivery standing whole, or nothing — never a half-written
 # folder. The manifest's rows are the travel bundle's shape (path,
 # bytes, sha256), adopted from depthdriver/data/travel.py.
+#
+# Each row also carries the picture's anchors — the registry entry's
+# `anchors` object (depthdriver/imaging/anchors.py), verbatim, in the
+# JSON form every registry reader already reads — so a delivered
+# picture's staging points travel with the delivery instead of
+# stopping at the store (issue #2323). The sidecar form is the named
+# form: no consumer in the tree reads metadata embedded in a PNG, and
+# the delivery's promise is the store's own bytes, hash-named in the
+# manifest — embedding would rewrite them. A delivered picture whose
+# entry holds no anchors object is named in the manifest's
+# `anchors_absent` list: absent is stated in the export record, never
+# silently empty. (An anchors object the entry does hold rides as it
+# stands, its own per-anchor absences already named inside it, with
+# their reasons, by the read that made it.)
 
 PLAIN_FILES_SCHEMA = "dd.plain-files/1"
 MANIFEST_NAME = "manifest.json"
@@ -153,7 +167,7 @@ def _plain_files_write(store, doc, areas, _prepared, stamp) -> dict:
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
     subject_folder = store.lay.subjects / doc["type"] / doc["id"]
-    rows, missing, seen = [], [], {}
+    rows, missing, anchors_absent, seen = [], [], [], {}
     entries = [e for e in picreg.registry(doc).values() if isinstance(e, dict)]
     for entry in sorted(entries, key=lambda e: str(picreg.picture_file(e) or "")):
         if entry.get("state") != "approved" or entry.get("step") not in areas:
@@ -179,9 +193,16 @@ def _plain_files_write(store, doc, areas, _prepared, stamp) -> dict:
         dest = staging / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-        rows.append({"path": rel, "bytes": len(data), "sha256": digest})
+        row = {"path": rel, "bytes": len(data), "sha256": digest}
+        anchors = entry.get("anchors")
+        if isinstance(anchors, dict):
+            row["anchors"] = anchors
+        else:
+            anchors_absent.append(rel)
+        rows.append(row)
     manifest = {"schema": PLAIN_FILES_SCHEMA, "subject": f"{doc['type']}/{doc['id']}",
-                "target": "plain-files", "at": stamp, "files": rows, "missing": missing}
+                "target": "plain-files", "at": stamp, "files": rows, "missing": missing,
+                "anchors_absent": anchors_absent}
     (staging / MANIFEST_NAME).write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     return {"folder": staging, "home": home, "manifest": manifest}
 
