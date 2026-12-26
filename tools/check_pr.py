@@ -16,7 +16,10 @@
             INDEX from 0 (CI: --shard 0/4 .. 3/4 as a matrix). The slices
             partition the selected modules: every selected module lands in
             exactly one slice, and the union of the slices is the unsharded
-            selection. The always-run cross-cutting set is pinned to slice
+            selection. A module named in SPLIT_MODULES is dealt by class
+            instead of whole — its classes land across the slices as
+            module.Class units — so no single module sets a slice's floor.
+            The always-run cross-cutting set is pinned to slice
             0, whole and exactly once — see shard_partition.
 --emit-shard-weights
             after the unit phase, fold this run's measured module times
@@ -401,6 +404,76 @@ def _module_weight(module: str) -> int:
         return 0
 
 
+# Modules dealt to the shards by class, not whole (issue #2847).
+# tests.unit.test_smoke alone set the board's floor after the #2843
+# re-balance (738s of a [458, 738, 458, 458]s partition): no placement
+# of one module cures a floor the module itself is, so the partition
+# deals its classes as module.Class units and the module's cost
+# spreads over every shard. A split module's classes keep their
+# verdicts whole — the split is placement only: each class still runs
+# as one unittest target, judging what it judges today, and the union
+# of the class units is the module's own load (see _split_classes).
+SPLIT_MODULES = {"tests.unit.test_smoke"}
+
+_split_classes_cache: dict[str, list[str]] | None = None
+
+
+def _split_classes(module: str) -> list[str]:
+    """A split module's class units' class names, sorted.
+
+    Enumerated by the unittest loader from the module's own load —
+    the class segment of every test ID the module load carries — so
+    the units are exactly the classes the unsharded run runs: a class
+    carrying no tests in the module (an imported base) forms no unit,
+    and the union of the units' loads is the module's load, test for
+    test. A pure function of the tree: the same checkout enumerates
+    the same classes on every machine."""
+    global _split_classes_cache
+    if _split_classes_cache is None:
+        _split_classes_cache = {}
+    if module not in _split_classes_cache:
+        import importlib
+        import unittest
+
+        # The tools' own path setup names tools/, not the repo root
+        # the test modules live under (ci_shard_verdict.py imports
+        # this function with only tools/ on its path) — put the root
+        # on the path before importing the module.
+        if str(REPO) not in sys.path:
+            sys.path.insert(0, str(REPO))
+
+        def ids(suite):
+            for item in suite:
+                if isinstance(item, unittest.TestSuite):
+                    yield from ids(item)
+                else:
+                    yield item.id()
+
+        loaded = importlib.import_module(module)
+        suite = unittest.TestLoader().loadTestsFromModule(loaded)
+        names = {tid.split(".")[3] for tid in ids(suite)}
+        _split_classes_cache[module] = sorted(names)
+    return _split_classes_cache[module]
+
+
+def _unit_weight(unit: str) -> int:
+    """A partition unit's shard-balancing weight, in centiseconds.
+
+    A unit is a module, or a split module's class (module.Class).
+    The class's own measured table entry governs when it stands;
+    a class the table does not name takes its module's measured
+    weight divided by the module's class count — the module's cost
+    is its classes' sum, so the share is the neutral prior — and
+    anything else falls to _module_weight's standing rules."""
+    table = _measured_weights()
+    if unit in table:
+        return max(1, round(table[unit] * 100))
+    parent = unit.rpartition(".")[0]
+    if parent in SPLIT_MODULES and parent in table:
+        return max(1, round(table[parent] * 100) // len(_split_classes(parent)))
+    return _module_weight(unit)
+
+
 def emit_shard_weights(results: list[tuple[str, str, float, int]]) -> None:
     """Fold one unit phase's measured module times into the table.
 
@@ -408,7 +481,12 @@ def emit_shard_weights(results: list[tuple[str, str, float, int]]) -> None:
     table value and this run's time (a module new to the table takes
     this run's time outright), so one run's noise moves a weight by
     half at most and repeated re-earnings converge on the median.
-    Modules the run did not measure keep their standing values."""
+    Modules the run did not measure keep their standing values.
+    A sharded run measures a split module's classes one by one, so
+    their times fold under the class keys (module.Class) the
+    partition reads; the module's own key keeps the unsharded runs'
+    measurements, which no sharded partition reads for a split
+    module."""
     table = dict(_measured_weights())
     for module, _count, elapsed, _rc in results:
         if module in table:
@@ -432,13 +510,19 @@ def shard_partition(modules: set[str], pinned: set[str], count: int) -> list[lis
     The pin holds under both run shapes — the affected selection, and
     the full suite a landing head runs (issue #2317) — the set stands
     whole in shard 0 either way.
+    A selected module named in SPLIT_MODULES (and not pinned) is dealt
+    by class instead of whole: its classes enter the deal as
+    module.Class units, each a unittest target of its own (issue
+    #2847). The union law is stated over tests, not names: the shards'
+    units run exactly the selection's tests, each exactly once — a
+    split module's class units partition its own load (see
+    _split_classes), and every other module stands whole in one shard.
     Shard 0's balancing weight includes the pinned set, so the remaining
-    modules are dealt away from it. The rest are dealt heaviest-first
-    (weight: measured run time — see _module_weight) into the currently
-    lightest shard, ties broken by shard index and then module name —
-    a pure function of the inputs, so
-    the partition is identical on every machine and every run. The union
-    of the shards is exactly `modules`; no module appears twice.
+    units are dealt away from it. The rest are dealt heaviest-first
+    (weight: measured run time — see _unit_weight) into the currently
+    lightest shard, ties broken by shard index and then unit name —
+    a pure function of the inputs, the table and the tree, so
+    the partition is identical on every machine and every run.
     """
     shards: list[list[str]] = [[] for _ in range(count)]
     weights = [0] * count
@@ -446,12 +530,17 @@ def shard_partition(modules: set[str], pinned: set[str], count: int) -> list[lis
     for module in pinned_here:
         shards[0].append(module)
         weights[0] += _module_weight(module)
-    rest = sorted(set(modules) - set(pinned_here),
-                  key=lambda m: (-_module_weight(m), m))
-    for module in rest:
+    units: list[str] = []
+    for module in sorted(set(modules) - set(pinned_here)):
+        if module in SPLIT_MODULES:
+            units.extend(f"{module}.{name}" for name in _split_classes(module))
+        else:
+            units.append(module)
+    rest = sorted(units, key=lambda u: (-_unit_weight(u), u))
+    for unit in rest:
         target = min(range(count), key=lambda i: (weights[i], i))
-        shards[target].append(module)
-        weights[target] += _module_weight(module)
+        shards[target].append(unit)
+        weights[target] += _unit_weight(unit)
     return [sorted(shard) for shard in shards]
 
 
@@ -777,9 +866,9 @@ def _run_checks(args: argparse.Namespace) -> int:
         if args.shard is not None:
             index, count = args.shard
             selected = shard_partition(modules, affected_tests.ALWAYS_RUN, count)[index]
-            print(f"check_pr: shard {index}/{count} - {len(selected)} of {len(modules)} "
-                  f"unit modules ({label}); the {count} shards partition the selection, "
-                  f"always-run cross-cutting set pinned to shard 0", flush=True)
+            print(f"check_pr: shard {index}/{count} - {len(selected)} unit entries "
+                  f"from {len(modules)} modules ({label}); the {count} shards partition "
+                  f"the selection, always-run cross-cutting set pinned to shard 0", flush=True)
             if selected:
                 unit_modules = selected
             else:
