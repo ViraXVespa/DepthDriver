@@ -23,8 +23,13 @@ all of it mechanical — the derivation states, never weighs:
   no open blocker stands. The feeder dispatches it in its own
   plan order, as it always has.
 - not-ready: no staged entry stands. The ground is stated —
-  preparation in course (the card stands claimed), no
-  preparation seated, or waiting-external on the card's face.
+  deferred on the card's face (issue #2888: the ruled
+  set-aside — set aside until its condition exists, not
+  queued, not waited on; the later act outranks the card's
+  other grounds, and open blockers standing under it are
+  named in its ground), preparation in course (the card
+  stands claimed), no preparation seated, or
+  waiting-external on the card's face.
   The derivation never authors a payload: a card's preparation
   is work on the card, seated in the ordinary course, and its
   staging is that work's act.
@@ -116,7 +121,17 @@ def compose_board_list(cards, entries, derived_at):
                          if b.get("state") == "open"]
         entry_id = standing_entries.get(number)
         band, priority_label = card_priority(labels)
-        if open_blockers:
+        if "deferred" in labels:
+            standing = "not-ready"
+            ground = "deferred stands on the card's face"
+            if open_blockers:
+                named = ", ".join(f"DepthDriver#{b}"
+                                  for b in open_blockers)
+                ground += f"; blocked by {named} (open)"
+            if entry_id:
+                ground += (f"; staged entry {entry_id} stands "
+                           f"held against it")
+        elif open_blockers:
             standing = "blocked"
             named = ", ".join(f"DepthDriver#{b}"
                               for b in open_blockers)
