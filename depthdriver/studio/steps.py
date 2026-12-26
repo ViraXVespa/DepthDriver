@@ -31,7 +31,7 @@ import json
 from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.core import catalog, chain, flow
 from depthdriver.core.store import now
-from depthdriver.data import linked_flags
+from depthdriver.data import check_value, linked_flags
 from depthdriver.studio.run_refs import run_refs
 
 # Catalog workflow kinds that do not hand a picture to the next step.
@@ -408,6 +408,25 @@ class StepsMixin:
         data = body.get("data")
         if not isinstance(data, dict):
             raise ApiError(400, "data must be an object")
+        # The field law the data writer carries (DD #2872): where the step
+        # declares fields, every key the write carries is one of them and
+        # every value fits it — the same `check_value` discipline, so no
+        # route's section write skips either half of the rule set.
+        fields = {}
+        if section in self.game.steps(doc["type"]):
+            fields = {f["key"]: f for f in
+                      self.game.step_spec(doc["type"], section).get("fields") or []
+                      if f.get("key")}
+        for key, value in data.items():
+            field = fields.get(key)
+            if field is None:
+                if fields:
+                    raise ApiError(400, f"{doc['type']} step {section} has no field {key!r}")
+                continue
+            try:
+                check_value(field, value, f"{section}.{key}")
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
         doc["sections"][section]["data"] = data
         self._ui(doc).setdefault("edited", {})[section] = now()
         if section == "details" and body.get("name") is not None:
@@ -429,9 +448,32 @@ class StepsMixin:
                 "flagged": linked_flags(self.store, saved["id"], by=saved.get("updated_by"))}
 
     def link(self, subject_id: str, body: dict) -> dict:
+        """The Studio's typed link operation (DD #2872): the data layer's
+        link writer is its body, so a link written here runs under the
+        declared relation — its types, its `max`, its props — the one
+        rule set every route writes under. `to` is a subject id or a
+        `type/id`; the body's typed fields (props, about, phase, the
+        kind flags, participation) pass through as stated."""
+        from depthdriver import data as data_mod
         from depthdriver.studio.backend import ApiError
+        doc = self._load(subject_id)
+        to = str(body.get("to") or "")
+        if "/" in to:
+            target = to
+        else:
+            try:
+                other = self.store.load(to)
+            except (KeyError, ValueError):
+                raise ApiError(404, f"no subject {to}") from None
+            target = f"{other['type']}/{to}"
         try:
-            return self.store.link(subject_id, str(body.get("rel") or ""), str(body.get("to") or ""))
+            return data_mod.add_link(self.store, doc["type"], subject_id,
+                                     str(body.get("rel") or ""), target,
+                                     props=body.get("props"), by=body.get("by"),
+                                     about=body.get("about"), phase=body.get("phase"),
+                                     from_kind=bool(body.get("from_kind")),
+                                     to_kind=bool(body.get("to_kind")),
+                                     participation=body.get("participation"))
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
 
