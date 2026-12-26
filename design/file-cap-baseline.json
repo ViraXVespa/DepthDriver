@@ -6194,13 +6194,19 @@
   },
   {
     "path": "tools/gpu_board_list.py",
-    "bytes": 14893,
+    "bytes": 15607,
     "raises": [
       {
         "from": null,
         "to": 14893,
         "reason": "DD #2864: the new derivation tool \u2014 the board and registry reads, the ready list's composition, and the empty state's posting act; the raise is denominated in design/baseline-growth.d/2864-gpu-board-list-tool.json",
         "issue": "#2864"
+      },
+      {
+        "from": 14893,
+        "to": 15607,
+        "reason": "DD #2888: the board-list derivation learns the deferred state",
+        "issue": "#2888"
       }
     ]
   },
