@@ -4747,7 +4747,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 134326,
+    "bytes": 134168,
     "raises": [
       {
         "from": null,
@@ -4766,12 +4766,6 @@
         "to": 134326,
         "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
         "issue": "#2829"
-      },
-      {
-        "from": 134168,
-        "to": 134326,
-        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
-        "issue": "#1866"
       }
     ]
   },
@@ -5221,7 +5215,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781384,
+    "bytes": 781516,
     "raises": [
       {
         "from": null,
@@ -5252,6 +5246,24 @@
         "to": 16182,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_smoke_signals.py",
+    "bytes": 10676,
+    "raises": [
+      {
+        "from": null,
+        "to": 10470,
+        "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
+      },
+      {
+        "from": 10470,
+        "to": 10676,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
       }
     ]
   },
@@ -5341,7 +5353,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 459097,
+    "bytes": 459085,
     "raises": [
       {
         "from": null,
@@ -5360,12 +5372,6 @@
         "to": 459097,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
-      },
-      {
-        "from": 459085,
-        "to": 459097,
-        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
-        "issue": "#1866"
       }
     ]
   },
@@ -5648,18 +5654,6 @@
         "to": 31686,
         "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
         "issue": "#2317"
-      }
-    ]
-  },
-  {
-    "path": "tools/baseline_gr_check.py",
-    "bytes": 10168,
-    "raises": [
-      {
-        "from": null,
-        "to": 10168,
-        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
-        "issue": "#1866"
       }
     ]
   },
@@ -6416,6 +6410,18 @@
         "to": 13049,
         "reason": "tools/run_batching.py enters the baseline as a new file: the run batching planner, its planner core and dry-run read (issue #2030)",
         "issue": "#2030"
+      }
+    ]
+  },
+  {
+    "path": "tools/smoke_signals.py",
+    "bytes": 23063,
+    "raises": [
+      {
+        "from": null,
+        "to": 23063,
+        "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
       }
     ]
   },
