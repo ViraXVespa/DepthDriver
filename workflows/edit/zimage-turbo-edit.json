@@ -1,888 +1,1037 @@
 {
- "id": "zimage-turbo-edit",
- "revision": 0,
- "last_node_id": 9000,
- "last_link_id": 19,
- "nodes": [
-  {
-   "id": 1,
-   "type": "CLIPLoader",
-   "pos": [
-    40,
-    40
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [
+  "id": "zimage-turbo-edit",
+  "revision": 0,
+  "last_node_id": 9000,
+  "last_link_id": 20,
+  "nodes": [
     {
-     "name": "clip_name",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "clip_name"
-     }
+      "id": 1,
+      "type": "CLIPLoader",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip_name",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "clip_name"
+          }
+        },
+        {
+          "name": "type",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "type"
+          }
+        },
+        {
+          "name": "device",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "device"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader",
+        "dd_widgets": [
+          "clip_name",
+          "type",
+          "device"
+        ]
+      },
+      "widgets_values": [
+        "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+        "qwen_image",
+        "default"
+      ],
+      "title": "CLIPLoader"
     },
     {
-     "name": "type",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "type"
-     }
+      "id": 2,
+      "type": "UNETLoader",
+      "pos": [
+        380,
+        40
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "unet_name",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "unet_name"
+          }
+        },
+        {
+          "name": "weight_dtype",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "weight_dtype"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader",
+        "dd_widgets": [
+          "unet_name",
+          "weight_dtype"
+        ]
+      },
+      "widgets_values": [
+        "qwen_image_edit_2511_int8_convrot.safetensors",
+        "default"
+      ],
+      "title": "UNETLoader"
     },
     {
-     "name": "device",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "device"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPLoader",
-    "dd_widgets": [
-     "clip_name",
-     "type",
-     "device"
-    ]
-   },
-   "widgets_values": [
-    "qwen_3_4b_fp8_mixed.safetensors",
-    "lumina2",
-    "default"
-   ],
-   "title": "CLIPLoader"
-  },
-  {
-   "id": 2,
-   "type": "UNETLoader",
-   "pos": [
-    380,
-    40
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "unet_name",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "unet_name"
-     }
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        720,
+        40
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "vae_name",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "vae_name"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader",
+        "dd_widgets": [
+          "vae_name"
+        ]
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ],
+      "title": "VAELoader"
     },
     {
-     "name": "weight_dtype",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "weight_dtype"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UNETLoader",
-    "dd_widgets": [
-     "unet_name",
-     "weight_dtype"
-    ]
-   },
-   "widgets_values": [
-    "z_image_turbo_int8_convrot.safetensors",
-    "default"
-   ],
-   "title": "UNETLoader"
-  },
-  {
-   "id": 3,
-   "type": "VAELoader",
-   "pos": [
-    720,
-    40
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "vae_name",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "vae_name"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "VAE",
-     "type": "VAE",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAELoader",
-    "dd_widgets": [
-     "vae_name"
-    ]
-   },
-   "widgets_values": [
-    "ae.safetensors"
-   ],
-   "title": "VAELoader"
-  },
-  {
-   "id": 4,
-   "type": "ModelSamplingAuraFlow",
-   "pos": [
-    1060,
-    40
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 1
+      "id": 4,
+      "type": "ModelSamplingAuraFlow",
+      "pos": [
+        1060,
+        40
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        },
+        {
+          "name": "shift",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "shift"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ModelSamplingAuraFlow",
+        "dd_widgets": [
+          "shift"
+        ]
+      },
+      "widgets_values": [
+        3.1
+      ],
+      "title": "ModelSamplingAuraFlow"
     },
     {
-     "name": "shift",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "shift"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ModelSamplingAuraFlow",
-    "dd_widgets": [
-     "shift"
-    ]
-   },
-   "widgets_values": [
-    3.0
-   ],
-   "title": "ModelSamplingAuraFlow"
-  },
-  {
-   "id": 5,
-   "type": "EmptySD3LatentImage",
-   "pos": [
-    40,
-    320
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "width",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "width"
-     }
+      "id": 5,
+      "type": "CFGNorm",
+      "pos": [
+        1400,
+        40
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        },
+        {
+          "name": "strength",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "strength"
+          }
+        },
+        {
+          "name": "pre_cfg",
+          "type": "BOOLEAN",
+          "link": null,
+          "widget": {
+            "name": "pre_cfg"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "patched_model",
+          "type": "MODEL",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CFGNorm",
+        "dd_widgets": [
+          "strength",
+          "pre_cfg"
+        ]
+      },
+      "widgets_values": [
+        1,
+        false
+      ],
+      "title": "CFGNorm"
     },
     {
-     "name": "height",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "height"
-     }
+      "id": 6,
+      "type": "TextEncodeQwenImageEditPlus",
+      "pos": [
+        380,
+        320
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 3
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 4
+        },
+        {
+          "name": "image1",
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "name": "image2",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "image3",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "prompt"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TextEncodeQwenImageEditPlus",
+        "dd_widgets": [
+          "prompt"
+        ],
+        "dd_inputs": {
+          "DD:prompt": "prompt"
+        }
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "DD:prompt"
     },
     {
-     "name": "batch_size",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "batch_size"
-     }
-    }
-   ],
-   "outputs": [
+      "id": 7,
+      "type": "TextEncodeQwenImageEditPlus",
+      "pos": [
+        720,
+        320
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 6
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 7
+        },
+        {
+          "name": "image1",
+          "type": "IMAGE",
+          "link": 8
+        },
+        {
+          "name": "image2",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "image3",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "prompt"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "TextEncodeQwenImageEditPlus",
+        "dd_widgets": [
+          "prompt"
+        ],
+        "dd_inputs": {
+          "DD:negative": "prompt"
+        }
+      },
+      "widgets_values": [
+        ""
+      ],
+      "title": "TextEncodeQwenImageEditPlus"
+    },
     {
-     "name": "LATENT",
-     "type": "LATENT",
-     "slot_index": 0,
-     "links": []
+      "id": 8,
+      "type": "FluxKontextMultiReferenceLatentMethod",
+      "pos": [
+        1060,
+        320
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 9
+        },
+        {
+          "name": "latent_method",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "latent_method"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "FluxKontextMultiReferenceLatentMethod",
+        "dd_widgets": [
+          "latent_method"
+        ]
+      },
+      "widgets_values": [
+        "index_timestep_zero"
+      ],
+      "title": "FluxKontextMultiReferenceLatentMethod"
+    },
+    {
+      "id": 9,
+      "type": "FluxKontextMultiReferenceLatentMethod",
+      "pos": [
+        1400,
+        320
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 10
+        },
+        {
+          "name": "latent_method",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "latent_method"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "FluxKontextMultiReferenceLatentMethod",
+        "dd_widgets": [
+          "latent_method"
+        ]
+      },
+      "widgets_values": [
+        "index_timestep_zero"
+      ],
+      "title": "FluxKontextMultiReferenceLatentMethod"
+    },
+    {
+      "id": 10,
+      "type": "FluxKontextImageScale",
+      "pos": [
+        1060,
+        600
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "FluxKontextImageScale",
+        "dd_widgets": []
+      },
+      "widgets_values": [],
+      "title": "FluxKontextImageScale"
+    },
+    {
+      "id": 11,
+      "type": "VAEEncode",
+      "pos": [
+        1400,
+        600
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 12
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 13
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode",
+        "dd_widgets": []
+      },
+      "widgets_values": [],
+      "title": "VAEEncode"
+    },
+    {
+      "id": 12,
+      "type": "LoadImage",
+      "pos": [
+        720,
+        600
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "image"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": []
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "slot_index": 1,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage",
+        "dd_widgets": [
+          "image"
+        ],
+        "dd_inputs": {
+          "DD:image": "image"
+        }
+      },
+      "widgets_values": [
+        "dd-input.png"
+      ],
+      "title": "DD:image"
+    },
+    {
+      "id": 13,
+      "type": "KSampler",
+      "pos": [
+        40,
+        600
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 14
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "seed"
+          }
+        },
+        {
+          "name": "steps",
+          "type": "INT",
+          "link": null,
+          "widget": {
+            "name": "steps"
+          }
+        },
+        {
+          "name": "cfg",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "cfg"
+          }
+        },
+        {
+          "name": "sampler_name",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "sampler_name"
+          }
+        },
+        {
+          "name": "scheduler",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "scheduler"
+          }
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 15
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 16
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 17
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": null,
+          "widget": {
+            "name": "denoise"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler",
+        "dd_widgets": [
+          "seed",
+          "_control",
+          "steps",
+          "cfg",
+          "sampler_name",
+          "scheduler",
+          "denoise"
+        ],
+        "dd_inputs": {
+          "DD:seed": "seed",
+          "DD:steps": "steps",
+          "DD:strength": "denoise"
+        }
+      },
+      "widgets_values": [
+        1,
+        "fixed",
+        40,
+        3.0,
+        "euler",
+        "simple",
+        1.0
+      ],
+      "title": "DD:seed"
+    },
+    {
+      "id": 14,
+      "type": "VAEDecode",
+      "pos": [
+        380,
+        600
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 18
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 19
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode",
+        "dd_widgets": []
+      },
+      "widgets_values": [],
+      "title": "VAEDecode"
+    },
+    {
+      "id": 15,
+      "type": "SaveImage",
+      "pos": [
+        40,
+        880
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 20
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null,
+          "widget": {
+            "name": "filename_prefix"
+          }
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage",
+        "dd_widgets": [
+          "filename_prefix"
+        ],
+        "dd_inputs": {
+          "DD:save": "filename_prefix"
+        }
+      },
+      "widgets_values": [
+        "dd/zimage-turbo-edit"
+      ],
+      "title": "DD:save"
+    },
+    {
+      "id": 9000,
+      "type": "MarkdownNote",
+      "pos": [
+        720,
+        880
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "MarkdownNote"
+      },
+      "widgets_values": [
+        "The row's model is Qwen-Image-Edit-2511 in Comfy-Org's int8 single-file form (issue #2763): the Z-Image architecture this row was born with could not take the named change \u2014 on the Turbo checkpoint the picture tokens read as a picture to reproduce, and the released Z-Image-architecture field carries no measured record of performing the edit \u2014 so the Author ruled the architecture replaced whole (2026-12-26). The still twin keeps the Turbo checkpoint and its recipe; the pair's divergence stands recorded in depthdriver/comfy/pairs.py.\n\nDD:image is the picture to change (one reference; the encoder's further slots stand unwired). The picture is scaled by FluxKontextImageScale to the model's working size, feeds both TextEncodeQwenImageEditPlus encoders, and its VAE encode is the sampler's latent \u2014 the edit starts from the picture itself at denoise 1.0 (DD:strength). The recipe is the int8 form's own shipped one: 40 steps, cfg 3.0, euler, simple, ModelSamplingAuraFlow 3.1, CFGNorm in the chain."
+      ],
+      "title": "How this workflow runs"
     }
-   ],
-   "properties": {
-    "Node name for S&R": "EmptySD3LatentImage",
-    "dd_widgets": [
-     "width",
-     "height",
-     "batch_size"
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      4,
+      0,
+      "MODEL"
     ],
-    "dd_inputs": {
-     "DD:width": "width",
-     "DD:height": "height"
-    }
-   },
-   "widgets_values": [
-    256,
-    256,
-    1
-   ],
-   "title": "EmptySD3LatentImage"
-  },
-  {
-   "id": 6,
-   "type": "TextEncodeZImageOmni",
-   "pos": [
-    380,
-    320
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 2
-    },
-    {
-     "name": "prompt",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "prompt"
-     }
-    },
-    {
-     "name": "auto_resize_images",
-     "type": "BOOLEAN",
-     "link": null,
-     "widget": {
-      "name": "auto_resize_images"
-     }
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 16
-    },
-    {
-     "name": "image1",
-     "type": "IMAGE",
-     "link": 17
-    }
-   ],
-   "outputs": [
-    {
-     "name": "*",
-     "type": "*",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "TextEncodeZImageOmni",
-    "dd_widgets": [
-     "prompt",
-     "auto_resize_images"
+    [
+      2,
+      4,
+      0,
+      5,
+      0,
+      "MODEL"
     ],
-    "dd_inputs": {
-     "DD:prompt": "prompt"
-    }
-   },
-   "widgets_values": [
-    "",
-    true
-   ],
-   "title": "TextEncodeZImageOmni"
-  },
-  {
-   "id": 16,
-   "type": "TextEncodeZImageOmni",
-   "pos": [
-    720,
-    320
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 6,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 3
-    },
-    {
-     "name": "prompt",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "prompt"
-     }
-    },
-    {
-     "name": "auto_resize_images",
-     "type": "BOOLEAN",
-     "link": null,
-     "widget": {
-      "name": "auto_resize_images"
-     }
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 18
-    },
-    {
-     "name": "image1",
-     "type": "IMAGE",
-     "link": 19
-    }
-   ],
-   "outputs": [
-    {
-     "name": "*",
-     "type": "*",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "TextEncodeZImageOmni",
-    "dd_widgets": [
-     "prompt",
-     "auto_resize_images"
+    [
+      3,
+      1,
+      0,
+      6,
+      0,
+      "CLIP"
     ],
-    "dd_inputs": {
-     "DD:negative": "prompt"
-    }
-   },
-   "widgets_values": [
-    "",
-    true
-   ],
-   "title": "TextEncodeZImageOmni"
-  },
-  {
-   "id": 15,
-   "type": "NAGuidance",
-   "pos": [
-    1060,
-    320
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 7,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 12
-    },
-    {
-     "name": "nag_scale",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "nag_scale"
-     }
-    },
-    {
-     "name": "nag_alpha",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "nag_alpha"
-     }
-    },
-    {
-     "name": "nag_tau",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "nag_tau"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "NAGuidance",
-    "dd_widgets": [
-     "nag_scale",
-     "nag_alpha",
-     "nag_tau"
-    ]
-   },
-   "widgets_values": [
-    2.5,
-    0.5,
-    1.5
-   ],
-   "title": "NAGuidance"
-  },
-  {
-   "id": 8,
-   "type": "KSampler",
-   "pos": [
-    40,
-    600
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 8,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 5
-    },
-    {
-     "name": "seed",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "seed"
-     }
-    },
-    {
-     "name": "steps",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "steps"
-     }
-    },
-    {
-     "name": "cfg",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "cfg"
-     }
-    },
-    {
-     "name": "sampler_name",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "sampler_name"
-     }
-    },
-    {
-     "name": "scheduler",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "scheduler"
-     }
-    },
-    {
-     "name": "positive",
-     "type": "*",
-     "link": 6
-    },
-    {
-     "name": "negative",
-     "type": "*",
-     "link": 7
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 8
-    },
-    {
-     "name": "denoise",
-     "type": "FLOAT",
-     "link": null,
-     "widget": {
-      "name": "denoise"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSampler",
-    "dd_widgets": [
-     "seed",
-     "_control",
-     "steps",
-     "cfg",
-     "sampler_name",
-     "scheduler",
-     "denoise"
+    [
+      4,
+      3,
+      0,
+      6,
+      1,
+      "VAE"
     ],
-    "dd_inputs": {
-     "DD:steps": "steps",
-     "DD:strength": "denoise"
-    }
-   },
-   "widgets_values": [
-    1,
-    "fixed",
-    8,
-    1.0,
-    "res_multistep",
-    "simple",
-    1.0
-   ],
-   "title": "DD:seed"
-  },
-  {
-   "id": 9,
-   "type": "VAEDecode",
-   "pos": [
-    380,
-    600
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 9,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 9
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 10
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecode",
-    "dd_widgets": []
-   },
-   "widgets_values": [],
-   "title": "VAEDecode"
-  },
-  {
-   "id": 10,
-   "type": "SaveImage",
-   "pos": [
-    720,
-    600
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 10,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 11
-    },
-    {
-     "name": "filename_prefix",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "filename_prefix"
-     }
-    }
-   ],
-   "outputs": [],
-   "properties": {
-    "Node name for S&R": "SaveImage",
-    "dd_widgets": [
-     "filename_prefix"
+    [
+      5,
+      10,
+      0,
+      6,
+      2,
+      "IMAGE"
+    ],
+    [
+      6,
+      1,
+      0,
+      7,
+      0,
+      "CLIP"
+    ],
+    [
+      7,
+      3,
+      0,
+      7,
+      1,
+      "VAE"
+    ],
+    [
+      8,
+      10,
+      0,
+      7,
+      2,
+      "IMAGE"
+    ],
+    [
+      9,
+      6,
+      0,
+      8,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      10,
+      7,
+      0,
+      9,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      11,
+      12,
+      0,
+      10,
+      0,
+      "IMAGE"
+    ],
+    [
+      12,
+      10,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ],
+    [
+      13,
+      3,
+      0,
+      11,
+      1,
+      "VAE"
+    ],
+    [
+      14,
+      5,
+      0,
+      13,
+      0,
+      "MODEL"
+    ],
+    [
+      15,
+      8,
+      0,
+      13,
+      6,
+      "CONDITIONING"
+    ],
+    [
+      16,
+      9,
+      0,
+      13,
+      7,
+      "CONDITIONING"
+    ],
+    [
+      17,
+      11,
+      0,
+      13,
+      8,
+      "LATENT"
+    ],
+    [
+      18,
+      13,
+      0,
+      14,
+      0,
+      "LATENT"
+    ],
+    [
+      19,
+      3,
+      0,
+      14,
+      1,
+      "VAE"
+    ],
+    [
+      20,
+      14,
+      0,
+      15,
+      0,
+      "IMAGE"
     ]
-   },
-   "widgets_values": [
-    "dd/zimage-turbo-edit"
-   ],
-   "title": "DD:save"
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "dd_workflow": "zimage-turbo-edit"
   },
-  {
-   "id": 11,
-   "type": "LoadImage",
-   "pos": [
-    1060,
-    600
-   ],
-   "size": [
-    320,
-    160
-   ],
-   "flags": {},
-   "order": 11,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "image",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "image"
-     }
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "slot_index": 0,
-     "links": []
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoadImage",
-    "dd_widgets": [
-     "image"
-    ]
-   },
-   "widgets_values": [
-    "dd-input.png"
-   ],
-   "title": "DD:image"
-  },
-  {
-   "id": 9000,
-   "type": "MarkdownNote",
-   "pos": [
-    40,
-    1160
-   ],
-   "size": [
-    640,
-    180
-   ],
-   "flags": {},
-   "order": 14,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [],
-   "properties": {
-    "Node name for S&R": "MarkdownNote"
-   },
-   "widgets_values": [
-    "Converted from a graph the old tool built in code. Up to 1 reference picture; unused slots are dropped at run time.\n\nThe picture feeds both TextEncodeZImageOmni encoders (image1, with the VAE): the Omni picture tokens are the edit's conditioning. The Fun ControlNet patch stands removed (issue #870): its conditioning printed grid and checkerboard texture into flat regions, carried none of the picture's content, and the server refuses its chain outright once the encoders carry picture tokens."
-   ],
-   "title": "How this workflow runs"
-  }
- ],
- "links": [
-  [
-   1,
-   2,
-   0,
-   4,
-   0,
-   "MODEL"
-  ],
-  [
-   2,
-   1,
-   0,
-   6,
-   0,
-   "CLIP"
-  ],
-  [
-   3,
-   1,
-   0,
-   16,
-   0,
-   "CLIP"
-  ],
-  [
-   5,
-   15,
-   0,
-   8,
-   0,
-   "MODEL"
-  ],
-  [
-   6,
-   6,
-   0,
-   8,
-   6,
-   "*"
-  ],
-  [
-   7,
-   16,
-   0,
-   8,
-   7,
-   "*"
-  ],
-  [
-   8,
-   5,
-   0,
-   8,
-   8,
-   "LATENT"
-  ],
-  [
-   9,
-   8,
-   0,
-   9,
-   0,
-   "LATENT"
-  ],
-  [
-   10,
-   3,
-   0,
-   9,
-   1,
-   "VAE"
-  ],
-  [
-   11,
-   9,
-   0,
-   10,
-   0,
-   "IMAGE"
-  ],
-  [
-   12,
-   4,
-   0,
-   15,
-   0,
-   "MODEL"
-  ],
-  [
-   16,
-   3,
-   0,
-   6,
-   3,
-   "VAE"
-  ],
-  [
-   17,
-   11,
-   0,
-   6,
-   4,
-   "IMAGE"
-  ],
-  [
-   18,
-   3,
-   0,
-   16,
-   3,
-   "VAE"
-  ],
-  [
-   19,
-   11,
-   0,
-   16,
-   4,
-   "IMAGE"
-  ]
- ],
- "groups": [],
- "config": {},
- "extra": {
-  "dd_workflow": "zimage-turbo-edit"
- },
- "version": 0.4
+  "version": 0.4
 }

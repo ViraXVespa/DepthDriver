@@ -60,13 +60,15 @@ EDIT_PROMPT = ("Change the blue circle to a yellow circle. Keep the red square, 
 REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit")
 # The instruction editors, whose cases feed the card at the family's
 # working size (1024) instead of the 256 original (issue #694): the
-# latent-sized editors (the Klein pair, Z-Image) redraw at the run's
-# size, so a 256 card came back at 512 — and would now come back at
-# 1024 — never at the size it was fed; the Qwen editors' output follows
-# their reference's size, and their encoder works at ~1MP, so the small
-# card tested them far under their working size. One working size for
-# the family keeps their shared ask shared (the comparison grouping
-# reads the ask, pictures included).
+# latent-sized editors (the Klein pair) redraw at the run's size, so a
+# 256 card came back at 512 — and would now come back at 1024 — never
+# at the size it was fed; the Qwen editors' output follows their
+# reference's size, and their encoder works at ~1MP, so the small
+# card tested them far under their working size. (The zimage-turbo-edit
+# row stands in this list under its birth id; since issue #2763 its
+# editor is Qwen-Image-Edit-2511, a reference-sized editor like the
+# other Qwen rows.) One working size for the family keeps their shared
+# ask shared (the comparison grouping reads the ask, pictures included).
 CARD_SIZED_EDITS = ("klein-base-4b-edit", "flux3-klein-edit", "zimage-turbo-edit",
                     "qwen-int8-edit", "qwen-bf16-edit")
 REPAINT_PROMPT = ("Flat vector shapes on a green background: a red square, a blue "
