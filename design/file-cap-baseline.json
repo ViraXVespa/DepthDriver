@@ -501,7 +501,7 @@
       },
       {
         "from": 14595,
-        "to": 18251,
+        "to": 18209,
         "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
         "issue": "#2738"
       }
@@ -4527,7 +4527,7 @@
       },
       {
         "from": 10065,
-        "to": 12858,
+        "to": 12484,
         "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
         "issue": "#2738"
       }
