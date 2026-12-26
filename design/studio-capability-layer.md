@@ -63,9 +63,10 @@ may not set is not a case the tree can state today.
 agent-authored prompt tuning for local models is the VL judging
 line: its asks were tuned against known-verdict material until the
 surface passed its bar (#802's rebuilt evaluation, #2340's line),
-and they live as constants in the smoke package's code
-(`depthdriver/smoke/caseprompts.py`, `caseprompts_media.py`),
-versioned by the judge identity and the case fingerprints — carried
+and they live as constants in the smoke package's code (the
+case-prompt modules, `depthdriver/smoke/caseprompts.py` and its
+media sibling), versioned by the judge identity and the case
+fingerprints — carried
 by no consumer route, held by no Studio surface. Production prompts
 are composed by rule from the project's records
 (`depthdriver/style/compose.py` over the recipes and the style
