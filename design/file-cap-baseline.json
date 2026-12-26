@@ -1141,7 +1141,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 271657,
+    "bytes": 272122,
     "raises": [
       {
         "from": 161972,
@@ -1346,12 +1346,18 @@
         "to": 271657,
         "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
+      },
+      {
+        "from": 271657,
+        "to": 272122,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 121205,
+    "bytes": 122399,
     "raises": [
       {
         "from": 103812,
@@ -1436,6 +1442,18 @@
         "to": 121205,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 121205,
+        "to": 122333,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
+      },
+      {
+        "from": 122333,
+        "to": 122399,
+        "reason": "DD #2873: the CLI's Api carries its jobs registry path",
+        "issue": "#2873"
       }
     ]
   },
@@ -2199,7 +2217,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 227657,
+    "bytes": 229120,
     "raises": [
       {
         "from": 177543,
@@ -2398,6 +2416,12 @@
         "to": 227657,
         "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
         "issue": "#2840"
+      },
+      {
+        "from": 227657,
+        "to": 229120,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
@@ -3058,7 +3082,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 25312,
+    "bytes": 40661,
     "raises": [
       {
         "from": 23790,
@@ -3095,6 +3119,12 @@
         "to": 25312,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 25312,
+        "to": 40661,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
@@ -3380,7 +3410,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 26257,
+    "bytes": 27063,
     "raises": [
       {
         "from": 21244,
@@ -3435,6 +3465,12 @@
         "to": 26257,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 26257,
+        "to": 27063,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
@@ -5654,7 +5690,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 463822,
+    "bytes": 470297,
     "raises": [
       {
         "from": null,
@@ -5679,6 +5715,12 @@
         "to": 463822,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 463822,
+        "to": 470297,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
