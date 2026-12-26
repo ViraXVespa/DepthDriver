@@ -550,6 +550,12 @@ def _data_tools() -> list[_Tool]:
         _Tool("sheet_verify", "Audit a subject's reference sheets against their provenance: the sheet file's own hash and every source picture's. Read-only. Returns ok and the problems found — a locked sheet with any drift is the silent change the lock exists to catch.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_sheet_verify),
+        _Tool("typeset", "Typeset one story-scene panel (issue #2895): render the panel's declared lettering rows and its standing detail objects onto its approved picture, deterministically — the same declarations over the same picture render the same picture, byte for byte — and write the typeset still beside the picture (or at out, under the game root), returning the render's account: what was typeset under what direction, and what stood unperformed. Text is typeset by the tooling, never generated into art; the still is not registered as approved. Refuses in plain words when the panel holds no approved picture or declares nothing the typesetter performs. Needs --write. Not for composing a panel from its layers, use the composite step; not for a reference sheet, use sheet_compose.",
+              _args("type", "id", "panel", type=_str("the subject type"), id=_str("the subject id"),
+                    panel=_str("the panel row to typeset"),
+                    step=_opt(_str("the panels step (default: panels)")),
+                    out=_opt(_str("write the typeset still here, under the game root (default: beside the panel's picture, as <name>.typeset.png)"))),
+              _h_typeset),
         _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it declares its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. For a step that makes one picture per panel row (a story scene's panels step), name the panel: the packet is that row's own — its description as the prompt's core under the type's lock, its framing, and its cast subjects' lent approved pictures as references with their role records — and a panels step asked without a panel refuses and names its panels. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
@@ -1095,6 +1101,19 @@ def _h_sheet_compose(server: "Server", args: dict) -> dict:
             "lines": args.get("lines") or [], "height": args.get("height")}
     return _op(lambda: server.api.data_sheet_compose(args["type"], args["id"], spec,
                                                      by=args.get("by") or server.by))
+
+
+def _h_typeset(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.style import typeset as typeset_mod
+    store = server.backend.store
+    doc = store.load(args["id"])
+    try:
+        return typeset_mod.typeset_panel(store.game, store, doc,
+                                         args.get("step") or "panels",
+                                         args["panel"], out=args.get("out"))
+    except typeset_mod.TypesetError as exc:
+        raise ValueError(str(exc)) from None
 
 
 def _h_sheet_lock(server: "Server", args: dict) -> dict:
