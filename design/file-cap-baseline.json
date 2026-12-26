@@ -1351,7 +1351,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 122333,
+    "bytes": 122399,
     "raises": [
       {
         "from": 103812,
@@ -1441,6 +1441,12 @@
         "from": 121205,
         "to": 122333,
         "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
+      },
+      {
+        "from": 122333,
+        "to": 122399,
+        "reason": "DD #2873: the CLI's Api carries its jobs registry path",
         "issue": "#2873"
       }
     ]
