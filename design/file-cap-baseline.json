@@ -5147,7 +5147,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 790664,
+    "bytes": 781516,
     "raises": [
       {
         "from": null,
@@ -5162,8 +5162,8 @@
         "issue": "#1785"
       },
       {
-        "from": 790532,
-        "to": 790664,
+        "from": 781384,
+        "to": 781516,
         "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
         "issue": "#2853"
       }
