@@ -131,6 +131,10 @@ class Plan:
     # run names one (issue #2512): the row its words were composed from and its
     # cast pictures lent for, carried so the step request and the register-back
     # can name the same row (issue #2513).
+    look: dict = field(default_factory=dict)  # the project's look record for
+    # the run's type (issue #1816): {track, camera, pack, palette, refs}, read
+    # through the same style resolution the composition used, carried so the
+    # step request names the look the run was made under.
 
 
 def size_warning(w: dict, values: dict) -> str | None:
@@ -912,7 +916,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     notes += ref_notes
     return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used, sent=sent,
                 warnings=notes, streams_excluded=exclude,
-                refs_used=refs_used, refs_dropped=refs_dropped, panel=panel)
+                refs_used=refs_used, refs_dropped=refs_dropped, panel=panel,
+                look=game.look_for(type_id))
 
 
 def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None, dry: bool = False,

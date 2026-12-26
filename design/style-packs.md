@@ -161,3 +161,28 @@ value). A pack with no `setup` behaves exactly as before.
   record. An agent-route request for a project whose pack declares a setup carries the same prompt,
   negative, references, size and makes as the same project without one, and the plan requires no new
   capability of the route — a test pins it.
+
+## 6.5 The look record (issue #1816)
+
+A pack — and, over it, the project's `[style]` and its per-type overrides — may declare the project's
+look as two free words: `track` (the genre or line the art serves) and `camera` (the camera profile).
+They resolve the palette's way — type, then game, then pack, first non-empty wins — and `Game.look_for`
+reads the resolved record: `{track, camera, pack, palette, refs}`. The run plan carries it, and the
+agent ask carries it too, so both routes satisfy the same contract and the media source can be swapped
+per asset kind or step against the same declared look. Declaring the look adds no words to any prompt;
+the record names the look, it does not speak it.
+
+- **Reference seeding.** Composing a picture attaches the style lock's reference pictures by default:
+  the lock's refs seed every picture kind unless the project declares `[style].apply_refs_to`, which
+  then names the kinds, or a run says otherwise. This is the route's own cure for the drift the
+  Headwaters attempts recorded (each channel tile's grass a different green, the packets' reference
+  slots standing empty): a project's established look now carries from one run to the next without
+  hand-seeding. The OKLab palette lock (Spiffy Asset Studio's mechanism, MIT) was weighed as the
+  alternative and not taken up: reference-seeding is the route's own mechanism, proved by Attempt 003,
+  and tone-locking already stands as the palette-snap finish step.
+- **What is not proven.** No set-level comparison against approved peers exists: review still sees one
+  picture at a time. That gap stands written down as not proven (`core/notproven.py`), and the seeding
+  above does not close it — it answers the drift evidence, it is not the set-level check.
+- **Creating a pack.** `packs.create_pack` writes a new, empty pack into the project's own styles —
+  refusing an id that already stands in either tier — and the project setup walk offers it: the
+  `style_pack` answer takes a pack id, or `new:<id>` to create one and pick it in the same act.

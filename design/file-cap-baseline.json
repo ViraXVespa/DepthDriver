@@ -127,19 +127,25 @@
   },
   {
     "path": "depthdriver/cli/init_walk.py",
-    "bytes": 12716,
+    "bytes": 13475,
     "raises": [
       {
         "from": null,
         "to": 12716,
         "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
         "issue": "#1783"
+      },
+      {
+        "from": 12716,
+        "to": 13475,
+        "reason": "the look lock (issue #1816): the style-pack question and its [style] pack line",
+        "issue": "#1816"
       }
     ]
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 96458,
+    "bytes": 97274,
     "raises": [
       {
         "from": 51536,
@@ -320,6 +326,12 @@
         "to": 96458,
         "reason": "the doctor's pack read (_doctor_pack: the setup's workflows standing, their model files' state, the pack's LoRAs present) and _doctor_picks speaking the ladder, naming a [models] pick that stands over a pack setup (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 96458,
+        "to": 97274,
+        "reason": "the look lock (issue #1816): cmd_init creates the walk's new pack",
+        "issue": "#1816"
       }
     ]
   },
@@ -521,7 +533,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 46222,
+    "bytes": 47716,
     "raises": [
       {
         "from": 35228,
@@ -606,6 +618,12 @@
         "to": 46222,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 46222,
+        "to": 47716,
+        "reason": "the look lock (issue #1816): look_for and the track/camera resolution in style_for",
+        "issue": "#1816"
       }
     ]
   },
@@ -1535,7 +1553,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 31673,
+    "bytes": 32014,
     "raises": [
       {
         "from": null,
@@ -1578,6 +1596,12 @@
         "to": 31673,
         "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
         "issue": "#2715"
+      },
+      {
+        "from": 31673,
+        "to": 32014,
+        "reason": "the look lock (issue #1816): the step request carries the look record",
+        "issue": "#1816"
       }
     ]
   },
@@ -1695,7 +1719,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 56652,
+    "bytes": 56989,
     "raises": [
       {
         "from": 34375,
@@ -1774,6 +1798,12 @@
         "to": 56652,
         "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 56652,
+        "to": 56989,
+        "reason": "the look lock (issue #1816): the plan carries the look record",
+        "issue": "#1816"
       }
     ]
   },
@@ -3450,7 +3480,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 24861,
+    "bytes": 25353,
     "raises": [
       {
         "from": null,
@@ -3493,6 +3523,12 @@
         "to": 24861,
         "reason": "compose's docstring states the stack rule as it now stands \u2014 the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 24861,
+        "to": 25353,
+        "reason": "the look lock (issue #1816): the reference-seeding default",
+        "issue": "#1816"
       }
     ]
   },
@@ -3630,7 +3666,7 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 20005,
+    "bytes": 21806,
     "raises": [
       {
         "from": 11208,
@@ -3655,6 +3691,12 @@
         "to": 20005,
         "reason": "the declared local setup (issue #1820): the setup entry's normalization, the setup_for read every consumer shares (the two still kinds one family), the summary's setup field, and validate_pack's setup judgments \u2014 the workflow stands in the catalog and is of the declared kind, the setting names are fill-value names",
         "issue": "#1820"
+      },
+      {
+        "from": 20005,
+        "to": 21806,
+        "reason": "the look lock (issue #1816): create_pack and the look fields in normalize and summary",
+        "issue": "#1816"
       }
     ]
   },
@@ -3978,7 +4020,7 @@
   },
   {
     "path": "tests/unit/test_backends.py",
-    "bytes": 34273,
+    "bytes": 34996,
     "raises": [
       {
         "from": null,
@@ -3991,6 +4033,12 @@
         "to": 34273,
         "reason": "PackSetupAgentRoute (issue #1820): an agent-route request for a pack-setup project carries the same ask and requires the same capabilities as the same project with no setup declared",
         "issue": "#1820"
+      },
+      {
+        "from": 34273,
+        "to": 34996,
+        "reason": "the look lock (issue #1816): the step request's look record test",
+        "issue": "#1816"
       }
     ]
   },
@@ -4242,7 +4290,7 @@
   },
   {
     "path": "tests/unit/test_config.py",
-    "bytes": 60809,
+    "bytes": 63145,
     "raises": [
       {
         "from": null,
@@ -4261,6 +4309,12 @@
         "to": 60809,
         "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 60809,
+        "to": 63145,
+        "reason": "the look lock (issue #1816): the look record resolution tests",
+        "issue": "#1816"
       }
     ]
   },
@@ -4386,7 +4440,7 @@
   },
   {
     "path": "tests/unit/test_drivers_run.py",
-    "bytes": 84763,
+    "bytes": 85522,
     "raises": [
       {
         "from": null,
@@ -4411,6 +4465,12 @@
         "to": 84763,
         "reason": "PackSetupPlan (issue #1820): the pack pick over the profile, the [models] pick standing over the pack, the unmarked recipe model losing and the marked override winning, the stack heading the lock with the overflow named, the presets filling under the caller's word, and a LoRA with no slot named not dropped",
         "issue": "#1820"
+      },
+      {
+        "from": 84763,
+        "to": 85522,
+        "reason": "the look lock (issue #1816): the reference-seeding default test",
+        "issue": "#1816"
       }
     ]
   },
@@ -4944,7 +5004,7 @@
   },
   {
     "path": "tests/unit/test_packs.py",
-    "bytes": 31570,
+    "bytes": 33252,
     "raises": [
       {
         "from": null,
@@ -4957,6 +5017,12 @@
         "to": 31570,
         "reason": "TestPackSetup (issue #1820): the setup's normalization defaults, the setup_for read, validate_pack's setup judgments, and the summary carrying the setup",
         "issue": "#1820"
+      },
+      {
+        "from": 31570,
+        "to": 33252,
+        "reason": "the look lock (issue #1816): the pack look and create_pack tests",
+        "issue": "#1816"
       }
     ]
   },
@@ -5358,7 +5424,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781771,
+    "bytes": 782026,
     "raises": [
       {
         "from": null,
@@ -5383,6 +5449,12 @@
         "to": 781771,
         "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
         "issue": "#1820"
+      },
+      {
+        "from": 781771,
+        "to": 782026,
+        "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
+        "issue": "#1816"
       }
     ]
   },

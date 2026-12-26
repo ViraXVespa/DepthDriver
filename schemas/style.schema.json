@@ -6,6 +6,9 @@
     "about": {
       "type": "string"
     },
+    "camera": {
+      "type": "string"
+    },
     "chain": {
       "additionalProperties": {
         "items": {
@@ -131,6 +134,9 @@
         }
       },
       "type": "object"
+    },
+    "track": {
+      "type": "string"
     },
     "suggests": {
       "additionalProperties": {
