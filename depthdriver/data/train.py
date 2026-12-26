@@ -36,7 +36,7 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
-from depthdriver.config.host import load_host
+from depthdriver.config.host import load_host, weight_identity
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.store import Store, _write, slug
 from depthdriver.data.dataset import DATASET_SCHEMA, KOHYA_CONFIG, write_dataset
@@ -374,6 +374,47 @@ def _resolve_models(arch: str, named: dict | None, host: dict) -> dict:
     return out
 
 
+def _weight_identities(arch: str, models: dict) -> dict:
+    """Each resolved weight's identity, read where the [train] pointers
+    are consumed (issue #2738) — before a run folder is written or a job
+    submitted, not inside a trainer's loader an hour into a run.
+
+    A weight standing on this machine is read from its own header; the
+    read identity is the run record's citation of what was actually
+    consumed. A weight that does not stand here records as None — the
+    run may be prepared on one machine for a trainer on another, and
+    prepare-anywhere stands.
+
+    The flux2-klein route's form assertion: its shipped flags quantize
+    the publisher's plain weights at load (--fp8_base --fp8_scaled for
+    the DiT, --fp8_text_encoder for the encoder — train.toml's stated
+    form, and the scaled switch is refused by the trainer itself
+    against an already-fp8 checkpoint). A weight on that route already
+    standing in fp8 form is the wrong form for its slot — the stale
+    stratum's fp8 DiT and fp8-mixed encoder are the specimen — and the
+    run refuses here, naming the weight, its form and the cure."""
+    host_keys = {k: h for k, _a, h in ROUTES[arch]["models"]}
+    out = {}
+    for key, value in models.items():
+        try:
+            identity = weight_identity(value)
+        except ValueError as exc:
+            raise ValueError(f"the {arch} route's {key} weight: {exc}") from None
+        if identity is not None and arch == "flux2-klein":
+            fp8 = [d for d in identity.get("dtypes") or [] if d.startswith("F8")]
+            if fp8:
+                raise ValueError(
+                    f"the flux2-klein route's {key} weight stands at {value} in "
+                    f"fp8 form ({', '.join(fp8)}) — the route trains from the "
+                    "publisher's plain weight and applies its own fp8 "
+                    "quantization at load (train.toml's flags), so an "
+                    "already-fp8 file is the wrong form for the slot; name "
+                    f"the plain bf16 file on the command or set [train] "
+                    f"{host_keys[key]} in the host file")
+        out[key] = identity
+    return out
+
+
 def _read_dataset_folder(folder: Path) -> tuple[Path, dict]:
     """A dataset folder read as it stands: its manifest must be a
     dataset manifest carrying piece A's kohya record, and the config it
@@ -466,6 +507,7 @@ def prepare_run(store: Store | None = None, *, subject: tuple[str, str] | None =
     folder = Path(folder)
 
     models = _resolve_models(arch, models, host)
+    identities = _weight_identities(arch, models)
     checkout = trainer or train_cfg.get(route["host_key"])
     if not checkout:
         raise ValueError(f"the {arch} route runs from a {route['repo']} checkout, and "
@@ -500,6 +542,7 @@ def prepare_run(store: Store | None = None, *, subject: tuple[str, str] | None =
         "trainer": {"repo": route["repo"], "checkout": str(checkout), "commit": commit},
         "entry": route["entry"],
         "models": models,
+        "weights": identities,
         "training": {"network_dim": cfg["network_dim"],
                      "network_alpha": cfg["network_alpha"],
                      "learning_rate": cfg["learning_rate"],
