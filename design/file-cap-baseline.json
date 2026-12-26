@@ -3223,18 +3223,6 @@
     ]
   },
   {
-    "path": "depthdriver/studio/marks.py",
-    "bytes": 10194,
-    "raises": [
-      {
-        "from": 10188,
-        "to": 10194,
-        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
-        "issue": "#1785"
-      }
-    ]
-  },
-  {
     "path": "depthdriver/studio/panels.py",
     "bytes": 22099,
     "raises": [
