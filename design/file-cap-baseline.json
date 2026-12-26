@@ -3735,12 +3735,6 @@
       },
       {
         "from": 35278,
-        "to": 35281,
-        "reason": "the merge composition at piece 3's landing: the stated-copy e2e pin and the interval growth compose in pages_demo.py (DD #1785 piece 3)",
-        "issue": "#1785"
-      },
-      {
-        "from": 35278,
         "to": 36433,
         "reason": "DD #2849: the demo walk keeps the serve's output and reads the name sheet at the answer step; pages_demo.py grows by the instrumentation",
         "issue": "#2849"
