@@ -464,7 +464,7 @@ class StepsMixin:
             try:
                 other = self.store.load(to)
             except (KeyError, ValueError):
-                raise ApiError(404, f"no subject {to}") from None
+                raise ApiError(400, f"no subject {to}") from None
             target = f"{other['type']}/{to}"
         try:
             return data_mod.add_link(self.store, doc["type"], subject_id,

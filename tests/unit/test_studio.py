@@ -741,7 +741,8 @@ class MarkContract(GameCase):
         code, out = w.call("POST", "/subjects/nope/clear", {"kind": "hard"})
         self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
         code, out = w.call("POST", "/subjects/gold/links", {"rel": "", "to": "gold"})
-        self.assertEqual((code, out["error"]), (400, "rel is required"), out)
+        self.assertEqual((code, out["error"]),
+                         (400, "say which relation to link with, for example drops"), out)
         code, out = w.call("POST", "/subjects/gold/links", {"rel": "near", "to": "nope"})
         self.assertEqual((code, out["error"]), (400, "no subject nope"), out)
         code, out = w.call("POST", "/subjects/gold/steps/bogus", {"action": "finish"})

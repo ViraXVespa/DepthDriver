@@ -362,7 +362,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def hold_to_edit():
         st, out = r.api("/subjects", {"type": deep, "name": "Linked Subject", "id": "linked-subject"})
         assert st == 200, out
-        st, out = r.api(f"/subjects/{sid}/links", {"rel": "drops", "to": "linked-subject"})
+        # The link is written under a relation neither game declares, so it
+        # stands in the typed writer's untyped form (issue #2872): the journey
+        # needs a standing link, not a declared one.
+        st, out = r.api(f"/subjects/{sid}/links", {"rel": "linked", "to": "linked-subject"})
         assert st == 200, out
         # The hold itself has no counterpart in the app (the port's
         # named gap, issue #2477): what the hold's Edit reached — a
