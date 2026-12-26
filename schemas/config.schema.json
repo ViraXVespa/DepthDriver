@@ -137,6 +137,12 @@
         "pack": {
           "type": "string"
         },
+        "track": {
+          "type": "string"
+        },
+        "camera": {
+          "type": "string"
+        },
         "apply_refs_to": {
           "type": "array",
           "items": {
@@ -171,6 +177,12 @@
                 }
               },
               "palette": {
+                "type": "string"
+              },
+              "track": {
+                "type": "string"
+              },
+              "camera": {
                 "type": "string"
               },
               "loras": {
