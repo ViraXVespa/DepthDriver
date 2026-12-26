@@ -564,14 +564,14 @@
       {
         "from": 14852,
         "to": 14868,
-        "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
-        "issue": "#2893"
+        "reason": "the code-map render names the sibling this cut creates, depthdriver/comfy/pairgraph.py, in the ComfyUI client row (DD #2023)",
+        "issue": "#2023"
       },
       {
         "from": 14852,
         "to": 14868,
-        "reason": "the code-map render names the sibling this cut creates, depthdriver/comfy/pairgraph.py, in the ComfyUI client row (DD #2023)",
-        "issue": "#2023"
+        "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
+        "issue": "#2893"
       },
       {
         "from": 14868,
