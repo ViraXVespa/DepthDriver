@@ -7,6 +7,7 @@ Targets for ``export`` live in ``TARGETS``; add one there (or pass your own limi
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import tempfile
 from pathlib import Path
@@ -1030,8 +1031,10 @@ def _measure_splice(path, cs: float, ce: float, lo: float, hi: float, fps: float
                     others: list[tuple[float, float]]) -> tuple[float, float] | None:
     """Where the transition the manifest claims at [cs, ce] actually is in the clip, searched in (lo, hi]:
     (start, end) of the splice the frames show — one instant for a plain cut, the blend's run for a fade —
-    or None when the clip shows no readable splice there. A run of frames that matches a neighbouring
-    boundary's claim (within `tol`) is that boundary's splice, not this one's, and is not taken."""
+    or None when the clip shows no readable splice there. A run a neighbouring boundary's claim stands
+    nearer to than this boundary's own claim is that boundary's splice, not this one's, and is not
+    taken — however close the claims stand: two boundaries nearer than `tol` to each other, across a
+    part shorter than the tolerance, each keep the run their own claim stands nearer to (issue #2907)."""
     samples = _splice_diffs(path, lo, hi, fps)
     if len(samples) < 2:
         return None
@@ -1053,7 +1056,8 @@ def _measure_splice(path, cs: float, ce: float, lo: float, hi: float, fps: float
     cands = []
     for r in runs:
         iv = interval(r)
-        if any(abs(iv[0] - o[0]) <= tol and abs(iv[1] - o[1]) <= tol for o in others):
+        own = abs(iv[0] - cs) + abs(iv[1] - ce)
+        if any(abs(iv[0] - o[0]) + abs(iv[1] - o[1]) < own for o in others):
             continue
         cands.append(iv)
     if not cands:
@@ -1186,7 +1190,12 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
     for i in range(len(parts) - 1):
         meas = splices.get(i)
         if fades[i] == 0 and meas and meas[0] == meas[1]:
-            anchors.append(round(meas[0] * fps))  # the cut the frames show: its first next-part frame
+            # The cut the frames show: its first next-part frame — the first frame at or after the
+            # splice time. A splice time is a diff's time, counted from the decode's seek (see
+            # _splice_diffs), and it can lag the later frame's own time by up to a frame, so the
+            # frame nearest the time can be the last previous-part frame; the first frame at or
+            # after it is the next part's, by the measure's own arithmetic (issue #2907).
+            anchors.append(int(math.ceil(meas[0] * fps - 1e-6)))
         else:
             anchors.append(round(float(parts[i + 1]["start"]) * fps))
     keep: set[int] = {0}
@@ -1302,7 +1311,14 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
                     "move too fast across the window for its boundary frame to stand for them")
             else:
                 rows, bad = [], []
-                for k in range(max(a0, b - half), min(total_frames, b + half)):
+                # The window is bounded by the parts' own spans in the clip: it opens at the
+                # previous boundary's anchor (part i's first frame there) and closes at the next
+                # boundary's anchor (part i+1's last frame), the clip's ends at the extremes —
+                # a part shorter than the window classifies within itself, and no frame is read
+                # at a boundary it does not belong to (issue #2907).
+                win_lo = max(b - half, anchors[i - 1] if i else 0)
+                win_hi = min(b + half, anchors[i + 1] if i + 1 < len(anchors) else total_frames)
+                for k in range(win_lo, win_hi):
                     if k not in joined:
                         continue
                     da, _ = _frame_diff(joined[k], ref_a)
