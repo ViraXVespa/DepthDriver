@@ -32,6 +32,23 @@ charge as its expected class: corroboration's job there is agreement,
 recorded — the flag itself already stands on the machine verdict, and
 the review path writes no second one (slice 2's rule).
 
+Recreation forms (issue #2829): a manifest may carry a top-level
+`recreation_forms` record, keyed by workflow case (an entry's
+`source.case`), stating the form a case entry's recreation is
+judged under. `byte-identity` — the standing form, and the form
+every case stands under until a record says otherwise — holds the
+recreated mesh to the enrolled sha256 and the enrolment measures
+exactly. `measures-tolerance` judges the recreation on its recorded
+measures (verts, faces, pieces, largest_share) inside stated bands
+instead: the form for a generation class proved byte-nondeterministic
+by a determinism read of the #945 run's shape, which the record
+names as its `earned_by`. The bands are relative for verts and
+faces, absolute for largest_share, and a count slack for pieces.
+`recreation_verdict` is the judge: it returns a verdict record
+naming the form that judged the entry and every measure's read
+against its band; `verify_entry` keeps its own byte-exact duty over
+standing homes, unchanged.
+
 Recreation (issue #945): a case entry may carry a `recreation` record —
 everything a clean machine needs to specify the entry's recreation.
 `ask` is the enrolled run's full request record, verbatim from the
@@ -65,6 +82,14 @@ MANIFEST_NAME = "manifest.yaml"
 KINDS = ("good", "defect")
 VERDICTS = ("clean", "flagged")
 
+# The recreation forms a manifest's `recreation_forms` record may
+# state (issue #2829), and the measures the tolerance form judges.
+RECREATION_FORMS = ("byte-identity", "measures-tolerance")
+MEASURES = ("verts", "faces", "pieces", "largest_share")
+# Bands read relative to the enrolled measure; the rest are absolute
+# (a share's movement, a piece count's slack).
+RELATIVE_BANDS = ("verts", "faces")
+
 # The keys of a ledger request record (depthdriver/smoke/ledger.py):
 # what was actually asked of the model, recorded by the runner from
 # what was sent. A recreation record's ask is that record, verbatim.
@@ -83,6 +108,7 @@ def validate_manifest(doc: dict) -> list[str]:
     problems: list[str] = []
     if doc.get("schema") != SCHEMA:
         problems.append(f"schema is {doc.get('schema')!r}, expected {SCHEMA!r}")
+    problems.extend(recreation_forms_problems(doc))
     entries = doc.get("entries")
     if not isinstance(entries, list) or not entries:
         problems.append("the manifest holds no entries")
@@ -230,6 +256,131 @@ def recreation_problems(entry: dict, where: str | None = None) -> list[str]:
             and not isinstance(rec["mesh_source"], str)):
         problems.append(f"{where}: recreation.mesh_source is not a path")
     return problems
+
+
+def recreation_forms_problems(doc: dict) -> list[str]:
+    """Problems with a manifest's `recreation_forms` record (issue
+    #2829), in plain words. An absent record is no problem — every
+    case then stands under byte-identity, the standing behaviour. A
+    present record is judged per case: the form must be one the set
+    knows, and the tolerance form must state a band for every measure
+    (a positive number; a non-negative integer slack for pieces) and
+    name the determinism read that earned it."""
+    record = doc.get("recreation_forms")
+    if record is None:
+        return []
+    if not isinstance(record, dict):
+        return ["recreation_forms is not a mapping"]
+    problems: list[str] = []
+    for case, row in record.items():
+        where = f"recreation_forms {case}"
+        if not isinstance(row, dict):
+            problems.append(f"{where}: not a mapping")
+            continue
+        form = row.get("form")
+        if form not in RECREATION_FORMS:
+            problems.append(f"{where}: form is {form!r}, expected one "
+                            f"of {RECREATION_FORMS}")
+            continue
+        if form != "measures-tolerance":
+            continue
+        bands = row.get("bands")
+        if not isinstance(bands, dict):
+            problems.append(f"{where}: the tolerance form states no bands")
+            continue
+        for key in MEASURES:
+            if key not in bands:
+                problems.append(f"{where}: bands state no {key} band")
+                continue
+            band = bands[key]
+            if key == "pieces":
+                if (not isinstance(band, int) or isinstance(band, bool)
+                        or band < 0):
+                    problems.append(f"{where}: the pieces band is "
+                                    f"{band!r}, expected a non-negative "
+                                    f"integer slack")
+            elif (not isinstance(band, (int, float))
+                    or isinstance(band, bool) or band <= 0):
+                problems.append(f"{where}: the {key} band is {band!r}, "
+                                f"expected a positive number")
+        if not row.get("earned_by"):
+            problems.append(f"{where}: the tolerance form names no "
+                            f"determinism read that earned it")
+    return problems
+
+
+def recreation_form(doc: dict, entry: dict) -> dict:
+    """The recreation form record judging an entry: the manifest's
+    `recreation_forms` row for the entry's workflow case, or the
+    byte-identity default — a case with no determinism read stands
+    under byte-identity until one is earned (issue #2829)."""
+    case = (entry.get("source") or {}).get("case")
+    row = (doc.get("recreation_forms") or {}).get(case) or {}
+    return {"case": case, "form": row.get("form") or "byte-identity",
+            "bands": row.get("bands"), "earned_by": row.get("earned_by")}
+
+
+def _band_read(key: str, enrolled, read, band) -> tuple[bool, str]:
+    """One measure against its band: (within, the read in words).
+    verts and faces read relative to the enrolled measure;
+    largest_share absolute; pieces a count slack."""
+    if key in RELATIVE_BANDS:
+        label = f"±{band * 100:g}%"
+        if enrolled in (None, 0):
+            return read == enrolled, label
+        return abs(read - enrolled) <= abs(enrolled) * band, label
+    if key == "pieces":
+        return abs(read - enrolled) <= band, f"slack {band}"
+    label = f"±{band:g}"
+    if enrolled is None:
+        return read is None, label
+    if read is None:
+        return False, label
+    return abs(read - enrolled) <= band, label
+
+
+def recreation_verdict(doc: dict, entry: dict, sha256: str,
+                       measures: dict) -> dict:
+    """Judge one entry's recreation: the candidate mesh's sha256 and
+    recomputed measures against the enrolment, under the form the
+    manifest's record states for the entry's case (issue #2829).
+    Under byte-identity the sha and every measure are held exact.
+    Under measures-tolerance the sha is read and reported but not
+    held, and each measure is read against its band. The verdict
+    record names the form that judged it and carries every measure's
+    read, pass or fail."""
+    form = recreation_form(doc, entry)
+    enrolled = entry.get("enrolment") or {}
+    verdict: dict = {"id": entry.get("id"), "form": form["form"],
+                     "case": form["case"], "passed": True,
+                     "sha256": sha256,
+                     "enrolled_sha256": entry.get("sha256"),
+                     "sha_held": form["form"] == "byte-identity",
+                     "measures": {}, "problems": []}
+    if verdict["sha_held"] and sha256 != entry.get("sha256"):
+        verdict["passed"] = False
+        verdict["problems"].append(
+            f"sha256 moved ({sha256[:12]}… != "
+            f"{(entry.get('sha256') or '')[:12]}…) — the file is not "
+            f"the enrolled mesh")
+    bands = form["bands"] or {}
+    for key in MEASURES:
+        want = enrolled.get(key)
+        read = measures.get(key)
+        if form["form"] == "measures-tolerance":
+            within, label = _band_read(key, want, read, bands.get(key))
+        else:
+            within, label = read == want, "exact"
+        verdict["measures"][key] = {"enrolled": want, "read": read,
+                                    "band": label, "within": within}
+        if not within:
+            verdict["passed"] = False
+            verdict["problems"].append(
+                f"{key} reads {read!r} against enrolled {want!r} "
+                f"(band {label}) — outside the form's band"
+                if form["form"] == "measures-tolerance" else
+                f"{key} reads {read!r} now, manifest says {want!r} — stale")
+    return verdict
 
 
 def sha256_of(path: Path) -> str:
