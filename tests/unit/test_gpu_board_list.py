@@ -68,6 +68,34 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(cards[903]["standing"], "not-ready")
         self.assertIn("waiting-external", cards[903]["ground"])
 
+    def test_deferred_is_not_ready_with_its_own_ground(self):
+        cards, _ = compose(
+            [card(3, labels=["needs:gpu", "deferred"])],
+            [staged("e1", "DepthDriver#3")])
+        self.assertEqual(cards[3]["standing"], "not-ready")
+        self.assertIn("deferred stands", cards[3]["ground"])
+        self.assertIn("held against it", cards[3]["ground"])
+
+    def test_deferred_outranks_waiting_external(self):
+        cards, _ = compose(
+            [card(4, labels=["needs:gpu", "deferred",
+                             "waiting-external"])])
+        self.assertEqual(cards[4]["standing"], "not-ready")
+        self.assertIn("deferred stands", cards[4]["ground"])
+        self.assertNotIn("waiting-external stands",
+                         cards[4]["ground"])
+
+    def test_deferred_outranks_blocked_and_names_the_blockers(self):
+        cards, _ = compose(
+            [card(951, labels=["needs:gpu", "deferred"],
+                  blockers=[(3, "open"), (4, "open"),
+                            (5, "open")])])
+        self.assertEqual(cards[951]["standing"], "not-ready")
+        self.assertEqual(cards[951]["blockers"], [3, 4, 5])
+        self.assertIn("deferred stands", cards[951]["ground"])
+        self.assertIn("DepthDriver#3", cards[951]["ground"])
+        self.assertIn("DepthDriver#5", cards[951]["ground"])
+
     def test_claimed_card_is_not_ready_preparation_in_course(self):
         cards, _ = compose([card(2829, labels=["needs:gpu", "claimed"])])
         self.assertEqual(cards[2829]["standing"], "not-ready")
