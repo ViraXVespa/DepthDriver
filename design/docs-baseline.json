@@ -223,7 +223,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14753,
+    "bytes": 16025,
     "raises": [
       {
         "from": 12272,
@@ -487,6 +487,18 @@
         "from": 14732,
         "to": 14753,
         "reason": "DD #2864: design/code-map.md rises by the derivation tool's place in the Repo tooling row (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md rises by the board list test module's row (design/baseline-growth.d/2864-suite-map-board-list-row.json)",
+        "issue": "#2864"
+      },
+      {
+        "from": 14732,
+        "to": 14752,
+        "reason": "DD #2397/#2399: the composed render adds tools/smoke_signals.py to the code-map's Repo tooling row; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
+      },
+      {
+        "from": 14753,
+        "to": 16025,
+        "reason": "DD #2864 merge-up over PR #2857: the union rises of the regenerated code map (PR #2857's tools/smoke_signals.py in the Repo tooling row; design/baseline-growth.d/2864-code-map-merge-union.json) and the merged suite record (PR #2857's test_smoke_signals row; design/baseline-growth.d/2864-suite-map-merge-union.json), over both landings' banked claims",
         "issue": "#2864"
       }
     ]
@@ -1007,7 +1019,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19432,
+    "bytes": 19500,
     "raises": [
       {
         "from": null,
@@ -1133,6 +1145,18 @@
         "from": 19355,
         "to": 19432,
         "reason": "DD #2864: design/code-map.md rises by the derivation tool's place in the Repo tooling row (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md rises by the board list test module's row (design/baseline-growth.d/2864-suite-map-board-list-row.json)",
+        "issue": "#2864"
+      },
+      {
+        "from": 19355,
+        "to": 19423,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
+      },
+      {
+        "from": 19432,
+        "to": 19500,
+        "reason": "DD #2864 merge-up over PR #2857: the union rises of the regenerated code map (PR #2857's tools/smoke_signals.py in the Repo tooling row; design/baseline-growth.d/2864-code-map-merge-union.json) and the merged suite record (PR #2857's test_smoke_signals row; design/baseline-growth.d/2864-suite-map-merge-union.json), over both landings' banked claims",
         "issue": "#2864"
       }
     ]

@@ -215,6 +215,7 @@ line.
 | test_smoke_categories | Smoke | `tests/unit/test_smoke_categories.py` |
 | test_smoke_freshderive | Smoke | `tests/unit/test_smoke_freshderive.py` |
 | test_smoke_keptrun | Smoke | `tests/unit/test_smoke_keptrun.py` |
+| test_smoke_signals | Smoke | `tests/unit/test_smoke_signals.py` |
 | test_smoke_use_gating | Smoke | `tests/unit/test_smoke_use_gating.py` |
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
 | test_sound_classes | Package shell | `tests/unit/test_sound_classes.py` |
