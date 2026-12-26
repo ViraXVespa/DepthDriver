@@ -868,6 +868,7 @@ def cmd_doctor(args) -> int:
     for clamp in effective_uses(game, prof).clamps:
         _line(None, clamp)
     _doctor_picks(game, prof, detected_gb)
+    _doctor_pack(game, host)
     _doctor_nodes(host, game, prof, route_read)
     _doctor_bricks(game)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
@@ -942,7 +943,12 @@ def _doctor_profile(host: dict, detected_gb: float | None = None) -> dict | None
 
 
 def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> None:
-    """Which workflow each kind uses here (game pick over profile over catalog), and whether it fits."""
+    """Which workflow each kind uses here, down the pick ladder (issue
+    #1820): the game's [models] pick, then the style pack's declared
+    setup, then the profile's pick, then the catalog — and whether the
+    pick fits. Where a [models] pick stands over a pack setup that names
+    another workflow for the kind, the line names it: the standing-over
+    is the project's own word, never a silent one."""
     if prof is None:
         return
     hint = (game.config.get("gpu") or {}).get("profile")
@@ -965,7 +971,11 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
             # never a fit verdict for a workflow it will not run.
             _line(None, f"{kind}: {uses.gate_why(kind)}")
             continue
-        wid, by = profiles.pick(kind, game.models, prof)
+        from depthdriver.style import packs as packs_mod
+
+        setup = packs_mod.setup_for(game.pack, kind)
+        tiers = [("game", game.models.get(kind)), ("pack", (setup or {}).get("workflow"))]
+        wid, by = profiles.pick_tiered(kind, tiers, prof, game.models)
         w = catalog.workflow(wid) if wid else None
         if w is None:
             why = profiles.left_out(kind, game.models, prof)
@@ -977,6 +987,9 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
         peak = f", {f['peak_mib']:,} MiB {f['source']}" if f["peak_mib"] else ""
         words = profiles.FIT_WORDS[f["state"]]
         _line(ok, f"{kind}: {w['id']} ({by} pick): {words}{peak}")
+        if by == "game" and setup and setup.get("workflow") and setup["workflow"] != wid:
+            _line(None, f"{kind}: the project's [models] pick stands over the style pack's "
+                        f"setup ({setup['workflow']}) — the project's word wins")
 
 
 def _doctor_bricks(game) -> None:
@@ -994,6 +1007,50 @@ def _doctor_bricks(game) -> None:
                      + f" — included by {', '.join(row['types'])}")
     if game.brick_uses and not rows:
         _line(True, "bricks: every included brick's requires are set up")
+
+
+def _doctor_pack(game, host: dict) -> None:
+    """The active pack's declared local setup, read for presence
+    (issue #1820): per kind the setup names, the workflow standing and
+    its model files' state on this machine (judged the way `dd setup`
+    judges them), and the pack's declared LoRAs present in the models
+    folder's loras. A missing LoRA is a fix line — the run would name it
+    unapplied only after planning around its absence. A pack with no
+    setup reads as one note: its suggestions stand and the profile's
+    picks rule, exactly as before the setup existed."""
+    from depthdriver.setup import core as setup_core
+    from depthdriver.setup.cli import _models_dir
+    from depthdriver.style import packs as packs_mod
+
+    pack = game.pack
+    if not pack:
+        return
+    setup = pack.get("setup") or {}
+    if not setup:
+        _line(None, f"style pack {pack['id']}: no declared setup — its suggestions stand, "
+                    f"the profile's picks rule")
+        return
+    print(f"Style pack {pack['id']} — its declared local setup")
+    models_dir = _models_dir(host)
+    for kind in sorted(setup):
+        entry = packs_mod.setup_for(pack, kind) or {}
+        wid = entry.get("workflow")
+        if wid:
+            w = catalog.workflow(str(wid))
+            state = catalog.workflow_file_state(w) if w else "unknown"
+            rows = setup_core.plan_files([str(wid)], models_dir) if models_dir else []
+            absent = [r["file"] for r in rows if r["state"] != "ready"]
+            files = (f"model files: {', '.join(absent)} not in place" if absent
+                     else "model files in place") if rows else "no model files recorded"
+            _line(state == "saved", f"  {kind}: {wid} ({state}) — {files}")
+        for lora in entry.get("loras") or []:
+            name = str(lora["name"])
+            present = bool(models_dir) and (
+                (models_dir / "loras" / name).is_file() or any(
+                    (models_dir / "loras" / name).with_suffix(suffix).is_file()
+                    for suffix in (".safetensors", ".ckpt", ".pt", ".bin")))
+            _line(present, f"  {kind}: LoRA {name}" + ("" if present else
+                  " — not in the models folder's loras; download it by hand and put it there"))
 
 
 def _doctor_nodes(host: dict, game, prof: dict | None, route_read=None) -> None:

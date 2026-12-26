@@ -15,6 +15,15 @@ after the user confirms the acceptance was their own act. DepthDriver never
 accepts a license for anyone. ComfyUI itself is never installed by setup —
 when it is missing, setup says so and points at installing it.
 
+Run inside a project, setup also plans the style pack's declared local
+setup (issue #1820): the workflows the pack names for its kinds join the
+download plan, and the pack's declared LoRAs are read for presence (no
+download source is recorded for them, so a missing one is reported as a
+manual download). Missing files are shown and asked about before they
+download, under the host file's [setup] setting — download, download and
+stop asking, or not now; the same three choices govern opening a license
+link in the browser.
+
 Exit codes: 0 = everything chosen is downloaded and checked; 1 = something
 is still missing, undecided, or refused (the output says what and why).
 """
@@ -144,7 +153,55 @@ def _print_source_conflicts(rows: list[dict]) -> None:
         print("  Setup uses the first source listed; its repo, license, and folder govern the download.")
 
 
-def _download_rows(rows: list[dict], models_dir: Path) -> dict[str, list[dict]]:
+def _ask_downloads(plain: list[dict], host: dict, host_file: Path | None) -> bool:
+    """The missing-files ask (issue #1820 — the Author's three choices):
+    download them, download them and stop asking, or not now. The host
+    file's [setup] downloads setting governs: "ask" (the default) asks;
+    "always" never does — and answering "stop asking" is what writes
+    "always" there. Gated files are not governed here: their ask is the
+    license-acceptance confirmation, which stands whatever this says."""
+    setting = ((host or {}).get("setup") or {}).get("downloads", "ask")
+    if setting == "always" or not plain:
+        return True
+    print("These model files are missing:")
+    for row in plain:
+        print(f"  {row['file']}")
+    answer = _ask("Download them now? [y = yes, a = yes and stop asking, n = no] ").lower()
+    if answer in ("a", "always"):
+        if host_file is not None:
+            update_host(host_file, {("setup", "downloads"): "always"})
+        print("Downloading from now on without asking — the host file's [setup] downloads now says \"always\".")
+        return True
+    if _yes(answer):
+        return True
+    print("Not downloaded. Run `dd setup` again when you want them.")
+    return False
+
+
+def _open_license_link(page: str, host: dict, host_file: Path | None) -> None:
+    """The graceful license-link ask (issue #1820): the link stands
+    printed above; under the host file's [setup] license_links setting
+    the user is then asked whether to open it in the default browser,
+    with the downloads ask's three choices. Opening is a convenience
+    only — the acceptance confirmation after it is the governing act,
+    and it stands whatever this setting says."""
+    if not page:
+        return
+    setting = ((host or {}).get("setup") or {}).get("license_links", "ask")
+    if setting != "always":
+        answer = _ask("  Open the license page in your browser? [y = yes, a = yes and stop asking, n = no] ").lower()
+        if answer in ("a", "always"):
+            if host_file is not None:
+                update_host(host_file, {("setup", "license_links"): "always"})
+        elif not _yes(answer):
+            return
+    import webbrowser
+
+    webbrowser.open(page)
+
+
+def _download_rows(rows: list[dict], models_dir: Path, *, host: dict | None = None,
+                   host_file: Path | None = None) -> dict[str, list[dict]]:
     """Download what can be downloaded; return the rows grouped by outcome.
     Gated files are flagged and confirmed before any of them is fetched."""
     outcome: dict[str, list[dict]] = {"downloaded": [], "failed": [], "waiting": [], "manual": [], "wrong-size": []}
@@ -154,6 +211,9 @@ def _download_rows(rows: list[dict], models_dir: Path) -> dict[str, list[dict]]:
     gated = [r for r in todo if r["source"] and r["source"].get("gated")]
     plain = [r for r in todo if r["source"] and not r["source"].get("gated")]
     outcome["manual"] = [r for r in todo if not r["source"]]
+    if not _ask_downloads(plain, host or {}, host_file):
+        outcome["waiting"].extend(plain)
+        plain = []
 
     def fetch_row(row: dict) -> None:
         try:
@@ -181,6 +241,7 @@ def _download_rows(rows: list[dict], models_dir: Path) -> dict[str, list[dict]]:
         print(f"License check before downloading: {', '.join(r['file'] for r in grows)}")
         print(f"  License: {license_name}")
         print(f"  Accept or check it yourself here: {page}")
+        _open_license_link(page, host or {}, host_file)
         print("  DepthDriver never accepts a license for you. Downloading starts only after you")
         print("  confirm the acceptance is done and is your own act.")
         if _yes(_ask("  Have you accepted this license yourself? [y/N] ")):
@@ -241,6 +302,18 @@ def _project_uses(profile: dict):
         return None
 
 
+def _project_pack() -> dict | None:
+    """The active style pack of the game this run stands in, if any —
+    the same standing as `_project_uses`: outside a game, or a game
+    that will not load, there is no pack to read."""
+    try:
+        root, _how = find_game(None)
+        from depthdriver.config.load import load_game
+        return load_game(root).pack
+    except Exception:
+        return None
+
+
 def cmd_setup(a) -> int:
     host_file = host_path()
     host = load_host()
@@ -294,6 +367,22 @@ def cmd_setup(a) -> int:
                 "the project's [uses] media routes it to an agent, so there are no files to download for it")
             print(f"  not downloading the {kind} setup: {why}")
 
+    # The style pack's declared setup joins the plan (issue #1820): the
+    # workflows the active pack names for its kinds get their files
+    # planned beside the profile's picks. The pack's declared LoRAs are
+    # read for presence below — they carry no recorded download source,
+    # so a missing one is reported as a manual download, in the open.
+    pack = _project_pack()
+    if pack is not None:
+        from depthdriver.style import packs as packs_mod
+
+        for kind in sorted(pack.get("setup") or {}):
+            entry = packs_mod.setup_for(pack, kind) or {}
+            wid = entry.get("workflow")
+            if wid and str(wid) not in workflow_ids:
+                workflow_ids.append(str(wid))
+                print(f"  the style pack {pack['id']} sets up {wid} for {kind} — its files join the plan")
+
     models_dir = _models_dir(host)
     comfy_url = host["comfy"]["url"]
     if models_dir is None:
@@ -317,7 +406,23 @@ def cmd_setup(a) -> int:
     for row in ready:
         print(f"  already here: {row['file']}")
     _print_source_conflicts(rows)
-    outcome = _download_rows(rows, models_dir)
+    outcome = _download_rows(rows, models_dir, host=host, host_file=host_file)
+
+    # The pack's declared LoRAs, read for presence (issue #1820): no
+    # download source is recorded for them, so a missing one is a
+    # manual download — named here and counted in the report below.
+    pack_loras: list[tuple[str, str, bool]] = []
+    if pack is not None:
+        from depthdriver.style import packs as packs_mod
+
+        for kind in sorted(pack.get("setup") or {}):
+            entry = packs_mod.setup_for(pack, kind) or {}
+            for lora in entry.get("loras") or []:
+                name = str(lora["name"])
+                present = (models_dir / "loras" / name).is_file() or any(
+                    (models_dir / "loras" / name).with_suffix(suffix).is_file()
+                    for suffix in (".safetensors", ".ckpt", ".pt", ".bin"))
+                pack_loras.append((kind, name, present))
 
     print("Setup report")
     after = {r["file"]: r for r in core.plan_files(workflow_ids, models_dir)}
@@ -334,6 +439,13 @@ def cmd_setup(a) -> int:
             if not row["source"]:
                 why = "no download source is recorded for it yet — get it by hand from docs/MODELS.md and put it in the models folder"
             print(f"  missing: {row['file']} (for {label}) — {why}")
+    for kind, name, present in pack_loras:
+        if present:
+            print(f"  ready: {name} (the style pack's LoRA for {kind})")
+        else:
+            still += 1
+            print(f"  missing: {name} (the style pack's LoRA for {kind}) — no download source is "
+                  f"recorded for a pack's LoRAs; get it by hand and put it in the models folder's loras")
     code = 1 if still else 0
 
     # The finishing check runs even outside a game folder — that is the
