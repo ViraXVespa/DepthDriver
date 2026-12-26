@@ -28,7 +28,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "a link or pair record whose other end this game holds connects, one whose other end is absent is named in the report and flagged on the record, never invented;",
+    "sentence": "a link or pair record whose other end this project holds connects, one whose other end is absent is named in the report and flagged on the record, never invented;",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -124,11 +124,11 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "audio_ingest — Bring one audio file into the game as citable source material:",
+    "sentence": "audio_ingest — Bring one audio file into the project as citable source material:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "audio_sources — The audio source material ingested into this game:",
+    "sentence": "audio_sources — The audio source material ingested into this project:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -176,7 +176,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "build — The game's Build list as counts and per-section sizes (no arguments);",
+    "sentence": "build — The project's Build list as counts and per-section sizes (no arguments);",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -196,7 +196,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "check a subject or the game, smoke coverage, generation and bench reports.",
+    "sentence": "check a subject or the project, smoke coverage, generation and bench reports.",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -244,7 +244,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "conditions — The game's named compound conditions from progression.yaml:",
+    "sentence": "conditions — The project's named compound conditions from progression.yaml:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -256,7 +256,7 @@
     "why": "docs/INDEX.md is generated from docs/FEATURES.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "| `dd check` | validate the game's config, types, recipes and lists (offline) |",
+    "sentence": "| `dd check` | validate the project's config, types, recipes and lists (offline) |",
     "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -277,6 +277,10 @@
   },
   {
     "sentence": "| `dd run` | run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI;",
+    "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "| `dd skills` | write the game's depthdriver/SKILLS.md — the project-aware agent skills, generated from its setup |",
     "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -380,15 +384,15 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "export_data — Regenerate the game's data export (subjects, facets, links, pair records and the decision-name index) in the export folder (no arguments);",
+    "sentence": "export_data — Regenerate the project's data export (subjects, facets, links, pair records and the decision-name index) in the export folder (no arguments);",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "export_dataset — Build a LoRA training dataset from the game's approved pictures only:",
+    "sentence": "export_dataset — Build a LoRA training dataset from the project's approved pictures only:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "export_send — Send subjects to the game's delivery targets (the [export] targets list):",
+    "sentence": "export_send — Send subjects to the project's delivery targets (the [export] targets list):",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -408,7 +412,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "find, read, create and edit the game's subjects, their facets, links and reference pictures.",
+    "sentence": "find, read, create and edit the project's subjects, their facets, links and reference pictures.",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -512,6 +516,10 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
+    "sentence": "image, [patch], [patch_file], [patch_stdin], [parts], [stack], [add], [disable], [enable], [revert], [region], [verify], [out]);",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
     "sentence": "image, remove, [keep], [ground], [min_w], [min_h], [grounded], [keep_above_surface], [surface_min], [out]);",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
@@ -552,7 +560,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "import_subject — Import a subject bundle (from export_subject) into this game:",
+    "sentence": "import_subject — Import a subject bundle (from export_subject) into this project:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -676,7 +684,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "links — Links across the whole game matching every filter given:",
+    "sentence": "links — Links across the whole project matching every filter given:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -764,7 +772,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "pairs — Pair records across the whole game matching every filter given:",
+    "sentence": "pairs — Pair records across the whole project matching every filter given:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -844,11 +852,15 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "refs_family_remove — Take one family out of the game's own ref-families.yaml:",
+    "sentence": "refs_families — The reference families in force for the project:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "refs_family_set — Declare one reference family in the game's own ref-families.yaml:",
+    "sentence": "refs_family_remove — Take one family out of the project's own ref-families.yaml:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
+    "sentence": "refs_family_set — Declare one reference family in the project's own ref-families.yaml:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -924,7 +936,7 @@
     "why": "docs/INDEX.md is generated from docs/CLI.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "run the voice pipeline over the game's ingested video records — each video's soundtrack is promoted to an audio source of its own, linked to the video by the promotion's provenance;",
+    "sentence": "run the voice pipeline over the project's ingested video records — each video's soundtrack is promoted to an audio source of its own, linked to the video by the promotion's provenance;",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -932,7 +944,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "scenario — One scenario by id, with its resolve report for this game (arguments:",
+    "sentence": "scenario — One scenario by id, with its resolve report for this project (arguments:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -956,7 +968,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "set_pack — Set the game's style pack (or clear it with no reference) (arguments:",
+    "sentence": "set_pack — Set the project's style pack (or clear it with no reference) (arguments:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1016,7 +1028,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "status — The game's existing Working / Broken marks and notes, with counts by state (arguments:",
+    "sentence": "status — The project's existing Working / Broken marks and notes, with counts by state (arguments:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1080,7 +1092,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "the family object carries an id, a label, the types it plans for (a list of the game's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words) (arguments:",
+    "sentence": "the family object carries an id, a label, the types it plans for (a list of the project's types, or \"all\"), and its slots (each an id, a label, optional core mark and fill words) (arguments:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1089,10 +1101,6 @@
   },
   {
     "sentence": "the file is stored under sources/video with its provenance (the url, post id and date it was published as, when given), and its frames are extracted under the composed controls — a base interval (a frame at least that often) and a diff threshold (a frame whenever the picture changes by more than that share since the last taken frame) (arguments:",
-    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
-  },
-  {
-    "sentence": "the game's own first, then the shipped ones, with broken files (arguments:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1124,6 +1132,10 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
+    "sentence": "the project's own first, then the shipped ones, with broken files (arguments:",
+    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
+  },
+  {
     "sentence": "the question it waits on (its kind, the picture, and for a review the role's checks with their fail_if wording;",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
@@ -1148,7 +1160,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "the run is planned by the one composer and executed by the backend the game declares in its [generation] section, or the one backend names — comfyui (the local ComfyUI route) or agent (your own image/video tools:",
+    "sentence": "the run is planned by the one composer and executed by the backend the project declares in its [generation] section, or the one backend names — comfyui (the local ComfyUI route) or agent (your own image/video tools:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1160,7 +1172,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "the shipped set and the families the game itself declares, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots (arguments:",
+    "sentence": "the shipped set and the families the project itself declares, each with its origin (shipped, game, or game-replaces), the types it plans for, and its slots (arguments:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1248,7 +1260,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "video_ingest — Bring one video file into the game as citable source material:",
+    "sentence": "video_ingest — Bring one video file into the project as citable source material:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1256,7 +1268,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "video_sources — The video source material ingested into this game:",
+    "sentence": "video_sources — The video source material ingested into this project:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
@@ -1304,7 +1316,7 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "when the game was replacing a shipped family, the shipped one stands again;",
+    "sentence": "when the project was replacing a shipped family, the shipped one stands again;",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
