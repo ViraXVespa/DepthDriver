@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the action cases carried until the style lock's reference pictures seeded picture kinds by default (issue #1816): composition stands in every action case's closure, so every action case's fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the composition as it now stands.",
   "pin": "PRE_1816_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 132,
   "supersedes": {
     "action:body": "a77b42f1346a194b",
     "action:correct": "75bdc1a4a85649c6",

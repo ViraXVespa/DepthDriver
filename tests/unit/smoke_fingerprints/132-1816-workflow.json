@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the workflow cases carried until the style lock's reference pictures seeded picture kinds by default (issue #1816): composition stands in the workflow cases' closures, so their fingerprints moved. Entries recorded under the old values read stale and are owed one re-run under the composition as it now stands.",
   "pin": "PRE_1816_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 132,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "b34307878ece8117",
     "workflow:direct3d-v3-1536": "4e23ce3ced789ebd",
