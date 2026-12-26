@@ -139,7 +139,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 92458,
+    "bytes": 93346,
     "raises": [
       {
         "from": 51536,
@@ -302,6 +302,18 @@
         "to": 92458,
         "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 92458,
+        "to": 93140,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 93140,
+        "to": 93346,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -461,7 +473,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 14595,
+    "bytes": 18209,
     "raises": [
       {
         "from": 12180,
@@ -486,6 +498,12 @@
         "to": 14595,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1878"
+      },
+      {
+        "from": 14595,
+        "to": 18209,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -1413,7 +1431,7 @@
   },
   {
     "path": "depthdriver/data/train.py",
-    "bytes": 28302,
+    "bytes": 30585,
     "raises": [
       {
         "from": null,
@@ -1438,6 +1456,12 @@
         "to": 28302,
         "reason": "DD #2673: train.py grows by the per-step capture form, its step-scoped preference, and its docstring",
         "issue": "#2673"
+      },
+      {
+        "from": 28302,
+        "to": 30585,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -4051,7 +4075,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 35716,
+    "bytes": 36627,
     "raises": [
       {
         "from": null,
@@ -4076,6 +4100,12 @@
         "to": 35716,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 35716,
+        "to": 36627,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -4507,13 +4537,19 @@
   },
   {
     "path": "tests/unit/test_host_schema.py",
-    "bytes": 10065,
+    "bytes": 12484,
     "raises": [
       {
         "from": null,
         "to": 10065,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 10065,
+        "to": 12484,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -5401,13 +5437,19 @@
   },
   {
     "path": "tests/unit/test_train.py",
-    "bytes": 19920,
+    "bytes": 24476,
     "raises": [
       {
         "from": null,
         "to": 19920,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 19920,
+        "to": 24476,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
