@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":96584,"issue":"#1866","path":"tests/unit/test_clip.py","reason":"DD #1866: make_scene builds its moving block by overlay instead of drawbox, and its docstring states why — the fixture's ffmpeg form grows, its judged content does not","to":96921}]
