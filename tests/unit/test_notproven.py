@@ -88,6 +88,14 @@ class GapDispositions(unittest.TestCase):
         self.assertTrue(any("kept the layout" in e for e in NP.REVIEW_NOT_PROVEN))
         self.assertTrue(any("layout guide" in e for e in NP.REVIEW_NOT_PROVEN))
 
+    def test_check_carries_the_asset_plan_gaps(self):
+        # #1817: dd check holds no asset plan — an asset nobody created
+        # leaves no record for it to read, and an empty subject is not
+        # told apart from a placeholder — and no record carries an
+        # asset's licence for it to find.
+        self.assertTrue(any("required assets stand created" in e for e in NP.CHECK_NOT_PROVEN))
+        self.assertTrue(any("licence stands recorded" in e for e in NP.CHECK_NOT_PROVEN))
+
     def test_tune_carries_the_edit_locality_gap(self):
         # #1813: nothing in the loop compares before and after outside
         # an edit's region; the region-patch verify counts that for
