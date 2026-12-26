@@ -4230,7 +4230,7 @@
       },
       {
         "from": 61310,
-        "to": 62145,
+        "to": 62117,
         "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
         "issue": "#2828"
       }
