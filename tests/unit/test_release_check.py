@@ -80,9 +80,16 @@ class ReleaseCheck(unittest.TestCase):
                 "[tool.setuptools]\npackages = [\"depthdriver\"]\n", encoding="utf-8")
             with mock.patch.object(rc, "REPO", root):
                 self.assertIn("depthdriver.ns", " ".join(rc.stale_packages()))
+            # The mapped names stand by their package-dir mapping (the
+            # guard derives them from it — issue #1835), so the fixture
+            # carries the mapping the names stand for.
             (root / "pyproject.toml").write_text(
                 "[tool.setuptools]\npackages = [\"depthdriver\", \"depthdriver.ns\", "
-                "\"depthdriver.schemas\", \"depthdriver.workflows\", \"depthdriver.profiles\"]\n",
+                "\"depthdriver.schemas\", \"depthdriver.workflows\", \"depthdriver.profiles\"]\n"
+                "[tool.setuptools.package-dir]\n"
+                "\"depthdriver.schemas\" = \"schemas\"\n"
+                "\"depthdriver.workflows\" = \"workflows\"\n"
+                "\"depthdriver.profiles\" = \"profiles\"\n",
                 encoding="utf-8")
             with mock.patch.object(rc, "REPO", root):
                 self.assertEqual(rc.stale_packages(), [])

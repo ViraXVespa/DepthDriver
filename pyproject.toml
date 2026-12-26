@@ -45,19 +45,29 @@ packages = [
   "depthdriver.imaging", "depthdriver.clip", "depthdriver.mesh", "depthdriver.ops", "depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles",
   "depthdriver.comfy", "depthdriver.style", "depthdriver.drivers", "depthdriver.blender", "depthdriver.export", "depthdriver.export.godot",
   "depthdriver.data", "depthdriver.mcp", "depthdriver.catalog", "depthdriver.smoke", "depthdriver.godot", "depthdriver.bench", "depthdriver.sizes", "depthdriver.golden", "depthdriver.setup", "depthdriver.nodes",
+  "depthdriver.styles", "depthdriver.glyphs", "depthdriver.bricks", "depthdriver.derivations",
 ]
 
 [tool.setuptools.package-dir]
 "depthdriver.schemas" = "schemas"
 "depthdriver.workflows" = "workflows"
 "depthdriver.profiles" = "profiles"
+"depthdriver.styles" = "styles"
+"depthdriver.glyphs" = "glyphs"
+"depthdriver.bricks" = "bricks"
+"depthdriver.derivations" = "derivations"
 
 [tool.setuptools.package-data]
 depthdriver = ["catalog/*.yaml", "templates/**/*", "templates/**/.gitignore", "templates/**/.gitkeep", "studio/app/dist/*", "studio/app/dist/assets/*"]
 "depthdriver.schemas" = ["*.json"]
 "depthdriver.mcp" = ["*.yaml"]
 "depthdriver.comfy" = ["*.json"]
-"depthdriver.godot" = ["testbed/*", "testbed/**/*"]
+"depthdriver.godot" = ["testbed/*", "testbed/**/*", "trial/*", "trial/**/*"]
+"depthdriver.golden" = ["*.json"]
 "depthdriver.nodes" = ["*.yaml"]
 "depthdriver.workflows" = ["*.yaml", "*.json", "*/*.json"]
 "depthdriver.profiles" = ["*.toml"]
+"depthdriver.styles" = ["*/*.yaml"]
+"depthdriver.glyphs" = ["*/*.yaml"]
+"depthdriver.bricks" = ["*/*.yaml"]
+"depthdriver.derivations" = ["*.md"]

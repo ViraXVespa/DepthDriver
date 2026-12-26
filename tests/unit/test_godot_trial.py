@@ -226,6 +226,16 @@ class TrialTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tr.build_trial(self.root / "nope")
 
+    def test_a_missing_kit_is_named_as_the_trial_kit(self):
+        # Issue #1835: the shared delivery step's missing-folder message
+        # named the testbed whatever was being delivered, so a wheel
+        # without the trial kit blamed the wrong folder.
+        with mock.patch.object(tr, "TRIAL_SOURCE", self.root / "no-kit"):
+            with self.assertRaises(ValueError) as caught:
+                self.build()
+        self.assertIn("the trial kit is missing", str(caught.exception))
+        self.assertNotIn("the testbed is missing", str(caught.exception))
+
     def test_the_check_compares_the_export_against_the_named_cast(self):
         # Issue #1499: the headless check once asserted only that the
         # export "has subjects" — an export holding part of the cast,
