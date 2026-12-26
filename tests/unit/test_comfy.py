@@ -184,11 +184,11 @@ class ClientNoServer(unittest.TestCase):
 
 
 class ClientServerRecord(unittest.TestCase):
-    """Issues #1754, #2828: the client states the server build a run
-    ran against — the ComfyUI version and the torch build from
-    /system_stats and the node packs from /object_info — and
-    states nothing when the server does not answer: a record
-    carries what the server said, never a version it was not told."""
+    """Issue #1754: the client states the server build a run ran
+    against — the ComfyUI version from /system_stats and the node
+    packs from /object_info — and states nothing when the server
+    does not answer: a record carries what the server said, never
+    a version it was not told."""
 
     def test_server_version_reads_the_system_block(self):
         def opener(req, timeout=0):

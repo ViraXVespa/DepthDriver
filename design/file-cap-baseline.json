@@ -433,7 +433,15 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 28750
+    "bytes": 29460,
+    "raises": [
+      {
+        "from": 28750,
+        "to": 29460,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      }
+    ]
   },
   {
     "path": "depthdriver/comfy/pairs.py",
@@ -2828,7 +2836,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 92528,
+    "bytes": 92730,
     "raises": [
       {
         "from": 85088,
@@ -2877,6 +2885,12 @@
         "to": 92528,
         "reason": "the merge composition at piece 2's landing: the stated-form template lookup and PR #2836's growth compose in smoke/runner.py (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 92528,
+        "to": 92730,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
@@ -4200,7 +4214,7 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 61310,
+    "bytes": 62117,
     "raises": [
       {
         "from": null,
@@ -4213,6 +4227,12 @@
         "to": 61310,
         "reason": "the two-slot LoRA doc (issue #1820): a stack fills both chained slots in order with the chain standing, and an unfilled second slot is spliced out with the chain rewired",
         "issue": "#1820"
+      },
+      {
+        "from": 61310,
+        "to": 62145,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
@@ -4824,7 +4844,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 134168,
+    "bytes": 135688,
     "raises": [
       {
         "from": null,
@@ -4843,6 +4863,12 @@
         "to": 134326,
         "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
         "issue": "#2829"
+      },
+      {
+        "from": 134168,
+        "to": 135688,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
@@ -5322,7 +5348,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781771,
+    "bytes": 782278,
     "raises": [
       {
         "from": null,
@@ -5347,6 +5373,12 @@
         "to": 781771,
         "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
         "issue": "#1820"
+      },
+      {
+        "from": 781771,
+        "to": 782278,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
@@ -6176,7 +6208,7 @@
   },
   {
     "path": "tools/meshset/harvest.py",
-    "bytes": 26467,
+    "bytes": 26857,
     "raises": [
       {
         "from": 15523,
@@ -6195,6 +6227,12 @@
         "to": 26467,
         "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
         "issue": "#2599"
+      },
+      {
+        "from": 26467,
+        "to": 26857,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
       }
     ]
   },
