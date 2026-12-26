@@ -378,7 +378,8 @@ def build_trial(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False
     dest = into / dest_name
     testbed = _deliver.deliver(into, dest_name, link=link, force=force)
     kit = _deliver.deliver(into, dest_name, link=link, force=force, source=TRIAL_SOURCE,
-                           manifest_name=KIT_MANIFEST, manifest_schema=KIT_SCHEMA)
+                           manifest_name=KIT_MANIFEST, manifest_schema=KIT_SCHEMA,
+                           name="the trial kit")
     game_dir = dest / "game"
     built = False
     build_notes: list[str] = []
