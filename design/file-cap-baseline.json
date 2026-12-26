@@ -1665,7 +1665,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 56165,
+    "bytes": 56652,
     "raises": [
       {
         "from": 34375,
@@ -1736,6 +1736,12 @@
       {
         "from": 51508,
         "to": 56165,
+        "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 56165,
+        "to": 56652,
         "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
         "issue": "#1820"
       }
@@ -2451,7 +2457,7 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 23448,
+    "bytes": 24492,
     "raises": [
       {
         "from": 16106,
@@ -2474,6 +2480,12 @@
       {
         "from": 17961,
         "to": 23448,
+        "reason": "dd setup plans the pack's declared workflows beside the profile's picks and reports its LoRAs as manual downloads; the missing-files ask and the license-link ask under the host [setup] setting, with the stop-asking answer writing the setting (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 23448,
+        "to": 24492,
         "reason": "dd setup plans the pack's declared workflows beside the profile's picks and reports its LoRAs as manual downloads; the missing-files ask and the license-link ask under the host [setup] setting, with the stop-asking answer writing the setting (issue #1820)",
         "issue": "#1820"
       }
@@ -3401,7 +3413,7 @@
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 24840,
+    "bytes": 24861,
     "raises": [
       {
         "from": null,
@@ -3437,6 +3449,12 @@
         "from": 24751,
         "to": 24840,
         "reason": "compose's docstring states the stack rule as it now stands \u2014 the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 24840,
+        "to": 24861,
+        "reason": "compose's docstring states the stack rule as it now stands — the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
         "issue": "#1820"
       }
     ]
@@ -4313,7 +4331,7 @@
   },
   {
     "path": "tests/unit/test_drivers_run.py",
-    "bytes": 84580,
+    "bytes": 84763,
     "raises": [
       {
         "from": null,
@@ -4330,6 +4348,12 @@
       {
         "from": 80346,
         "to": 84580,
+        "reason": "PackSetupPlan (issue #1820): the pack pick over the profile, the [models] pick standing over the pack, the unmarked recipe model losing and the marked override winning, the stack heading the lock with the overflow named, the presets filling under the caller's word, and a LoRA with no slot named not dropped",
+        "issue": "#1820"
+      },
+      {
+        "from": 84580,
+        "to": 84763,
         "reason": "PackSetupPlan (issue #1820): the pack pick over the profile, the [models] pick standing over the pack, the unmarked recipe model losing and the marked override winning, the stack heading the lock with the overflow named, the presets filling under the caller's word, and a LoRA with no slot named not dropped",
         "issue": "#1820"
       }
@@ -5207,7 +5231,7 @@
   },
   {
     "path": "tests/unit/test_setup.py",
-    "bytes": 45004,
+    "bytes": 45750,
     "raises": [
       {
         "from": null,
@@ -5218,6 +5242,12 @@
       {
         "from": 41694,
         "to": 45004,
+        "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
+        "issue": "#1820"
+      },
+      {
+        "from": 45004,
+        "to": 45750,
         "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
         "issue": "#1820"
       }
@@ -5237,7 +5267,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 790532,
+    "bytes": 790787,
     "raises": [
       {
         "from": null,
@@ -5250,6 +5280,12 @@
         "to": 790532,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 790532,
+        "to": 790787,
+        "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
+        "issue": "#1820"
       }
     ]
   },

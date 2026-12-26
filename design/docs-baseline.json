@@ -1001,12 +1001,18 @@
   },
   {
     "path": "design/style-packs.md",
-    "bytes": 12430,
+    "bytes": 12703,
     "raises": [
       {
         "from": null,
         "to": 12430,
         "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
+        "issue": "#1820"
+      },
+      {
+        "from": 12430,
+        "to": 12703,
+        "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause — and the pack example gains its setup lines",
         "issue": "#1820"
       }
     ]
@@ -1525,11 +1531,17 @@
   },
   {
     "path": "docs/SETUP.md",
-    "bytes": 8833,
+    "bytes": 8919,
     "raises": [
       {
         "from": null,
         "to": 8833,
+        "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 8833,
+        "to": 8919,
         "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
         "issue": "#1820"
       }
