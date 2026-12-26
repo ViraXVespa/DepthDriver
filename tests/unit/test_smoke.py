@@ -18,7 +18,7 @@ from unittest import mock
 
 from PIL import Image, ImageDraw
 
-from tests.helpers import TempDirCase
+from tests.helpers import TempDirCase, derived_cases
 
 from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.smoke import arbitrate as arbitrate_mod
@@ -1070,7 +1070,7 @@ class OpCaseTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+        cls.cases = {c.id: c for c in derived_cases()}
 
     def test_derivation_is_deterministic(self):
         again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
@@ -1260,7 +1260,7 @@ class PictureOpCaseTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+        cls.cases = {c.id: c for c in derived_cases()}
 
     def test_derivation_is_deterministic(self):
         again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
@@ -1359,7 +1359,7 @@ class CommandCaseTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+        cls.cases = {c.id: c for c in derived_cases()}
 
     def test_derivation_is_deterministic(self):
         again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
@@ -2781,7 +2781,7 @@ class VerdictTests(TempDirCase):
         # downscale it fails on size and on the speckle surviving.
         self.assertEqual(verdicts.judge_majority(made["blocks"], made["blocks"], cells=32,
                                                  speckle=fixtures.BLOCKS_SPECKLE)["verdict"], "fail")
-        case = next(c for c in cases_mod.derive_cases() if c.id == "action:palette-snap")
+        case = next(c for c in derived_cases() if c.id == "action:palette-snap")
         snapped = self.dir / "snapped.png"
         with Image.open(made["card"]) as im:
             pal.snap(im.convert("RGBA"), pal.load_palette(case.run["palette"])).save(snapped)
@@ -3029,7 +3029,7 @@ class LedgerCoverageTests(TempDirCase):
     def setUp(self):
         super().setUp()
         self.file = Path(self.td.name) / "smoke.json"
-        self.cases = cases_mod.derive_cases()
+        self.cases = derived_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
 
     def _entry(self, case, verdict="pass"):
@@ -3558,7 +3558,7 @@ class LedgerReviewWriteTests(TempDirCase):
     def setUp(self):
         super().setUp()
         self.file = Path(self.td.name) / "smoke.json"
-        self.case = next(c for c in cases_mod.derive_cases()
+        self.case = next(c for c in derived_cases()
                          if c.id == "workflow:klein-base-4b")
         self.entry = {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox",
                       "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.5,
@@ -4168,7 +4168,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': 'df9c889d79430729',
     }
     def setUp(self):
-        self.cases = cases_mod.derive_cases()
+        self.cases = derived_cases()
         self.by_id = {c.id: c for c in self.cases}
 
     def _entry(self, fingerprint, verdict="pass", with_request=True):
@@ -4638,7 +4638,7 @@ class ProofDivisionTests(unittest.TestCase):
             cases_mod.proof_division(case)
 
     def test_every_case_carries_a_division(self):
-        for case in cases_mod.derive_cases():
+        for case in derived_cases():
             with self.subTest(case=case.id):
                 division = cases_mod.proof_division(case)
                 self.assertEqual(set(division), {"machine", "review", "unproven"})
@@ -4650,7 +4650,7 @@ class ProofDivisionTests(unittest.TestCase):
         # never the machine side — a division claiming one fails here
         # by the case's name.
         content = cases_mod._CONTENT_AXES + [cases_mod._REFERENCE_AXIS]
-        for case in cases_mod.derive_cases():
+        for case in derived_cases():
             if case.judge not in ("picture", "wang"):
                 continue
             with self.subTest(case=case.id):
@@ -4664,7 +4664,7 @@ class ProofDivisionTests(unittest.TestCase):
         # The runner runs the picture family with the case's colour
         # flag: a case that declares no colour is not certified as
         # carrying colour, and one that declares colour is.
-        for case in cases_mod.derive_cases():
+        for case in derived_cases():
             if case.judge not in ("picture", "wang", "guide"):
                 continue
             with self.subTest(case=case.id):
@@ -4675,7 +4675,7 @@ class ProofDivisionTests(unittest.TestCase):
                     self.assertNotIn(judgeid.COLOUR_AXIS, machine)
 
     def test_the_reference_axis_follows_the_feed(self):
-        cases = cases_mod.derive_cases()
+        cases = derived_cases()
         fed = cases_mod.case_by_id(cases, "workflow:klein-base-4b")
         self.assertIn(cases_mod._REFERENCE_AXIS,
                       cases_mod.proof_division(fed)["review"])
@@ -4695,7 +4695,7 @@ class ProofDivisionTests(unittest.TestCase):
         # the state as it stands. action:flatanim stood here beside
         # it until issue #1074 made "downsheet" reviewable; the test
         # below carries its division now.)
-        cases = cases_mod.derive_cases()
+        cases = derived_cases()
         for case_id in ("workflow:qwen3-vl-int8",):
             with self.subTest(case=case_id):
                 case = cases_mod.case_by_id(cases, case_id)
@@ -4713,7 +4713,7 @@ class ProofDivisionTests(unittest.TestCase):
         # so their cases' content axes rest on the review side of the
         # division, not on nothing, where flatanim's rested until
         # this change.
-        cases = cases_mod.derive_cases()
+        cases = derived_cases()
         for case_id in ("action:sheet", "action:flatanim"):
             with self.subTest(case=case_id):
                 case = cases_mod.case_by_id(cases, case_id)
@@ -4724,7 +4724,7 @@ class ProofDivisionTests(unittest.TestCase):
                     self.assertNotIn(axis, division["unproven"])
 
     def test_the_img_op_and_data_judges_claim_no_content_axes(self):
-        for case in cases_mod.derive_cases():
+        for case in derived_cases():
             if case.judge in cases_mod._CONTENT_JUDGES:
                 continue
             with self.subTest(case=case.id):
@@ -4770,7 +4770,7 @@ class CaselessWaveTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.cases = cases_mod.derive_cases()
+        cls.cases = derived_cases()
         cls.by_id = {c.id: c for c in cls.cases}
 
     def test_every_action_has_its_own_case(self):
@@ -5503,7 +5503,7 @@ class NotesTests(TempDirCase):
     def setUp(self):
         super().setUp()
         self.file = Path(self.td.name) / "smoke-notes.json"
-        self.cases = cases_mod.derive_cases()
+        self.cases = derived_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
         self.entry = {"at": "2026-12-07T00:00:00-06:00", "verdict": "pass",
                       "fingerprint": self.case.fingerprint,
@@ -5614,7 +5614,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
                       flagged=True, entry=self.entry)
-        cov = coverage_mod.coverage(doc, notes_doc)
+        cov = coverage_mod.coverage(doc, notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
         self.assertEqual(row["flagged"], 1)
@@ -5627,7 +5627,7 @@ class NotesTests(TempDirCase):
         self.assertIn("person fail (by no name): Passed, but the pose is wrong.", text)
         self.assertIn("Flagged for a look by a person: 1 note", text)
         # Without a notes document the rows carry no judgment at all.
-        plain = coverage_mod.coverage(doc)
+        plain = coverage_mod.coverage(doc, cases=self.cases)
         self.assertEqual(plain["flagged"], 0)
         self.assertEqual(next(r for r in plain["workflows"]
                               if r["id"] == "klein-base-4b")["notes"], [])
@@ -5708,7 +5708,7 @@ class NotesTests(TempDirCase):
                              flagged=True, entry=self.entry)
         notes_mod.resolve(notes_doc, self.case.id, note["id"],
                           resolution="Answered: the pose is the guide's, by design.", by="Muse")
-        cov = coverage_mod.coverage(doc, notes_doc)
+        cov = coverage_mod.coverage(doc, notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["flagged"], 0)
         self.assertEqual(cov["flagged"], 0)
@@ -5736,7 +5736,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
                       by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
         self.assertIsNotNone(row["person_fail"])
@@ -5754,7 +5754,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "The corner is clipped.",
                       flagged=True, by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNotNone(row["person_fail"])
         self.assertEqual(cov["person_failed"], 1)
@@ -5766,7 +5766,7 @@ class NotesTests(TempDirCase):
 
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "", flagged=True, by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_fail"])
         self.assertEqual(cov["person_failed"], 0)
@@ -5783,7 +5783,7 @@ class NotesTests(TempDirCase):
 
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "", flagged=True, by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNotNone(row["person_flag"])
         self.assertEqual(row["person_flag"]["by"], "Vira")
@@ -5800,7 +5800,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "The corner is clipped.",
                       flagged=True, by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNotNone(row["person_fail"])
         self.assertIsNotNone(row["person_flag"])
@@ -5819,7 +5819,7 @@ class NotesTests(TempDirCase):
         notes_mod.add(notes_doc, self.case.id,
                       "Mesh corroboration flagged this result — a claim was backed.",
                       flagged=True, by="Mesh corroboration", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_flag"])
         self.assertEqual(cov["person_flagged"], 0)
@@ -5832,7 +5832,7 @@ class NotesTests(TempDirCase):
 
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "", flagged=True, entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["flagged"], 1)
         self.assertIsNone(row["person_flag"])
@@ -5847,7 +5847,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
                       by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_flag"])
         self.assertEqual(cov["person_flagged"], 0)
@@ -5861,12 +5861,12 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         note = notes_mod.add(notes_doc, self.case.id, "", flagged=True,
                              by="Vira", entry=self.entry)
-        before = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        before = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         self.assertEqual(before["person_flagged"], 1)
         notes_mod.resolve(notes_doc, self.case.id, note["id"],
                           resolution="Looked again with the fix in: it stands.",
                           by="Muse")
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_flag"])
         self.assertEqual(cov["person_flagged"], 0)
@@ -5878,7 +5878,7 @@ class NotesTests(TempDirCase):
         note = notes_mod.add(notes_doc, self.case.id, "", flagged=True,
                              by="Vira", entry=self.entry)
         notes_mod.edit(notes_doc, self.case.id, note["id"], flagged=False)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_flag"])
         self.assertEqual(cov["person_flagged"], 0)
@@ -5893,7 +5893,7 @@ class NotesTests(TempDirCase):
         older = {**self.entry, "at": "2026-12-06T00:00:00-06:00"}
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "", flagged=True, by="Vira", entry=older)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_fail"])
         self.assertIsNotNone(row["person_flag"])
@@ -5911,7 +5911,7 @@ class NotesTests(TempDirCase):
         notes_mod.add(notes_doc, self.case.id,
                       "Mesh corroboration flagged this result — a claim was backed.",
                       flagged=True, by="Mesh corroboration", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_fail"])
         self.assertEqual(cov["person_failed"], 0)
@@ -5932,7 +5932,7 @@ class NotesTests(TempDirCase):
                       flagged=True, by="VL review", entry=self.entry)
         notes_mod.add(notes_doc, self.case.id, "the pose is wrong",
                       flagged=True, by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["flagged"], 2)
         self.assertEqual(row["vl_flagged"], 1)
@@ -5945,11 +5945,11 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         note = notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
                              by="Vira", entry=self.entry)
-        before = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        before = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         self.assertEqual(before["person_failed"], 1)
         notes_mod.resolve(notes_doc, self.case.id, note["id"],
                           resolution="Re-posed and re-run: it stands right now.", by="Muse")
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertIsNone(row["person_fail"])
         self.assertEqual(cov["person_failed"], 0)
@@ -5968,7 +5968,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
                       flagged=True, by="Vira", entry=older)
-        cov = coverage_mod.coverage(self._passed_doc(), notes_doc)
+        cov = coverage_mod.coverage(self._passed_doc(), notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
         self.assertIsNone(row["person_fail"])
@@ -5985,7 +5985,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "And the pose is wrong too.",
                       by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(doc, notes_doc)
+        cov = coverage_mod.coverage(doc, notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "fail")
         self.assertIsNone(row["person_fail"])
@@ -6005,7 +6005,7 @@ class NotesTests(TempDirCase):
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
         notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
                       by="Vira", entry=self.entry)
-        cov = coverage_mod.coverage(doc, notes_doc)
+        cov = coverage_mod.coverage(doc, notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "stale")
         self.assertIsNone(row["person_fail"])
@@ -6139,12 +6139,12 @@ class NotesTests(TempDirCase):
                                         "seconds": 1.0, "vram_mib": 1, "measurements": {},
                                         "problems": [], "notProven": []}}}
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
-        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc, cases=self.cases)["workflows"]
                    if r["id"] == "klein-base-4b")
         self.assertIsNone(row["known"])
         notes_mod.attach_issue(notes_doc, self.case.id, 607, entry=self.entry)
         notes_mod.park_known(notes_doc, self.case.id, entry=self.entry)
-        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc, cases=self.cases)["workflows"]
                    if r["id"] == "klein-base-4b")
         self.assertEqual([i["number"] for i in row["known"]["issues"]], [607])
         self.assertIsNotNone(row["known"]["parked"])
@@ -6159,7 +6159,7 @@ class NotesTests(TempDirCase):
                                          "seconds": 1.0, "vram_mib": 1, "measurements": {},
                                         "problems": fail_entry["problems"], "notProven": []}}}
         notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
-        cov = coverage_mod.coverage(doc, notes_doc)
+        cov = coverage_mod.coverage(doc, notes_doc, cases=self.cases)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         # A fresh judged failure is proven on its face: no eyes needed.
         self.assertEqual(row["state"], "fail")
@@ -6174,7 +6174,7 @@ class NotesTests(TempDirCase):
                                           "machine": "testbox", "profile": "p",
                                           "seconds": 1.0, "vram_mib": 1, "measurements": {},
                                           "problems": [], "notProven": []}
-            row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+            row = next(r for r in coverage_mod.coverage(doc, notes_doc, cases=self.cases)["workflows"]
                        if r["id"] == "klein-base-4b")
             self.assertFalse(row["proof_failed"], verdict)
         # The review and skip recorded for the run ride on the row;
@@ -6183,11 +6183,11 @@ class NotesTests(TempDirCase):
                                       "seconds": 1.0, "vram_mib": 1, "measurements": {},
                                       "problems": [], "notProven": []}
         notes_mod.record_skip(notes_doc, self.case.id, entry=self.entry)
-        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc, cases=self.cases)["workflows"]
                    if r["id"] == "klein-base-4b")
         self.assertIsNotNone(row["skip"])
         notes_mod.record_review(notes_doc, self.case.id, entry=self.entry)
-        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc, cases=self.cases)["workflows"]
                    if r["id"] == "klein-base-4b")
         self.assertIsNotNone(row["review"])
         self.assertIsNone(row["skip"])  # the review cleared it
@@ -6337,7 +6337,7 @@ class CliGateTests(unittest.TestCase):
 
 class SelectTests(unittest.TestCase):
     def setUp(self):
-        self.cases = cases_mod.derive_cases()
+        self.cases = derived_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
         entry = {"fingerprint": self.case.fingerprint, "verdict": "pass",
                  "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
@@ -6431,7 +6431,7 @@ class SetupBlockedTests(TempDirCase):
         self.base = Path(self.td.name)
         self.made = fixtures.build(self.base / "fx")
         self.ledger_file = self.base / "smoke.json"
-        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+        self.cases = {c.id: c for c in derived_cases()}
 
     def _run(self, fake, *ids):
         return runner_mod.run_cases([self.cases[i] for i in ids], client=fake,
@@ -6695,7 +6695,7 @@ class TimeoutCancelTests(TempDirCase):
         self.base = Path(self.td.name)
         self.made = fixtures.build(self.base / "fx")
         self.ledger_file = self.base / "smoke.json"
-        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+        self.cases = {c.id: c for c in derived_cases()}
 
     def test_a_job_that_never_finishes_is_cancelled_at_its_timeout(self):
         """The issue's repro shape: the fake job never leaves running.
@@ -6784,7 +6784,7 @@ class RunnerFakeTests(TempDirCase):
         made = fixtures.build(self.base / "fx")
         self.fake = FakeComfy(made["mesh"])
         self.ledger_file = self.base / "smoke.json"
-        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+        self.cases = {c.id: c for c in derived_cases()}
 
     def _run(self, *ids):
         return runner_mod.run_cases([self.cases[i] for i in ids], client=self.fake,
@@ -8470,9 +8470,9 @@ class WatchTests(TempDirCase):
         # The case was interrupted, not failed — and it is owed again.
         self.assertEqual(seen.get("verdict"), "interrupted")
         doc = ledger_mod.load(self.ledger_file)
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         self.assertEqual(coverage_mod.case_state(case, doc), "interrupted")
-        self.assertIn(case, select(cases_mod.derive_cases(), doc))
+        self.assertIn(case, select(derived_cases(), doc))
         # Only the watch's own prompt was interrupted; the card was freed.
         self.assertEqual(self.fake.interrupted, [injected[0]])
         self.assertNotIn("foreign-1", self.fake.interrupted)
@@ -8604,7 +8604,7 @@ class WatchTests(TempDirCase):
             runner_mod.run_cases = real_run
         self.assertEqual(calls, ["action:tile", "workflow:qwen-int8"])
         doc = ledger_mod.load(self.ledger_file)
-        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        tile = next(c for c in derived_cases() if c.id == "action:tile")
         self.assertEqual(coverage_mod.case_state(tile, doc), "fail")
 
     def test_the_owed_phrase_names_its_parts(self):
@@ -8614,9 +8614,9 @@ class WatchTests(TempDirCase):
         summed over different questions (the incident: coverage read
         "0 stale" while the watch read "11 cases still owed")."""
         watcher = self._make_watcher()
-        never = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
-        failed = next(c for c in cases_mod.derive_cases() if c.id == "workflow:klein-base-4b")
-        reviewable = next(c for c in cases_mod.derive_cases() if c.id == "workflow:sd3")
+        never = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
+        failed = next(c for c in derived_cases() if c.id == "workflow:klein-base-4b")
+        reviewable = next(c for c in derived_cases() if c.id == "workflow:sd3")
         ledger_mod.record(failed.id, {
             "at": ledger_mod.now_iso(), "verdict": "fail",
             "fingerprint": failed.fingerprint, "seconds": 0.5,
@@ -8659,7 +8659,7 @@ class WatchTests(TempDirCase):
         same family as the incident."""
         watcher = self._make_watcher(
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
         self._name_specimen(case)
         watcher.owed_cases = lambda: []  # generation is caught up; the review is the work
@@ -9206,8 +9206,8 @@ class WatchTests(TempDirCase):
         logged, never fatal to the watch."""
         notes: list = []
         watcher = self._make_watcher(blocked_set_asides_note=notes.append)
-        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
-        qwen = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        tile = next(c for c in derived_cases() if c.id == "action:tile")
+        qwen = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         watcher._set_aside_blocked(qwen, "setup: ComfyUI does not have the "
                                          "DDTestNode node(s)", setup=True)
         watcher._set_aside_blocked(tile, "ComfyUI stayed busy; the case was "
@@ -9234,7 +9234,7 @@ class WatchTests(TempDirCase):
         watcher = self._make_watcher(
             stamp=lambda: current[0],
             review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
         self._name_specimen(case)
         # the review cannot run: set aside, and out of the review queue
@@ -9247,7 +9247,7 @@ class WatchTests(TempDirCase):
         self.assertFalse(any("returned to the queue" in line for line in self.lines),
                          self.lines)
         # a generation verdict set-aside rides beside it
-        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        tile = next(c for c in derived_cases() if c.id == "action:tile")
         watcher.session_failed.add(tile.id)
         # the code changes under the watch: the blocked review returns,
         # named; the verdict set-aside does not move
@@ -9288,7 +9288,7 @@ class WatchTests(TempDirCase):
         so the case stays owed), and the case is set aside for the
         session, out of the review queue."""
         watcher = self._make_watcher(review_timeout_seconds=60)
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
         self._name_specimen(case)
 
@@ -9328,7 +9328,7 @@ class WatchTests(TempDirCase):
         exactly as before: the verdict is recorded, nothing is set
         aside, and no timeout stands on the entry."""
         watcher = self._make_watcher(review_timeout_seconds=60)
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
 
         def slow(_picture, _text):
@@ -9351,7 +9351,7 @@ class WatchTests(TempDirCase):
         set-aside: the interrupt's cause is the other work, not
         the wait."""
         watcher = self._make_watcher(review_timeout_seconds=60)
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
         self._name_specimen(case)
 
@@ -9379,7 +9379,7 @@ class WatchTests(TempDirCase):
         someone restarts it."""
         watcher = self._make_watcher(review_timeout_seconds=60)
         for case_id in ("workflow:qwen-int8", "workflow:klein-base-4b"):
-            case = next(c for c in cases_mod.derive_cases() if c.id == case_id)
+            case = next(c for c in derived_cases() if c.id == case_id)
             self._record_reviewable(case)
             self._name_specimen(case)
         owed = watcher.review_owed_cases()
@@ -9421,7 +9421,7 @@ class WatchTests(TempDirCase):
         current contract. The watch names the return in its log and
         reviews the case — no restart, no human — and the new review
         carries the current contract."""
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         self._record_reviewable(case)
         self._name_specimen(case)
         doc = ledger_mod.load(self.ledger_file)
@@ -9465,7 +9465,7 @@ class WatchTests(TempDirCase):
         the work began — a new case, or waiting, is a new record."""
         records: list[dict] = []
         watcher = self._make_watcher(activity=records.append)
-        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        case = next(c for c in derived_cases() if c.id == "workflow:qwen-int8")
         watcher._set_activity("waiting")
         watcher._set_activity("waiting")
         watcher._set_activity("running", case)
@@ -10144,7 +10144,7 @@ class DocumentedSkipTests(TempDirCase):
         self.map_file = self.base / "documented-issues.json"
         self.lines: list[str] = []
         self.states: dict[int, str | None] = {}
-        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+        self.case = next(c for c in derived_cases() if c.id == self.CASE)
 
     def _issue_state(self, number: int):
         return self.states.get(number)
@@ -10237,7 +10237,7 @@ class DocumentedSkipTests(TempDirCase):
         doc = ledger_mod.load(self.ledger_file)
         map_doc = docissues_mod.load(self.map_file)
         self.assertEqual(docissues_mod.deferred(
-            cases_mod.derive_cases(), doc, map_doc, self._issue_state),
+            derived_cases(), doc, map_doc, self._issue_state),
             {self.CASE: self.ISSUE})
 
     def test_a_linked_current_fail_is_deferred_too(self):
@@ -10336,7 +10336,7 @@ class SpecimenMeterTests(TempDirCase):
                                  scratch_base=self.base / "run", **kw)
 
     def _case(self, case_id: str):
-        return next(c for c in cases_mod.derive_cases() if c.id == case_id)
+        return next(c for c in derived_cases() if c.id == case_id)
 
     def _record_reviewable(self, case) -> None:
         """WatchTests' shape: a kept, judged run on the ledger — the
@@ -10529,7 +10529,7 @@ class SpecimenMeterTests(TempDirCase):
         self._record_reviewable(held_case)
         self._name(named_case)
         doc = ledger_mod.load(self.ledger_file)
-        owed = review_mod.owed_cases(doc, cases_mod.derive_cases())
+        owed = review_mod.owed_cases(doc, derived_cases())
         self.assertEqual(specimens_mod.metered(owed, specimens_mod.load(self.list_file)),
                          {held_case.id: held_case.fingerprint})
 
@@ -11620,7 +11620,7 @@ class ReviewTests(TempDirCase):
         self.fake = FakeComfy(self.made["mesh"])
         self.ledger_file = self.base / "smoke.json"
         self.notes_file = self.base / "smoke-notes.json"
-        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+        self.cases = {c.id: c for c in derived_cases()}
 
     # -- a kept run on the ledger, in the runner's own shape
     def _record(self, case_id: str, *, verdict: str = "pass", request="default",
@@ -14434,7 +14434,7 @@ class LedgerForwardCompatTests(TempDirCase):
 
     def test_an_older_builds_write_keeps_the_newer_section(self):
         self._write_ahead()
-        case = next(c for c in cases_mod.derive_cases()
+        case = next(c for c in derived_cases()
                     if c.id == "workflow:klein-base-4b")
         entry = {"at": "2026-12-11T00:00:00-06:00", "machine": "testbox",
                  "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 1.0,
