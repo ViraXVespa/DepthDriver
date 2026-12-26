@@ -467,7 +467,7 @@ writes are: `apply_scenario`, `audio_assemble`, `audio_attribute`, `audio_backfi
 `export_subject`, `feedback_report`, `feedback_seen`, `generate_answer`, `generate_start`, `import_subject`, `job_cancel`, `job_start`, `link`, `mark`, `mark_note_delete`,
 `pair`, `pair_remove`, `refs_add`, `refs_drift`, `refs_family_remove`, `refs_family_set`, `refs_fill`,
 `refs_fill_approve`, `refs_fill_reject`, `refs_ingest`, `refs_lift_facet`, `refs_place`,
-`refs_remove`, `refs_rule_add`, `refs_rule_remove`, `refs_seed`, `refs_signature_add`,
+`refs_plate`, `refs_remove`, `refs_rule_add`, `refs_rule_remove`, `refs_seed`, `refs_signature_add`,
 `refs_signature_remove`, `refs_tag`, `register_lora`, `remove_subject`, `set`, `set_fields`, `set_many`, `set_pack`, `sheet_compose`,
 `sheet_lock`, `sheet_unlock`, `smoke_note_resolve`, `train_lora`,
 `tune_answer`, `tune_start`,

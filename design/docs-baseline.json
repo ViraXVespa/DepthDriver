@@ -715,7 +715,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 135754,
+    "bytes": 135768,
     "raises": [
       {
         "from": 99404,
@@ -924,6 +924,12 @@
       {
         "from": 134138,
         "to": 135754,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
+      },
+      {
+        "from": 135754,
+        "to": 135768,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
         "issue": "#2896"
       }
