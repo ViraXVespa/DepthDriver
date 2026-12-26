@@ -52,7 +52,7 @@ def seed_samples(backend: DemoBackend) -> list[str]:
     purpose instead): one sample subject from each of the game's first
     three types, each with a seed picture of its own, linked and clean."""
     game = backend.game
-    made = []
+    made: list[tuple[str, str]] = []
     for t in game.type_ids()[:3]:
         label = game.types[t]["label"]
         sid = "sim-" + t.replace("_", "-")
@@ -65,12 +65,14 @@ def seed_samples(backend: DemoBackend) -> list[str]:
         picreg.add_picture(doc, {"file": backend.rel(pic), "cmd": "generate", "job": "seed",
                                  "args": {}, "at": now(), "simulated": True, "step": None})
         backend.store.save(doc, propagate=False)
-        made.append(sid)
-    for other in made[1:]:
-        backend.store.link(made[0], "uses", other)
-    for sid in made:  # linking marks the other side "Might need a look"; a fresh demo store starts clean
-        backend.store.clear_flag(sid, kind="soft", all_soft=True)
-    return made
+        made.append((sid, t))
+    # The seed's links go through the Studio's typed link operation's
+    # body, like every route's (DD #2872): stored once, on the first
+    # sample's record, and nothing is flagged by the write.
+    from depthdriver import data as data_mod
+    for sid, t in made[1:]:
+        data_mod.add_link(backend.store, made[0][1], made[0][0], "uses", f"{t}/{sid}")
+    return [sid for sid, _ in made]
 
 
 def build(out: Path, game_dir: Path) -> dict:

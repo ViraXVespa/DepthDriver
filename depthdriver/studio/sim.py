@@ -165,7 +165,7 @@ class SimBackend(Backend):
 
     def _seed(self) -> None:
         """A few sample subjects from the first types in the project's order."""
-        made = []
+        made: list[tuple[str, str]] = []
         for t in self.game.type_ids()[:3]:
             label = self.game.types[t]["label"]
             sid = "sim-" + t.replace("_", "-")
@@ -183,11 +183,13 @@ class SimBackend(Backend):
             picreg.add_picture(doc, {"file": self.rel(pic), "cmd": "generate", "job": "seed",
                                      "args": {}, "at": now(), "simulated": True, "step": None})
             self.store.save(doc, propagate=False)
-            made.append(sid)
-        for other in made[1:]:
-            self.store.link(made[0], "uses", other)
-        for sid in made:  # linking marks the other side "Might need a look"; a fresh practice store starts clean
-            self.store.clear_flag(sid, kind="soft", all_soft=True)
+            made.append((sid, t))
+        # The seed's links go through the Studio's typed link operation's
+        # body, like every route's (DD #2872): stored once, on the first
+        # sample's record, and nothing is flagged by the write.
+        from depthdriver import data as data_mod
+        for sid, t in made[1:]:
+            data_mod.add_link(self.store, made[0][1], made[0][0], "uses", f"{t}/{sid}")
 
     # ---- seams that differ in practice mode ---------------------------------------
     def cancel(self, job: Job) -> None:

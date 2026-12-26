@@ -74,7 +74,7 @@ class Referential(RootCase):
     # ---- the sweep names the rot ------------------------------------------
 
     def test_dangling_link_target_is_named(self):
-        self.store.link("mara", "related", "ghost")
+        add_link(self.store, "npc", "mara", "related", "npc/ghost")
         kill_record(self.store, self.root, self.backend, "ghost")
         problems, _ = self.sweep()
         self.assertIn("npc/mara: link 'related' points at ghost, a subject "
@@ -135,13 +135,13 @@ class Referential(RootCase):
         self.assertEqual(len(named), 1, problems)
 
     def test_sound_store_is_clean(self):
-        self.store.link("mara", "related", "ghost")
+        add_link(self.store, "npc", "mara", "related", "npc/ghost")
         add_pair_record(self.store, "npc", "mara",
                         {"with": "npc/ghost", "claim": "co-present"})
         self.assertEqual(self.sweep(), ([], []))
 
     def test_graph_never_prints_none_for_a_missing_neighbour(self):
-        self.store.link("mara", "related", "ghost")
+        add_link(self.store, "npc", "mara", "related", "npc/ghost")
         kill_record(self.store, self.root, self.backend, "ghost")
         code, out = run_cli("data", "graph", "--game", str(self.root), "npc/mara")
         self.assertEqual(code, 0)
@@ -152,8 +152,8 @@ class Referential(RootCase):
 
     def build_neighbourhood(self):
         self.store.create("npc", "Wren", "wren")
-        self.store.link("mara", "related", "ghost")
-        self.store.link("ghost", "haunts", "wren")
+        add_link(self.store, "npc", "mara", "related", "npc/ghost")
+        add_link(self.store, "npc", "ghost", "haunts", "npc/wren")
         add_pair_record(self.store, "npc", "mara",
                         {"with": "npc/ghost", "claim": "co-present"})
         add_link(self.store, "npc", "wren", "reports", "npc/mara",
