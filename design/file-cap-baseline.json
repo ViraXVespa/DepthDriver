@@ -5406,7 +5406,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781771,
+    "bytes": 782026,
     "raises": [
       {
         "from": null,
@@ -5431,6 +5431,12 @@
         "to": 781771,
         "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
         "issue": "#1820"
+      },
+      {
+        "from": 781771,
+        "to": 782026,
+        "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
+        "issue": "#1816"
       }
     ]
   },

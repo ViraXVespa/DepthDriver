@@ -102,5 +102,13 @@
     "to": 13475,
     "reason": "the look lock (issue #1816): the style-pack question and its [style] pack line",
     "issue": "#1816"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_smoke.py",
+    "from": 781771,
+    "to": 782026,
+    "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
+    "issue": "#1816"
   }
 ]
