@@ -2920,7 +2920,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 93012,
+    "bytes": 93214,
     "raises": [
       {
         "from": 85088,
@@ -2980,6 +2980,12 @@
         "from": 92730,
         "to": 93012,
         "reason": "DD #2874: the smoke runner's op cases plant through the Studio's section save",
+        "issue": "#2874"
+      },
+      {
+        "from": 93012,
+        "to": 93214,
+        "reason": "DD #2874: the op-case plant's exception stated in place",
         "issue": "#2874"
       }
     ]
