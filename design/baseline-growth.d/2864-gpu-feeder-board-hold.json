@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":62229,"issue":"#2864","path":"tools/gpu_feeder.py","reason":"the board list's read in the feeder cycle: the record's normalisation, the freshness bound, the plan's board hold, and the state's board sections","to":71468}]

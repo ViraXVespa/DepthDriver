@@ -2812,7 +2812,6 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
-      
       {
         "from": 89575,
         "to": 92525,
@@ -4471,13 +4470,19 @@
   },
   {
     "path": "tests/unit/test_gpu_feeder.py",
-    "bytes": 55750,
+    "bytes": 61662,
     "raises": [
       {
         "from": null,
         "to": 55750,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 55750,
+        "to": 61662,
+        "reason": "DD #2864: the board list's tests \u2014 the blocked hold, the stale and unreadable lists, the waiting-external hold, the normalisation reads; the raise is denominated in design/baseline-growth.d/2864-test-gpu-feeder-board-list.json",
+        "issue": "#2864"
       }
     ]
   },
@@ -5930,8 +5935,20 @@
     "bytes": 21841
   },
   {
+    "path": "tools/gpu_board_list.py",
+    "bytes": 14893,
+    "raises": [
+      {
+        "from": null,
+        "to": 14893,
+        "reason": "DD #2864: the new derivation tool \u2014 the board and registry reads, the ready list's composition, and the empty state's posting act; the raise is denominated in design/baseline-growth.d/2864-gpu-board-list-tool.json",
+        "issue": "#2864"
+      }
+    ]
+  },
+  {
     "path": "tools/gpu_feeder.py",
-    "bytes": 62229,
+    "bytes": 71468,
     "raises": [
       {
         "from": null,
@@ -5986,6 +6003,12 @@
         "to": 62229,
         "reason": "tools/gpu_feeder.py grows: the staging pickup generalizes to every done job whose staging stands (direct-submit jobs settle in their harvest record), DD #2656",
         "issue": "#2656"
+      },
+      {
+        "from": 62229,
+        "to": 71468,
+        "reason": "DD #2864: the board list's read in the feeder cycle \u2014 the record's normalisation, the freshness bound, the plan's board hold, and the state's board sections; the raise is denominated in design/baseline-growth.d/2864-gpu-feeder-board-hold.json",
+        "issue": "#2864"
       }
     ]
   },

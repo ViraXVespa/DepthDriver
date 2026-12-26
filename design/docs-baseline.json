@@ -1785,7 +1785,7 @@
   },
   {
     "path": "protocol/laptop-queue.md",
-    "bytes": 48035,
+    "bytes": 51388,
     "raises": [
       {
         "from": null,
@@ -1798,6 +1798,12 @@
         "to": 48035,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 48035,
+        "to": 51388,
+        "reason": "DD #2864: protocol/laptop-queue.md carries the standing ready list's statement (the board list's derivation, standings, feeder hold, freshness bound, and the empty state's posting act); the raise is denominated in design/baseline-growth.d/2864-laptop-queue-board-list.json",
+        "issue": "#2864"
       }
     ]
   },
