@@ -60,7 +60,8 @@ def _api(args):
         root, _how = find_game(getattr(args, "game", None))
     except GameNotFound as exc:
         raise SystemExit(f"{NAME}: {exc}") from None
-    return Api(Backend(load_game(root)), Registry())
+    backend = Backend(load_game(root))
+    return Api(backend, Registry(backend.layout.wip / "_studio" / "jobs.json"))
 
 
 def _op(call):
