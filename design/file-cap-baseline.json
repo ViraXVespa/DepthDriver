@@ -887,7 +887,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 26344,
+    "bytes": 26875,
     "raises": [
       {
         "from": 21162,
@@ -918,6 +918,12 @@
         "to": 26344,
         "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
         "issue": "#1815"
+      },
+      {
+        "from": 26344,
+        "to": 26875,
+        "reason": "DD #1817: CHECK_NOT_PROVEN gains the asset-plan and licence entries; its pin test grows with them",
+        "issue": "#1817"
       }
     ]
   },
@@ -4789,7 +4795,7 @@
   },
   {
     "path": "tests/unit/test_notproven.py",
-    "bytes": 13063,
+    "bytes": 13560,
     "raises": [
       {
         "from": null,
@@ -4808,6 +4814,12 @@
         "to": 13063,
         "reason": "the merge composition at piece 2's landing: the stated-form template path and PR #2827's growth compose in test_notproven.py (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 13063,
+        "to": 13560,
+        "reason": "DD #1817: CHECK_NOT_PROVEN gains the asset-plan and licence entries; its pin test grows with them",
+        "issue": "#1817"
       }
     ]
   },
