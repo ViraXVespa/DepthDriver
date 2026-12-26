@@ -5,7 +5,8 @@ workflows.py load a saved UI-format workflow, convert it to the API format, fill
 variants.py  generated API-format cache under workflows/api/<id>.json (nothing reads it at runtime);
              workflow_variant_problems and workflow_loader_problems are wired into dd check;
              regenerate with python -m depthdriver.comfy.variants
-pairs.py     the still/edit pair guard: workflow_pair_problems, wired into dd check beside the variant guard
+pairs.py     the still/edit pair guard: workflow_pair_problems, wired into dd check beside the variant guard;
+             deliberate file and recipe divergences stand in its exemption tables with their reasons
 """
 # python -m depthdriver.comfy.<module> (the variant rebuild, and the rest)
 # loads this package first. From a game root the content folder shadows
