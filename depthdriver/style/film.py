@@ -597,7 +597,7 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
                 cue["describe"] = str(row["describe"])
             # The class's stated fields ride with the cue: its own named
             # class's, or the default class's where the row names none —
-            # a cue runs under one either way (sound_classes' resolution).
+            # a cue runs under one either way, by the table's resolution.
             stated = sound_classes.stated_fields(
                 str(row.get("class") or "") or sound_classes.default_key())
             if stated:
