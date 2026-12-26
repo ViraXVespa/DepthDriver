@@ -1791,17 +1791,31 @@
   },
   {
     "path": "depthdriver/godot/deliver.py",
-    "bytes": 10622
+    "bytes": 10888,
+    "raises": [
+      {
+        "from": 10622,
+        "to": 10888,
+        "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
+        "issue": "#1835"
+      }
+    ]
   },
   {
     "path": "depthdriver/godot/trial.py",
-    "bytes": 18226,
+    "bytes": 18275,
     "raises": [
       {
         "from": 17797,
         "to": 18226,
         "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
         "issue": "#1963"
+      },
+      {
+        "from": 18226,
+        "to": 18275,
+        "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
+        "issue": "#1835"
       }
     ]
   },
@@ -4457,13 +4471,19 @@
   },
   {
     "path": "tests/unit/test_godot_trial.py",
-    "bytes": 12332,
+    "bytes": 12900,
     "raises": [
       {
         "from": null,
         "to": 12332,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 12332,
+        "to": 12900,
+        "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
+        "issue": "#1835"
       }
     ]
   },
@@ -5003,13 +5023,19 @@
   },
   {
     "path": "tests/unit/test_release_check.py",
-    "bytes": 16272,
+    "bytes": 16702,
     "raises": [
       {
         "from": null,
         "to": 16272,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 16272,
+        "to": 16702,
+        "reason": "DD #1835: the stale-packages fixture carries the package-dir mapping its listed names stand by (tests/unit/test_release_check.py)",
+        "issue": "#1835"
       }
     ]
   },
@@ -5697,7 +5723,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 49128,
+    "bytes": 51248,
     "raises": [
       {
         "from": 29729,
@@ -5764,6 +5790,12 @@
         "to": 49128,
         "reason": "DD #2847: the test_smoke split \u2014 SPLIT_MODULES and the class-unit partition in the check runner, and the split's partition tests",
         "issue": "#2847"
+      },
+      {
+        "from": 49128,
+        "to": 51248,
+        "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
+        "issue": "#1835"
       }
     ]
   },
@@ -6265,7 +6297,7 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 21091,
+    "bytes": 21387,
     "raises": [
       {
         "from": 23516,
@@ -6278,6 +6310,12 @@
         "to": 24747,
         "reason": "the NOTICE game-word exemption (issue #2429): the game-words bullet names it, GAME_WORD_EXEMPT_FILES records the ruling, the scan loop reads it on the game-word line only",
         "issue": "#2429"
+      },
+      {
+        "from": 21091,
+        "to": 21387,
+        "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
+        "issue": "#1835"
       }
     ]
   },

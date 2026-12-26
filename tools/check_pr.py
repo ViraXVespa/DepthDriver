@@ -180,6 +180,21 @@ def timing_mode(args: argparse.Namespace) -> str:
     return mode
 
 
+def _smoke_output(cmd: list[str], *, cwd: Path | None = None) -> str:
+    """Run one of the wheel smoke's commands and return its stdout. A
+    non-zero exit prints the captured output and reads as an empty
+    string. The content assertions (issue #1835) read output, not just
+    exit codes: the commands they guard exit 0 over an empty list when
+    the wheel ships none of the data they list."""
+    proc = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, cwd=cwd)
+    if proc.returncode:
+        print("+ " + " ".join(str(c) for c in cmd), flush=True)
+        print(proc.stdout, end="")
+        print(proc.stderr, end="", file=sys.stderr)
+        return ""
+    return proc.stdout
+
+
 def wheel_smoke(tmp: Path) -> int:
     """Build the wheel, install it in a fresh venv, and run the same smoke
     commands CI runs. A package the wheel does not ship fails here, not in CI."""
@@ -200,10 +215,34 @@ def wheel_smoke(tmp: Path) -> int:
                 [dd, "img", "--help"], [dd, "img", "find", "--help"],
                 [dd, "clip", "--help"], [dd, "mesh", "--help"], [dd, "ops", "--help"],
                 [dd, "ops", "list"], [dd, "ops", "presets"],
+                [dd, "golden", "--list"],
                 [dd, "run", "still", "--game", "tests/fixtures/minigame", "--type", "coin",
                  "--step", "art", "--workflow", "qwen-int8", "--dry-run"]):
         if run(cmd):
             return 1
+    # The shipped-data assertions (issue #1835): the commands above exit
+    # 0 over empty data, so these read the output. `dd golden --list` in
+    # the loop already asserts the golden archive ships (it exits 2 when
+    # no archive is installed); these assert the built-in glyph sets,
+    # style packs and trial kit ship. The probe runs the installed
+    # package's own interpreter from a scratch cwd, so the checkout's
+    # folders cannot stand in for the wheel's.
+    if "playstation" not in _smoke_output([dd, "glyphs", "list"]):
+        print("wheel smoke: dd glyphs list names no built-in glyph set — "
+              "the wheel ships none")
+        return 1
+    probe = ("from pathlib import Path\n"
+             "from depthdriver import PKG_DIR\n"
+             "from depthdriver.style import packs\n"
+             "print('packs:', [p['id'] for p in packs.list_packs(Path('.'))['packs']])\n"
+             "trial = PKG_DIR / 'godot' / 'trial'\n"
+             "print('trial kit:', sorted(p.name for p in trial.iterdir()) "
+             "if trial.is_dir() else 'missing')\n")
+    out = _smoke_output([str(venv_paths.venv_bin(venv, "python")), "-c", probe], cwd=tmp)
+    if "flat-finish" not in out or "trial.tscn" not in out:
+        print("wheel smoke: the built-in style packs or the trial kit are "
+              "missing from the wheel")
+        return 1
     return 0
 
 

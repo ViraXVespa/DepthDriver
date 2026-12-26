@@ -127,9 +127,13 @@ def _in_requested_form(target: Path, src: Path | None, link: bool) -> bool:
 
 def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
             force: bool = False, source: Path = SOURCE,
-            manifest_name: str = MANIFEST_NAME, manifest_schema: str = MANIFEST_SCHEMA) -> dict:
+            manifest_name: str = MANIFEST_NAME, manifest_schema: str = MANIFEST_SCHEMA,
+            name: str = "the testbed") -> dict:
     """Deliver a shipped folder (the testbed by default) into <into>/<dest_name>
-    and report what happened.
+    and report what happened. `name` is the deliverable's own name for the
+    report's plain-words lines — a second deliverable sharing this step
+    (the trial kit) passes its own, so a missing folder is reported under
+    the name of the thing that is actually missing.
 
     The report's lists hold project-relative paths in plain groups:
     placed, updated, current (already exactly right), removed,
@@ -144,13 +148,13 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
     if not into.is_dir():
         raise ValueError(f"no such folder: {into} — give the Godot project's folder")
     if not source.is_dir():
-        raise ValueError(f"the testbed is missing from this DepthDriver install (looked in {source})")
+        raise ValueError(f"{name} is missing from this DepthDriver install (looked in {source})")
     dest = into / dest_name
     report: dict = {"dest": str(dest), "placed": [], "updated": [], "current": [],
                     "removed": [], "refused": [], "kept": [], "notes": [], "ok": True}
     if not (into / "project.godot").is_file():
         report["notes"].append(f"{into} has no project.godot — it does not look like a Godot "
-                               "project yet; the testbed was placed anyway")
+                               f"project yet; {name} was placed anyway")
     old = _read_manifest(dest, manifest_name).get("files", {})
     files = _source_files(source)
     # rel -> (bytes to place, source path to link to, or None for drawn files)
@@ -176,7 +180,7 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
             placed_before = old.get(rel)
             if placed_before is None and not force:
                 report["refused"].append(f"{rel}: a file is already there that this step did not "
-                                         "place, and it differs from the testbed — left as it is "
+                                         f"place, and it differs from {name} — left as it is "
                                          "(--force replaces it)")
                 refused_rels.add(rel)
                 continue
@@ -204,7 +208,7 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
             target.unlink()
             report["removed"].append(rel)
         else:
-            report["refused"].append(f"{rel}: no longer part of the testbed, but changed by "
+            report["refused"].append(f"{rel}: no longer part of {name}, but changed by "
                                      "hand since the step placed it — left as it is "
                                      "(--force removes it)")
             new_manifest[rel] = was
