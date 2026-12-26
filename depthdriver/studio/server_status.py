@@ -81,7 +81,7 @@ class ServerStatusMixin:
             types[t] = {"label": self.game.types[t]["label"], "steps": rows}
         picks = {}
         for kind in profiles.KINDS:
-            wid, by = profiles.pick(kind, self.model_picks(), self.profile)
+            wid, by = self._pick(kind)
             if wid:
                 picks[kind] = {"id": wid, "by": by}
         pack = self.active_pack()
@@ -135,6 +135,17 @@ class ServerStatusMixin:
 
         raise ApiError(400, "model picks are not set up here")
 
+    def _pick(self, kind: str | None) -> tuple[str | None, str]:
+        """The pick ladder as the studio speaks it (issue #1820): the
+        project's [models] pick, then the active pack's declared setup
+        for the kind, then this machine's profile, then the catalog —
+        the same ladder the run path's `choose` walks, minus the step's
+        own model, which is a run's word, not a surface's."""
+        picks = self.model_picks()
+        setup = packs_mod.setup_for(self.active_pack(), kind) if kind else None
+        tiers = [("game", picks.get(kind)), ("pack", (setup or {}).get("workflow"))]
+        return profiles.pick_tiered(kind, tiers, self.profile, picks)
+
     def setup_for(self, kind: str | None) -> str | None:
-        """The workflow an action of this kind uses: the project's [models] pick, else this machine's profile, else the first of that kind."""
-        return profiles.pick(kind, self.model_picks(), self.profile)[0]
+        """The workflow an action of this kind uses: the project's [models] pick, else the pack's declared setup, else this machine's profile, else the first of that kind."""
+        return self._pick(kind)[0]
