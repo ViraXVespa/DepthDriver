@@ -3891,7 +3891,7 @@
   },
   {
     "path": "tests/unit/test_check_pr.py",
-    "bytes": 21688,
+    "bytes": 23732,
     "raises": [
       {
         "from": null,
@@ -3904,6 +3904,12 @@
         "to": 21688,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 21688,
+        "to": 23732,
+        "reason": "DD #2847: the test_smoke split \u2014 SPLIT_MODULES and the class-unit partition in the check runner, and the split's partition tests",
+        "issue": "#2847"
       }
     ]
   },
@@ -5509,7 +5515,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 44944,
+    "bytes": 49128,
     "raises": [
       {
         "from": 29729,
@@ -5570,6 +5576,12 @@
         "to": 44944,
         "reason": "design/file-cap-baseline.json",
         "issue": "#2523"
+      },
+      {
+        "from": 44944,
+        "to": 49128,
+        "reason": "DD #2847: the test_smoke split \u2014 SPLIT_MODULES and the class-unit partition in the check runner, and the split's partition tests",
+        "issue": "#2847"
       }
     ]
   },

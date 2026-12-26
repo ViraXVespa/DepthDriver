@@ -41,7 +41,7 @@ def partition_lines(modules: set[str], count: int = SHARDS) -> list[str]:
     lines = []
     for index, shard in enumerate(shards):
         names = ", ".join(sorted(shard)) if shard else "(none)"
-        lines.append(f"shard {index}/{count}: {len(shard)} modules — {names}")
+        lines.append(f"shard {index}/{count}: {len(shard)} entries — {names}")
     return lines
 
 
