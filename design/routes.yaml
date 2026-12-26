@@ -206,6 +206,12 @@ doors:
       merge-gating: design/contributor-protocol.md
       window: design/contributor-protocol.md
       routing: design/contributor-protocol.md
+  credited-approaches:
+    file: design/credited-approaches.md
+    read_when: "credited-repo approaches: the two-route pattern (agent tools and local AI over the same steps), per-repo licences and what was taken up, the local review system's judgment map, the gap list, and the Author's six settled answers"
+    systems: [Drivers, Imaging, Style]
+    # jobs: none — one programme record, taken whole — its sections are the record's, and they stand or fall together.
+    jobs: {}
   cutout-rig:
     file: design/cutout-rig.md
     read_when: "turning one finished character picture into a 2D cutout rig"
