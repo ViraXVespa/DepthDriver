@@ -1049,7 +1049,7 @@
   },
   {
     "path": "design/style-packs.md",
-    "bytes": 12703,
+    "bytes": 14773,
     "raises": [
       {
         "from": null,
@@ -1062,6 +1062,12 @@
         "to": 12703,
         "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
         "issue": "#1820"
+      },
+      {
+        "from": 12703,
+        "to": 14773,
+        "reason": "the design record's look-record section (issue #1816): the resolved record, the reference-seeding default, the OKLab weighing, the not-proven set-level gap, pack creation",
+        "issue": "#1816"
       }
     ]
   },
@@ -1233,7 +1239,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 27677,
+    "bytes": 27903,
     "raises": [
       {
         "from": 16885,
@@ -1330,6 +1336,12 @@
         "to": 27677,
         "reason": "the host file's [setup] lines in the config doc's host-file listing (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 27677,
+        "to": 27903,
+        "reason": "the [style] row names the look's track and camera keys and the reference-seeding default (issue #1816)",
+        "issue": "#1816"
       }
     ]
   },

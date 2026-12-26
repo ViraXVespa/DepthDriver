@@ -1,0 +1,18 @@
+[
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "docs/CONFIG.md",
+    "from": 27677,
+    "to": 27903,
+    "reason": "the [style] row names the look's track and camera keys and the reference-seeding default (issue #1816)",
+    "issue": "#1816"
+  },
+  {
+    "baseline": "design/docs-baseline.json",
+    "path": "design/style-packs.md",
+    "from": 12703,
+    "to": 14773,
+    "reason": "the design record's look-record section (issue #1816): the resolved record, the reference-seeding default, the OKLab weighing, the not-proven set-level gap, pack creation",
+    "issue": "#1816"
+  }
+]
