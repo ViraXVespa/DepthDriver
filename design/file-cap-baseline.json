@@ -5497,7 +5497,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 44602,
+    "bytes": 44944,
     "raises": [
       {
         "from": 29729,
@@ -5552,6 +5552,12 @@
         "to": 44602,
         "reason": "DD #2843: the board slimming \u2014 the check runner's measured shard weights and the committed table they balance by",
         "issue": "#2843"
+      },
+      {
+        "from": 44602,
+        "to": 44944,
+        "reason": "design/file-cap-baseline.json",
+        "issue": "#2523"
       }
     ]
   },

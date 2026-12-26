@@ -219,8 +219,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --full --only guards
 
-  # The two e2e suites are separate jobs so they run side by side instead
-  # of one after the other; the wait is the slower suite, not both added.
+  # The three e2e suites are separate jobs so they run side by side instead
+  # of one after the other; the wait is the slowest suite, not the sum.
   e2e-minigame:
     runs-on: ubuntu-latest
     # The skip-verdict step below posts a companion check run
@@ -293,7 +293,7 @@ jobs:
       - name: Install Python packages
         if: steps.affected.outputs.run == 'true'
         run: pip install -r requirements.txt -e ".[e2e]"
-      # Both e2e jobs cache the browser under this key. It hashes
+      # The e2e jobs cache the browser under this key. It hashes
       # pyproject.toml, which pins the Playwright version (the e2e extra
       # the install step above uses), so a version bump changes the key
       # and the new browser is saved under its own key.
@@ -409,6 +409,109 @@ jobs:
         with:
           name: e2e-shots-starter
           path: e2e-shots/starter
+          # The visual record's retention, chosen and pinned (issue #978):
+          # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
+          retention-days: 90
+
+  e2e-demo:
+    runs-on: ubuntu-latest
+    # The skip-verdict step below posts a companion check run
+    # (issue #1002), which takes checks: write; a job-level block
+    # replaces the workflow's permissions, so contents: read is
+    # restated.
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      # Decide before paying for the installs: on a PR the e2e runs only
+      # when the studio or the e2e run itself changed; on a push
+      # they always run.
+      - id: affected
+        name: Is the e2e run needed for this change?
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
+          fi
+      # The skip verdict, where a reviewer actually looks (issue
+      # #1002): when the suite does not run, this job still succeeds
+      # — that is the #894 gating, unchanged — but its green must
+      # not read as a pass. This step writes the verdict into the
+      # job summary (the tools/claims.py idiom), raises a warning
+      # annotation, and posts a companion check run named
+      # "e2e-demo — SKIPPED (not run)" with the skipped conclusion,
+      # so the checks list itself shows a grey skipped entry beside
+      # this job's green. A job cannot rename itself at runtime,
+      # so the suffix rides on the companion run.
+      - name: Report the skip (the suite did not run)
+        if: steps.affected.outputs.run == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "## SKIPPED — the e2e suite did not run"
+            echo
+            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes, in the nightly, and on any change that touches its inputs."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=e2e-demo SKIPPED::The e2e suite did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ -z "$head_sha" ]; then head_sha="${{ github.sha }}"; fi
+          payload="$RUNNER_TEMP/skip-check-run-e2e-demo.json"
+          jq -n \
+            --arg name "e2e-demo — SKIPPED (not run)" \
+            --arg head_sha "$head_sha" \
+            --arg details_url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}" \
+            --arg external_id "skip-${{ github.run_id }}-${{ github.run_attempt }}-e2e-demo" \
+            --arg title "SKIPPED — the e2e suite did not run" \
+            --arg summary "The #894 gate (tools/affected_tests.py --e2e-needed) found nothing in this change for the suite to run against, so the e2e-demo job succeeded without running it. Its green check is this skip, not a pass; the job summary carries the full verdict (issue #1002)." \
+            '{name: $name, head_sha: $head_sha, status: "completed", conclusion: "skipped", details_url: $details_url, external_id: $external_id, output: {title: $title, summary: $summary}}' \
+            > "$payload"
+          if ! gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$payload" > /dev/null; then
+            echo "The companion SKIPPED check run could not be posted (the token may lack checks: write, e.g. on a fork PR); the job summary above still carries the verdict."
+          fi
+      # A hand-rolled pip cache, not setup-python's: that one's save step
+      # fails the job when a skipped suite means pip never ran and its
+      # cache folder was never created. This step only runs (and only
+      # saves) when the suite runs.
+      - name: Cache pip downloads
+        if: steps.affected.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-3.15-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.15-
+      - name: Install Python packages
+        if: steps.affected.outputs.run == 'true'
+        run: pip install -r requirements.txt -e ".[e2e]"
+      # The e2e jobs cache the browser under this key. It hashes
+      # pyproject.toml, which pins the Playwright version (the e2e extra
+      # the install step above uses), so a version bump changes the key
+      # and the new browser is saved under its own key.
+      - name: Cache Playwright Chromium
+        if: steps.affected.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install Chromium (a cache hit makes the download a no-op)
+        if: steps.affected.outputs.run == 'true'
+        run: python -m playwright install --with-deps chromium
+      - name: Phone e2e, served demo click-through
+        if: steps.affected.outputs.run == 'true'
+        run: python tests/e2e/pages_demo.py --shots e2e-shots/demo
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.affected.outputs.run == 'true'
+        with:
+          name: e2e-shots-demo
+          path: e2e-shots/demo
           # The visual record's retention, chosen and pinned (issue #978):
           # measured 2026-12-12 at 90 days on GitHub's default, now explicit.
           retention-days: 90
