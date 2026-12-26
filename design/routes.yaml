@@ -370,6 +370,12 @@ doors:
       art-pipeline: design/story-scenes.md
       delivery: design/story-scenes.md
       setup: design/story-scenes.md
+  studio-capability-layer:
+    file: design/studio-capability-layer.md
+    read_when: "the Studio's capability layer: how the Studio knows which consumer is calling, the per-consumer restriction matrix, the local AI's tunability on the same routes, and the contribution side — prompt pre-tuning for the local AI, its home, its routes and its standing proof"
+    systems: [Studio, MCP server]
+    # jobs: none — one design record, taken whole — its sections are the design's, and they stand or fall together.
+    jobs: {}
   subject-operations:
     file: design/subject-operations.md
     read_when: "subject operations and the agent surface: the shared layer under the core, one writer per operation, and the layer map"
