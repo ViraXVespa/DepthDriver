@@ -15,7 +15,7 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import add_pair_record, add_ref
+from depthdriver.data import add_link, add_pair_record, add_ref
 from depthdriver.data.travel import export_subject, import_subject
 from tests.helpers import GameCase, cleanup, fresh_game
 
@@ -41,8 +41,8 @@ class TravelBase(GameCase):
         doc["facets"]["tags"] = ["brave"]
         doc["project"] = "Source Realm"
         self.a.save(doc, propagate=False)
-        self.a.link("hero", "uses", "slime")
-        self.a.link("hero", "uses", "coin")
+        add_link(self.a, "hero", "hero", "uses", "slime/slime")
+        add_link(self.a, "hero", "hero", "uses", "coin/coin")
         add_pair_record(self.a, "hero", "hero", {"with": "slime/slime", "claim": "distinct"})
         add_pair_record(self.a, "hero", "hero", {"with": "coin/coin", "claim": "co-present"})
         pic = self.root.parent / "sheet.png"

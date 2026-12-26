@@ -199,20 +199,17 @@ class SubjectsMixin:
 
     def set_chain(self, subject_id: str, body: dict) -> dict:
         """Replace a subject's chain edits from the steps editor (the same edits
-        `dd data set ... chain.edits` writes). They must fit the chain — the first
-        problem is refused in plain words and nothing is saved."""
+        `dd data set ... chain.edits` writes). The data layer's chain-edits
+        body is the one writer (DD #2872): it validates the edits against
+        the chain and signs; this operation only loads, saves and answers."""
+        from depthdriver import data as data_mod
         from depthdriver.studio.backend import ApiError
         doc = self._load(subject_id)
-        edits = body.get("edits")
-        if edits in (None, []):
-            doc.pop("chain", None)
-        else:
-            if not isinstance(edits, list):
-                raise ApiError(400, "chain edits must be a list of changes")
-            _, problems = chain.apply_edits(self.game, doc["type"], edits)
-            if problems:
-                raise ApiError(400, problems[0])
-            doc["chain"] = {"edits": copy.deepcopy(edits)}
+        try:
+            data_mod._apply_chain_edits(self.store, doc, doc["type"], body.get("edits"),
+                                        by=body.get("by"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
         self.store.save(doc, propagate=False)
         return self.show(subject_id)
 
