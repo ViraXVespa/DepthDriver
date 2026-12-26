@@ -223,7 +223,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14752,
+    "bytes": 14775,
     "raises": [
       {
         "from": 12272,
@@ -488,6 +488,12 @@
         "to": 14752,
         "reason": "DD #2397/#2399: the composed render adds tools/smoke_signals.py to the code-map's Repo tooling row; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
         "issue": "#2397"
+      },
+      {
+        "from": 14752,
+        "to": 14775,
+        "reason": "the code-map render composed over two landings: the Repo tooling row names tools/gameright_locate.py (this cut, DD #2023) beside PR #2857's smoke_signals row \u2014 the composed size is the two rows' sum, recorded here at the merge-up",
+        "issue": "#2023"
       }
     ]
   },
