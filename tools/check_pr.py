@@ -405,7 +405,7 @@ def _module_weight(module: str) -> int:
 
 
 # Modules dealt to the shards by class, not whole (issue #2847).
-# tests.unit.test_smoke alone set the board's floor after the #2843
+# The smoke module alone set the board's floor after the #2843
 # re-balance (738s of a [458, 738, 458, 458]s partition): no placement
 # of one module cures a floor the module itself is, so the partition
 # deals its classes as module.Class units and the module's cost
