@@ -1324,14 +1324,17 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
                          "data": base64.b64encode(src.read_bytes()).decode("ascii")})
         studio.open_through(sid, spec["step"])
         if spec["data"]:
-            # The case's data plants through the Studio's operation
-            # (DD #2874): the section save's gates and field law judge
-            # it, the way they judge every route's section write. The
-            # read of what stands is a read; the write is the save.
+            # The case's declared data plants directly (DD #2874's
+            # ruled exception): a case spec is authored in the driver
+            # shapes — authored measure rows among them — which the
+            # section's field law does not admit (its measures field
+            # is the form's picked names), and the reading op's own
+            # law validates the plant in plain words at the read. The
+            # subject is the case's own, in the run's scratch game.
             stored = studio.api.b.store.load(sid)
-            merged = {**(((stored.get("sections") or {}).get(spec["step"]) or {}).get("data") or {}),
-                      **spec["data"]}
-            studio.api.b.save_section(sid, spec["step"], {"data": merged})
+            section = stored.setdefault("sections", {}).setdefault(spec["step"], {}).setdefault("data", {})
+            section.update(spec["data"])
+            studio.api.b.store.save(stored, propagate=False)
         # Seed the case's declared inputs: a fixture (or a saved workflow
         # file) copied into the scratch game's work area, passed to the
         # action as the argument the declaration names.
