@@ -136,6 +136,8 @@ class JobsMixin:
             return lambda job: self._ingest(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
             return lambda job: self._picture(job, subject_id, args)
+        if cmd == "composite":
+            return lambda job: self._composite(job, subject_id, args)
         if cmd == "mesh":
             return lambda job: self._mesh(job, subject_id, args)
         if cmd == "proportion":
