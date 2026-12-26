@@ -201,6 +201,56 @@ class PlainFilesCheckAndAtomicity(unittest.TestCase):
         self.assertEqual(after, before)  # the first delivery stands whole
 
 
+class PlainFilesCarriesAnchors(unittest.TestCase):
+    """Issue #2323: the plain-files delivery is the export route that
+    ships production pictures, so its manifest — the export record —
+    carries each picture's anchors in the sidecar form (the registry
+    entry's anchors object, verbatim), and names every delivered
+    picture whose entry holds no anchors. The proof reads the
+    delivered folder itself, never the registry."""
+
+    ANCHORS = {"crown": {"x": 55.0, "y": 4, "basis": "the key-registration landmark read of this silhouette"},
+               "sole": {"x": 55.0, "y": 199, "basis": "the key-registration landmark read of this silhouette"},
+               "grip": {"absent": "no hand colour was named — a grip point is read "
+                                  "from the figure's hand colour, and none was given"}}
+
+    def setUp(self):
+        self.root = game_with_targets(["plain-files"])
+        self.addCleanup(cleanup, self.root)
+        self.store = open_store(self.root)
+        self.store.create("coin", "Gold", "gold")
+        doc = self.store.load("gold")
+        put_file(self.root, "depthdriver/subjects/coin/gold/gold-front.png", b"front-picture")
+        put_file(self.root, "depthdriver/subjects/coin/gold/gold-back.png", b"back-picture")
+        picreg.add_picture(doc, {"file": "depthdriver/subjects/coin/gold/gold-front.png",
+                                 "cmd": "generate", "step": "art", "state": "approved",
+                                 "anchors": self.ANCHORS})
+        picreg.add_picture(doc, {"file": "depthdriver/subjects/coin/gold/gold-back.png",
+                                 "cmd": "generate", "step": "art", "state": "approved"})
+        self.store.save(doc, propagate=False)
+
+    def test_the_manifest_carries_anchors_and_names_the_absent(self):
+        (report,) = self.store.send(["gold"])
+        self.assertEqual(report["sent"], ["plain-files"])
+        folder = delivery_folder(self.root)
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        by_path = {row["path"]: row for row in manifest["files"]}
+        self.assertEqual(sorted(by_path), ["gold-back.png", "gold-front.png"])
+        # The anchors ride read back from the exported artefact itself:
+        # the delivered manifest carries the registry's object verbatim,
+        # its own per-anchor absence (the grip) named inside it.
+        self.assertEqual(by_path["gold-front.png"]["anchors"], self.ANCHORS)
+        # The picture whose entry holds no anchors is named as absent
+        # in the export record, and carries no silently-empty row key.
+        self.assertNotIn("anchors", by_path["gold-back.png"])
+        self.assertEqual(manifest["anchors_absent"], ["gold-back.png"])
+        # The sidecar form leaves the delivered pictures' bytes alone:
+        # what shipped is the store's own file, hash-named as before.
+        front = (folder / "gold-front.png").read_bytes()
+        self.assertEqual(front, b"front-picture")
+        self.assertEqual(by_path["gold-front.png"]["sha256"], hashlib.sha256(front).hexdigest())
+
+
 class ExportWithoutGodot(unittest.TestCase):
     def test_export_refuses_when_the_list_names_no_godot_target(self):
         root = game_with_targets(["plain-files"])
