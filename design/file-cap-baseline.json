@@ -5363,6 +5363,24 @@
     ]
   },
   {
+    "path": "tests/unit/test_smoke_signals.py",
+    "bytes": 10676,
+    "raises": [
+      {
+        "from": null,
+        "to": 10470,
+        "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
+      },
+      {
+        "from": 10470,
+        "to": 10676,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
+      }
+    ]
+  },
+  {
     "path": "tests/unit/test_smoke_why.py",
     "bytes": 11537,
     "raises": [
@@ -6517,6 +6535,18 @@
         "to": 13049,
         "reason": "tools/run_batching.py enters the baseline as a new file: the run batching planner, its planner core and dry-run read (issue #2030)",
         "issue": "#2030"
+      }
+    ]
+  },
+  {
+    "path": "tools/smoke_signals.py",
+    "bytes": 23063,
+    "raises": [
+      {
+        "from": null,
+        "to": 23063,
+        "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
       }
     ]
   },
