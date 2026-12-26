@@ -3627,7 +3627,7 @@
   },
   {
     "path": "tests/e2e/pages_demo.py",
-    "bytes": 36433,
+    "bytes": 37818,
     "raises": [
       {
         "from": null,
@@ -3651,6 +3651,12 @@
         "from": 35278,
         "to": 36433,
         "reason": "DD #2849: the demo walk keeps the serve's output and reads the name sheet at the answer step; pages_demo.py grows by the instrumentation",
+        "issue": "#2849"
+      },
+      {
+        "from": 36433,
+        "to": 37818,
+        "reason": "DD #2849: the walk drives the name sheet (settle_name_sheet in the answer step's wait) and keeps the serve's log in the shots dir; pages_demo.py grows by the cure",
         "issue": "#2849"
       }
     ]
