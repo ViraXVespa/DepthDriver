@@ -4,7 +4,7 @@
   ],
   "note": "The workflow cases' half of the host-stack record's fingerprint move (issue #2828): see next-2828.json. The cases' fingerprints moved because the runner that assembles the run's host stack stands in their closure.",
   "pin": "PRE_2828_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 133,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "1268993c2b20dc30",
     "workflow:direct3d-v3-1536": "f953c627302bcdfb",

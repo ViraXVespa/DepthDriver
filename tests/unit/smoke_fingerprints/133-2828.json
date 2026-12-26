@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every case carried until a run's record began carrying the host stack it ran against (issue #2828): the runner assembles the stack at run time \u2014 the server's ComfyUI and torch builds, the machine's GPU driver, the declared packs' standing revisions beside their pins \u2014 through the new smoke/hoststack.py, and the client and the setup GPU read gained the reads it assembles. The runner stands in every case's closure, so every case's fingerprint moved. Recorded on the merged tree over the #1816 move, which landed while this change was in flight. Entries recorded under the old values read stale and are owed one re-run under the runner as it now stands.",
   "pin": "PRE_2828_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 133,
   "supersedes": {
     "action:body": "5d24527a800075da",
     "action:correct": "7d69bb62052dba9a",
