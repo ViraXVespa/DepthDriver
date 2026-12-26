@@ -61,7 +61,7 @@
   },
   {
     "path": "README.md",
-    "bytes": 30729,
+    "bytes": 30730,
     "raises": [
       {
         "from": 28376,
@@ -128,6 +128,12 @@
         "to": 30735,
         "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
         "issue": "#1783"
+      },
+      {
+        "from": 30729,
+        "to": 30730,
+        "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
+        "issue": "#2893"
       }
     ]
   },
@@ -235,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14852,
+    "bytes": 14868,
     "raises": [
       {
         "from": 12272,
@@ -554,6 +560,12 @@
         "to": 14852,
         "reason": "the code-map render names the sibling this cut creates, depthdriver/studio/verify.py, in the Studio row (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 14852,
+        "to": 14868,
+        "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
+        "issue": "#2893"
       }
     ]
   },
