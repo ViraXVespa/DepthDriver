@@ -223,7 +223,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14732,
+    "bytes": 14752,
     "raises": [
       {
         "from": 12272,
@@ -482,6 +482,12 @@
         "to": 14732,
         "reason": "the code-map render carries the skills module (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 14732,
+        "to": 14752,
+        "reason": "DD #2397/#2399: the composed render adds tools/smoke_signals.py to the code-map's Repo tooling row; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
       }
     ]
   },
@@ -1001,7 +1007,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19355,
+    "bytes": 19423,
     "raises": [
       {
         "from": null,
@@ -1122,6 +1128,12 @@
         "to": 19355,
         "reason": "design/file-cap-baseline.json",
         "issue": "#2523"
+      },
+      {
+        "from": 19355,
+        "to": 19423,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
       }
     ]
   },
