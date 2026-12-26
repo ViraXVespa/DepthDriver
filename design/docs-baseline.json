@@ -1007,7 +1007,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19355,
+    "bytes": 19423,
     "raises": [
       {
         "from": null,
@@ -1128,6 +1128,12 @@
         "to": 19355,
         "reason": "design/file-cap-baseline.json",
         "issue": "#2523"
+      },
+      {
+        "from": 19355,
+        "to": 19423,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
       }
     ]
   },

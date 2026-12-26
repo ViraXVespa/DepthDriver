@@ -137,8 +137,15 @@ class ReseatSampleTests(unittest.TestCase):
         self.assertFalse(ss.judge_relevant(["docs/a.md", "tools/t.py"]))
 
 
+try:
+    _HAVE_PRIMITIVE = (
+        __import__("importlib").util.find_spec("gameright.signal") is not None)
+except ModuleNotFoundError:  # the parent package itself absent — the
+    _HAVE_PRIMITIVE = False   # board's bare interpreter carries no gameright
+
+
 @unittest.skipUnless(
-    __import__("importlib").util.find_spec("gameright.signal") is not None,
+    _HAVE_PRIMITIVE,
     "the coupling venv carries gameright-signal; the repo venv does not")
 class PrimitiveFoldTests(unittest.TestCase):
     """The fold against the real primitive, where the

@@ -5153,13 +5153,19 @@
   },
   {
     "path": "tests/unit/test_smoke_signals.py",
-    "bytes": 10470,
+    "bytes": 10676,
     "raises": [
       {
         "from": null,
         "to": 10470,
         "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
         "issue": "#2397"
+      },
+      {
+        "from": 10470,
+        "to": 10676,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
       }
     ]
   },
