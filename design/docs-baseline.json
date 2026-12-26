@@ -223,7 +223,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14732,
+    "bytes": 14752,
     "raises": [
       {
         "from": 12272,
@@ -482,6 +482,12 @@
         "to": 14732,
         "reason": "the code-map render carries the skills module (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 14732,
+        "to": 14752,
+        "reason": "DD #2397/#2399: the composed render adds tools/smoke_signals.py to the code-map's Repo tooling row; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
       }
     ]
   },
