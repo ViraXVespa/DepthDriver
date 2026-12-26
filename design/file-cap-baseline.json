@@ -5560,18 +5560,6 @@
     ]
   },
   {
-    "path": "tools/baseline_gr_check.py",
-    "bytes": 10168,
-    "raises": [
-      {
-        "from": null,
-        "to": 10169,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
-      }
-    ]
-  },
-  {
     "path": "tools/baseline_growth.py",
     "bytes": 16325,
     "raises": [
