@@ -14,5 +14,13 @@
   "path": "design/mcp-server.md",
   "reason": "the generated tool inventory regenerated from the registry in project terms; the longer word grows the doc (DD #1785 piece 4)",
   "to": 134138
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 62867,
+  "issue": "#1785",
+  "path": "docs/INDEX.md",
+  "reason": "the docs index regenerated over the MCP inventory's project-terms pass (DD #1785 piece 4)",
+  "to": 62975
  }
 ]
