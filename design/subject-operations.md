@@ -2,6 +2,16 @@
 
 Status: current plan
 
+> **Superseded in premise (2026-12-26):** the Author's layering ruling
+> of that day (recorded on #1792 and #1793) inverted this design's
+> premise — the agent surface sitting on the Studio is the design,
+> and no shared subject-operations layer stands under the core for
+> surfaces to call directly. The layer map below and its open
+> questions fall with the premise. What stands in its place:
+> `design/studio-capability-layer.md` (the capability layer) and
+> issues #2872–#2874 (the one writer in the Studio, and the routes
+> closed to it).
+
 The design record for issues #1792, #1793 and #1794: the subject data
 store is the core; the agent surface (MCP, CLI read/query) presents
 it; the Studio is a supporting framework around that surface — so the
