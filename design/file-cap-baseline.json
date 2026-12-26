@@ -397,7 +397,7 @@
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 143869,
+    "bytes": 145153,
     "raises": [
       {
         "from": 95995,
@@ -458,6 +458,12 @@
         "to": 143869,
         "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
         "issue": "#2840"
+      },
+      {
+        "from": 143869,
+        "to": 145153,
+        "reason": "DD #2907: verify_join's boundary window bounded by the parts' own spans; the short-part tests",
+        "issue": "#2907"
       }
     ]
   },
@@ -4292,7 +4298,7 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 103570,
+    "bytes": 108498,
     "raises": [
       {
         "from": null,
@@ -4317,6 +4323,12 @@
         "to": 103570,
         "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
         "issue": "#2840"
+      },
+      {
+        "from": 103570,
+        "to": 108498,
+        "reason": "DD #2907: verify_join's boundary window bounded by the parts' own spans; the short-part tests",
+        "issue": "#2907"
       }
     ]
   },
