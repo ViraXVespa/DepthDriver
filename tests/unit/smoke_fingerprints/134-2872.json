@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the action cases carried until the Studio's subject operations took the full rule set (issue #2872): the driver core leg stands in every action case's closure, and the operations that leg covers changed \u2014 the section save's field validation, the one chain writer, the typed link operation. Entries recorded under the old values read stale and are owed one re-run under the operations as they now stand.",
   "pin": "PRE_2872_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 134,
   "supersedes": {
     "action:body": "41ef0742f7af7743",
     "action:correct": "64f51ae150be9c27",
