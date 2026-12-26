@@ -1732,18 +1732,6 @@
     ]
   },
   {
-    "path": "depthdriver/drivers/rig.py",
-    "bytes": 10123,
-    "raises": [
-      {
-        "from": null,
-        "to": 10123,
-        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
-        "issue": "#1896"
-      }
-    ]
-  },
-  {
     "path": "depthdriver/drivers/run.py",
     "bytes": 59002,
     "raises": [

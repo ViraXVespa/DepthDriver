@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14823,
+    "bytes": 14839,
     "raises": [
       {
         "from": 12272,
@@ -542,6 +542,12 @@
         "to": 14823,
         "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
         "issue": "#2828"
+      },
+      {
+        "from": 14823,
+        "to": 14839,
+        "reason": "the code-map render names the sibling this cut creates, depthdriver/drivers/rig_probe.py, in the Drivers row (DD #2023)",
+        "issue": "#2023"
       }
     ]
   },
