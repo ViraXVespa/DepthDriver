@@ -52,17 +52,26 @@ def retry(fn, *, attempts=3):
                 raise
 
 
-def start_demo(populated: Path) -> tuple[subprocess.Popen, str]:
+_SERVE_LOG: Path | None = None
+
+
+def start_demo(populated: Path, serve_log: Path) -> tuple[subprocess.Popen, str]:
     """Serve the populated demo game with the real studio under --demo,
-    on a free local port; wait until its API answers."""
+    on a free local port; wait until its API answers. The serve's own
+    output is kept at serve_log (verbose, so its request lines stand in
+    it) instead of discarded: a board failure then carries the serve's
+    words in the run's artifact (issue #2849)."""
+    global _SERVE_LOG
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = dict(os.environ, DD_SIM_DELAY="0.2")
+    env = dict(os.environ, DD_SIM_DELAY="0.2", DD_STUDIO_VERBOSE="1")
+    _SERVE_LOG = serve_log
+    serve_out = open(_SERVE_LOG, "wb")
     proc = subprocess.Popen(
         [sys.executable, "-m", "depthdriver", "studio", "--game", str(populated),
          "--demo", "--host", "127.0.0.1", "--port", str(port)],
-        cwd=REPO, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cwd=REPO, env=env, stdout=serve_out, stderr=serve_out)
     base = f"http://127.0.0.1:{port}"
     deadline = time.time() + 60
     while time.time() < deadline:
@@ -131,8 +140,9 @@ def main() -> int:
         out = tmp / "demo-game"
         subprocess.run([sys.executable, "tools/build_demo.py", "--out", str(out)],
                        cwd=REPO, check=True, capture_output=True, text=True)
-    proc, base = start_demo(out)
     shots = Path(args.shots)
+    shots.mkdir(parents=True, exist_ok=True)
+    proc, base = start_demo(out, shots / "serve.log")
     r = Run(base, shots)
     try:
         with sync_playwright() as p:
@@ -501,6 +511,25 @@ def main() -> int:
 
             r.step("generate job runs to completion, its pictures are judged, then it asks Did that work", generate)
 
+            def settle_name_sheet() -> None:
+                # The session's first record post raises the name sheet
+                # when no name stands on the host file (issue #577): the
+                # guarded post waits until the sheet is saved or
+                # dismissed, so a walk that never drives the sheet waits
+                # forever — on a board runner, whose host file carries
+                # no name, the "It worked" post never reached the serve
+                # (issue #2849). Drive the sheet like any other surface:
+                # its "Not now" route goes ahead unnamed, as a visitor
+                # may. Any step whose post is a record post (the marks,
+                # feedback, data and worked posts) calls this in its
+                # wait when it can be the session's first.
+                sheet = pg.get_by_role(
+                    "dialog", name="What name goes on this?")
+                if sheet.count():
+                    pg.get_by_role(
+                        "button",
+                        name="Not now — save it with no name").first.click()
+
             def answer() -> None:
                 pg.get_by_role("button", name="It worked").first.click()
                 # Wait on the answer's condition, not the page clock:
@@ -517,6 +546,7 @@ def main() -> int:
                 deadline = time.time() + 60
                 recorded = None
                 while time.time() < deadline:
+                    settle_name_sheet()
                     try:
                         with urllib.request.urlopen(
                                 base + f"/api/studio/jobs/{job_id}",
@@ -527,8 +557,14 @@ def main() -> int:
                     if recorded and recorded.get("state") == "working":
                         break
                     pg.wait_for_timeout(250)
-                assert recorded and recorded.get("state") == "working", \
-                    f"the serve never recorded the answer: {recorded}"
+                if not (recorded and recorded.get("state") == "working"):
+                    sheet = pg.get_by_role(
+                        "dialog", name="What name goes on this?").count()
+                    pg.screenshot(path=str(r.shots / "answer-fail.png"),
+                                  full_page=True)
+                    raise AssertionError(
+                        f"the serve never recorded the answer: {recorded}; "
+                        f"name sheet open at failure: {bool(sheet)}")
                 pg.get_by_text("You said", exact=False).first.wait_for()
                 r.check(pg, "job answered")
 
@@ -633,6 +669,18 @@ def main() -> int:
             proc.kill()
         if tmp is not None:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    if _SERVE_LOG is not None and _SERVE_LOG.exists():
+        lines = _SERVE_LOG.read_text(encoding="utf-8", errors="replace").splitlines()
+        worked = [ln for ln in lines if "/worked" in ln]
+        polls = [ln for ln in lines if "/api/studio/jobs/" in ln and "GET" in ln]
+        errors = [ln for ln in lines if "Traceback" in ln or "ERROR" in ln]
+        print(f"SERVE LOG ({len(lines)} lines): {len(polls)} job-record GETs, "
+              f"{len(worked)} /worked lines")
+        for ln in worked:
+            print("SERVEWORKED", ln[:300])
+        for ln in errors[:10]:
+            print("SERVEERR", ln[:300])
 
     for e in r.errs:
         print("ERR ", e)
