@@ -4741,7 +4741,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 134326,
+    "bytes": 134168,
     "raises": [
       {
         "from": null,
@@ -5209,7 +5209,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 781384,
+    "bytes": 781516,
     "raises": [
       {
         "from": null,
@@ -5222,6 +5222,12 @@
         "to": 790532,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 781384,
+        "to": 781516,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
       }
     ]
   },
@@ -5341,7 +5347,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 459097,
+    "bytes": 459085,
     "raises": [
       {
         "from": null,
