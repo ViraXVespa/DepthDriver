@@ -3712,7 +3712,7 @@
   },
   {
     "path": "tests/e2e/pages_demo.py",
-    "bytes": 35281,
+    "bytes": 37821,
     "raises": [
       {
         "from": null,
@@ -3726,7 +3726,6 @@
         "reason": "the walk cure's two re-derived expectations grow tests/e2e/pages_demo.py by 589 bytes against its baselined size",
         "issue": "#2819"
       },
-      
       {
         "from": 32854,
         "to": 35278,
@@ -3737,6 +3736,24 @@
         "from": 35278,
         "to": 35281,
         "reason": "the merge composition at piece 3's landing: the stated-copy e2e pin and the interval growth compose in pages_demo.py (DD #1785 piece 3)",
+        "issue": "#1785"
+      },
+      {
+        "from": 35278,
+        "to": 36433,
+        "reason": "DD #2849: the demo walk keeps the serve's output and reads the name sheet at the answer step; pages_demo.py grows by the instrumentation",
+        "issue": "#2849"
+      },
+      {
+        "from": 36433,
+        "to": 37818,
+        "reason": "DD #2849: the walk drives the name sheet (settle_name_sheet in the answer step's wait) and keeps the serve's log in the shots dir; pages_demo.py grows by the cure",
+        "issue": "#2849"
+      },
+      {
+        "from": 37818,
+        "to": 37821,
+        "reason": "the merge composition at piece 3's landing: DD #2849's landed name-sheet cure and this piece's walk pins compose 3 bytes past either side's recorded claim in tests/e2e/pages_demo.py (DD #1785 piece 3)",
         "issue": "#1785"
       }
     ]
@@ -3971,7 +3988,7 @@
   },
   {
     "path": "tests/unit/test_check_pr.py",
-    "bytes": 21688,
+    "bytes": 23732,
     "raises": [
       {
         "from": null,
@@ -3984,6 +4001,12 @@
         "to": 21688,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 21688,
+        "to": 23732,
+        "reason": "DD #2847: the test_smoke split \u2014 SPLIT_MODULES and the class-unit partition in the check runner, and the split's partition tests",
+        "issue": "#2847"
       }
     ]
   },
@@ -5607,7 +5630,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 44944,
+    "bytes": 49128,
     "raises": [
       {
         "from": 29729,
@@ -5668,6 +5691,12 @@
         "to": 44944,
         "reason": "design/file-cap-baseline.json",
         "issue": "#2523"
+      },
+      {
+        "from": 44944,
+        "to": 49128,
+        "reason": "DD #2847: the test_smoke split \u2014 SPLIT_MODULES and the class-unit partition in the check runner, and the split's partition tests",
+        "issue": "#2847"
       }
     ]
   },
