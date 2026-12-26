@@ -35,6 +35,13 @@ DEFAULTS: dict = {
     "telemetry": {"enabled": False, "endpoint": "https://depthdriver-telemetry.viraxvespa.workers.dev"},
     "github": {"repo": ""},
     "ops": {"allow": [], "folder": False},
+    # How `dd setup` treats downloads (issue #1820): "ask" shows what is
+    # missing and asks before downloading, and asks before opening a
+    # license link in the browser; "always" is what answering yes-and-
+    # stop-asking writes here. License acceptance itself is never
+    # governed by this section — it is always the user's own act,
+    # confirmed in the act.
+    "setup": {"downloads": "ask", "license_links": "ask"},
 }
 
 ENV = {
@@ -86,6 +93,8 @@ _COMMENTS = {
     ("github", "repo"): "owner/name of the GitHub repo whose issues Smoke review items attach to; the studio reads an attached issue's state from it, so a case parked as a known issue comes back for a fresh look when its issue closes",
     ("ops", "allow"): "\"pkg:op\" entries: the ops an installed package (entry point group depthdriver.ops) may add, keyed by the package's distribution name; a package no entry names is not imported",
     ("ops", "folder"): "load this game's <content>/ops/*.py",
+    ("setup", "downloads"): "ask before downloading missing model files, or always download them (ask / always)",
+    ("setup", "license_links"): "ask before opening a license link in your browser, or always open it (ask / always)",
 }
 
 _SECTION_NOTES = {
