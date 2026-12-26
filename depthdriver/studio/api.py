@@ -259,11 +259,11 @@ class Api:
             raise ApiError(400, str(exc)) from None
 
     def _section_gate(self, doc: dict, step: str) -> None:
-        """The Studio's step gate in the form the set writers' gate hook
+        """The Studio's set gate in the form the set writers' gate hook
         takes (DD #2873): the gate's refusal in plain words — the steps
         route carries the same refusal with its gate metadata."""
         try:
-            self.b.require_open(doc, step)
+            self.b.require_unlocked(doc, step)
         except ApiError as exc:
             raise ValueError(exc.message) from None
 

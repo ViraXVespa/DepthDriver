@@ -5050,6 +5050,23 @@ class AgentRouteRuleSet(GameCase):
         self.assertEqual(self.b.store.load("hero")["sections"][row["id"]]["data"], before,
                          "a gate-refused agent write lands nothing")
 
+    def test_an_agent_route_set_lands_ahead_of_the_walk(self):
+        """The gate is the locked half only: a field of a step whose
+        earlier steps are not done yet still sets — the availability
+        order is the walk's law, not the writer's."""
+        api = self._api()
+        doc = self.b.store.load("hero")
+        rows = self.b.step_states(doc)
+        later = next(r for r in rows if r["fields"] and r["status"] != "done"
+                     and any(e["status"] != "done" for e in rows[:rows.index(r)]))
+        field = later["fields"][0]
+        from tests.walk import sample
+        out = api.data_set("hero", "hero",
+                           {"path": f"sections.{later['id']}.{field['key']}",
+                            "value": sample(field), "by": "agent"})
+        self.assertEqual(out["subject"]["sections"][later["id"]]["data"][field["key"]],
+                         sample(field))
+
     def test_a_batch_set_reports_the_gates_refusal_as_its_reason(self):
         api = self._api()
         row = self._open_fielded_step()
