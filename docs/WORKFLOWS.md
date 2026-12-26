@@ -20,7 +20,7 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
   | `DD:denoise` | how far a draw that starts from a picture may drift from that picture, from the adjust panel or `dd run --denoise`; only a workflow whose sampler starts from a picture takes it (the img2img guide-redraw) |
   | `DD:lora` | the run's first LoRA, by name (the subject's own, else the style pack's declared stack for the kind, else the style lock's); only a workflow that declares it takes one, and a workflow that takes none keeps its own saved default |
   | `DD:lora_strength` | that LoRA's strength |
-  | `DD:lora2`, `DD:lora3`... | the run's next LoRAs, on chained `LoraLoaderModelOnly` nodes titled for them — a workflow declares as many slots as it carries; LoRAs beyond the slots are named in the run plan's warnings, never silently dropped |
+  | `DD:lora2`, `DD:lora3`... | the run's next LoRAs, on chained `LoraLoaderModelOnly` nodes titled for them — a workflow declares as many slots as it carries; a style pack's declared LoRAs beyond the slots are named in the run plan's warnings, never silently dropped |
   | `DD:width`, `DD:height` | run size, from `--size` or the adjust panel; the tile workflow scales to them exactly, klein/krea/zimage size their latent with them, and a Qwen still takes a square size as its encode resolution instead |
   | `DD:seconds` | sound length, audio workflows only |
   | `DD:max_length` | review answer length, the review workflow only |

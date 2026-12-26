@@ -52,18 +52,28 @@ class DownloadsAsk(TempDirCase):
     def test_yes_downloads_and_keeps_asking(self):
         host_file = self._host_file()
         with mock.patch.object(cli, "_ask", return_value="y"):
-            self.assertTrue(cli._ask_downloads([self.ROW], self._host(), host_file))
+            self.assertTrue(cli._ask_downloads([self.ROW], self._host(), host_file,
+                                               can_ask=True))
         self.assertIn('downloads = "ask"', host_file.read_text(encoding="utf-8"))
 
     def test_stop_asking_flips_the_setting(self):
         host_file = self._host_file()
         with mock.patch.object(cli, "_ask", return_value="a"):
-            self.assertTrue(cli._ask_downloads([self.ROW], self._host(), host_file))
+            self.assertTrue(cli._ask_downloads([self.ROW], self._host(), host_file,
+                                               can_ask=True))
         self.assertIn('downloads = "always"', host_file.read_text(encoding="utf-8"))
+
+    def test_no_terminal_downloads_unasked(self):
+        # A run nobody can answer (a script, a pipe) is never asked —
+        # it keeps the standing behaviour and downloads.
+        with mock.patch.object(cli, "_ask", side_effect=AssertionError("asked")):
+            self.assertTrue(cli._ask_downloads([self.ROW], self._host(), None,
+                                               can_ask=False))
 
     def test_no_downloads_nothing_and_the_rows_wait(self):
         with mock.patch.object(cli, "_ask", return_value="n"), \
-                mock.patch.object(core, "fetch", side_effect=AssertionError("fetched")):
+                mock.patch.object(core, "fetch", side_effect=AssertionError("fetched")), \
+                mock.patch.object(cli, "_can_ask", return_value=True):
             outcome = cli._download_rows([dict(self.ROW, dest=Path(self.td.name) / "m.bin")],
                                          Path(self.td.name), host=self._host(),
                                          host_file=self._host_file())
@@ -74,18 +84,21 @@ class DownloadsAsk(TempDirCase):
         opened = []
         with mock.patch.object(cli, "_ask", return_value="n"), \
                 mock.patch("webbrowser.open", opened.append):
-            cli._open_license_link("https://example.test/license", self._host(), None)
+            cli._open_license_link("https://example.test/license", self._host(), None,
+                                   can_ask=True)
         self.assertEqual(opened, [])
         with mock.patch.object(cli, "_ask", return_value="y"), \
                 mock.patch("webbrowser.open", opened.append):
-            cli._open_license_link("https://example.test/license", self._host(), None)
+            cli._open_license_link("https://example.test/license", self._host(), None,
+                                   can_ask=True)
         self.assertEqual(opened, ["https://example.test/license"])
 
     def test_the_license_link_stop_asking_flips_its_setting(self):
         host_file = self._host_file()
         with mock.patch.object(cli, "_ask", return_value="a"), \
                 mock.patch("webbrowser.open", lambda url: None):
-            cli._open_license_link("https://example.test/license", self._host(), host_file)
+            cli._open_license_link("https://example.test/license", self._host(), host_file,
+                                   can_ask=True)
         self.assertIn('license_links = "always"', host_file.read_text(encoding="utf-8"))
 
 

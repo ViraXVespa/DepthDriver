@@ -153,15 +153,33 @@ def _print_source_conflicts(rows: list[dict]) -> None:
         print("  Setup uses the first source listed; its repo, license, and folder govern the download.")
 
 
-def _ask_downloads(plain: list[dict], host: dict, host_file: Path | None) -> bool:
+def _can_ask() -> bool:
+    """Whether a person can answer a prompt at all: a terminal on
+    stdin. A run without one (a script, a test, a pipe) is never
+    asked — the asks are for a person at the machine, and a prompt
+    nobody can answer would only eat a scripted run's input or hang
+    it; such a run keeps the standing behaviour, and the settings'
+    "always" is what silences an ask at a terminal."""
+    try:
+        return sys.stdin.isatty()
+    except Exception:
+        return False
+
+
+def _ask_downloads(plain: list[dict], host: dict, host_file: Path | None,
+                   *, can_ask: bool | None = None) -> bool:
     """The missing-files ask (issue #1820 — the Author's three choices):
     download them, download them and stop asking, or not now. The host
     file's [setup] downloads setting governs: "ask" (the default) asks;
     "always" never does — and answering "stop asking" is what writes
-    "always" there. Gated files are not governed here: their ask is the
+    "always" there. The ask stands only where a person can answer it
+    (a terminal); a run without one downloads unasked, as setup always
+    has. Gated files are not governed here: their ask is the
     license-acceptance confirmation, which stands whatever this says."""
     setting = ((host or {}).get("setup") or {}).get("downloads", "ask")
     if setting == "always" or not plain:
+        return True
+    if not _can_ask() if can_ask is None else not can_ask:
         return True
     print("These model files are missing:")
     for row in plain:
@@ -178,17 +196,22 @@ def _ask_downloads(plain: list[dict], host: dict, host_file: Path | None) -> boo
     return False
 
 
-def _open_license_link(page: str, host: dict, host_file: Path | None) -> None:
+def _open_license_link(page: str, host: dict, host_file: Path | None,
+                       *, can_ask: bool | None = None) -> None:
     """The graceful license-link ask (issue #1820): the link stands
     printed above; under the host file's [setup] license_links setting
     the user is then asked whether to open it in the default browser,
-    with the downloads ask's three choices. Opening is a convenience
-    only — the acceptance confirmation after it is the governing act,
-    and it stands whatever this setting says."""
+    with the downloads ask's three choices. The ask, like the downloads
+    ask, stands only where a person can answer it — a run without a
+    terminal leaves the link printed, unopened. Opening is a
+    convenience only — the acceptance confirmation after it is the
+    governing act, and it stands whatever this setting says."""
     if not page:
         return
     setting = ((host or {}).get("setup") or {}).get("license_links", "ask")
     if setting != "always":
+        if not _can_ask() if can_ask is None else not can_ask:
+            return
         answer = _ask("  Open the license page in your browser? [y = yes, a = yes and stop asking, n = no] ").lower()
         if answer in ("a", "always"):
             if host_file is not None:

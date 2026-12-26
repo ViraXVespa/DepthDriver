@@ -14,8 +14,9 @@ first draft had a `finish:` list and a "finish action"; signal-chain.md replaces
 A style lock can also name LoRA connections (`[style].loras`, `{name, strength}`): the name is the LoRA file
 name as installed in ComfyUI's `models/loras`, never a path and never the file itself. A run's LoRA list fills
 a workflow's LoRA slots in order (`DD:lora`, then `DD:lora2`, `DD:lora3`, ... — the numbered-slot form the
-picture slots use; the stack landed with the declared setup, §6.4), and any LoRA beyond the slots is named in
-the plan's warnings, never silently dropped; a setup that takes no LoRA keeps its own saved default. The studio shows selectors near the model picker, and the picture screen's
+picture slots use; the stack landed with the declared setup, §6.4); a setup that takes no LoRA keeps its
+own saved default, and the lock's own LoRAs beyond a workflow's slots keep the standing silence — the
+naming in the plan's warnings covers a pack setup's declared LoRAs (§6.4), which are never silently dropped. The studio shows selectors near the model picker, and the picture screen's
 adjust panel shows the lock's LoRAs. Config and wiring are verifiable in practice mode; real confirmation needs
 ComfyUI plus the LoRA files on the person's own PC (the Verify screen lists the LoRA-taking workflows for that).
 
@@ -141,8 +142,9 @@ value). A pack with no `setup` behaves exactly as before.
   (`DD:lora`, `DD:lora2`, ...). The two still kinds are one family for a setup, as they are in the run
   path's kind check: a multi-ref-still workflow may stand as a still run's pick, so a setup declared
   under either still kind governs both, the exact kind's word first. A saved workflow declares as many slots as it carries chained
-  `LoraLoaderModelOnly` nodes titled for them; the shipped files declare one each today. LoRAs beyond the
-  slots, and presets the workflow does not take, are named in the plan's warnings in plain words.
+  `LoraLoaderModelOnly` nodes titled for them; the shipped files declare one each today. The pack's
+  LoRAs beyond the slots, and presets the workflow does not take, are named in the plan's warnings in
+  plain words; the lock's own LoRAs beyond the slots keep the standing silence, as they always have.
 - **Doctor and setup.** The doctor reads the active pack's setup: per kind, the workflow standing, its
   model files' state (judged as `dd setup` judges them), and the pack's declared LoRAs present in the
   models folder's loras — a missing one is a fix line. `dd setup` in a project plans the pack's workflows'
@@ -152,9 +154,9 @@ value). A pack with no `setup` behaves exactly as before.
   both `"ask"` by default. Interactive `dd setup` shows the missing files and asks — download / download
   and stop asking / not now; "stop asking" writes `"always"` into the host file. License files show their
   link, then the same three choices ask whether to open it in the default browser; the license-acceptance
-  confirmation itself is unchanged and never governed by the setting. A run that cannot ask (its stdin is
-  closed) reads the silence as "no" and downloads nothing; the setting is how an unattended run opts into
-  downloading unasked.
+  confirmation itself is unchanged and never governed by the setting. The asks stand only where a person
+  can answer them — a terminal; a run without one (a script, a pipe) is never asked and keeps the standing
+  behaviour, downloading unasked, and "always" is what silences the ask at a terminal.
 - **The agent route.** The setup feeds only the local run path: it shapes the local fill and the plan's
   record. An agent-route request for a project whose pack declares a setup carries the same prompt,
   negative, references, size and makes as the same project without one, and the plan requires no new

@@ -837,14 +837,13 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     # The LoRA stack (issue #1820): the run's LoRA list fills the
     # workflow's LoRA slots in order — DD:lora, then DD:lora2, DD:lora3,
     # ... — each with its strength, the numbered-slot form the picture
-    # slots use. LoRAs beyond the slots are named in the plan's warnings
-    # below, never silently dropped; a workflow that takes no LoRA keeps
-    # its own saved default, if it has one.
+    # slots use. The pack setup's LoRAs beyond the slots are named in
+    # the plan's warnings below, never silently dropped; a workflow
+    # that takes no LoRA keeps its own saved default, if it has one.
     lora_slots = _lora_slots(have, len(loras))
     for slot, entry in zip(lora_slots, loras):
         values[slot] = str(entry["name"])
         values[f"{slot}_strength"] = float(entry["strength"])
-    unapplied_loras = loras[len(lora_slots):]
     if w["kind"] in PROMPT_KINDS and composed["prompt"] and "prompt" not in have:
         # The one prepared value that may never be dropped quietly: a workflow that
         # takes no prompt would generate from its saved text while the record
@@ -877,17 +876,25 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     if mask is not None and "mask" in have:
         uploads = uploads + [Path(mask)]
     notes: list[str] = []
-    if unapplied_loras:
-        # Said in plain words wherever the plan's warnings are shown:
-        # a LoRA the pack or the lock named that never reached the model
-        # is a fact about the run, not a detail to swallow (issue #1820).
-        names = ", ".join(str(e["name"]) for e in unapplied_loras)
+    # The pack's declared LoRAs are named when they never reach the
+    # model (issue #1820: a pack's LoRAs are never silently dropped).
+    # The lock's own LoRAs keep the standing silence — a workflow that
+    # takes no LoRA keeps its saved default, and the lock's list was
+    # never a promise to every workflow — so the naming covers the
+    # pack setup's stack alone: its entries that no slot took, judged
+    # by name against what the fill actually applied.
+    applied_names = {str(values[slot]) for slot in lora_slots if slot in values}
+    unapplied_pack = [str(e["name"]) for e in (pack_setup.get("loras") or [])
+                      if str(e["name"]) not in applied_names]
+    if unapplied_pack:
+        names = ", ".join(unapplied_pack)
         if lora_slots:
-            notes.append(f"{w['label']} takes {len(lora_slots)} LoRA(s), so {names} from this "
-                         f"run's LoRA list were not applied — the workflow has no slot for them.")
+            notes.append(f"{w['label']} takes {len(lora_slots)} LoRA(s), so {names} from the "
+                         f"style pack's setup for {w['kind']} were not applied — the workflow "
+                         f"has no slot for them.")
         else:
-            notes.append(f"{w['label']} takes no LoRA, so {names} from this run's LoRA list "
-                         f"were not applied.")
+            notes.append(f"{w['label']} takes no LoRA, so {names} from the style pack's "
+                         f"setup for {w['kind']} were not applied.")
     untaken_presets = [k for k in (pack_setup.get("settings") or {}) if k not in have]
     if untaken_presets:
         notes.append(f"the style pack's setup for {w['kind']} names {', '.join(untaken_presets)}, "

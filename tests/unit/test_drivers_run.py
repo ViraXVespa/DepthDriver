@@ -1447,6 +1447,8 @@ prompt: Setup pack look.
 setup:
   still:
     workflow: qwen-int8
+    loras:
+      - {name: pack-c.safetensors, strength: 0.5}
     settings: {steps: 12, cfg: 5}
   edit:
     workflow: krea2-turbo-edit
@@ -1505,8 +1507,10 @@ setup:
         self.assertEqual(p.used["lora_strength"], 0.6)
         named = " ".join(p.warnings)
         self.assertIn("pack-b.safetensors", named)
-        self.assertIn("tiny-test-style.safetensors", named)
         self.assertIn("not applied", named)
+        # The lock's own LoRA beyond the slot keeps the standing
+        # silence — the naming is the pack's declared stack alone.
+        self.assertNotIn("tiny-test-style.safetensors", named)
 
     def test_pack_presets_fill_and_the_callers_word_wins(self):
         p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
@@ -1519,11 +1523,11 @@ setup:
         p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
         self.assertTrue(any("cfg" in w and "does not take" in w for w in p.warnings))
 
-    def test_a_lora_with_no_slot_is_named_not_dropped(self):
-        # qwen-int8 takes no LoRA; the lock's LoRA used to be dropped in
-        # silence (the old test's very name). It is named now.
+    def test_a_pack_lora_with_no_slot_is_named_not_dropped(self):
+        # qwen-int8 takes no LoRA, and the pack's setup for still
+        # declares one: the plan names it, in plain words.
         p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
-        self.assertTrue(any("tiny-test-style.safetensors" in w and "takes no LoRA" in w
+        self.assertTrue(any("pack-c.safetensors" in w and "takes no LoRA" in w
                             for w in p.warnings))
 
 

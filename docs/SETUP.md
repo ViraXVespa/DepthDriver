@@ -74,9 +74,10 @@ Missing files are shown and asked about before they download, under the
 host file's `[setup]` setting (see [CONFIG.md](CONFIG.md#host-file-this-machine-only)):
 download, download and stop asking, or not now — "stop asking" writes
 `downloads = "always"` into the host file. The same three choices govern
-opening a license link in your browser (`license_links`). A run that
-cannot ask (its stdin is closed) downloads nothing; `always` is how an
-unattended run opts back in.
+opening a license link in your browser (`license_links`). The asks
+stand only at a terminal, where a person can answer them; a run without
+one is never asked and downloads unasked, as setup always has, and
+`always` is what silences the ask at a terminal.
 
 `dd doctor` scopes the same way, so the two agree: the model files it
 judges are the used kinds' files, a kind the profile leaves out on purpose

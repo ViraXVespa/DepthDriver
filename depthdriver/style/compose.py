@@ -344,8 +344,8 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     `prompt` / `negative` replace the recipe text (the adjust panel's "write my own"), never the style lock.
     Reference pictures from the style lock attach only to kinds listed in ``[style].apply_refs_to`` unless
     `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the run
-    path fills a workflow's LoRA slots (DD:lora, DD:lora2, ...) from it in order, and any LoRA beyond
-    the slots is named in the plan's warnings, never silently dropped. The subject tier
+    path fills a workflow's LoRA slots (DD:lora, DD:lora2, ...) from the run's whole list in order
+    (the pack setup's stack stands in it, ahead of the lock's — drivers/run.py's pack tier). The subject tier
     (issue #1013, piece C) is not composed here: the run path heads the composed list with the
     subject record's own `lora` entry itself (data/lora.py's `head_subject_lora`, applied in
     drivers/run.py), so this list is the lock's alone.
