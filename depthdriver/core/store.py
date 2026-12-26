@@ -44,17 +44,19 @@ class Layout:
     status: Path        # the marks document's file home: the files backend's status.json,
                         # and the place a pre-unification game's marks are moved in from
     build: Path         # the generated Build list
+    skills: Path        # the generated agent skills (issue #1802)
 
     @classmethod
     def real(cls, game: Game) -> "Layout":
         return cls(game.content / "subjects", game.wip, game.export_dir, game.lock_file,
-                   game.content / "status.json", game.content / "BUILD.md")
+                   game.content / "status.json", game.content / "BUILD.md",
+                   game.content / "SKILLS.md")
 
     @classmethod
     def sim(cls, game: Game) -> "Layout":
         root = game.wip / "_sim"
         return cls(root / "subjects", root / "wip", root / "export", root / "wip" / "_studio" / "lock.json",
-                   root / "status.json", root / "BUILD.md")
+                   root / "status.json", root / "BUILD.md", root / "SKILLS.md")
 
 
 def now() -> str:

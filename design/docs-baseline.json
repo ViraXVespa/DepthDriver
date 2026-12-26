@@ -217,7 +217,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14719,
+    "bytes": 14732,
     "raises": [
       {
         "from": 12272,
@@ -470,6 +470,12 @@
         "to": 14719,
         "reason": "Grouping 23 slice 2 (DD #2554): the code-map's render gains the lock schedule's module row, growing the map past its recorded size",
         "issue": "#2554"
+      },
+      {
+        "from": 14719,
+        "to": 14732,
+        "reason": "the code-map render carries the skills module (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -983,7 +989,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19113,
+    "bytes": 19175,
     "raises": [
       {
         "from": null,
@@ -1092,6 +1098,12 @@
         "to": 19113,
         "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
         "issue": "#1781"
+      },
+      {
+        "from": 19113,
+        "to": 19175,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -1269,7 +1281,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62749,
+    "bytes": 62867,
     "raises": [
       {
         "from": 44717,
@@ -1444,6 +1456,12 @@
         "to": 62749,
         "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 62749,
+        "to": 62867,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
