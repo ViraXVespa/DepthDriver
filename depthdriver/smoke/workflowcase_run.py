@@ -84,6 +84,14 @@ def _adjust_run(w: dict, kind: str, run: dict, inputs: set) -> None:
         run["expect"] = {"regions": {**fixtures.CARD_REGION_COLOURS,
                                      "circle": "yellow"},
                          "changed": "circle"}
+    if w["id"] == "zimage-turbo-edit":
+        # The adopted Omni fine-tune selects its task from the prompt's
+        # prefix (its publisher's recipe): without it the ask reads as a
+        # generation to add to, and the named change materialises as a new
+        # object beside the untouched one — proof run A on issue #2763
+        # drew a second, yellow circle and left the blue one standing.
+        # The case carries the row's production prompt form.
+        run["prompt"] = "[TASK: EDIT] " + run["prompt"]
     if w["id"] == "flux3-klein-edit":
         # The extra reference slots the catalog row declares (DD:image2
         # to DD:image4) are fed one distinct fixture each — the
