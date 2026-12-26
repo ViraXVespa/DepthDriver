@@ -133,7 +133,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 12169,
+    "bytes": 12644,
     "raises": [
       {
         "from": 8201,
@@ -212,6 +212,12 @@
         "to": 12169,
         "reason": "design index row for the credited-approaches record (DD #1807); the new design doc enters the baseline at its landed size",
         "issue": "#1807"
+      },
+      {
+        "from": 12169,
+        "to": 12644,
+        "reason": "the capability layer's design record and its index row (issue #2875)",
+        "issue": "#2875"
       }
     ]
   },
@@ -1026,6 +1032,18 @@
         "to": 55637,
         "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
+      }
+    ]
+  },
+  {
+    "path": "design/studio-capability-layer.md",
+    "bytes": 16557,
+    "raises": [
+      {
+        "from": null,
+        "to": 16557,
+        "reason": "the capability layer's design record and its index row (issue #2875)",
+        "issue": "#2875"
       }
     ]
   },
