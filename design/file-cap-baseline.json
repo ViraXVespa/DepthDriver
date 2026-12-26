@@ -145,7 +145,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 97274,
+    "bytes": 97360,
     "raises": [
       {
         "from": 51536,
@@ -332,12 +332,18 @@
         "to": 97274,
         "reason": "the look lock (issue #1816): cmd_init creates the walk's new pack",
         "issue": "#1816"
+      },
+      {
+        "from": 97274,
+        "to": 97360,
+        "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
+        "issue": "#2840"
       }
     ]
   },
   {
     "path": "depthdriver/clip/cli.py",
-    "bytes": 25616,
+    "bytes": 26541,
     "raises": [
       {
         "from": 16211,
@@ -380,12 +386,18 @@
         "to": 25616,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 25616,
+        "to": 26541,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 139185,
+    "bytes": 143869,
     "raises": [
       {
         "from": 95995,
@@ -440,6 +452,12 @@
         "to": 139185,
         "reason": "DD #2544: the verify frame checks' per-boundary fade reads completed in clip/edit.py (the board's CI caught two standing fade references the local VM's ffmpeg could not reach)",
         "issue": "#2544"
+      },
+      {
+        "from": 139185,
+        "to": 143869,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -1727,7 +1745,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 56989,
+    "bytes": 59002,
     "raises": [
       {
         "from": 34375,
@@ -1812,6 +1830,12 @@
         "to": 56989,
         "reason": "the look lock (issue #1816): the plan carries the look record",
         "issue": "#1816"
+      },
+      {
+        "from": 56989,
+        "to": 59002,
+        "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
+        "issue": "#2840"
       }
     ]
   },
@@ -2175,7 +2199,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 226620,
+    "bytes": 227657,
     "raises": [
       {
         "from": 177543,
@@ -2368,6 +2392,12 @@
         "to": 226620,
         "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 226620,
+        "to": 227657,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -3548,7 +3578,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 38036,
+    "bytes": 41860,
     "raises": [
       {
         "from": null,
@@ -3627,6 +3657,12 @@
         "to": 38036,
         "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
+      },
+      {
+        "from": 38036,
+        "to": 41860,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -4238,7 +4274,7 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 99041,
+    "bytes": 103570,
     "raises": [
       {
         "from": null,
@@ -4257,6 +4293,12 @@
         "to": 99041,
         "reason": "DD #2871's settlement: the footing case stands in two named forms \u2014 the frame-count form with its expectation as tuned and the seconds form re-tuned to its scene's measured footing \u2014 and the fixture's docstring carries the two forms",
         "issue": "#1866"
+      },
+      {
+        "from": 99041,
+        "to": 103570,
+        "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
+        "issue": "#2840"
       }
     ]
   },
@@ -5383,6 +5425,18 @@
     ]
   },
   {
+    "path": "tests/unit/test_scene_sound_cues.py",
+    "bytes": 15531,
+    "raises": [
+      {
+        "from": null,
+        "to": 15531,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
+      }
+    ]
+  },
+  {
     "path": "tests/unit/test_sequence.py",
     "bytes": 11603,
     "raises": [
@@ -5432,7 +5486,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 782788,
+    "bytes": 783043,
     "raises": [
       {
         "from": null,
@@ -5469,6 +5523,12 @@
         "to": 782788,
         "reason": "the merge composition at this landing (issue #2828): the extended server-build test and the PRE_2828 fingerprint attributes, composed in the one file with the look lock's PRE_1816 attributes as landed",
         "issue": "#2828"
+      },
+      {
+        "from": 782788,
+        "to": 783043,
+        "reason": "grouping 40's second merge-up union: the host-stack landing (DD #2828) and this set both grew tests/unit/test_smoke.py; the merged file stands at the two growths together (DD #2840)",
+        "issue": "#2840"
       }
     ]
   },

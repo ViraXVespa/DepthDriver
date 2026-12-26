@@ -196,5 +196,149 @@ class TypeAndExportShape(unittest.TestCase):
         self.assertEqual(by_cue["low-strings"]["class"], "general")
 
 
+TIMED_PANELS = [
+    {"id": "bins", "description": "A figure crouched by the refuse bins at dawn.",
+     "cast": [], "player": "from-behind", "framing": "wide establishing shot",
+     "clip": True, "seconds": 5.0},
+    {"id": "caught", "description": "The receptionist, arms folded, looking down.",
+     "cast": [], "player": "over-shoulder", "framing": "close two-shot",
+     "clip": True, "seconds": 2.5},
+]
+TIMED_SOUNDS = [
+    {"cue": "scene-bed", "class": "bed",
+     "describe": "low strings and rain, under the whole film", "recorded": False},
+    {"cue": "door-slam", "class": "impact",
+     "describe": "a heavy door slamming", "recorded": False},
+]
+TIMED_BEATS = [
+    {"panel": "bins", "speaker": "", "player": False,
+     "lines": [], "cues": ["scene-bed"]},
+    {"panel": "caught", "speaker": "", "player": False,
+     "lines": [], "cues": ["door-slam"]},
+]
+
+
+class CueSheet(RootCase):
+    """Issue #2840: the scene's cue sheet — every placed cue resolved
+    as data, at its beat's timestamp in the film, the bed standing
+    apart as the bed. Before it, the declared cues reached no packet:
+    authored, retrievable, and inert."""
+
+    def setUp(self):
+        self.root = template_game("Cue sheet")
+        self.store = filled_store(self.root, panels=TIMED_PANELS,
+                                  beats=TIMED_BEATS, sounds=TIMED_SOUNDS)
+        self.doc = self.store.load("caught-at-the-bins")
+
+    def test_the_sheet_places_each_cue_at_its_beats_timestamp(self):
+        sheet = film_comp.scene_cue_sheet(self.doc, "panels")
+        self.assertEqual(sheet["notes"], [])
+        self.assertEqual([c["cue"] for c in sheet["bed"]], ["scene-bed"])
+        self.assertEqual(sheet["bed"][0]["at"], 0.0)
+        slam = sheet["cues"][0]
+        self.assertEqual(slam["cue"], "door-slam")
+        self.assertEqual(slam["class"], "impact")
+        self.assertEqual(slam["panel"], "caught")
+        self.assertEqual(slam["at"], 5.0)  # after the first panel's 5 s
+
+    def test_the_sheet_carries_the_classs_stated_fields(self):
+        sheet = film_comp.scene_cue_sheet(self.doc, "panels")
+        bed = sheet["bed"][0]
+        self.assertEqual(bed["stated"]["seconds"], {"min": 1.0, "max": 900.0})
+        self.assertEqual(bed["stated"]["loudness_lufs"], -12.0)
+
+    def test_an_undeclared_cue_is_named_and_carried_nowhere(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["script"]["data"] = {"beats": BEATS}
+        sheet = film_comp.scene_cue_sheet(doc, "panels")
+        named = [c["cue"] for c in sheet["cues"]] + [c["cue"] for c in sheet["bed"]]
+        self.assertNotIn("not-declared", named)
+        self.assertTrue(any("not-declared" in n for n in sheet["notes"]))
+
+    def test_a_panel_without_a_length_leaves_its_cues_untimed_not_invented(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"]["panels"] = PANELS
+        sheet = film_comp.scene_cue_sheet(doc, "panels")
+        slam = next(c for c in sheet["cues"] if c["cue"] == "door-slam")
+        self.assertIsNone(slam["at"])
+        self.assertTrue(any("states no length" in n for n in sheet["notes"]))
+
+
+class AudioPacketComposition(RootCase):
+    """Issue #2840: a bare audio plan on a scene step composes its
+    packet from the scene's declared cues — the bed's declaration and
+    each placed cue at its timestamp — not from the step's picture
+    words; and the packet states plainly when the game's declared
+    route holds no audio capability."""
+
+    def setUp(self):
+        self.root = template_game("Audio packet composition")
+        self.store = filled_store(self.root, panels=TIMED_PANELS,
+                                  beats=TIMED_BEATS, sounds=TIMED_SOUNDS)
+        self.game = self.store.game
+
+    def _plan(self):
+        from depthdriver.config.host import load_host
+        from depthdriver.drivers import run as R
+
+        doc = self.store.load("caught-at-the-bins")
+        fields = doc["sections"]["panels"]["data"]
+        return R.plan(self.game, "audio", type_id="story-scene", step="panels",
+                      subject="caught-at-the-bins", fields=fields,
+                      store=self.store, host=load_host())
+
+    def test_the_packet_composes_from_the_declared_cues(self):
+        p = self._plan()
+        self.assertIn("scene-bed", p.composed["prompt"])
+        self.assertIn("low strings and rain, under the whole film", p.composed["prompt"])
+        self.assertIn("door-slam", p.composed["prompt"])
+        self.assertIn("At 5.0 s", p.composed["prompt"])
+        self.assertNotIn("refuse bins", p.composed["prompt"])  # no picture words
+        sheet = p.composed["cues"]
+        self.assertEqual([c["cue"] for c in sheet["bed"]], ["scene-bed"])
+        self.assertEqual([c["cue"] for c in sheet["cues"]], ["door-slam"])
+
+    def test_the_packet_states_when_no_audio_capability_stands_behind_it(self):
+        from depthdriver.mcp.server import Server, _prompt_packet
+        from depthdriver.studio.backend import Backend as StudioBackend
+
+        server = Server(StudioBackend(self.game))
+        self.game.config["generation"] = {
+            "backend": "agent",
+            "agent": {"tool": "test-tools",
+                      "capabilities": ["text-to-image", "image-to-video"]}}
+        packet = _prompt_packet(server, "story-scene", "caught-at-the-bins",
+                                "panels", "audio")
+        self.assertEqual(packet["capability"]["backend"], "agent")
+        self.assertEqual(packet["capability"]["missing"], ["audio"])
+        self.assertIn("does not hold", packet["capability"]["note"])
+        self.assertIn("cues", packet)  # the design still reaches the packet
+
+    def test_the_packet_is_silent_when_the_route_holds_audio(self):
+        from depthdriver.mcp.server import Server, _prompt_packet
+        from depthdriver.studio.backend import Backend as StudioBackend
+
+        server = Server(StudioBackend(self.game))
+        self.game.config["generation"] = {
+            "backend": "agent",
+            "agent": {"tool": "test-tools", "capabilities": ["audio"]}}
+        packet = _prompt_packet(server, "story-scene", "caught-at-the-bins",
+                                "panels", "audio")
+        self.assertNotIn("capability", packet)
+
+    def test_a_callers_own_ask_still_travels_alone(self):
+        from depthdriver.config.host import load_host
+        from depthdriver.drivers import run as R
+
+        doc = self.store.load("caught-at-the-bins")
+        fields = doc["sections"]["panels"]["data"]
+        p = R.plan(self.game, "audio", type_id="story-scene", step="panels",
+                   subject="caught-at-the-bins", fields=fields,
+                   store=self.store, host=load_host(),
+                   adjust="A short wooden door creak.")
+        self.assertEqual(p.composed["prompt"], "A short wooden door creak.")
+        self.assertNotIn("cues", p.composed)
+
+
 if __name__ == "__main__":
     unittest.main()

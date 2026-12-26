@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":56989,"issue":"#2840","path":"depthdriver/drivers/run.py","reason":"the bare audio plan composes its prompt from the scene's cue sheet and carries the sheet as data in the plan; the file also carries main's own growth in the same span, and the merged file stands at the two together (issue #2840)","to":59002}]
