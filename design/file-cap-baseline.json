@@ -1742,8 +1742,8 @@
       {
         "from": null,
         "to": 10928,
-        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
-        "issue": "#2853"
+        "reason": "DD #2323: the plain-files delivery carries each picture's anchors in its manifest (growth record design/baseline-growth.d/2323-export-anchors.json)",
+        "issue": "#2323"
       }
     ]
   },
@@ -2649,19 +2649,7 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {
-    "path": "depthdriver/smoke/media.py",
-    "bytes": 19558,
-    "note": "release-check: allow",
-    "raises": [
-      {
-        "from": 17885,
-        "to": 19558,
-        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-        "issue": "#2008"
-      }
-    ]
-  },
+  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -2810,6 +2798,7 @@
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
       },
+      
       {
         "from": 89575,
         "to": 92525,
@@ -4311,8 +4300,8 @@
       {
         "from": 10763,
         "to": 13864,
-        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
-        "issue": "#2853"
+        "reason": "DD #2323: the plain-files delivery carries each picture's anchors in its manifest (growth record design/baseline-growth.d/2323-export-anchors.json)",
+        "issue": "#2323"
       }
     ]
   },
@@ -4711,10 +4700,10 @@
         "issue": "#2326"
       },
       {
-        "from": 126798,
-        "to": 134168,
-        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
-        "issue": "#2853"
+        "from": 126956,
+        "to": 134326,
+        "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
+        "issue": "#2829"
       }
     ]
   },
@@ -6053,8 +6042,8 @@
       {
         "from": 10621,
         "to": 14397,
-        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
-        "issue": "#2853"
+        "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
+        "issue": "#2829"
       }
     ]
   },
@@ -6167,8 +6156,8 @@
       {
         "from": 15689,
         "to": 22935,
-        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
-        "issue": "#2853"
+        "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
+        "issue": "#2829"
       }
     ]
   },
