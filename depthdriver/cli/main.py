@@ -718,7 +718,19 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
     project uses, and a missing Blender is a fix only for a project
     whose uses ask Blender for anything."""
     print("This machine")
-    _line(host["_exists"], f"host file: {host['_path']}" + ("" if host["_exists"] else "  (dd init writes one, or copy docs/CONFIG.md's example)"))
+    # The physical file, not the path string (issue #2738): on a host
+    # with a packaged Python the one string lands on different files by
+    # the reading interpreter's package identity, so the line names the
+    # file this interpreter read — its resolved path, size and changed
+    # time — and the interpreter that read it. Two interpreters on two
+    # strata show two different lines.
+    physical = host.get("_physical") or {}
+    if host["_exists"]:
+        _line(True, f"host file: {physical.get('resolved') or host['_path']} "
+                    f"({physical.get('size')} bytes, changed {physical.get('changed')}, "
+                    f"via {physical.get('via')}; read by {sys.executable})")
+    else:
+        _line(False, f"host file: {host['_path']}  (dd init writes one, or copy docs/CONFIG.md's example)")
     for problem in host.get("_problems") or []:
         _line(False, problem)
     if host["_exists"]:
