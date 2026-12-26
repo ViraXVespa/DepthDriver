@@ -4,7 +4,7 @@
   ],
   "note": "The territory cases' half of the style-pack setup's fingerprint move (issue #1820): see next-1820.json. The cases' fingerprints moved because the run driver's core leg \u2014 the pick ladder and the LoRA stack \u2014 stands in their closures too. Entries recorded under the old values read stale and are owed one re-run.",
   "pin": "PRE_1820_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 131,
   "supersedes": {
     "action:animate": "0f7d9174c3f56851",
     "action:body@boss/model": "809c5d3431c2c658",

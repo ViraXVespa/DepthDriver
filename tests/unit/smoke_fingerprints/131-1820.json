@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the action cases carried until a style pack could declare its local model setup (issue #1820): the run path's model pick became a ladder the pack's declaration stands on, the run's LoRA list became a stack across a workflow's numbered LoRA slots, and the pack's declared LoRAs the slots cannot take are named in the plan's warnings. The run driver's core leg stands in every action case's closure, so every action case's fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the run path as it now stands.",
   "pin": "PRE_1820_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 131,
   "supersedes": {
     "action:body": "e04667170263d3d8",
     "action:correct": "5f5fb96c463e792f",
