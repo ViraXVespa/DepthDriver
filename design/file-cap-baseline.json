@@ -1015,7 +1015,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 91980,
+    "bytes": 92423,
     "raises": [
       {
         "from": 46812,
@@ -3308,7 +3308,7 @@
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 49885,
+    "bytes": 49741,
     "raises": [
       {
         "from": 46348,
@@ -3339,12 +3339,6 @@
         "to": 49741,
         "reason": "the simulation's LoRA record mirrors the run's stack: the pack setup's stack for the kind ahead of the lock's list, filling the workflow's slots in order (issue #1820)",
         "issue": "#1820"
-      },
-      {
-        "from": 49741,
-        "to": 49885,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -3392,7 +3386,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 26257,
+    "bytes": 24032,
     "raises": [
       {
         "from": 21244,
@@ -3441,12 +3435,6 @@
         "to": 24032,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
-      },
-      {
-        "from": 24032,
-        "to": 26257,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -3482,7 +3470,7 @@
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12605,
+    "bytes": 12677,
     "raises": [
       {
         "from": 12011,
@@ -3902,7 +3890,7 @@
   },
   {
     "path": "tests/e2e/e2e.py",
-    "bytes": 345784,
+    "bytes": 324965,
     "raises": [
       {
         "from": null,
@@ -3921,12 +3909,6 @@
         "to": 345575,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
-      },
-      {
-        "from": 345575,
-        "to": 345784,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -4400,7 +4382,7 @@
   },
   {
     "path": "tests/unit/test_data.py",
-    "bytes": 187405,
+    "bytes": 187519,
     "raises": [
       {
         "from": null,
@@ -4856,19 +4838,13 @@
   },
   {
     "path": "tests/unit/test_link_index.py",
-    "bytes": 11945,
+    "bytes": 11852,
     "raises": [
       {
         "from": null,
         "to": 11852,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
-      },
-      {
-        "from": 11852,
-        "to": 11945,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -5264,19 +5240,13 @@
   },
   {
     "path": "tests/unit/test_referential.py",
-    "bytes": 10845,
+    "bytes": 10765,
     "raises": [
       {
         "from": null,
         "to": 10765,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
-      },
-      {
-        "from": 10765,
-        "to": 10845,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -5516,7 +5486,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 783298,
+    "bytes": 783043,
     "raises": [
       {
         "from": null,
@@ -5559,12 +5529,6 @@
         "to": 783043,
         "reason": "grouping 40's second merge-up union: the host-stack landing (DD #2828) and this set both grew tests/unit/test_smoke.py; the merged file stands at the two growths together (DD #2840)",
         "issue": "#2840"
-      },
-      {
-        "from": 783043,
-        "to": 783298,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -5636,7 +5600,7 @@
   },
   {
     "path": "tests/unit/test_store_flow.py",
-    "bytes": 15749,
+    "bytes": 15647,
     "raises": [
       {
         "from": null,
@@ -5649,12 +5613,6 @@
         "to": 15647,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
-      },
-      {
-        "from": 15647,
-        "to": 15749,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -5690,7 +5648,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 463822,
+    "bytes": 459085,
     "raises": [
       {
         "from": null,
@@ -5709,12 +5667,6 @@
         "to": 459097,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
-      },
-      {
-        "from": 459085,
-        "to": 463822,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },
@@ -5756,19 +5708,13 @@
   },
   {
     "path": "tests/unit/test_subject_travel.py",
-    "bytes": 11952,
+    "bytes": 11905,
     "raises": [
       {
         "from": null,
         "to": 11905,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
-      },
-      {
-        "from": 11905,
-        "to": 11952,
-        "reason": "DD #2872: the Studio's operations carry the full rule set \u2014 re-banked under the current pair at the merge-up",
-        "issue": "#2872"
       }
     ]
   },

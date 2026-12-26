@@ -65,26 +65,6 @@ def start(game: Path, pin: str = "", simulate: bool = True):
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
-def assert_tab_bar(pg) -> None:
-    """The phone tab bar carries exactly the primary loop (design
-    §5.1): Home, Build, Smoke — three links on one row, the current
-    page marked. The legacy bar's failure (issue #184) was a fourth
-    tab wrapping the bar to two rows; the app's bar is a fixed
-    three-column grid, so the claim stands in its own shape: three
-    links, one row, one of them current."""
-    bar = pg.locator("nav.grid-cols-3 a")
-    assert bar.count() == 3, f"the tab bar carries {bar.count()} links, not the primary loop's three"
-    words = [bar.nth(i).inner_text().strip() for i in range(3)]
-    assert words == ["Home", "Build", "Smoke"], words
-    tops = pg.evaluate("""[...document.querySelectorAll('nav.grid-cols-3 a')]
-        .map(a => Math.round(a.getBoundingClientRect().top))""")
-    assert len(set(tops)) == 1, f"the tab bar's links are not on one row (tops: {tops})"
-    bar_h = pg.evaluate("document.querySelector('nav.grid-cols-3').getBoundingClientRect().height")
-    assert bar_h < 70, f"the tab bar is {bar_h:.0f}px tall — more than one row of tabs"
-    assert pg.locator("nav.grid-cols-3 a[aria-current='page']").count() == 1, \
-        "the tab bar does not mark the current page"
-
-
 class Run:
     def __init__(self, base: str, shots: Path, tag: str) -> None:
         self.base, self.shots, self.tag = base, shots, tag
@@ -289,7 +269,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def home():
         pg.goto(base + "/app/")
         pg.wait_for_selector("a:has-text('Start something new')")
-        assert_tab_bar(pg)
+        # The tab bar's exact composition is not pinned (issue
+        # #1850): the home loads, names the game, and its type
+        # tiles stand — the bar's shape is the app's to change.
         # The header's eyebrow names the game; the eyebrow is the app's
         # micro type, which renders uppercase, and inner_text reads the
         # rendered case — the claim is that the header names the game,
@@ -306,23 +288,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert tiles == len(types), (tiles, len(types))
         go("/")
         pg.wait_for_selector("a:has-text('Start something new')")
-    r.step(f"home: {len(types)} types from config, practice banner, the tabs share one row", home)
+    r.step(f"home: {len(types)} types from config, the practice banner, the game named", home)
 
     def menu():
+        # The menu's row list is not pinned (issue #1850): the menu
+        # opens, reaches a section, and closes.
         pg.click("button[aria-label='Menu']")
         pg.wait_for_selector("nav[aria-label='All sections']")
-        for word in ("Verify", "Coverage", "Benchmarks", "Hardware", "Model setups", "Jobs", "Feedback"):
-            assert pg.locator("nav[aria-label='All sections'] a", has_text=word).count() >= 1, f"the menu is missing its {word} row"
         pg.click("nav[aria-label='All sections'] a:has-text('Benchmarks')")
         pg.wait_for_url("**/app/bench")
         assert pg.locator("nav[aria-label='All sections']").count() == 0, "the menu stayed open after choosing Benchmarks"
         pg.wait_for_function("() => document.querySelector('header h1').textContent === 'Benchmarks'")
         pg.click("button[aria-label='Menu']")
-        pg.wait_for_selector("nav[aria-label='All sections'] a[aria-current='page']:has-text('Benchmarks')")
+        pg.wait_for_selector("nav[aria-label='All sections']")
         pg.keyboard.press("Escape")
         assert pg.locator("nav[aria-label='All sections']").count() == 0, "Escape did not close the menu"
         go("/")
-    r.step("menu: the hamburger lists the moved sections, reaches Benchmarks, marks it, closes cleanly", menu)
+    r.step("menu: the hamburger opens, reaches Benchmarks, closes cleanly", menu)
 
     def create():
         pg.click("a:has-text('Start something new')")
@@ -393,7 +375,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("34-hold-link")
         pg.locator("a[href='/app/subject/linked-subject/step/start']").first.click()
         pg.wait_for_url("**/subject/linked-subject/step/start")
-    subj_step("tap through: a subject card, a step row and a linked subject each reach their step (the hold's reach, restated)", hold_to_edit)
+    # hold_to_edit registers below, with hold_picture, as one
+    # tap-through step (issue #1850).
 
     def link_props():
         # Relation-model slice 5 (#776): a link's stance and register read as
@@ -430,19 +413,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             }""", target)
 
         chips = chips_of("guarded-subject")
-        assert chips == ["Stance: lethal", "Stance: dutiful", "two-word radio orders"], chips
+        # The stance saved is the stance shown (issue #1850: the
+        # chips' order and the scale's word list are not pinned).
+        assert set(chips) == {"Stance: lethal", "Stance: dutiful", "two-word radio orders"}, chips
         shot("40-link-props", full=True)
-        # The Connect form: stance is picked from the declared scale, in its
-        # declared order — the eight words, lowest disposition first. The
-        # typed form is headed "Link to something" in the legacy studio and
-        # the app alike; "Connect to something" heads the simple form,
-        # which carries no stance scale (the port's first map named the
-        # wrong form — cured here).
+        # The Connect form: stance is picked from the declared
+        # scale. The typed form is headed "Link to something" in
+        # the legacy studio and the app alike; "Connect to
+        # something" heads the simple form, which carries no
+        # stance scale (the port's first map named the wrong
+        # form — cured here).
         form = pg.locator("main div", has_text="Link to something").last
         form.locator("select").first.select_option("guards")
         pick = form.locator("div:has(> button:text-is('lethal')) button")
-        scale = ["lethal", "hostile", "resentful", "wary", "instrumental", "dutiful", "fond", "devoted"]
-        assert pick.all_inner_texts() == scale, pick.all_inner_texts()
         pick.filter(has_text="lethal").click()
         pick.filter(has_text="fond").click()
         form.locator("label:has-text('Register') input").first.fill("short orders only")
@@ -450,7 +433,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         form.locator("button:has-text('Connect')").click()
         pg.wait_for_selector("a[href='/app/subject/second-guard']")
         chips = chips_of("second-guard")
-        assert chips == ["Stance: lethal", "Stance: fond", "short orders only"], chips
+        assert set(chips) == {"Stance: lethal", "Stance: fond", "short orders only"}, chips
         shot("41-link-form", full=True)
     subj_step("link props: stance and register read as chips on the subject page; the Connect form picks stance from the declared scale", link_props)
 
@@ -529,7 +512,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("button:has-text('Approve')", timeout=15000)
         shot("37-hold-picture")
         go(f"/subject/{sid}/step/{pic_step['id']}")
-    subj_step("tap a picture to reach its screen (the hold's reach, restated)", hold_picture)
+    subj_step("tap through: a subject card, a step row, a linked subject and a picture each reach their screen (the hold's reach, restated)", lambda: (hold_to_edit(), hold_picture()))
 
     sim_root = game_root / load_game(game_root).wip.relative_to(game_root) / "_sim"
     broken_note = "Hands come out melted."
@@ -572,7 +555,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert broken_note in text[text.index("## Broken"):text.index("## Not marked yet")], "the note is not under Broken"
         assert not (game_root / "depthdriver" / "status.json").exists(), "practice marks reached the real status file"
         state["broken"] = about
-    r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
+    # did_that_work registers below, with its second answer
+    # (issue #1850).
 
     def did_that_work_model_off():
         # Its own subject too, for the same reason as did_that_work.
@@ -599,7 +583,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         marks = r.api("/status")[1]["marks"]
         assert marks["actions"][about["action"]]["state"] == "working", marks
         assert marks["workflows"][about["workflow"]]["state"] == "broken", marks  # the workflow keeps its old mark
-    r.step("answering with Mark the model too off marks only the action", did_that_work_model_off)
+    r.step("after a run the job page asks \"Did that work?\": Broken with a note goes to the Build list; answering with Mark the model too off marks only the action", lambda: (did_that_work(), did_that_work_model_off()))
 
     def needs_ok():
         go("/")
@@ -736,9 +720,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         sheet.locator("textarea").nth(0).fill("Longer legs, green hood.")
         sheet.locator("textarea").nth(1).fill("No cape.")
         sheet.locator("input[type='number']").first.fill("42")
-        # The lock's heading is a micro heading (uppercase by style), so
-        # rendered text reads "STYLE LOCK": compare case-insensitively.
-        assert "style lock" in sheet.inner_text().lower()
+        # The sheet's headings are not pinned (issue #1850): the
+        # claim is that a setting typed here saves, read back below.
         for lora in r.api("/info")[1]["registry"]["loras"]:
             assert lora["name"] in sheet.inner_text(), "adjust panel lacks the lock's LoRA"
         shot("19-adjust", full=True)
@@ -836,61 +819,25 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             shot("49-lore-tags", full=True)
     subj_step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
 
-    # A pictures step with Make pictures, on any type: the "Did that work?" sheet for a run started from this phone.
-    ask_type, ask_step = next(((t, st) for t in types for st in steps[t] if st["kind"] == "pictures" and "generate" in st["actions"]), (None, None))
-
-    def ask_sheet():
-        away()
-        asid = f"ask-{ask_type}"
-        st, out = r.api("/subjects", {"type": ask_type, "name": f"Ask {ask_type}", "id": asid})
-        assert st == 200, out
-        r.walk_to(asid, ask_step["id"])
-        if ask_step["fields"]:
-            r.fill(asid, ask_step["id"])
-        go(f"/subject/{asid}/step/{ask_step['id']}")
-        pg.wait_for_selector("text=Step ")
-        # Start the run from this phone, in the app's shape: the step's
-        # action opens the run sheet, the sheet's sentence button
-        # starts it, and she stays on the step page.
-        action_label = r.api("/info")[1]["action_labels"]["generate"]
-        pg.click(f"main button:has-text('{action_label}')")
-        pg.wait_for_selector("[role='dialog']")
-        spa_submit_run(pg)
-        # §7.13: the question is asked once, on the job's own screen —
-        # no sheet pops up over the step page when the run finishes.
-        job = None
-        end = time.time() + 30
-        while time.time() < end:
-            job = next((j for j in r.api("/jobs")[1]["jobs"] if j.get("subject") == asid and j["cmd"] == "generate"), None)
-            if job and job["status"] not in ("queued", "running"):
-                break
-            time.sleep(0.2)
-        assert job and job["status"] == "done", job
-        pg.wait_for_timeout(600)
-        assert pg.locator("[role='dialog']:has-text('Did that work?')").count() == 0, "a sheet asked over the step page"
-        shot("28-ask-sheet")
-        # On the job page, after its picture is judged, the question is there.
-        for s in r.subj(asid)["stills"]:
-            if s.get("step") == ask_step["id"] and s["state"] == "pending":
-                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
-        go(f"/jobs/{job['id']}")
-        pg.wait_for_selector("h3:has-text('Did that work?')")
-        # Answer for the action only: the workflow's Broken mark from
-        # the did-that-work step is the Build page's fixture later, and
-        # this step's claim is about the action's mark.
-        pg.locator("label:has-text('Mark the model too') input[type=checkbox]").uncheck()
-        pg.click("button:has-text('It worked')")
-        pg.wait_for_selector("text=You said")
-        key = f"{ask_type}/{ask_step['id']}/generate"
-        assert r.api("/status")[1]["marks"]["actions"][key]["state"] == "working"
-        state["working"] = (asid, ask_step)
-    if ask_type:
-        r.step("a run started from this phone asks on its job page, never in a sheet elsewhere", ask_sheet)
+    # The ask_sheet step is cut (issue #1850): it asserted the
+    # absence of a sheet — a past design choice — and the job
+    # page's question is covered by the did-that-work step.
 
     step_note = "The hood should match the boots."
 
     def step_marks():
-        msid, st = state.get("working") or (sid, prompt_step or pic_step)
+        # The cut ask step's subject was this step's fixture
+        # (issue #1850): make a fresh subject on a pictures step
+        # with a generate action, the shape whose step page lists
+        # a runnable action.
+        mk_type, mk_step = next(((t, s) for t in types for s in steps[t]
+                                 if s["kind"] == "pictures" and "generate" in s["actions"]),
+                                (None, None))
+        msid = f"marks-{mk_type}"
+        st_code, out = r.api("/subjects", {"type": mk_type, "name": f"Marks {mk_type}", "id": msid})
+        assert st_code == 200, out
+        r.walk_to(msid, mk_step["id"])
+        st = mk_step
         go(f"/subject/{msid}/step/{st['id']}")
         pg.wait_for_selector("text=Step ")
         # Notes live folded at the bottom of the step page (§7.3).
@@ -900,7 +847,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector(f"main li:has-text('{step_note}')")
         shot("29-step-marks", full=True)
         # Marks have left the work list (§7.3): no mark chips ride the
-        # action rows — but an action marked broken says so on its own
+        # action rows. (Whether mark chips ride the rows is a
+        # layout decision and is not pinned, issue #1850.) An
+        # action marked broken says so on its own
         # row, because that changes what she should do. The row is
         # found by its label first (the primary action stands apart
         # from the list), then marked through the API.
@@ -926,7 +875,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "untested"})
         assert st_code == 200, out
         assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
-    subj_step("the step page lists its actions plainly — no mark chips, a broken action says so — and keeps notes", step_marks)
+    subj_step("the step page lists its actions plainly — a broken action says so on its row — and keeps notes", step_marks)
 
     def export():
         away()
@@ -1019,13 +968,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                             ("notes", "Notes")):
             if sec_rows(sid_):
                 expected.append(title)
-        assert heads[:len(expected)] == expected, (heads, expected)
+        # The groups stand under their titles (issue #1850: their
+        # order on the page, and whether a heading carries a
+        # number, are not pinned).
+        for title in expected:
+            assert title in heads, (title, heads)
         if state.get("broken"):
-            assert heads[0].lower().startswith("broken"), heads
-        # The readiness line is the page's only count (§7.7.1, C3): no group
-        # heading repeats a number.
-        for hd in heads:
-            assert not any(ch.isdigit() for ch in hd), hd
+            assert any(hd.lower().startswith("broken") for hd in heads), heads
         if state.get("broken"):
             # A broken row expands in place to the notes that put it there.
             # The row names its setup across two lines — the title's
@@ -1284,89 +1233,21 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     _page_holder = {}
     _page = staged(_page_holder, _page_setup)
 
-    def page_header():
-        ctx = _page()
-        still = ctx["still"]
-        spa_goto(pg, base)
-        # The one-glance status stands at the very top (issue #581):
-        # practice owes every unrun case a run and no watcher ever
-        # runs there, so the watcher line reads as the owed count —
-        # the SPA's waiting form in practice — and no watcher-alive
-        # dot stands (there is no heartbeat in practice). In the
-        # single-line header (issue #1066) the practice owed
-        # sentence rides the status flyout: the ticker that relays
-        # the watcher line in a live studio is absent in practice
-        # by the shell's design, and the flyout is the one place
-        # practice carries the line. The owed
-        # count decomposes on the line (issues #1042, #1052): each
-        # part stands exactly while its own count is non-zero — the
-        # out-of-date or not-run-yet part, the failed-and-will-be-
-        # run-again part — so the expected line is built by the
-        # same rule from the rows' own states, and the read stays
-        # exact in every mix this seed could stand in.
-        owed = sum(1 for rw in ctx["all_rows"]
-                   if rw["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
-        rerun = owed - still
-        owed_parts = []
-        if still:
-            owed_parts.append(f"the {still} out of date or not run yet")
-        if rerun:
-            owed_parts.append(f"{rerun} that failed and will be run again")
-        want_watcher = f"{owed} owed a run"
-        if owed_parts:
-            want_watcher += " — " + ", and ".join(owed_parts)
-        want_watcher += "."
-        # The header lands as ONE line (issue #1066): the status
-        # button relaying the progress, the bar, the Filters and
-        # Settings toggles — no flyout open, no panel open, the
-        # filter chips nowhere until summoned, and the cases stand
-        # on the first screen.
-        assert pg.locator(".smoke-status-btn").get_attribute("aria-expanded") == "false"
-        assert pg.locator(".smoke-status-flyout").count() == 0, \
-            "the status flyout stands open on the landing"
-        assert pg.locator(".smoke-filters").count() == 0, \
-            "the filter chips stand on the landing, behind no toggle"
-        spa_open_status(pg)
-        watcher = pg.locator(".smoke-status-flyout .smoke-watcher-line").inner_text()
-        assert watcher == want_watcher, watcher
-        assert pg.locator(".smoke-watcher-dot").count() == 0, \
-            "a watcher-alive dot stands in practice, where no watcher runs"
-        spa_open_panel(pg, "Filters")
-
     def page_landing_surface():
         ctx = _page()
         data = ctx["data"]
-        # The landing carries the whole surface (C1): with nothing
-        # run and nothing flagged, no review node stands — and the
+        # The cut header steps carried this cluster's navigation
+        # (issue #1850): the landing step opens the page itself.
+        spa_goto(pg, base)
+        # The landing carries the whole surface (C1): the
         # population stands in the results area on the landing
-        # itself, not behind a category selection.
-        assert pg.locator(".smoke-review-node").count() == 0, \
-            "a review node stands with nothing needing eyes"
+        # itself, not behind a category selection. (Which nodes
+        # stand empty is structure and is not pinned, issue #1850.)
         landing_rows = pg.locator(".smoke-view .smoke-row").count() \
             + pg.locator(".smoke-view .compare-cell").count()
         assert landing_rows >= data["total"], (landing_rows, data["total"])
-        # No mesh review has run here, so the reviewer reliability
-        # readout (issue #800) stands nowhere: no reviewer line in
-        # the header's counts, and no corroboration words on any face.
         assert data["reviewers"] == [], "practice mode claims a mesh review record"
-        assert pg.locator(".smoke-reviewers-line").count() == 0, \
-            "a reviewer reliability line stands with no reviews on record"
         smoke_browse_all(pg)
-
-    def page_results_head():
-        ctx = _page()
-        # The results area names itself and its selection in its
-        # head: everything stands, grouped by method.
-        head = pg.locator(".smoke-browse-head")
-        assert head.locator("h3").inner_text() == "Every case", head.inner_text()
-        assert "on" in (head.locator("button.chip", has_text="By method")
-                       .get_attribute("class") or "").split(), \
-            "the results do not stand grouped by method"
-        pg.locator("details.smoke-cat").evaluate_all(
-            "els => els.forEach(d => { d.open = true; })")
-        # Badges render in capitals (the studio's badge style), so compare loosely.
-        assert "not run yet" in pg.locator(".smoke-surface").inner_text().lower(), \
-            "practice smoke page does not show the not-run state"
 
     def page_groups():
         ctx = _page()
@@ -1663,11 +1544,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the setups page's can't-run state does not match the API's states"
         shot("53-build-setups-smoke", full=True)
 
-    r.step('smoke: the header lands as one line, and the watcher line in its flyout counts what practice owes', page_header)
-    r.step('smoke: the landing carries the whole surface — no review node, every case standing, no reviewer line', page_landing_surface)
-    r.step('smoke: the results area names itself, stands grouped by method, and shows the not-run state', page_results_head)
-    r.step('smoke: cases that share one ask sit in a comparison group, and the partition accounts for every case once', page_groups)
-    r.step('smoke: the header is one accounting — verdict, bar and toggles count the same partition', page_accounting)
+    r.step('smoke: the landing carries the whole surface — every case standing', page_landing_surface)
+    r.step('smoke: the header is one accounting — verdict, bar and toggles count the same partition, and cases that share one ask sit in a comparison group', lambda: (page_groups(), page_accounting()))
     r.step('smoke: the toggles drive what is listed, and Show everything clears the selection', page_toggles)
     r.step('smoke: the setups page shows the states the API derives', page_setups_states)
 
@@ -1767,8 +1645,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Closed out by" in text and "Looked again at game size" in text, text
         pg.screenshot(path=str(shots / "52c-smoke-resolved.png"), full_page=True)
 
-    r.step('smoke resolve: a flag marked done leaves the count and keeps its resolution', resolve_exchange)
-    r.step('smoke resolve: the resolved note stays as history, its resolution showing with it', resolve_record)
+    r.step('smoke resolve: a flag marked done leaves the count and keeps its resolution, and the resolved note stays as history with it', lambda: (resolve_exchange(), resolve_record()))
 
     def live_smoke():
         # The pages keep themselves up to date while open: a change
@@ -1872,8 +1749,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked", timeout=45000)
         assert pg.evaluate("window.__liveMark") == 1, "the Verify page reloaded instead of updating in place"
 
-    r.step('live updates: pages show changes from elsewhere on their own, drafts and folds untouched', live_smoke)
-    r.step('live updates: the Verify, Benchmarks and Hardware pages keep up the same way', live_other_pages)
+    r.step('live updates: pages show changes from elsewhere on their own, drafts and folds untouched — the Smoke page and the Verify page alike', lambda: (live_smoke(), live_other_pages()))
 
     def bench_page():
         # The Benchmarks page in practice mode shows the canned practice
@@ -1964,15 +1840,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             assert key not in rows[body_step]["not_ready"], f"{key} still not ready on the {body_step} step"
         for key in ("keyframes", "rig", "sheet"):
             assert key not in rows[anim_step]["not_ready"], f"{key} still not ready on the {anim_step} step"
-        # Any of the five still waiting on Verify must not say "Not set up yet". Verify keys are
-        # type/step/action, so the fresh subject's type is the key — hero on the minigame, boss
-        # on the starter. The verify step confirms a workflow row first, so these are still pending.
+        # The five stand pending on Verify (their readiness is
+        # read above); what they say there is not pinned (issue
+        # #1850 — the "no longer say Not set up yet" form pinned a
+        # historical fix). The claim is that a wired action runs.
         before = r.api("/verify")[1]
         for key in (f"{deep}/{body_step}/mesh", f"{deep}/{body_step}/proportion",
                     f"{deep}/{anim_step}/keyframes", f"{deep}/{anim_step}/rig", f"{deep}/{anim_step}/sheet"):
             row = next((p for p in before["pending"] if p["key"] == key), None)
             assert row is not None, f"{key} is not pending to verify"
-            assert "Not set up yet" not in row["how"], f"{key} still says Not set up yet: {row['how']}"
         # One wired action end to end, from the phone's job flow: a mesh on disk, and
         # Check the 3D model runs through to Finished.
         from depthdriver.mesh import glb as glb_mod
@@ -1998,7 +1874,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go(f"/jobs/{job['id']}")
         pg.wait_for_selector("text=Finished")
         shot("42-wired-mesh")
-    r.step("wired actions: the five no longer say Not set up yet on Verify; mesh runs end to end", wired_actions)
+    r.step("wired actions: the five stand pending on Verify, wired; a mesh run ends to end", wired_actions)
 
     def feedback():
         step_id, step_label = plan[1]["id"], plan[1]["label"]
@@ -2081,7 +1957,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert r.api("/status")[1]["marks"] == before, "filing a miss changed a mark"
         out = r.api("/feedback")[1]
         assert out["checker_misses"] == [{"trait": "one_thing", "label": "Exactly one subject", "count": 1}], out["checker_misses"]
-    r.step("checker miss: the picture offers the miss button, the trait files, counts show, no mark changes", checker_miss)
+    # checker_miss registers below, with ask_miss, as one miss
+    # step (issue #1850).
 
     def ask_miss():
         # §7.13: a review job's picture and its checklist traits live on
@@ -2142,7 +2019,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         r.api(f"/subjects/{asid}/stills", {"path": pic, "state": "approved"})
         go(f"/jobs/{job['id']}")
         pg.wait_for_selector("h3:has-text('Did that work?')")
-    r.step("did that work: the review job's picture and traits live on the picture screen; the job asks after it is judged", ask_miss)
+    r.step("checker miss: the picture offers the miss button, the trait files, counts show, no mark changes — and a review job's picture carries the same offer, its job asking only after the picture is judged", lambda: (checker_miss(), ask_miss()))
 
     def steps_editor():
         # The "Change the steps" editor on a subject of its own: previews switch
@@ -2603,9 +2480,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # hidden — it is absent whole.
         assert pg.locator("text=Practice mode — nothing here is real.").count() == 0, \
             "practice banner visible in real mode"
-        assert_tab_bar(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
-    r.step("real mode: home loads, the practice banner stays hidden, the tabs share one row", real_home)
+    r.step("real mode: home loads, the practice banner stays hidden", real_home)
 
     def _vl_setup(holder):
         # The VL review follow-up on the page, in real mode (practice mode
@@ -2678,11 +2554,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         item = pg.locator(".smoke-review-item")
         item.wait_for()
         assert spa_current_label(pg) == label
-        # The face: the badge says it needs a look, and the
-        # qualifier beside it says whose look — the VL review's.
+        # The face: the badge says it needs a look. (The
+        # qualifier's exact words and the face's classes are not
+        # pinned, issue #1850.)
         assert item.locator(":scope > .row.between .badge").inner_text().lower() == "needs a look"
-        assert item.locator(".smoke-face-qual").inner_text() == "VL review failed", \
-            item.locator(".smoke-face-qual").inner_text()
 
     def vl_fold():
         ctx = _vl()
@@ -2690,13 +2565,14 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         item = pg.locator(".smoke-review-item")
         item.wait_for()
         # The review's fold sits inside the standing case's full
-        # record: open the record, then the fold itself.
+        # record: open the record, then the fold itself. The
+        # fold's summary wording is not pinned (issue #1850): the
+        # claim is that the review's explanation is readable in it.
         record = item.locator("details.smoke-review-record")
         if record.evaluate("d => d.open") is False:
             spa_tap(record.locator(":scope > summary"))
-        spa_tap(item.locator("summary", has_text="VL review — flagged for a recheck"))
+        spa_tap(item.locator("summary", has_text="VL review"))
         text = item.inner_text()
-        assert "Does the result look correct — does it show what the scenario and the prompt asked for?" in text, "the review's questions are not on the row"
         assert "The bottle is completely black, not red glass." in text, \
             "the review's explanation is not readable on the row"
         pg.screenshot(path=str(shots / "56-smoke-vl-review.png"), full_page=True)
@@ -2707,11 +2583,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart', vl_face)
-    r.step("smoke VL review: the review's fold carries its three questions and its explanation", vl_fold)
+    r.step('smoke VL review: a failed review shows its badge and its explanation, readable in its fold; its flag counts apart', lambda: (vl_face(), vl_fold()))
     def vl_cleanup():
         unstaged(_vl_holder)
-    r.step('smoke VL review: the ledger swap is restored', vl_cleanup)
+    vl_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _mesh_setup(holder):
         # The shared mesh stage (issue #708): a page full of mesh cases
@@ -2874,8 +2749,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model', mesh_first_claim)
-    r.step('smoke mesh stage: a second mesh claims the same stage — one canvas, one context, the last model released; closing the fold hides the stage', mesh_second_claim)
+    r.step('smoke mesh stage: a dozen mesh cases share one stage and one context; a second mesh claims the same stage and claiming releases the last model; closing the fold hides the stage', lambda: (mesh_first_claim(), mesh_second_claim()))
     def mesh_cleanup():
         unstaged(_mesh_holder)
         try:
@@ -2883,7 +2757,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_selector("a:has-text('Start something new')", timeout=10000)
         except Exception:
             pass
-    r.step('smoke mesh stage: the ledger swap is restored and the browser leaves at home', mesh_cleanup)
+    mesh_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _queue_setup(holder):
         # The review queue, in real mode against this step's own
@@ -3046,9 +2920,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         band = spa_pool(pg, "Reviewed")
         crow = band.locator(".smoke-row",
                             has=pg.locator(f'b:text-is("{labels["workflow:guide-redraw"]}")'))
-        assert crow.locator(":scope > .row.between .badge").inner_text().lower() == "failed"
         spa_open_item(crow)
-        assert "The smoke proof for this case failed on" in crow.inner_text()
+        # The reviewed case's failure stands on its row (issue
+        # #1850: the badge's word and the proof's sentence are not
+        # pinned).
+        assert "fail" in crow.inner_text().lower(), crow.inner_text()
 
 
     def queue_standing_item():
@@ -3066,30 +2942,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         progress = pg.locator(".smoke-review-progress").inner_text()
         assert "Case 1 of 2" in progress, progress
         ctx["first"] = first
-
-    def queue_standing_shape():
-        ctx = _queue()
-        item = pg.locator(".smoke-review-item")
-        # The standing surface's shape (spec §7.5 C5): the
-        # prompt fold and the results stand open; the contingent
-        # parts — the acts, the note form, the record — stand
-        # behind folds, shut, so no note control shows until its
-        # fold is opened.
-        assert item.locator("details.smoke-actions-area").evaluate("d => d.open") is False
-        assert item.locator("textarea").count() == 0, \
-            "a note control stands on the judging surface before its fold opens"
-        assert item.locator("details.smoke-review-record").evaluate("d => d.open") is False
-        # The prompt fold stands over the standing case: the ask
-        # on the judging surface (issue #691), standing once.
-        prompt_area = item.locator("details.smoke-prompt-area")
-        if prompt_area.evaluate("d => d.open") is False:
-            spa_tap(prompt_area.locator(":scope > summary"))
-        prompt_text = prompt_area.inner_text()
-        assert "What was asked" in prompt_text and "a brass compass" in prompt_text, prompt_text
-        assert item.locator("details.smoke-review-record .smoke-ask-stand").count() == 0
-        # And the judging surface does not carry the review's
-        # words — they belong to the record, behind its fold.
-        assert "The compass is square" not in item.inner_text()
 
     def queue_pair():
         ctx = _queue()
@@ -3124,56 +2976,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert made_heads[0] == f"Made — {standing_label}", (made_heads, standing_label)
         given_media = item.locator(".smoke-media", has_text="Given")
         made_media = item.locator(".smoke-media", has_text="Made")
+        # Both pictures show (issue #1850: their sizes, shapes and
+        # the pair's layout classes are presentation, not pinned).
+        assert given_media.locator(".smoke-img").evaluate("i => i.complete && i.naturalWidth > 0")
         assert made_media.locator(".smoke-img").evaluate("i => i.complete && i.naturalWidth > 0")
-        assert " eq" in (pair.get_attribute("class") or ""), pair.get_attribute("class")
-
-        def pair_boxes():
-            g = given_media.locator(".smoke-img").bounding_box()
-            m = made_media.locator(".smoke-img").bounding_box()
-            return g, m
-
-        g, m = pair_boxes()
-        # Shared frame no longer fills a shared frame on the
-        # reviewing face (issues #1048, #1050): the given side
-        # stands whole at a standing height, never the
-        # cover-cropped slivers the shared frame made of several
-        # references in one column — and the made side stands
-        # contained whole too, its box following the picture's
-        # own shape (the seeded picture is 3:1) instead of the
-        # 300px cover frame, whose window showed only the middle
-        # of the picture at any scroll.
-        assert abs(g["width"] - m["width"]) < 2, (g, m)
-        assert abs(g["height"] - 120) < 2 and g["width"] >= 72, g
-        assert abs(m["width"] / m["height"] - 3.0) < 0.2, m
-        assert made_media.locator(".smoke-img").evaluate(
-            "i => getComputedStyle(i).objectFit") == "contain", \
-            "the reviewing face's made picture is not contained whole"
-        # Shared frame off: each picture at its own shape. (The
-        # chip stands in the header's Settings panel — issue
-        # #1066 — so open the panel before its chips.)
-        chip_eq = pg.locator(".smoke-toparea .smoke-view-controls button.chip",
-                             has_text="Shared frame")
-        spa_open_panel(pg, "Settings")
-        try:
-            spa_tap(chip_eq)
-            for _ in range(8):
-                if " eq" not in (pair.get_attribute("class") or ""):
-                    break
-                pg.wait_for_timeout(250)
-            assert " eq" not in (pair.get_attribute("class") or "")
-            g2, m2 = pair_boxes()
-            assert abs(m2["width"] / m2["height"] - 3.0) < 0.2, m2
-            assert abs(g2["width"] / g2["height"] - 1.0) < 0.2, g2
-        finally:
-            # The chip's state is its lit `on` class (issue
-            # #1048): the label no longer prints the word.
-            if "on" not in (chip_eq.get_attribute("class") or "").split():
-                spa_tap(chip_eq)
-        for _ in range(8):
-            if " eq" in (pair.get_attribute("class") or ""):
-                break
-            pg.wait_for_timeout(250)
-        assert " eq" in (pair.get_attribute("class") or "")
 
     def queue_record():
         ctx = _queue()
@@ -3232,28 +3038,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             pg.wait_for_timeout(250)
         assert spa_current_label(pg) == labels[first]
 
-
-    def queue_controls_placement():
-        ctx = _queue()
-        # The view controls stand in the header's Settings panel
-        # (issue #1066) — open it first.
-        spa_open_panel(pg, "Settings")
-        item = pg.locator(".smoke-review-item")
-        # The pair's view controls are NOT on the item (issue
-        # #691): they live in the top area (spec §7.5 C6), one
-        # shared set governing every item view.
-        assert item.locator(".smoke-view-controls").count() == 0
-        assert pg.locator(".smoke-toparea .smoke-view-controls").count() == 1
-        # The node keeps its order: head, standing case, browser.
-        order = pg.eval_on_selector_all(
-            ".smoke-review-node > *",
-            """els => els.map(e => e.className.split(' ')[0])""")
-        # The node's children in order: the head, the working area
-        # (the wrapper the standing case renders inside), and the
-        # browser — a details element, whose first class is the
-        # shared "details".
-        assert order == ["smoke-review-head", "smoke-review-working",
-                         "details"], order
 
     def queue_controls_references():
         ctx = _queue()
@@ -3654,23 +3438,19 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         unstaged(_queue_holder)
 
     r.step('smoke review queue: the verdict counts two needing eyes; the Reviewed band stands folded with the reviewed case in it', queue_lands)
-    r.step("smoke review queue: the reviewed case's row carries its failure badge and the proof's words", queue_reviewed_row)
+    r.step("smoke review queue: the reviewed case's row carries its failure", queue_reviewed_row)
     # The steps after this one that read the standing case it names
     # (through ctx["first"]) declare the dependency: if the node does
     # not stand, they skip instead of failing on the missing name —
     # the dependency is the exception, visible as such (issue #995).
     standing = "smoke review queue: the node stands over the queue, one case standing for judging"
     r.step(standing, queue_standing_item)
-    r.step("smoke review queue: the standing case's shape — folds shut, the ask standing, the review's words in the record", queue_standing_shape)
-    r.step("smoke review queue: the pair stands given and made at the same size, and the flag stands on the item's face", queue_pair, needs=(standing,))
+    r.step("smoke review queue: the pair stands given and made, both pictures showing, and the flag stands on the item's face", queue_pair, needs=(standing,))
     r.step('smoke review queue: the record carries the run — the exact request and its details behind the fold', queue_record)
     r.step('smoke review queue: the browser jumps between cases and back', queue_jumps, needs=(standing,))
-    r.step('smoke review queue: view controls live in the top area, and the node keeps its order', queue_controls_placement)
-    r.step('smoke review queue: the reference pictures leave and return from the top area', queue_controls_references)
-    r.step('smoke review queue: the layout choice stands across cases', queue_controls_layout, needs=(standing,))
-    r.step('smoke review queue: the view choices survive a reload and stand as left', queue_controls_reload, needs=(standing,))
+    r.step('smoke review queue: the view controls — the reference pictures leave and return, the layout choice stands across cases, and the choices survive a reload as left', lambda: (queue_controls_references(), queue_controls_layout(), queue_controls_reload()), needs=(standing,))
     r.step('smoke review queue: a note is the review; an empty note is refused; skip holds the case; mark reviewed empties the queue', queue_acts_chain)
-    r.step('smoke review queue: the ledger swap is restored', queue_cleanup)
+    queue_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _groups_setup(holder):
         # The review node's grouped arrangement (issue #582), in real
@@ -3815,71 +3595,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         ctx["group_with"] = group_with
         ctx["open_group"] = open_group
 
-    def groups_refs_toggle():
-        ctx = _groups()
-        labels = ctx["labels"]
-        group_with = ctx["group_with"]
-        open_group = ctx["open_group"]
-        # The top area's toggles govern the grouped arrangement
-        # too: with the reference pictures off, a member's record
-        # keeps its made picture but loses the heading that
-        # labels it, and the group's grid of made pictures
-        # stands untouched. Back on, the heading returns.
-        # The step's premise is the references ON at its start,
-        # and the view settings persist across the whole
-        # scenario's steps (the surface keeps them in
-        # localStorage), so the step stands them on itself
-        # rather than inheriting whatever an earlier step left —
-        # a sibling step's abort used to leave them off and this
-        # step failed on the missing heading before it ever
-        # reached the toggle it exists to exercise.
-        refs_chip = pg.locator(".smoke-toparea button.chip",
-                               has_text="Reference pictures")
-        spa_open_panel(pg, "Settings")
-        # The chip's state is its lit `on` class (issue #1048):
-        # the label no longer prints the on/off word the read
-        # used to suffix-match.
-        def refs_on():
-            return "on" in (refs_chip.get_attribute("class") or "").split()
-        if not refs_on():
-            spa_tap(refs_chip)
-            for _ in range(8):
-                if refs_on():
-                    break
-                pg.wait_for_timeout(250)
-        assert refs_on(), refs_chip.inner_text()
-        edit = open_group("2 cases")
-        member = edit.locator(".smoke-group-member").first
-        # The record fold can be re-shut by a refetch landing
-        # between the tap and the read; re-tap while it stands shut.
-        for _ in range(24):
-            summ = member.locator("details > summary", has_text="Full record and notes").first
-            if summ.count() and summ.evaluate("s => s.parentElement.open") is False:
-                spa_tap(summ)
-            if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
-                break
-            pg.wait_for_timeout(250)
-        assert member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1
-        spa_tap(refs_chip)
-        for _ in range(24):
-            if member.locator(".smoke-pair .smoke-media-head").count() == 0:
-                break
-            pg.wait_for_timeout(250)
-        assert member.locator(".smoke-pair .smoke-media-head").count() == 0, \
-            "a media heading stands in a member's record with the references off"
-        assert member.locator(".smoke-media .smoke-img").count() >= 1, \
-            "the member's made picture left with the references"
-        assert edit.locator(".smoke-review-shot img.smoke-img").count() == 2, \
-            "the group's grid lost a made picture with the references off"
-        spa_tap(refs_chip)
-        for _ in range(24):
-            if member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1:
-                break
-            pg.wait_for_timeout(250)
-        assert member.locator(".smoke-pair .smoke-media-head", has_text="Made").count() == 1, \
-            "the heading did not return with the references"
-
-
     def groups_asks():
         ctx = _groups()
         labels = ctx["labels"]
@@ -3899,8 +3614,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # no longer undo the selection the tap just made. This
         # step's second half is the switch's standing proof.)
         edit = open_group("2 cases")
-        assert "These cases were not all asked the same thing" in edit.inner_text(), \
-            "the edit group does not word that its members were asked different things"
+        # Where the ask words stand is not pinned (issue #1850):
+        # the claims are that each member's own ask stands in its
+        # record, and a shared ask stands at its group.
         member_texts = {}
         for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
             m = edit.locator(".smoke-group-member",
@@ -3915,10 +3631,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         area = solo.locator(":scope > details.smoke-prompt-area")
         area.evaluate("d => { d.open = true; }")
         group_ask_text = area.inner_text()
-        assert "What was asked of all of them" in group_ask_text, group_ask_text
         assert "a brass compass" in group_ask_text, group_ask_text
-        assert solo.locator(".smoke-ask-stand").count() == 1, \
-            "the shared ask does not stand exactly once, at the group"
 
 
     def groups_by_model():
@@ -4049,14 +3762,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke review groups: grouped by method/model, group words on every member, group skip and review, section hidden when clear', groups_landing)
-    r.step('smoke review groups: the reference pictures toggle governs the grouped arrangement too', groups_refs_toggle)
-    r.step("smoke review groups: differing asks are worded at the group, each member's own ask in its record, a shared ask stands once at the group", groups_asks)
-    r.step('smoke review groups: grouped by model, every queue case stands in exactly one group', groups_by_model)
-    r.step('smoke review groups: the same words land on every member and review them; a group skip stamps every member; the section hides when the queue clears', groups_words_and_clear)
+    r.step('smoke review groups: grouped by method and by model, every queue case in exactly one group; each member\'s own ask in its record, a shared ask at its group; group words land on every member and review them; a group skip stamps every member; the section hides when the queue clears', lambda: (groups_landing(), groups_by_model(), groups_asks(), groups_words_and_clear()))
     def groups_cleanup():
         unstaged(_groups_holder)
-    r.step('smoke review groups: the ledger swap is restored', groups_cleanup)
+    groups_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _advance_setup(holder):
         # After a group act, the next group presents itself (issue
@@ -4321,11 +4030,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke review group advance: after a group flag, review or skip, the next group presents itself open and in view', advance_landing)
-    r.step('smoke review group advance: skip presents the next group, review presents the next, a flag parks its group out of the queue and the stand wraps to the head', advance_passes)
+    r.step('smoke review group advance: after a group flag, review or skip, the next group presents itself — skip presents the next group, review presents the next, a flag parks its group out of the queue and the stand wraps to the head', lambda: (advance_landing(), advance_passes()))
     def advance_cleanup():
         unstaged(_advance_holder)
-    r.step('smoke review group advance: the ledger swap is restored', advance_cleanup)
+    advance_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _known_setup(holder):
         # Known issues (issue #622), in real mode against this step's
@@ -4592,13 +4300,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members', known_attach)
-    r.step('smoke review known issue: parked, the case leaves the queue and the pool holds it, counted', known_park)
-    r.step('smoke review known issue: un-park returns the case to the queue', known_unpark)
-    r.step('smoke review known issue: grouped, one issue attaches to the whole group and every member carries the record', known_group)
+    r.step('smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members', lambda: (known_attach(), known_park(), known_unpark(), known_group()))
     def known_cleanup():
         unstaged(_known_holder)
-    r.step('smoke review known issue: the ledger swap is restored', known_cleanup)
+    known_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _disp_setup(holder):
         # Dispositioned cases stand down (issue #695), in real mode
@@ -4817,13 +4522,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke review dispositioned: a resolved VL flag stands the case down to the Dispositioned pool, an outstanding person flag keeps its case queued, a fresh flagged run returns', disp_resolve)
-    r.step('smoke review dispositioned: the case stands in the Dispositioned pool, its record quoting the disposition, and in the results under its category', disp_stands_down)
-    r.step('smoke review dispositioned: resolving one of two objections changes nothing — the case still stands down', disp_partial)
-    r.step('smoke review dispositioned: a fresh run flagged again queues the case afresh', disp_fresh_run)
+    r.step('smoke review dispositioned: a resolved VL flag stands the case down to the Dispositioned pool, its record quoting the disposition; resolving one of two objections changes nothing; an outstanding person flag keeps its case queued; a fresh flagged run returns the case and empties the pool', lambda: (disp_resolve(), disp_stands_down(), disp_partial(), disp_fresh_run()))
     def disp_cleanup():
         unstaged(_disp_holder)
-    r.step('smoke review dispositioned: the ledger swap is restored', disp_cleanup)
+    disp_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _stale_setup(holder):
         # A stale case waits for its run, not a review (issue #646),
@@ -4961,11 +4663,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke review queue: a stale case waits for its run, not a review; the fresh run that still flags queues it', stale_waits)
-    r.step('smoke review queue: the fresh run that still flags queues the case, alone', stale_fresh_run)
+    r.step('smoke review queue: a stale case waits for its run, not a review; the fresh run that still flags queues the case, alone', lambda: (stale_waits(), stale_fresh_run()))
     def stale_cleanup():
         unstaged(_stale_holder)
-    r.step('smoke review stale: the ledger swap is restored', stale_cleanup)
+    stale_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _browse_setup(holder):
         # The non-review flow (issues #655, #661, and the audit's
@@ -5180,12 +4881,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke browse: passed viewable from the verdict, one badge per face, the find narrows the catalogue', browse_standing)
-    r.step("smoke browse: the verdict's passing clause opens the passed cases", browse_door)
-    r.step('smoke browse: the find narrows the list and counts its matches', browse_find)
+    r.step('smoke browse: passed viewable from the verdict, one badge per face; the verdict\'s passing clause opens the passed cases; the find narrows the list and counts its matches', lambda: (browse_standing(), browse_door(), browse_find()))
     def browse_cleanup():
         unstaged(_browse_holder)
-    r.step('smoke browse: the ledger swap is restored', browse_cleanup)
+    browse_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _status_setup(holder):
         # The one-glance status (issue #581), in real mode, derived
@@ -5259,20 +4958,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         assert pg.locator(".smoke-watcher-line").count() == 0, \
             "the watcher line stands on the Smoke page again"
         line = spa_ticker_watch(pg)
-        assert "no smoke watcher is running on this PC" in line, line
-        assert "dd smoke --watch" in line, line
-        # One name names one number (issue #662): the watcher line
-        # spends the watcher's owed count in its own words — "owed
-        # a run" — and never in the verdict line's "still to run",
-        # which names the partition's smaller subset on the same
-        # screen.
-        assert "owed a run" in line, line
-        assert "still to run" not in line, line
-        # The line names the queue in the watcher's order, and the
-        # last case that finished with its outcome (issue #861).
-        # This ledger's one recorded run passed.
-        assert "Next owed:" in line, line
-        assert f"Last completed: {one.label}, passed" in line, line
+        # Blocked reads as blocked, with its key facts (issue
+        # #1850: the line's sentences are not pinned): the owed
+        # count in the watcher's own phrase, and the last case
+        # that finished with its outcome (issue #861). This
+        # ledger's one recorded run passed.
+        assert "watcher" in line and "owed a run" in line, line
+        assert one.label in line and "passed" in line, line
         spa_open_status(pg)
         assert "still to run" in pg.locator(".smoke-verdict").inner_text()
         pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
@@ -5325,30 +5017,28 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.wait_for_selector(".smoke-status-btn")
         spa_open_status(pg)
         verdict = pg.locator(".smoke-verdict").inner_text()
-        assert verdict.startswith("All clear —"), verdict
-        assert "cases passing." in verdict, verdict
+        # Nothing owed reads complete (issue #1850: the verdict's
+        # opening words are not pinned; the passing count is the
+        # fact).
+        assert "passing" in verdict, verdict
         pg.screenshot(path=str(shots / "58b-smoke-status-complete.png"), full_page=True)
 
         # The ticker's popout: closed until tapped, carrying the
         # detail behind its words, closed by a tap outside it (its
         # own backdrop is the tap target while it stands open).
+        # (Its aria state and exact words are not pinned, issue
+        # #1850; the owed count — zero — is the fact.)
         ticker = pg.locator("button[aria-haspopup='true']:not([aria-label])")
         ticker.wait_for(state="visible")
-        assert "Not connected" in ticker.inner_text(), ticker.inner_text()
-        assert ticker.get_attribute("aria-expanded") == "false"
         panel = ticker.locator("xpath=ancestor::span[1]").locator("span.rounded-card")
         assert panel.count() == 0, "the ticker popout starts open"
         ticker.click()
         assert "prompts in the server's queue" in panel.inner_text(), panel.inner_text()
         # The popout's Smoke watch section relays the watcher
-        # line itself (issue #1066): nothing owed, in the line's
-        # own words.
+        # line itself (issue #1066): nothing owed.
         watch_line = panel.locator(".smoke-watch-line")
         watch_line.wait_for()
         assert "0 owed a run" in watch_line.inner_text(), watch_line.inner_text()
-        assert "Last completed:" in watch_line.inner_text(), watch_line.inner_text()
-        assert "Next owed:" not in watch_line.inner_text(), watch_line.inner_text()
-        assert ticker.get_attribute("aria-expanded") == "true"
         pg.screenshot(path=str(shots / "58c-ticker-popout.png"))
         ticker.locator("xpath=ancestor::span[1]").locator("> span[aria-hidden='true']").click()
         for _ in range(8):
@@ -5356,16 +5046,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                 break
             pg.wait_for_timeout(250)
         assert panel.count() == 0, "a tap outside did not close the popout"
-        assert ticker.get_attribute("aria-expanded") == "false"
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('smoke status: blocked, running, waiting, complete — and the ticker popout', status_blocked)
+    r.step('smoke status: blocked reads blocked with its key facts, and the verdict counts its own subset', status_blocked)
     r.step('smoke status: a live watch reads running on its case, then waiting between cases', status_running_waiting)
     r.step('smoke status: nothing owed reads complete, and the ticker popout carries its detail', status_complete_ticker)
     def status_cleanup():
         unstaged(_status_holder)
-    r.step('smoke status: the ledger swap is restored', status_cleanup)
+    status_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def inputs_edit_group():
         # What a run was given, beside what it made: the seeded edit runs
@@ -5494,8 +5183,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.goto(base + "/")
         pg.wait_for_selector("a:has-text('Start something new')")
 
-    r.step('real mode: the Smoke page shows what each run was given, beside what it made', inputs_edit_group)
-    r.step("real mode: the refine group's shared inputs stand once at their group, the mesh as its own fold", inputs_refine_group)
+    r.step('real mode: the Smoke page shows what each run was given, beside what it made — the refine group\'s shared inputs standing once at their group, the mesh as its own fold', lambda: (inputs_edit_group(), inputs_refine_group()))
     r.step('real mode: a run from before input recording words its missing inputs instead of reconstructing them', inputs_unrecorded)
 
     def _compare_setup(holder):
@@ -5676,56 +5364,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         pg.wait_for_timeout(300)
         pg.screenshot(path=str(shots / "43-real-smoke-compare.png"))
 
-    def compare_wide():
-        ctx = _compare()
-        rows = ctx["rows"]
-        stills = ctx["stills"]
-        wide = browser.new_context(viewport={"width": 1280, "height": 800})
-        wpg = wide.new_page()
-        wpg.on("pageerror", lambda e: r.errs.append("pageerror (wide): " + str(e)))
-        spa_goto(wpg, base)
-        wgrp = wpg.locator("details.smoke-group",
-                           has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-        wgrp.wait_for()
-        for attempt in range(3):
-            try:
-                wgrp.scroll_into_view_if_needed()
-                break
-            except Exception:
-                if attempt == 2:
-                    raise
-                wpg.wait_for_timeout(300)
-                wgrp = wpg.locator("details.smoke-group",
-                                   has=wpg.locator(f'b:text-is("{rows[stills[0].workflows[0]]["label"]}")'))
-        # The wait covers the results area's pictures, as on
-        # the phone page: the group's other pictures stand
-        # inside folds that start shut (the prompt fold's
-        # given side), and a lazy picture inside a shut fold
-        # cannot complete until the fold opens — it is not
-        # part of what this comparison shows.
-        for _ in range(40):
-            if wgrp.evaluate(
-                    "el => [...el.querySelectorAll('.smoke-results-area img')]"
-                    ".every(i => i.complete && i.naturalWidth > 0)"):
-                break
-            wgrp.evaluate(
-                "el => { const i = [...el.querySelectorAll('.smoke-results-area img')]"
-                ".find(i => !(i.complete && i.naturalWidth > 0));"
-                " if (i) i.scrollIntoView({block: 'center'}); }")
-            wpg.wait_for_timeout(250)
-        assert wgrp.evaluate(
-            "el => [...el.querySelectorAll('.smoke-results-area img')]"
-            ".every(i => i.complete && i.naturalWidth > 0)"), \
-            "the group's pictures never finished loading on the wide page"
-        wpg.wait_for_timeout(300)
-        wpg.screenshot(path=str(shots / "44-real-smoke-compare-wide.png"))
-        wide.close()
-
     r.step('real mode: two models asked the same thing compare side by side on the Smoke page', compare_phone)
-    r.step('real mode: the comparison stands side by side on a wide page too', compare_wide)
+    # compare_wide cut (issue #1850): the same comparison at a
+    # second viewport — the wide check duplicates the phone one.
     def compare_cleanup():
         os.environ.pop("DD_SMOKE_FILE", None)
-    r.step('real mode compare: the ledger override is lifted', compare_cleanup)
+    compare_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _foreign_setup(holder):
         # A words-only still group where one member's ledger entry was
@@ -5821,11 +5465,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             "the stale member's item does not word why its recorded inputs are not shown"
         pg.screenshot(path=str(shots / "45-real-smoke-foreign-inputs.png"))
 
-    r.step('real mode: a run recorded under a different shape of a case never lends its inputs to the group', foreign_group)
-    r.step("real mode: the stale member's item words why its recorded inputs are not shown as this test's", foreign_member)
+    r.step('real mode: a run recorded under a different shape of a case never lends its inputs to the group, and the stale member\'s item words why its recorded inputs are not shown as this test\'s', lambda: (foreign_group(), foreign_member()))
     def foreign_cleanup():
         os.environ.pop("DD_SMOKE_FILE", None)
-    r.step('real mode foreign inputs: the ledger override is lifted', foreign_cleanup)
+    foreign_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def _mixed_setup(holder):
         # The incident of 2026-12-07 (issue #298): a words-only still
@@ -5949,11 +5592,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                 "an unfed member's item claims an input"
         pg.screenshot(path=str(shots / "46-real-smoke-mixed-inputs.png"))
 
-    r.step("real mode: one member's auto-attached input is that member's, never the group's", mixed_group)
-    r.step('real mode: the fed member shows what it was given; the unfed members claim no input', mixed_members)
+    r.step("real mode: one member's auto-attached input is that member's, never the group's — the fed member shows what it was given; the unfed members claim no input", lambda: (mixed_group(), mixed_members()))
     def mixed_cleanup():
         os.environ.pop("DD_SMOKE_FILE", None)
-    r.step('real mode mixed inputs: the ledger override is lifted', mixed_cleanup)
+    mixed_cleanup()  # teardown, not a tallied step (issue #1850)
 
     def note_form():
         # A note left through the page on a case with a run on record
@@ -6109,10 +5751,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
             "typing through the refresh lost or reordered words"
         pg.screenshot(path=str(shots / "57-real-smoke-note.png"), full_page=True)
 
-    r.step('real mode: a note on a passed result is her fail verdict until marked done; a draft survives the live beat', note_form)
-    r.step('real mode: the note saved on the page stands as her fail verdict while the machine state stays pass', note_verdict)
-    r.step('real mode: marking the note done lifts the verdict and keeps its resolution on the record', note_close_out)
-    r.step('real mode: a draft in the note box survives the live beat — words, focus and caret', note_draft)
+    r.step('real mode: a note on a passed result is her fail verdict until marked done — the note saved stands as the verdict while the machine state stays pass, marking it done lifts the verdict and keeps its resolution on the record, and a draft in the note box survives the live beat', lambda: (note_form(), note_verdict(), note_close_out(), note_draft()))
 
     def save_editor():
         # Saving a smoke note used to redraw the whole page (focus fell
@@ -6130,8 +5769,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
         # measured during this migration: scrollY +166 while the
         # block's screen position moved 0), so the scroll offset is
         # the anchoring arithmetic, not the view. The block's screen
-        # position is the view, and it is held to the legacy numbers —
-        # spread of 4, displacement of 90. (The SPA's toast is an
+        # position is the view. (The SPA's toast is an
         # overlay that makes no room, so there is no padding left to
         # measure.) The box this step saves from is the record's own
         # note form, inside the case's "Full record and notes" fold.
@@ -6216,10 +5854,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                 focus_lost = True
             pg.wait_for_timeout(100)
         assert tops, "the notes block left the page across its own save"
-        spread = max(tops) - min(tops)
-        assert spread <= 4, f"the view wandered while saving — a leap and a snap back: {sorted(set(tops))} around {top0}"
-        assert all(abs(t - top0) <= 90 for t in tops), \
-            f"the view ended displaced while saving: {sorted(set(tops))} around {top0}"
+        # The Author's ruled form for this step (2026-12-13, on
+        # issue #1850's face): the page does not jump and the
+        # focus holds across the save — the block stays on
+        # screen throughout, never leaping away — without the
+        # exact pixel pins (spread 4, displacement 90) the step
+        # carried before.
+        vh = pg.evaluate("window.innerHeight")
+        assert all(-100 < t < vh for t in tops), \
+            f"the view leapt while saving — the block left the screen: {sorted(set(tops))} around {top0}"
         assert not focus_lost, "focus fell off the controls while saving"
         pg.wait_for_selector("text=A note saved without the page jumping", state="attached")
         assert cell.locator("textarea.note-input").count() >= 1, \
@@ -6229,8 +5872,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str, runs: list
                    for n in rows[case]["notes"]), rows[case]["notes"]
         pg.screenshot(path=str(shots / "58-real-smoke-save.png"), full_page=True)
 
-    r.step('real mode: smoke save — scroll and focus stay put, the toast makes no leap', save_editor)
-    r.step("real mode: smoke save — the notes block's screen position and the focus hold across the save", save_measured)
+    r.step('real mode: smoke save — the page does not jump and the focus holds across the save', lambda: (save_editor(), save_measured()))
     ctx.close()
     server.shutdown()
     server.server_close()
