@@ -1355,7 +1355,8 @@ class SeqExtract(TempDirCase):
         want = [0, 23, 24, 30, 47]
         res = edit.seqextract(joined, self.dir / "out", want)
         self.assertEqual(res["frames"], want)
-        p = subprocess.run([clip.ffmpeg_path(), "-v", "error", "-i", str(joined), "-vsync", "0",
+        p = subprocess.run([clip.ffmpeg_path(), "-v", "error", "-i", str(joined),
+                            "-fps_mode", "passthrough",
                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
         fsz = 160 * 90 * 3
         self.assertEqual(len(p.stdout) % fsz, 0)
