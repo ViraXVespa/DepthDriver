@@ -118,6 +118,7 @@ line.
 | test_godot_testbed | Godot delivery | `tests/unit/test_godot_testbed.py` |
 | test_godot_trial | Godot delivery | `tests/unit/test_godot_trial.py` |
 | test_golden | Golden live runs | `tests/unit/test_golden.py` |
+| test_gpu_board_list | Repo tooling | `tests/unit/test_gpu_board_list.py` |
 | test_gpu_feeder | Repo tooling | `tests/unit/test_gpu_feeder.py` |
 | test_grid_recovery | Imaging | `tests/unit/test_grid_recovery.py` |
 | test_grow | Imaging | `tests/unit/test_grow.py` |

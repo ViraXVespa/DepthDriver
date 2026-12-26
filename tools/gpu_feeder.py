@@ -147,6 +147,35 @@ that void. The cycle therefore refuses that shape before its
 first filesystem act — refusal, not redirection: the feeder is
 a stateful cycle over the registry, and an SSH rendering of its
 filesystem surface would be a second tool, not a guard.
+
+The board list (issue #2864): the registry this feeder reads is
+written by a staging act, so an empty registry stood silent
+about what should stand in it — the lane's next tenant existed
+only when a seat derived it, prepared it and staged it, and the
+gap between runs was seat-latency. The queue now holds the
+drain path's GPU end as a standing ready list beside the
+registry: feeder\\board-list.json, derived from the board's own
+state (the open needs:gpu cards, their native blockers, the
+registry's standing entries) by tools/gpu_board_list.py on the
+VM side of the family — the board is readable there, and this
+process is stdlib-only and host-bound — refreshed on a standing
+cadence, never by a seat's errand. Each card on the list
+carries one standing with its ground: ready (a staged entry
+stands, no open blocker), blocked (an open native blocker,
+named), or not-ready (no staged entry stands; the ground —
+preparation in course, no preparation seated, waiting-external
+— stated, its preparation ordinary card work). This feeder
+reads the list every cycle under the chain-routes discipline:
+a record that does not stand is no list and today's behaviour
+stands whole; a record that stands but cannot be read, or has
+gone stale past its cadence bound, honors nothing and names
+itself in the state. A fresh list imposes exactly one hold: an
+entry whose card stands blocked — or not-ready against the
+very entry standing for it — is held, named in the state under
+board_holds with the card's ground, and never blocks the
+entries behind it. Readiness itself remains the registry's own
+fact: the list never dispatches anything, and an entry for a
+card the list does not carry dispatches exactly as before.
 """
 from __future__ import annotations
 
@@ -461,6 +490,103 @@ def order_key(entry):
     return (-entry["priority"], entry["staged_at"], entry["id"])
 
 
+# The board list's freshness bound, in minutes (issue #2864): the
+# derivation's standing cadence is five minutes, so a list older
+# than four missed derivations is stale — it honors nothing and
+# names itself in the state, rather than holding or passing a
+# card on board state nobody has refreshed.
+BOARD_LIST_STALE_MINUTES = 20
+
+_ISSUE_NUMBER_RE = re.compile(r"#(\d+)\s*$")
+
+
+def entry_issue_number(entry):
+    """The issue number a staged entry names, or None. Entries
+    carry the issue as the staging desk wrote it — "DepthDriver#2864",
+    "#2864" or a bare "2864" all stand in the registry's history;
+    the number is the join key, read the same way everywhere."""
+    raw = entry.get("issue") if isinstance(entry, dict) else None
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        return raw
+    if not isinstance(raw, str):
+        return None
+    match = _ISSUE_NUMBER_RE.search(raw.strip())
+    if match:
+        return int(match.group(1))
+    text = raw.strip()
+    return int(text) if text.isdigit() else None
+
+
+def board_list_cards(record):
+    """The board list a board-list record carries, as
+    ({number: card}, problems): each card normalised to {issue,
+    number, standing, ground, blockers, entry}. A malformed card
+    is named in problems and never honored — a hold keyed on a
+    guess is the class this record exists to retire. A record
+    that is not an object with a cards list is one problem,
+    whole."""
+    if not isinstance(record, dict) \
+            or not isinstance(record.get("cards"), list):
+        return {}, ["board-list record carries no cards list"]
+    cards, problems = {}, []
+    for card in record["cards"]:
+        if not isinstance(card, dict) \
+                or not isinstance(card.get("number"), int) \
+                or isinstance(card.get("number"), bool) \
+                or card.get("standing") not in (
+                    "ready", "blocked", "not-ready") \
+                or not isinstance(card.get("ground"), str) \
+                or not card.get("ground"):
+            problems.append(f"board-list card {card!r} is not a "
+                            f"card under a number with a standing "
+                            f"and a ground")
+            continue
+        blockers = card.get("blockers") or []
+        if not isinstance(blockers, list) or not all(
+                isinstance(b, int) and not isinstance(b, bool)
+                for b in blockers):
+            problems.append(f"board-list card "
+                            f"#{card['number']}: blockers "
+                            f"{blockers!r} are not issue numbers")
+            continue
+        cards[card["number"]] = {
+            "issue": card.get("issue")
+                     or f"DepthDriver#{card['number']}",
+            "number": card["number"],
+            "standing": card["standing"],
+            "ground": card["ground"],
+            "blockers": blockers,
+            "entry": card.get("entry"),
+        }
+    return cards, problems
+
+
+def board_hold_for(entry, board_list):
+    """Why the board list holds this entry, or None. The list
+    imposes exactly one hold: the entry's card stands blocked
+    (an open native blocker, named on the card), or the card
+    stands not-ready against this very entry (its ground —
+    waiting-external — outranks the staging). Any other standing,
+    and any card the list does not carry, holds nothing."""
+    if not board_list:
+        return None
+    number = entry_issue_number(entry)
+    if number is None:
+        return None
+    card = board_list.get(number)
+    if card is None:
+        return None
+    if card["standing"] == "blocked":
+        named = ", ".join(f"DepthDriver#{b}"
+                          for b in card["blockers"]) or "an open blocker"
+        return (f"{card['issue']} blocked by {named} "
+                f"— held by the board list")
+    if card["standing"] == "not-ready" \
+            and card.get("entry") == entry.get("id"):
+        return f"{card['issue']}: {card['ground']}"
+    return None
+
+
 def effective_class(entry) -> str:
     """The entry's lane, from the client's stamp. An entry with no
     stamp — staged before the stamp existed, or hand-written — is
@@ -480,7 +606,8 @@ def effective_cpus(job, lane_cores: int) -> int:
 
 def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
                script_exists, subcommands=_SUBCOMMANDS_UNSET,
-               conditions=None, broken_routes=None, chain_routes=None):
+               conditions=None, broken_routes=None, chain_routes=None,
+               board_list=None):
     """One cycle's decision, pure: {skips, dispatches, why,
     condition_holds, route_holds}. dispatches is a list of
     (entry, lane_name) — at most one per lane. cpu_jobs is the
@@ -514,11 +641,18 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
     accounts against non-chain dispatches (its cores and a cap
     slot in the CPU lane, the card in the GPU lane). The plan
     returns the reservations it accounted, as chain_reservations,
-    for the cycle's state to publish."""
+    for the cycle's state to publish. `board_list` injects the
+    board list's cards, {number: card} as board_list_cards
+    returns them (issue #2864) — already judged fresh by the
+    caller; an entry the list holds (board_hold_for) is named
+    in board_holds, not a candidate, and never blocking, the
+    same hold discipline as conditions and routes. The holds
+    compose in order: shape, condition, route, board."""
     chain_routes = chain_routes or {}
     standing = [e for e in entries if isinstance(e, dict)
                 and e.get("status", "staged") == "staged"]
     skips, candidates, condition_holds, route_holds = [], {}, [], []
+    board_holds = []
     chain_candidates, plain_candidates, reservations = {}, {}, []
     for entry in sorted(standing, key=order_key):
         problem = entry_problem(entry)
@@ -556,8 +690,12 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
                                 f"{broken['job']} {broken['status']}) "
                                 f"— held until the route is re-entered"))
             continue
-        # Releasable: the entry has passed shape, condition and
-        # route standing. A releasable entry on a declared chain
+        board_hold = board_hold_for(entry, board_list)
+        if board_hold is not None:
+            board_holds.append((entry, board_hold))
+            continue
+        # Releasable: the entry has passed shape, condition,
+        # route standing and the board list. A releasable entry on a declared chain
         # route is a chain entry — its lane's chain candidate
         # (plan order among chain entries) and a standing
         # reservation, whatever else the cycle decides.
@@ -656,17 +794,21 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
                   for e, text, _dead in condition_holds]
     hold_texts += [f"route-held: {e['id']} — {text}"
                    for e, _route, text in route_holds]
+    hold_texts += [f"board-held: {e['id']} — {text}"
+                   for e, text in board_holds]
     if dispatches:
         why = "dispatched"
     elif not standing:
         why = "no staged work standing"
-    elif not candidates and not condition_holds and not route_holds:
+    elif not candidates and not condition_holds and not route_holds \
+            and not board_holds:
         why = "every staged entry is malformed (named above)"
     else:
         why = "; ".join(holds + hold_texts)
     return {"skips": skips, "dispatches": dispatches, "why": why,
             "holds": holds, "condition_holds": condition_holds,
-            "route_holds": route_holds, "hold_texts": hold_texts,
+            "route_holds": route_holds, "board_holds": board_holds,
+            "hold_texts": hold_texts,
             "chain_reservations": reservations}
 
 
@@ -881,6 +1023,54 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
         else:
             chain_routes, chain_problems = chain_declarations(record)
 
+    # The board list (issue #2864), under the same discipline: a
+    # record that does not stand is no list; a record that stands
+    # but cannot be read honors nothing and names itself; a list
+    # past its freshness bound honors nothing and names itself
+    # stale. Only a fresh, readable list's cards reach the plan.
+    board_cards, board_problems = None, []
+    board_info = {"standing": "no board list record stands"}
+    board_path = feeder_dir / "board-list.json"
+    if board_path.exists():
+        record, err = read_json(board_path)
+        if err is not None:
+            board_problems = [f"board-list record unreadable: {err}"]
+            board_info = {"standing": "unreadable — honors nothing",
+                          "problems": board_problems}
+        elif not isinstance(record, dict):
+            board_problems = ["board-list record is not an object"]
+            board_info = {"standing": "unreadable — honors nothing",
+                          "problems": board_problems}
+        else:
+            cards, problems = board_list_cards(record)
+            board_problems = problems
+            derived_at = record.get("derived_at")
+            derived = _instant(derived_at)
+            age_minutes = None
+            if derived is not None:
+                age_minutes = round(
+                    (datetime.now(timezone.utc) - derived)
+                    .total_seconds() / 60, 1)
+            if derived is None:
+                board_info = {
+                    "standing": "no derived-at stamp — honors nothing",
+                    "derived_at": derived_at, "problems": problems}
+            elif age_minutes > BOARD_LIST_STALE_MINUTES:
+                board_info = {
+                    "standing": (f"stale — derived {age_minutes} min "
+                                 f"ago, past the "
+                                 f"{BOARD_LIST_STALE_MINUTES} min "
+                                 f"bound; honors nothing"),
+                    "derived_at": derived_at,
+                    "age_minutes": age_minutes, "problems": problems}
+            else:
+                board_cards = cards
+                board_info = {
+                    "standing": "fresh",
+                    "derived_at": derived_at,
+                    "age_minutes": age_minutes, "problems": problems,
+                    "cards": [cards[n] for n in sorted(cards)]}
+
     pending = job_ids(queue_root / "pending")
     running = job_ids(queue_root / "running")
     cpu_pending = job_ids(queue_root / "pending-cpu")
@@ -987,7 +1177,7 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
     plan = plan_cycle(entries, pending, running, cpu_jobs, lane,
                       script_exists, subcommands=subcommands,
                       conditions=conditions, broken_routes=broken_routes,
-                      chain_routes=chain_routes)
+                      chain_routes=chain_routes, board_list=board_cards)
 
     # The declaration gap (GameRight #1326): a staged entry whose
     # issue is a declaration's programme issue, standing on a route
@@ -1307,6 +1497,13 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
             for route, event in sorted(broken_routes.items())],
         "chain_routes": [chain_routes[r] for r in sorted(chain_routes)],
         "chain_routes_problems": chain_problems,
+        "board_list": board_info,
+        "board_holds": [
+            {"entry": e["id"],
+             "issue": (board_cards or {}).get(
+                 entry_issue_number(e), {}).get("issue"),
+             "state": text}
+            for e, text in plan["board_holds"]],
         "chain_reservations": plan["chain_reservations"],
         "chain_declaration_gaps": chain_gaps,
         "staging_awaiting_harvest": awaiting_harvest,
