@@ -4987,13 +4987,19 @@
   },
   {
     "path": "tests/unit/test_release_check.py",
-    "bytes": 16272,
+    "bytes": 16702,
     "raises": [
       {
         "from": null,
         "to": 16272,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 16272,
+        "to": 16702,
+        "reason": "DD #1835: the stale-packages fixture carries the package-dir mapping its listed names stand by (tests/unit/test_release_check.py)",
+        "issue": "#1835"
       }
     ]
   },
