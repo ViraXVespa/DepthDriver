@@ -2140,8 +2140,8 @@ def _h_apply_scenario(server: "Server", args: dict) -> dict:
         return scenarios_mod.plan_apply(server.backend.game, scenario, args["name"],
                                         keep_mine=bool(args.get("keep_mine")))
     server._need_write()
-    return scenarios_mod.apply_scenario(server.backend.game, server.backend.store, scenario, args["name"],
-                                        keep_mine=bool(args.get("keep_mine")))
+    return _op(lambda: server.backend.apply_scenario(
+        args["id"], {"name": args["name"], "keep_mine": bool(args.get("keep_mine"))}))
 
 
 def _h_pack(server: "Server", args: dict) -> dict:

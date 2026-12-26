@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14887,
+    "bytes": 14903,
     "raises": [
       {
         "from": 12272,
@@ -557,8 +557,14 @@
       },
       {
         "from": 14852,
-        "to": 14887,
-        "reason": "DD #2895 typesetting leg: the code-map sync and the suite record's new row grow the two design records",
+        "to": 14868,
+        "reason": "the code-map render names the sibling this cut creates, depthdriver/comfy/pairgraph.py, in the ComfyUI client row (DD #2023)",
+        "issue": "#2023"
+      },
+      {
+        "from": 14868,
+        "to": 14903,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
       }
     ]
@@ -930,7 +936,7 @@
       {
         "from": 134138,
         "to": 135503,
-        "reason": "DD #2895 typesetting leg: the regenerated MCP doc and index grow the docs baseline; the verb exemption grows the registration guard",
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
       }
     ]
@@ -1276,7 +1282,7 @@
       {
         "from": 19662,
         "to": 19731,
-        "reason": "DD #2895 typesetting leg: the code-map sync and the suite record's new row grow the two design records",
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
       }
     ]
@@ -1670,7 +1676,7 @@
       {
         "from": 62975,
         "to": 63467,
-        "reason": "DD #2895 typesetting leg: the regenerated MCP doc and index grow the docs baseline; the verb exemption grows the registration guard",
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
       }
     ]

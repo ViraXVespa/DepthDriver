@@ -1,11 +1,11 @@
 [
  {
   "baseline": "design/docs-baseline.json",
-  "from": 14852,
+  "from": 14868,
   "issue": "#2895",
   "path": "design/code-map.md",
-  "reason": "issue #2895: the code-map sync joins the typesetting leg's two modules to the Style row",
-  "to": 14887
+  "reason": "issue #2895: the code-map sync joins the typesetting leg's two modules to the Style row; restated at the merge-up against current main's banked 14868",
+  "to": 14903
  },
  {
   "baseline": "design/docs-baseline.json",
@@ -41,11 +41,11 @@
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 229120,
+  "from": 229075,
   "issue": "#2895",
   "path": "depthdriver/mcp/server.py",
-  "reason": "issue #2895: the typeset verb's MCP registration \u2014 the _h_typeset handler and its _Tool entry beside sheet_verify",
-  "to": 230848
+  "reason": "issue #2895: the typeset verb's MCP registration \u2014 the _h_typeset handler and its _Tool entry beside sheet_verify; restated at the merge-up against current main, whose own landing re-banked the file at 229075 \u2014 this entry names only this change's lines (229075 to 230803)",
+  "to": 230803
  },
  {
   "baseline": "design/file-cap-baseline.json",
