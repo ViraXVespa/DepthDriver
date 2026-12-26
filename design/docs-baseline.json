@@ -1121,7 +1121,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19662,
+    "bytes": 19734,
     "raises": [
       {
         "from": null,
@@ -1272,6 +1272,12 @@
         "to": 19662,
         "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_pictures_registry_legacy.py, beside test_pictures_registry (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 19662,
+        "to": 19734,
+        "reason": "DD #2893: the suite record gains the test_typedrift row \u2014 the new unit module the SuiteMapAgreement pin requires the record to name",
+        "issue": "#2893"
       }
     ]
   },

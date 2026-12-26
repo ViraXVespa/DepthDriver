@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":19662,"issue":"#2893","path":"design/suite-map.md","reason":"DD #2893: the suite record gains the test_typedrift row — the new unit module the SuiteMapAgreement pin requires the record to name","to":19734}]
