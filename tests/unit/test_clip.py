@@ -1880,5 +1880,85 @@ class ClipsVerifyHonesty(TempDirCase):
         self.assertNotIn("not on disk", notes)
 
 
+@needs_ffmpeg
+class ClipsVerifyShortParts(TempDirCase):
+    """Issue #2907: the boundary machinery against parts shorter than the classification
+    window (0.4 s) and nearer a neighbouring boundary than the tolerance (0.25 s). The
+    specimen is DD #2838's bounded six-part verify: two legitimate 5-frame parts at
+    24 fps, whose preceding boundary's window ran past the short part into the next and
+    accused its frames there, whose own readable cut the splice search dropped against
+    the neighbouring claim, and whose first frame was sampled as the previous part's
+    last because a splice time counted from the decode's seek rounded to the nearest
+    frame instead of the first frame at or after it. The manifests below are written
+    in the join's own form — cumulative probed seconds, so a claimed start stands a
+    fraction of a frame past the frame it names, as the specimen's did."""
+
+    def setUp(self):
+        super().setUp()
+        self.dir = Path(self.td.name)
+
+    def _part(self, index, source, sec, start):
+        return {"index": index, "source": str(source), "sec": sec, "start": start,
+                "end": round(start + sec, 3), "fade_in": 0.0, "fade_out": 0.0}
+
+    def _manifest(self, out, parts, total):
+        manifest = {"tool": "join", "version": 1, "output": out.name, "fade": 0.0,
+                    "transition": "fade", "total": total, "parts": parts,
+                    "audio": {"state": "none", "note": "no part carries audio"}}
+        edit.join_manifest_path(out).write_text(json.dumps(manifest))
+
+    def test_a_lagging_splice_time_anchors_at_the_next_parts_first_frame(self):
+        # The cut stands at frame 100 (4.167 s); the manifest claims it at 4.179 s and
+        # the splice search's seek is not frame-aligned, so the measured splice time
+        # lags the cut's later frame by 0.7 of a frame — the frame nearest it is part
+        # 1's last. The anchor is the first frame at or after the splice time, frame
+        # 100: part 1's last frame is never sampled as part 2's first.
+        a = make_solid_segment(self.dir / "a.mp4", self.dir / "fa", (255, 0, 0),
+                               count=100, rate=24)
+        b = make_solid_segment(self.dir / "b.mp4", self.dir / "fb", (0, 0, 255),
+                               count=30, rate=24)
+        out = join_by_copy([a, b], self.dir / "j.mp4", self.dir / "list.txt")
+        self._manifest(out, [self._part(1, a, 4.179, 0.0),
+                             self._part(2, b, 1.25, 4.179)], 5.429)
+        res = edit.verify_join(out)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertEqual(res["boundaries"][0]["frame"], 100, res["boundaries"])
+        self.assertEqual(res["unchecked"], [], res["unchecked"])
+
+    def test_a_short_part_classifies_within_itself_and_its_splices_are_read(self):
+        # A 5-frame part (0.208 s) between two long parts: shorter than the window,
+        # nearer the next boundary (0.208 s) than the tolerance. Its frames classify
+        # at both its boundaries and nowhere else — the first boundary's window
+        # closes at the part's own last frame — and both its splices are measured
+        # in the clip, so its span stands measured and nothing is left unchecked.
+        a = make_solid_segment(self.dir / "a.mp4", self.dir / "fa", (255, 0, 0),
+                               count=100, rate=24)
+        b = make_solid_segment(self.dir / "b.mp4", self.dir / "fb", (0, 200, 0),
+                               count=5, rate=24)
+        c = make_solid_segment(self.dir / "c.mp4", self.dir / "fc", (0, 0, 255),
+                               count=30, rate=24)
+        out = join_by_copy([a, b, c], self.dir / "j.mp4", self.dir / "list.txt")
+        self._manifest(out, [self._part(1, a, 4.179, 0.0),
+                             self._part(2, b, 0.208, 4.179),
+                             self._part(3, c, 1.25, 4.387)], 5.637)
+        res = edit.verify_join(out)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertEqual(res["unchecked"], [], res["unchecked"])
+        first, second = res["boundaries"]
+        self.assertEqual(first["frame"], 100, res["boundaries"])
+        self.assertEqual(second["frame"], 105, res["boundaries"])
+        rows = first["classification"]["frames"]
+        self.assertEqual([r["frame"] for r in rows], list(range(90, 105)), rows)
+        self.assertEqual([r["side"] for r in rows], [1] * 10 + [2] * 5, rows)
+        self.assertTrue(all(r["clean"] for r in rows), rows)
+        rows = second["classification"]["frames"]
+        self.assertEqual([r["frame"] for r in rows], list(range(100, 115)), rows)
+        self.assertEqual([r["side"] for r in rows], [2] * 5 + [3] * 10, rows)
+        self.assertTrue(all(r["clean"] for r in rows), rows)
+        short = res["parts"][1]
+        self.assertIn("clip_start", short, res["parts"])
+        self.assertIn("clip_end", short, res["parts"])
+
+
 if __name__ == "__main__":
     unittest.main()
