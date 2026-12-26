@@ -2631,19 +2631,7 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {
-    "path": "depthdriver/smoke/media.py",
-    "bytes": 19558,
-    "note": "release-check: allow",
-    "raises": [
-      {
-        "from": 17885,
-        "to": 19558,
-        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
-        "issue": "#2008"
-      }
-    ]
-  },
+  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -3738,12 +3726,7 @@
         "reason": "the walk cure's two re-derived expectations grow tests/e2e/pages_demo.py by 589 bytes against its baselined size",
         "issue": "#2819"
       },
-      {
-        "from": 32854,
-        "to": 32857,
-        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
-        "issue": "#1785"
-      },
+      
       {
         "from": 32854,
         "to": 35278,
