@@ -1,0 +1,5 @@
+bump: patch
+kind: fixed
+ship: no
+
+Correction (DD #2903): four counts in week 3's chain stood taken twice, each pair two branches deriving one count off one chain head in the parallel-landing race. The later landing of each pair is renumbered to the week's next free counts by the landing arithmetic, its prose, bump and kind byte-identical; the earlier landing of each pair keeps its count. `0.3.104-wheel-builtin-data.md` stands as `0.3.120-wheel-builtin-data.md`; `0.3.106-pack-setup.md` stands as `0.3.121-pack-setup.md`; `0.3.114-film-sound-clip-honesty.md` stands as `0.3.122-film-sound-clip-honesty.md`; `0.3.117-1850-landing-render.md` stands as `0.3.123-1850-landing-render.md`. The counts the four entries vacated — 0.3.104, 0.3.106, 0.3.114, 0.3.117 — stand held by their earlier landings alone: `0.3.104-recreation-tolerance-form.md`, `0.3.106-smoke-signals.md`, `0.3.114-feeder-deferred.md`, `0.3.117-2828-ledger-render.md`. Landing records elsewhere that cite a renumbered entry's old count name the entry as it stood when they were written; this entry is the correction of record for the renumber.
