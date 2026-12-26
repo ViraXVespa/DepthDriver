@@ -39,6 +39,16 @@ _ACTION_SCENARIO_A = {
              "gatehouse at dawn with the mist on the fields, in motion — "
              "the scene the panel's words describe, and nothing the "
              "panel does not name."),
+    "composite": ("A panel-composite test: the setup made the arrival panel's "
+                  "environment picture — a stone gatehouse at dawn, the road "
+                  "empty, mist lying on the fields — and approved it, placed "
+                  "a traveller in the panel at the frame's centre standing "
+                  "at two fifths of the frame's height, and the composite "
+                  "action built the panel's picture from that standing art. "
+                  "A successful result is that same scene with the traveller "
+                  "standing in it at the stated place and size — the scene "
+                  "the panel declares, assembled from its own art, with "
+                  "nothing the panel does not name."),
     "i2v": ("A video-seed test: the i2v action prepared the first frame for a clip "
             "from an approved picture of the subject. A successful result is a clear "
             "picture of that subject, framed for the clip, with the subject's "

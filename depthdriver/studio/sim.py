@@ -703,6 +703,27 @@ class SimBackend(Backend):
                                                 "take": 1, "route": "simulated"} for u in used]),
                 "used": used, "simulated": True}
 
+    def _sim_composite(self, job: Job, sid: str, args: dict) -> dict:
+        """Practice compositing: one made-up still for the named panel
+        (or the step's first), registered against its panel the way
+        the real job registers its composite — so the step's flow
+        counts practice composites exactly as it counts real ones.
+        Practice fakes the making: the panel is composited whether or
+        not its declared art stands yet, the way practice generate
+        makes pictures without a recipe."""
+        doc = self._load(sid)
+        fields = ((doc.get("sections") or {}).get(job.step or "") or {}).get("data") or {}
+        rows = [r for r in (fields.get("panels") or []) if isinstance(r, dict) and r.get("id")]
+        named = str(args.get("panel") or "").strip() or None
+        pid = named or (str(rows[0]["id"]) if rows else "panel")
+        self._step(job, f"Compositing panel {pid}", 40)
+        seed = self._gen_seed(job, sid, f"{job.step}-composite-{pid}")
+        dest = fakes.still_png(self._gen(f"{sid}-sim-composite-{pid}-{job.id[:6]}.png"),
+                               label=f"{sid} panel {pid} composite", view="front", seed=seed)
+        return {"ok": True, "outs": [self.rel(dest)],
+                "added": self.register(sid, [dest], job, extra={"panel": pid}),
+                "simulated": True}
+
     def _sim_flatanim(self, job: Job, sid: str, args: dict) -> dict:
         return self._clip(job, sid, str(args.get("clip") or "play"), f"{args.get('frames') or 6} frames from the key picture")
 

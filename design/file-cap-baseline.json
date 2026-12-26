@@ -3254,7 +3254,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 22099,
+    "bytes": 23970,
     "raises": [
       {
         "from": 22000,
@@ -3267,6 +3267,12 @@
         "to": 22099,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
+      },
+      {
+        "from": 22099,
+        "to": 23970,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
@@ -3326,7 +3332,7 @@
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 49885,
+    "bytes": 51233,
     "raises": [
       {
         "from": 46348,
@@ -3363,6 +3369,12 @@
         "to": 49885,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 49885,
+        "to": 51233,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
@@ -5121,6 +5133,18 @@
         "to": 33252,
         "reason": "the look lock (issue #1816): the pack look and create_pack tests",
         "issue": "#1816"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_panel_composite.py",
+    "bytes": 12264,
+    "raises": [
+      {
+        "from": null,
+        "to": 12264,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
