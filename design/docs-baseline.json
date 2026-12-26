@@ -133,7 +133,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 11817,
+    "bytes": 12169,
     "raises": [
       {
         "from": 8201,
@@ -206,6 +206,12 @@
         "to": 11817,
         "reason": "design index rows for the two new design records (project-uses, subject-operations)",
         "issue": "#1949"
+      },
+      {
+        "from": 11817,
+        "to": 12169,
+        "reason": "design index row for the credited-approaches record (DD #1807); the new design doc enters the baseline at its landed size",
+        "issue": "#1807"
       }
     ]
   },
