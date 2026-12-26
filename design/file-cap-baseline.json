@@ -2151,7 +2151,7 @@
   },
   {
     "path": "depthdriver/imaging/treat.py",
-    "bytes": 12362,
+    "bytes": 13186,
     "raises": [
       {
         "from": null,
@@ -2164,6 +2164,12 @@
         "to": 12362,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
+      },
+      {
+        "from": 12362,
+        "to": 13186,
+        "reason": "DD #2899: treat_clip's decode cure and its pinning test grow treat.py and test_treatments.py once",
+        "issue": "#2899"
       }
     ]
   },
@@ -5816,13 +5822,19 @@
   },
   {
     "path": "tests/unit/test_treatments.py",
-    "bytes": 23262,
+    "bytes": 24376,
     "raises": [
       {
         "from": null,
         "to": 23262,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 23262,
+        "to": 24376,
+        "reason": "DD #2899: treat_clip's decode cure and its pinning test grow treat.py and test_treatments.py once",
+        "issue": "#2899"
       }
     ]
   },
