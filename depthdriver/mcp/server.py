@@ -1594,6 +1594,26 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
         out["streams_excluded"] = plan.streams_excluded
     if plan.composed.get("scoped"):
         out["scoped"] = plan.composed["scoped"]
+    if plan.composed.get("cues"):
+        out["cues"] = plan.composed["cues"]
+    if w.get("kind") == "audio":
+        # The packet states plainly when no audio capability stands behind
+        # it (issue #2840): the game's declared route is the declaration a
+        # run would be judged against, and a route that does not hold the
+        # audio kind is named here, in the backend's own refusal words —
+        # the packet is a plan, so it states the standing instead of
+        # refusing, and never hands a sound design to a route that cannot
+        # answer it in silence.
+        from depthdriver.drivers import backends as backends_mod
+
+        try:
+            route = backends_mod.for_game(store.game)
+            missing = route.missing(plan)
+            if missing:
+                out["capability"] = {"backend": route.id, "missing": missing,
+                                     "note": route.refusal(plan, missing)}
+        except backends_mod.BackendError as exc:
+            out["capability"] = {"note": str(exc)}
     if plan.refs_used:
         out["refs"] = plan.refs_used
     if plan.refs_dropped:

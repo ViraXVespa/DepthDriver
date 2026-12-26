@@ -1531,6 +1531,8 @@ def cmd_run(args) -> int:
             out["streams_excluded"] = plan.streams_excluded
         if plan.composed.get("scoped"):
             out["scoped"] = plan.composed["scoped"]
+        if plan.composed.get("cues"):
+            out["cues"] = plan.composed["cues"]
         if plan.refs_used:
             out["refs"] = plan.refs_used
         if plan.refs_dropped:

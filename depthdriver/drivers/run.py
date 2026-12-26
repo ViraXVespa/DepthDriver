@@ -606,6 +606,40 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         # does not. A bare plan with no description keeps the composed prompt.
         composed = dict(composed, prompt=prompt or adjust,
                         negative=negative if negative is not None else "", refs=[])
+    elif w["kind"] == "audio" and record is not None:
+        # A bare audio plan on a scene step composes from the scene's declared
+        # cues (issue #2840): the step's composed words are its picture words,
+        # and the cue data the scene declares (issue #2543) reached no packet —
+        # authored, retrievable, and inert. The cue sheet (style/film.py) is
+        # what a renderer receives instead: the bed's declaration for the bed,
+        # and each placed cue's name, class and description at its beat's
+        # timestamp. The sheet rides the plan as data beside the words. A step
+        # that declares no cues keeps the composed prompt, as before.
+        from depthdriver.style import film as film_mod
+
+        sheet = film_mod.scene_cue_sheet(record, step)
+        if sheet["cues"] or sheet["bed"]:
+            def _cue_words(cue: dict, bed: bool = False) -> str:
+                stated = cue.get("stated") or {}
+                secs = stated.get("seconds") or {}
+                span = (f"{cue['class']} class, {secs.get('min')}–{secs.get('max')} s "
+                        f"at {stated.get('loudness_lufs')} LUFS"
+                        if cue.get("class") and stated else cue.get("class", ""))
+                head = ("Bed, continuous under the whole piece" if bed else
+                        f"At {cue['at']} s" if cue.get("at") is not None else
+                        f"On panel {cue['panel']}, beat {cue['beat']}")
+                words = f"{head} — {cue['cue']}"
+                if span:
+                    words += f" ({span})"
+                if cue.get("describe"):
+                    words += f": {cue['describe']}"
+                return words
+
+            lines = [_cue_words(c, bed=True) for c in sheet["bed"]]
+            lines += [_cue_words(c) for c in sheet["cues"]]
+            composed = dict(composed, prompt="\n".join(lines),
+                            negative=negative if negative is not None else "",
+                            refs=[], cues=sheet)
     pictures = [Path(p) for p in images or []]
     slots = W.picture_slots(ui)
     cast_records: list[dict] = []
