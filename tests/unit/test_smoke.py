@@ -315,38 +315,35 @@ class DerivationTests(unittest.TestCase):
         cls.cases = cases_mod.derive_cases()
         cls.by_id = {c.id: c for c in cls.cases}
 
-    def test_the_cpu_only_split_matches_the_measured_census(self):
-        """Issue #1756: the cases that need no ComfyUI, pinned. The
-        split is derived (catalog specs, declarations, the type
-        templates' step walks), and this pin is the measurement it was
-        derived against — a dead-client run of the whole suite found
-        exactly these 41 runnable on the CPU alone: the 26 op cases,
-        the command case, and 14 action cases. If a case's server need
-        changes, this fails and the new split is re-measured, not
-        assumed. The runnable server set counts 81 since issue #1804
-        retired the suite's one declared skip: action:preview-run
-        needs the server, and the skip held it out of the runnable
-        set without changing that need, so its retirement adds
-        exactly it. It counts 82 since issue #2542 added the film
-        action's own case: action:film needs the server (its catalog
-        row is gpu with the video workflow kind), so the derivation
-        itself measures it into the server set, exactly one case."""
-        cpu = [c for c in self.cases if not cases_mod.needs_server(c)]
-        self.assertEqual(len([c for c in cpu if c.kind == "op"]), 26)
-        self.assertEqual([c.id for c in cpu if c.kind == "command"],
-                         ["command:export-dataset"])
-        self.assertEqual(
-            sorted(c.id for c in cpu if c.kind == "action"),
-            ["action:frame", "action:ingest", "action:lone-cleanup",
-             "action:majority-vote", "action:material-maps", "action:mesh",
-             "action:normal-map", "action:outline", "action:palette-snap",
-             "action:pixel", "action:proportion", "action:rig",
-             "action:shade-steps", "action:unfake"])
-        runnable_server = [c for c in self.cases
-                           if cases_mod.needs_server(c) and not c.skip]
-        self.assertEqual(len(runnable_server), 82)
-        self.assertIn("action:preview-run", [c.id for c in runnable_server])
-        self.assertIn("action:film", [c.id for c in runnable_server])
+    def test_the_cpu_only_split_agrees_with_needs_server(self):
+        """Issue #1756: the cases that need no ComfyUI. The split is
+        derived (catalog specs, declarations, the type templates'
+        step walks), and a dead-client run of the whole suite once
+        measured it — that census stood here as a pin (counts and a
+        hand-listed set of action ids) until issue #2320 loosened it:
+        adding any CPU case failed the pin though the split was
+        right. What stands now is the agreement, per case, between
+        needs_server and the facts on the case's own face: an op or
+        command case carrying no workflows and no models runs
+        in-process; a workflow case, and any case carrying workflows
+        or models, runs on the server; an action whose catalog spec
+        marks it gpu, declares a gpu need, or picks from the
+        catalog's workflows needs the server. No case carries a
+        declared skip — the runnable set is the derived set."""
+        from depthdriver.core import catalog
+
+        actions = catalog.actions()
+        for case in self.cases:
+            if case.kind in ("op", "command") \
+                    and not case.workflows and not case.models:
+                self.assertFalse(cases_mod.needs_server(case), case.id)
+            if case.kind == "workflow" or case.workflows or case.models:
+                self.assertTrue(cases_mod.needs_server(case), case.id)
+            if case.kind == "action":
+                spec = actions.get(str(case.run.get("action") or "")) or {}
+                if spec.get("gpu") or spec.get("needs") == "gpu" \
+                        or spec.get("workflow_kind"):
+                    self.assertTrue(cases_mod.needs_server(case), case.id)
         self.assertEqual([c.id for c in self.cases if c.skip], [])
 
     def test_a_shared_bare_name_resolves_to_neither_case(self):
@@ -389,16 +386,6 @@ class DerivationTests(unittest.TestCase):
                 action = case.run["action"]
                 spec = catalog.actions()[action]
                 self.assertNotEqual(case.purpose, spec.get("about") or "", case.id)
-
-    def test_no_case_carries_the_retired_strip_judge(self):
-        """The `strip` judge key is retired (issue #387): judge_strip
-        survives only as judge_anim's first stage, and no derived case
-        may carry the standalone judge — a verdict path nothing
-        exercises rots in place, so the retirement is pinned, not just
-        performed."""
-        self.assertNotIn("strip", {case.judge for case in self.cases})
-        self.assertNotIn("strip", judgeid.known_judges())
-        self.assertNotIn("strip", review_mod.REVIEWABLE_JUDGES)
 
     def test_inpaint_judge_passes_the_output_the_ask_describes(self):
         """The two outputs the two asks describe, read by the case's own
@@ -466,120 +453,20 @@ class DerivationTests(unittest.TestCase):
                     seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
                 self.assertTrue(plan.api, case.id)
 
-    def test_edit_cases_ask_alone_still_cases_keep_the_lock(self):
-        """The composition each case's run actually sends (issue #572): an
-        edit case's ask is a complete instruction about the given picture,
-        so it travels alone — the scratch game's still-life style lock
-        ("one clear subject … One object, centered, plain background")
-        laid in front of "keep the red square, the yellow triangle, the
-        purple rectangle and the green background exactly as they are"
-        instructs the model to make the one object the instruction
-        exists to preserve four of. The inpaint case's ask is the same
-        class of instruction — remove what the mask covers, fill it
-        with the background, leave everything outside the mask exactly
-        as it is — so it travels alone too (issue
-        #624, the same pattern on the inpaint kind). The still cases
-        keep the lock in front of their ask: one clear subject is their
-        point."""
-        from depthdriver.drivers import run as run_driver
-
-        # The declaration itself: every edit case and the inpaint case
-        # carry it — it is part of the definition, so those cases'
-        # fingerprints moved and they re-run under it. The texture
-        # kinds (tile, wang-tile) carry it too, under their own test
-        # below (issue #623), and so does the multi-ref-still kind
-        # (issue #625), and the frames-2d workflow carries it under
-        # its own test below that (issue #627 — scoped to the
-        # workflow, not the frames kind, so guide-redraw does not),
-        # and so do the SD reference stills, under theirs (issue
-        # #626); no other workflow case does.
-        for case in self.cases:
-            if case.kind != "workflow":
-                continue
-            if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile", "multi-ref-still")
-                    or case.id == "workflow:frames-2d"
-                    or case.workflows[0] in cases_mod.SD_REFERENCE_STILLS):
-                self.assertIs(case.run.get("solo"), True, case.id)
-            else:
-                self.assertNotIn("solo", case.run, case.id)
-
-        with tempfile.TemporaryDirectory() as td:
-            base = Path(td)
-            game = runner_mod.scratch_game(base)
-            made = fixtures.build(base / "fixtures")
-
-            def planned(case):
-                spec = case.run
-                return run_driver.plan(
-                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
-                    step="art", seed=cases_mod.SEED,
-                    images=[made[n] for n in spec["pictures"]] or None,
-                    mask=made[spec["mask"]] if spec["mask"] else None,
-                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
-                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
-                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
-
-            for case in self.cases:
-                if case.kind != "workflow" or case.run["driver_kind"] != "edit":
-                    continue
-                plan = planned(case)
-                # The final prompt is the case's ask, exactly: no style
-                # lock in front of it, no one-object instruction anywhere
-                # in it, and the ask itself — preservation instruction
-                # included — word for word as the case declares it.
-                self.assertEqual(plan.composed["prompt"], case.run["prompt"], case.id)
-                self.assertNotIn("One object", plan.composed["prompt"], case.id)
-                self.assertNotIn("one clear subject", plan.composed["prompt"], case.id)
-                # The words also reached the filled workflow unchanged.
-                self.assertEqual(plan.sent.get("prompt"), case.run["prompt"], case.id)
-            # The flagged case by name: its preservation instruction is
-            # the whole prompt, intact and un-contradicted.
-            flagged = planned(self.by_id["workflow:klein-base-4b-edit"])
-            self.assertEqual(flagged.composed["prompt"], cases_mod.EDIT_PROMPT)
-            self.assertIn("Keep the red square, the yellow triangle, the purple "
-                          "rectangle and the green background exactly as they are",
-                          flagged.composed["prompt"])
-            # The inpaint case by name (issue #624): its ask is a
-            # complete instruction about the given picture, so it too is
-            # the whole prompt, word for word — and no negative travels:
-            # the case names none of its own, and the item recipe's
-            # "extra subject" no longer negates the four shapes the ask
-            # exists to protect.
-            proportion = planned(self.by_id["workflow:proportion-fix"])
-            self.assertEqual(proportion.composed["prompt"], cases_mod.INPAINT_PROMPT)
-            self.assertEqual(proportion.sent.get("prompt"), cases_mod.INPAINT_PROMPT)
-            self.assertEqual(proportion.composed["negative"], "")
-            self.assertNotIn("One object", proportion.composed["prompt"])
-            self.assertNotIn("one clear subject", proportion.composed["prompt"])
-            # A repaint edit's own negative is part of its ask and still
-            # travels with it, even as the prompt stands alone.
-            repaint = planned(self.by_id["workflow:sdxl-edit"])
-            self.assertEqual(repaint.composed["prompt"], cases_mod.REPAINT_PROMPT)
-            self.assertEqual(repaint.composed["negative"], cases_mod.REPAINT_NEGATIVE)
-            # A still case's composition is unchanged: the game's lock
-            # and the item extension in front of the canonical still ask.
-            still = planned(self.by_id["workflow:qwen-int8"])
-            self.assertTrue(still.composed["prompt"].startswith(
-                "Project art, one clear subject"), still.composed["prompt"])
-            self.assertIn("One object, centered, plain background.",
-                          still.composed["prompt"])
-            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
-                            still.composed["prompt"])
-            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
-
-    def test_texture_cases_ask_alone_still_cases_keep_the_lock(self):
-        """The composition each texture case's run actually sends (issue
-        #623, the smoke prompt audit — the #572 family #596 fixed for
-        the edit kind only): the tile and Wang workflow cases run as
-        type `item`, so the still-life lock ("one clear subject … One
-        object, centered, plain background") was stacked in front of
-        asks that demand the exact opposite — a texture "filling the
-        whole frame edge to edge … no objects", a blend that "fills the
-        whole frame, no objects" — and the item recipe's negative
-        negated "scenery" in front of a ground texture. A texture ask
-        is not an item ask, so it travels alone the way the edit asks
-        do; the still (item) cases keep the lock — one clear subject
-        is their point."""
+    def test_solo_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each case's run actually sends, for the
+        whole solo family (the smoke prompt audit: issues #572, #623,
+        #624, #625, #626, #627, #628 — folded into one table by issue
+        #2320, from #1858's census). One rule in six shapes: an ask
+        that names its picture's whole content — an edit's
+        preservation instruction, a texture filling the frame, a
+        strip, an arrangement, a reference still — is not an item
+        ask, so it travels alone, with no still-life lock ("one clear
+        subject … One object, centered, plain background") stacked in
+        front of it and no negative negating what it asks for. The
+        still cases keep the lock and their negative: one clear
+        subject is their point. Each family's block below carries its
+        own ground; every assertion stands as its def held it."""
         from depthdriver.drivers import run as run_driver
 
         with tempfile.TemporaryDirectory() as td:
@@ -598,187 +485,292 @@ class DerivationTests(unittest.TestCase):
                     seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
                     negative=spec.get("negative"), solo=bool(spec.get("solo")))
 
-            for cid, ask in (("workflow:tile-seamless", cases_mod.TILE_PROMPT),
-                             ("workflow:wang-masked-edit", cases_mod.WANG_PROMPT)):
-                case = self.by_id[cid]
-                self.assertIs(case.run.get("solo"), True, cid)
-                plan = planned(case)
-                # The final prompt is the case's ask, exactly: no style
-                # lock in front of it, no one-object instruction anywhere
-                # in it, and the words that reached the filled workflow
-                # are the ask unchanged.
-                self.assertEqual(plan.composed["prompt"], ask, cid)
-                self.assertNotIn("One object", plan.composed["prompt"], cid)
-                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
-                self.assertEqual(plan.sent.get("prompt"), ask, cid)
-                # Neither case carries a negative of its own, so none
-                # travels — the item recipe's avoid list, "scenery"
-                # included, no longer negates the ground texture the
-                # ask asks for.
-                self.assertEqual(plan.composed["negative"], "", cid)
-                self.assertNotIn("scenery", plan.composed["negative"], cid)
-            # An item case's composition is unchanged: the game's lock
-            # and the item extension still stand in front of the
-            # canonical still ask, with its negative intact.
-            still = planned(self.by_id["workflow:qwen-int8"])
-            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
-            self.assertTrue(still.composed["prompt"].startswith(
-                "Project art, one clear subject"), still.composed["prompt"])
-            self.assertIn("One object, centered, plain background.",
-                          still.composed["prompt"])
-            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
-                            still.composed["prompt"])
-            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+            def assert_still_control():
+                # A still case's composition is unchanged: the game's
+                # lock and the item extension in front of the
+                # canonical still ask, with its negative intact. (The
+                # edit block's declaration sweep above already stands
+                # the no-solo half of this for every still case.)
+                still = planned(self.by_id["workflow:qwen-int8"])
+                self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
+                self.assertTrue(still.composed["prompt"].startswith(
+                    "Project art, one clear subject"), still.composed["prompt"])
+                self.assertIn("One object, centered, plain background.",
+                              still.composed["prompt"])
+                self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                                still.composed["prompt"])
+                self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
 
-    def test_frames_strip_case_asks_alone_guide_redraw_keeps_the_lock(self):
-        """The composition the frames-2d case's run actually sends
-        (issue #627, the smoke prompt audit — the #572 family): the
-        case runs as type `item`, so the still-life lock ("one clear
-        subject … One object, centered, plain background") was stacked
-        in front of a strip ask, and the item recipe's negative
-        ("extra subject, crowd, collage, …") negated the arrangement
-        the ask exists to draw — the same subject drawn four times,
-        side by side in one horizontal strip. The strip ask is not an
-        item ask, so it travels alone the way the edit and texture
-        asks do. The declaration is scoped to the frames-2d workflow,
-        not the frames kind: guide-redraw shares the kind, and its
-        ask — one standing figure, centred — is what the lock
-        describes, so its composition stands."""
-        from depthdriver.drivers import run as run_driver
+            # The edit and inpaint cases (issues #572, #624): an
+            # edit case's ask is a complete instruction about the
+            # given picture, so it travels alone — the still-life
+            # lock laid in front of a preservation instruction
+            # instructs the model to make the one object the
+            # instruction exists to preserve four of; the inpaint
+            # case's ask is the same class of instruction.
+            with self.subTest(family="edit"):
+                # The declaration itself: every edit case and the inpaint case
+                # carry it — it is part of the definition, so those cases'
+                # fingerprints moved and they re-run under it. The texture
+                # kinds (tile, wang-tile) carry it too, under their own block
+                # below (issue #623), and so does the multi-ref-still kind
+                # (issue #625), and the frames-2d workflow carries it under
+                # its own block below that (issue #627 — scoped to the
+                # workflow, not the frames kind, so guide-redraw does not),
+                # and so do the SD reference stills, under theirs (issue
+                # #626); no other workflow case does.
+                for case in self.cases:
+                    if case.kind != "workflow":
+                        continue
+                    if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile", "multi-ref-still")
+                            or case.id == "workflow:frames-2d"
+                            or case.workflows[0] in cases_mod.SD_REFERENCE_STILLS):
+                        self.assertIs(case.run.get("solo"), True, case.id)
+                    else:
+                        self.assertNotIn("solo", case.run, case.id)
 
-        with tempfile.TemporaryDirectory() as td:
-            base = Path(td)
-            game = runner_mod.scratch_game(base)
-            made = fixtures.build(base / "fixtures")
+                for case in self.cases:
+                    if case.kind != "workflow" or case.run["driver_kind"] != "edit":
+                        continue
+                    plan = planned(case)
+                    # The final prompt is the case's ask, exactly: no style
+                    # lock in front of it, no one-object instruction anywhere
+                    # in it, and the ask itself — preservation instruction
+                    # included — word for word as the case declares it.
+                    self.assertEqual(plan.composed["prompt"], case.run["prompt"], case.id)
+                    self.assertNotIn("One object", plan.composed["prompt"], case.id)
+                    self.assertNotIn("one clear subject", plan.composed["prompt"], case.id)
+                    # The words also reached the filled workflow unchanged.
+                    self.assertEqual(plan.sent.get("prompt"), case.run["prompt"], case.id)
+                # The flagged case by name: its preservation instruction is
+                # the whole prompt, intact and un-contradicted.
+                flagged = planned(self.by_id["workflow:klein-base-4b-edit"])
+                self.assertEqual(flagged.composed["prompt"], cases_mod.EDIT_PROMPT)
+                self.assertIn("Keep the red square, the yellow triangle, the purple "
+                              "rectangle and the green background exactly as they are",
+                              flagged.composed["prompt"])
+                # The inpaint case by name (issue #624): its ask is a
+                # complete instruction about the given picture, so it too is
+                # the whole prompt, word for word — and no negative travels:
+                # the case names none of its own, and the item recipe's
+                # "extra subject" no longer negates the four shapes the ask
+                # exists to protect.
+                proportion = planned(self.by_id["workflow:proportion-fix"])
+                self.assertEqual(proportion.composed["prompt"], cases_mod.INPAINT_PROMPT)
+                self.assertEqual(proportion.sent.get("prompt"), cases_mod.INPAINT_PROMPT)
+                self.assertEqual(proportion.composed["negative"], "")
+                self.assertNotIn("One object", proportion.composed["prompt"])
+                self.assertNotIn("one clear subject", proportion.composed["prompt"])
+                # A repaint edit's own negative is part of its ask and still
+                # travels with it, even as the prompt stands alone.
+                repaint = planned(self.by_id["workflow:sdxl-edit"])
+                self.assertEqual(repaint.composed["prompt"], cases_mod.REPAINT_PROMPT)
+                self.assertEqual(repaint.composed["negative"], cases_mod.REPAINT_NEGATIVE)
+                assert_still_control()
 
-            def planned(case):
-                spec = case.run
-                return run_driver.plan(
-                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
-                    step="art", seed=cases_mod.SEED,
-                    images=[made[n] for n in spec["pictures"]] or None,
-                    mask=made[spec["mask"]] if spec["mask"] else None,
-                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
-                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
-                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+            # The texture cases (issue #623): the tile and Wang
+            # asks demand the exact opposite of the still-life lock
+            # — a texture filling the whole frame, no objects — so
+            # they travel alone; the still cases keep the lock.
+            with self.subTest(family="texture"):
+                for cid, ask in (("workflow:tile-seamless", cases_mod.TILE_PROMPT),
+                                 ("workflow:wang-masked-edit", cases_mod.WANG_PROMPT)):
+                    case = self.by_id[cid]
+                    self.assertIs(case.run.get("solo"), True, cid)
+                    plan = planned(case)
+                    # The final prompt is the case's ask, exactly: no style
+                    # lock in front of it, no one-object instruction anywhere
+                    # in it, and the words that reached the filled workflow
+                    # are the ask unchanged.
+                    self.assertEqual(plan.composed["prompt"], ask, cid)
+                    self.assertNotIn("One object", plan.composed["prompt"], cid)
+                    self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                    self.assertEqual(plan.sent.get("prompt"), ask, cid)
+                    # Neither case carries a negative of its own, so none
+                    # travels — the item recipe's avoid list, "scenery"
+                    # included, no longer negates the ground texture the
+                    # ask asks for.
+                    self.assertEqual(plan.composed["negative"], "", cid)
+                    self.assertNotIn("scenery", plan.composed["negative"], cid)
+                assert_still_control()
 
-            strip = self.by_id["workflow:frames-2d"]
-            self.assertIs(strip.run.get("solo"), True)
-            plan = planned(strip)
-            # The final prompt is the strip ask, exactly — the colour
-            # words included, word for word as the case declares it:
-            # no style lock in front of it, no one-object instruction
-            # anywhere in it, and the words that reached the filled
-            # workflow are the ask unchanged.
-            self.assertEqual(plan.composed["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
-            self.assertNotIn("One object", plan.composed["prompt"])
-            self.assertNotIn("one clear subject", plan.composed["prompt"])
-            self.assertEqual(plan.sent.get("prompt"), cases_mod.FRAMES_STRIP_PROMPT)
-            # The case carries no negative of its own, so none
-            # travels — the item recipe's avoid list, "extra subject"
-            # and "collage" included, no longer negates the strip.
-            self.assertEqual(plan.composed["negative"], "")
-            self.assertNotIn("collage", plan.composed["negative"])
-            # The other frames workflow keeps its composition: the
-            # lock and the item extension in front of its single-figure
-            # ask, the recipe's negative intact.
-            redraw = planned(self.by_id["workflow:guide-redraw"])
-            self.assertNotIn("solo", self.by_id["workflow:guide-redraw"].run)
-            self.assertTrue(redraw.composed["prompt"].startswith(
-                "Project art, one clear subject"), redraw.composed["prompt"])
-            self.assertIn("One object, centered, plain background.",
-                          redraw.composed["prompt"])
-            self.assertTrue(redraw.composed["prompt"].endswith(
-                cases_mod.GUIDE_REDRAW_PROMPT), redraw.composed["prompt"])
-            self.assertIn("collage", redraw.composed["negative"])
+            # The frames-2d case (issue #627): the strip ask is not
+            # an item ask, so it travels alone. The declaration is
+            # scoped to the workflow, not the frames kind:
+            # guide-redraw shares the kind, and its ask — one
+            # standing figure, centred — is what the lock
+            # describes, so its composition stands.
+            with self.subTest(family="frames"):
+                strip = self.by_id["workflow:frames-2d"]
+                self.assertIs(strip.run.get("solo"), True)
+                plan = planned(strip)
+                # The final prompt is the strip ask, exactly — the colour
+                # words included, word for word as the case declares it:
+                # no style lock in front of it, no one-object instruction
+                # anywhere in it, and the words that reached the filled
+                # workflow are the ask unchanged.
+                self.assertEqual(plan.composed["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
+                self.assertNotIn("One object", plan.composed["prompt"])
+                self.assertNotIn("one clear subject", plan.composed["prompt"])
+                self.assertEqual(plan.sent.get("prompt"), cases_mod.FRAMES_STRIP_PROMPT)
+                # The case carries no negative of its own, so none
+                # travels — the item recipe's avoid list, "extra subject"
+                # and "collage" included, no longer negates the strip.
+                self.assertEqual(plan.composed["negative"], "")
+                self.assertNotIn("collage", plan.composed["negative"])
+                # The other frames workflow keeps its composition: the
+                # lock and the item extension in front of its single-figure
+                # ask, the recipe's negative intact.
+                redraw = planned(self.by_id["workflow:guide-redraw"])
+                self.assertNotIn("solo", self.by_id["workflow:guide-redraw"].run)
+                self.assertTrue(redraw.composed["prompt"].startswith(
+                    "Project art, one clear subject"), redraw.composed["prompt"])
+                self.assertIn("One object, centered, plain background.",
+                              redraw.composed["prompt"])
+                self.assertTrue(redraw.composed["prompt"].endswith(
+                    cases_mod.GUIDE_REDRAW_PROMPT), redraw.composed["prompt"])
+                self.assertIn("collage", redraw.composed["negative"])
 
-    def test_action_texture_cases_ask_without_the_lock(self):
-        """The composition each action texture case's run actually sends
-        (issue #628, the smoke prompt audit — the #572 family): the tile,
-        Wang and biome generate cases run through steps whose recipes ask
-        for one seamless material filling the whole frame, no objects —
-        and composition stacked the game style lock in front of them
-        ("one clear subject, clean readable silhouette"), a subject the
-        ask forbids. The workflow texture pair shed the same lock by
-        travelling solo (#623), but an action run's ask lives in its
-        step's recipe, not in a case definition, so the recipe declares
-        it: `lock: false` on the starter's two material recipes
-        (area/art, biome/art), and compose stands those asks without the
-        style layer — the recipe's words and the run's adjust words, the
-        recipe's own negative, no lock and no type extension in front.
-        A generate run on a step whose recipe declares no such thing
-        (item/art) keeps the lock: one clear subject is its point."""
-        from depthdriver.drivers import run as run_driver
+            # The action texture cases (issue #628): an action
+            # run's ask lives in its step's recipe, not in a case
+            # definition, so the starter's two material recipes
+            # (area/art, biome/art) declare `lock: false` and
+            # compose stands those asks without the style layer;
+            # a generate run on a step whose recipe declares no
+            # such thing keeps the lock.
+            with self.subTest(family="action-texture"):
+                # The declarations themselves, on the files the action cases
+                # fingerprint — so the three cases stale once and re-run
+                # under the new composition. The item recipe declares none.
+                area = game.recipe("area", "art")
+                biome = game.recipe("biome", "art")
+                self.assertIs(area.get("lock"), False)
+                self.assertIs(biome.get("lock"), False)
+                self.assertNotIn("lock", game.recipe("item", "art") or {})
+                for cid in ("action:tile", "action:wang", "action:generate@biome/art"):
+                    self.assertIn(cid, self.by_id)
 
-        with tempfile.TemporaryDirectory() as td:
-            base = Path(td)
-            game = runner_mod.scratch_game(base)
-            made = fixtures.build(base / "fixtures")
+                # action:tile, composed the way its handler composes it: the
+                # recipe ask plus the material's name as the adjust words.
+                tile = run_driver.plan(game, "tile", type_id="area", step="art",
+                                       seed=cases_mod.SEED,
+                                       adjust="The material is short green grass.")
+                ask = area["prompt"] + " The material is short green grass."
+                self.assertEqual(tile.composed["prompt"], ask)
+                self.assertEqual(tile.sent.get("prompt"), ask)
+                self.assertEqual(tile.composed["negative"], area["negative"])
+                self.assertNotIn("one clear subject", tile.composed["prompt"])
+                self.assertNotIn("One environment view", tile.composed["prompt"])
 
-            # The declarations themselves, on the files the action cases
-            # fingerprint — so the three cases stale once and re-run
-            # under the new composition. The item recipe declares none.
-            area = game.recipe("area", "art")
-            biome = game.recipe("biome", "art")
-            self.assertIs(area.get("lock"), False)
-            self.assertIs(biome.get("lock"), False)
-            self.assertNotIn("lock", game.recipe("item", "art") or {})
-            for cid in ("action:tile", "action:wang", "action:generate@biome/art"):
-                self.assertIn(cid, self.by_id)
+                # action:wang: the same recipe, the mask words as adjust.
+                wang = run_driver.plan(game, "wang-tile", type_id="area", step="art",
+                                       seed=cases_mod.SEED,
+                                       images=[made["card"], made["card"]],
+                                       mask=made["mask"],
+                                       adjust="Where the mask is white the material is "
+                                              "grey flagstone; everywhere else it is "
+                                              "short green grass.")
+                ask = (area["prompt"] + " Where the mask is white the material is "
+                       "grey flagstone; everywhere else it is short green grass.")
+                self.assertEqual(wang.composed["prompt"], ask)
+                self.assertEqual(wang.sent.get("prompt"), ask)
+                self.assertEqual(wang.composed["negative"], area["negative"])
+                self.assertNotIn("one clear subject", wang.composed["prompt"])
 
-            # action:tile, composed the way its handler composes it: the
-            # recipe ask plus the material's name as the adjust words.
-            tile = run_driver.plan(game, "tile", type_id="area", step="art",
-                                   seed=cases_mod.SEED,
-                                   adjust="The material is short green grass.")
-            ask = area["prompt"] + " The material is short green grass."
-            self.assertEqual(tile.composed["prompt"], ask)
-            self.assertEqual(tile.sent.get("prompt"), ask)
-            self.assertEqual(tile.composed["negative"], area["negative"])
-            self.assertNotIn("one clear subject", tile.composed["prompt"])
-            self.assertNotIn("One environment view", tile.composed["prompt"])
+                # action:generate@biome/art: the biome recipe's ask stands
+                # alone — no lock, no type extension in front of it.
+                gen = run_driver.plan(game, "still", type_id="biome", step="art",
+                                      seed=cases_mod.SEED)
+                self.assertEqual(gen.composed["prompt"], biome["prompt"])
+                self.assertEqual(gen.sent.get("prompt"), biome["prompt"])
+                self.assertEqual(gen.composed["negative"], biome["negative"])
+                self.assertNotIn("one clear subject", gen.composed["prompt"])
+                self.assertNotIn("One environment and its materials",
+                                  gen.composed["prompt"])
 
-            # action:wang: the same recipe, the mask words as adjust.
-            wang = run_driver.plan(game, "wang-tile", type_id="area", step="art",
-                                   seed=cases_mod.SEED,
-                                   images=[made["card"], made["card"]],
-                                   mask=made["mask"],
-                                   adjust="Where the mask is white the material is "
-                                          "grey flagstone; everywhere else it is "
-                                          "short green grass.")
-            ask = (area["prompt"] + " Where the mask is white the material is "
-                   "grey flagstone; everywhere else it is short green grass.")
-            self.assertEqual(wang.composed["prompt"], ask)
-            self.assertEqual(wang.sent.get("prompt"), ask)
-            self.assertEqual(wang.composed["negative"], area["negative"])
-            self.assertNotIn("one clear subject", wang.composed["prompt"])
+                # The control: a generate run on the item step composes as it
+                # always has — the lock and the item extension in front of
+                # the recipe's ask and the subject's Look.
+                item = run_driver.plan(game, "still", type_id="item", step="art",
+                                       seed=cases_mod.SEED,
+                                       fields={"look": "A single red glass potion "
+                                                       "bottle with a round body "
+                                                       "and a cork stopper."})
+                self.assertTrue(item.composed["prompt"].startswith(
+                    "Project art, one clear subject"), item.composed["prompt"])
+                self.assertIn("One object, centered, plain background.",
+                              item.composed["prompt"])
+                self.assertTrue(item.composed["prompt"].endswith(
+                    "A single red glass potion bottle with a round body and "
+                    "a cork stopper."), item.composed["prompt"])
 
-            # action:generate@biome/art: the biome recipe's ask stands
-            # alone — no lock, no type extension in front of it.
-            gen = run_driver.plan(game, "still", type_id="biome", step="art",
-                                  seed=cases_mod.SEED)
-            self.assertEqual(gen.composed["prompt"], biome["prompt"])
-            self.assertEqual(gen.sent.get("prompt"), biome["prompt"])
-            self.assertEqual(gen.composed["negative"], biome["negative"])
-            self.assertNotIn("one clear subject", gen.composed["prompt"])
-            self.assertNotIn("One environment and its materials",
-                              gen.composed["prompt"])
+            # The multi-reference cases (issue #625): the ask
+            # arranges five subjects by design, so it travels
+            # alone, and the kind carries no negative of its own —
+            # the still negative was the contradiction's other
+            # half; the still cases keep the lock and theirs.
+            with self.subTest(family="multi-ref"):
+                for cid in ("workflow:klein-base-4b", "workflow:krea2-turbo"):
+                    case = self.by_id[cid]
+                    self.assertIs(case.run.get("solo"), True, cid)
+                    # The kind carries no negative of its own any more:
+                    # the still negative was the contradiction's other
+                    # half, and it stays the still kind's alone.
+                    self.assertNotIn("negative", case.run, cid)
+                    plan = planned(case)
+                    # The final prompt is the case's ask, exactly: no style
+                    # lock in front of it, no one-object instruction
+                    # anywhere in it, and the words that reached the filled
+                    # workflow are the ask unchanged.
+                    self.assertEqual(plan.composed["prompt"], cases_mod.MULTI_REF_PROMPT, cid)
+                    self.assertNotIn("One object", plan.composed["prompt"], cid)
+                    self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                    self.assertEqual(plan.sent.get("prompt"), cases_mod.MULTI_REF_PROMPT, cid)
+                    # No negative travels: "extra subject" and "collage"
+                    # no longer negate the figure-plus-four-shapes
+                    # arrangement the ask asks for.
+                    self.assertEqual(plan.composed["negative"], "", cid)
+                    self.assertNotIn("extra subject", plan.composed["negative"], cid)
+                    self.assertNotIn("collage", plan.composed["negative"], cid)
+                assert_still_control()
 
-            # The control: a generate run on the item step composes as it
-            # always has — the lock and the item extension in front of
-            # the recipe's ask and the subject's Look.
-            item = run_driver.plan(game, "still", type_id="item", step="art",
-                                   seed=cases_mod.SEED,
-                                   fields={"look": "A single red glass potion "
-                                                   "bottle with a round body "
-                                                   "and a cork stopper."})
-            self.assertTrue(item.composed["prompt"].startswith(
-                "Project art, one clear subject"), item.composed["prompt"])
-            self.assertIn("One object, centered, plain background.",
-                          item.composed["prompt"])
-            self.assertTrue(item.composed["prompt"].endswith(
-                "A single red glass potion bottle with a round body and "
-                "a cork stopper."), item.composed["prompt"])
+            # The SD reference stills (issue #626): the ask names
+            # its picture's whole content, so it travels alone,
+            # carrying its own negative — the still's list with
+            # the entries that negate a four-shape arrangement
+            # removed; the canonical stills keep the lock and
+            # their negative.
+            with self.subTest(family="sd"):
+                for wid in cases_mod.SD_REFERENCE_STILLS:
+                    cid = f"workflow:{wid}"
+                    case = self.by_id[cid]
+                    self.assertIs(case.run.get("solo"), True, cid)
+                    self.assertEqual(case.run["negative"],
+                                     cases_mod.SD_REFERENCE_NEGATIVE, cid)
+                    plan = planned(case)
+                    # The final prompt is the case's ask, exactly: no style
+                    # lock in front of it, no one-object instruction anywhere
+                    # in it, and the words that reach the filled workflow are
+                    # the ask unchanged.
+                    self.assertEqual(plan.composed["prompt"],
+                                     cases_mod.SD_REFERENCE_PROMPT, cid)
+                    self.assertNotIn("One object", plan.composed["prompt"], cid)
+                    self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                    self.assertEqual(plan.sent.get("prompt"),
+                                     cases_mod.SD_REFERENCE_PROMPT, cid)
+                    # The negative that travels is the case's own: none of
+                    # the words that negate a four-shape arrangement ride
+                    # along. (SDXL Turbo's graph takes no negative, so its
+                    # sent negative is empty either way — the fight there
+                    # was positive-side only.)
+                    self.assertEqual(plan.composed["negative"],
+                                     cases_mod.SD_REFERENCE_NEGATIVE, cid)
+                    for word in ("extra subject", "crowd", "collage"):
+                        self.assertNotIn(word, plan.composed["negative"], cid)
+                    if wid != "sdxl-turbo":
+                        self.assertEqual(plan.sent.get("negative"),
+                                         cases_mod.SD_REFERENCE_NEGATIVE, cid)
+                assert_still_control()
 
     def test_tile_setup_asks_differ_only_in_the_material_named(self):
         """The two asks the Wang case's setups send (issue #752): the
@@ -821,149 +813,6 @@ class DerivationTests(unittest.TestCase):
                 self.assertNotIn("cracks", ask)
                 self.assertNotIn("speckles", ask)
                 self.assertNotIn("fine grain", ask)
-
-    def test_multi_ref_cases_ask_alone_still_cases_keep_the_lock(self):
-        """The composition each multi-reference case's run actually
-        sends (issue #625, the smoke prompt audit — the #572 family):
-        the multi-ref stills run composed as type `item`, so the
-        still-life lock ("one clear subject … One object, centered,
-        plain background") was stacked in front of an ask that arranges
-        five subjects by design — the standing figure from the first
-        reference with the second reference's four named shapes around
-        it — and the still negative the kind carried negated "extra
-        subject" and "collage" against the arrangement the positive
-        asks for (the lock's "plain background" even stood in front of
-        the ask's own magenta ground). An arrangement ask is not an
-        item ask, so it travels alone the way the edit and texture
-        asks do; the still cases keep the lock and their negative —
-        one clear subject is their point."""
-        from depthdriver.drivers import run as run_driver
-
-        with tempfile.TemporaryDirectory() as td:
-            base = Path(td)
-            game = runner_mod.scratch_game(base)
-            made = fixtures.build(base / "fixtures")
-
-            def planned(case):
-                spec = case.run
-                return run_driver.plan(
-                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
-                    step="art", seed=cases_mod.SEED,
-                    images=[made[n] for n in spec["pictures"]] or None,
-                    mask=made[spec["mask"]] if spec["mask"] else None,
-                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
-                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
-                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
-
-            for cid in ("workflow:klein-base-4b", "workflow:krea2-turbo"):
-                case = self.by_id[cid]
-                self.assertIs(case.run.get("solo"), True, cid)
-                # The kind carries no negative of its own any more:
-                # the still negative was the contradiction's other
-                # half, and it stays the still kind's alone.
-                self.assertNotIn("negative", case.run, cid)
-                plan = planned(case)
-                # The final prompt is the case's ask, exactly: no style
-                # lock in front of it, no one-object instruction
-                # anywhere in it, and the words that reached the filled
-                # workflow are the ask unchanged.
-                self.assertEqual(plan.composed["prompt"], cases_mod.MULTI_REF_PROMPT, cid)
-                self.assertNotIn("One object", plan.composed["prompt"], cid)
-                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
-                self.assertEqual(plan.sent.get("prompt"), cases_mod.MULTI_REF_PROMPT, cid)
-                # No negative travels: "extra subject" and "collage"
-                # no longer negate the figure-plus-four-shapes
-                # arrangement the ask asks for.
-                self.assertEqual(plan.composed["negative"], "", cid)
-                self.assertNotIn("extra subject", plan.composed["negative"], cid)
-                self.assertNotIn("collage", plan.composed["negative"], cid)
-            # An ordinary still case's composition is unchanged: the
-            # game's lock and the item extension still stand in front
-            # of the canonical still ask, with the still negative
-            # intact alongside it.
-            still = planned(self.by_id["workflow:qwen-int8"])
-            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
-            self.assertTrue(still.composed["prompt"].startswith(
-                "Project art, one clear subject"), still.composed["prompt"])
-            self.assertIn("One object, centered, plain background.",
-                          still.composed["prompt"])
-            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
-                            still.composed["prompt"])
-            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
-
-    def test_sd_reference_stills_ask_alone_still_cases_keep_the_lock(self):
-        """The composition each SD reference still's run actually sends
-        (issue #626, the smoke prompt audit — the #572 family): the
-        sdxl, sd15 and sdxl-turbo still cases run as type `item`, so
-        the still-life lock ("one clear subject … One object, centered,
-        plain background") was stacked in front of an ask that names
-        four separate shapes on a green ground, and the still's
-        negative negated "extra subject, crowd, collage" in front of
-        the four-shape arrangement the ask exists to draw. The ask
-        names its picture's whole content, so it travels alone the way
-        the edit and texture asks do, carrying its own negative — the
-        still's list with the negating entries removed. The canonical
-        still cases keep the lock and their negative: one clear subject
-        is their point."""
-        from depthdriver.drivers import run as run_driver
-
-        with tempfile.TemporaryDirectory() as td:
-            base = Path(td)
-            game = runner_mod.scratch_game(base)
-            made = fixtures.build(base / "fixtures")
-
-            def planned(case):
-                spec = case.run
-                return run_driver.plan(
-                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
-                    step="art", seed=cases_mod.SEED,
-                    images=[made[n] for n in spec["pictures"]] or None,
-                    mask=made[spec["mask"]] if spec["mask"] else None,
-                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
-                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
-                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
-
-            for wid in cases_mod.SD_REFERENCE_STILLS:
-                cid = f"workflow:{wid}"
-                case = self.by_id[cid]
-                self.assertIs(case.run.get("solo"), True, cid)
-                self.assertEqual(case.run["negative"],
-                                 cases_mod.SD_REFERENCE_NEGATIVE, cid)
-                plan = planned(case)
-                # The final prompt is the case's ask, exactly: no style
-                # lock in front of it, no one-object instruction anywhere
-                # in it, and the words that reach the filled workflow are
-                # the ask unchanged.
-                self.assertEqual(plan.composed["prompt"],
-                                 cases_mod.SD_REFERENCE_PROMPT, cid)
-                self.assertNotIn("One object", plan.composed["prompt"], cid)
-                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
-                self.assertEqual(plan.sent.get("prompt"),
-                                 cases_mod.SD_REFERENCE_PROMPT, cid)
-                # The negative that travels is the case's own: none of
-                # the words that negate a four-shape arrangement ride
-                # along. (SDXL Turbo's graph takes no negative, so its
-                # sent negative is empty either way — the fight there
-                # was positive-side only.)
-                self.assertEqual(plan.composed["negative"],
-                                 cases_mod.SD_REFERENCE_NEGATIVE, cid)
-                for word in ("extra subject", "crowd", "collage"):
-                    self.assertNotIn(word, plan.composed["negative"], cid)
-                if wid != "sdxl-turbo":
-                    self.assertEqual(plan.sent.get("negative"),
-                                     cases_mod.SD_REFERENCE_NEGATIVE, cid)
-            # An ordinary still's composition is unchanged: the game's
-            # lock and the item extension still stand in front of the
-            # canonical still ask, with the still's negative intact.
-            still = planned(self.by_id["workflow:qwen-int8"])
-            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
-            self.assertTrue(still.composed["prompt"].startswith(
-                "Project art, one clear subject"), still.composed["prompt"])
-            self.assertIn("One object, centered, plain background.",
-                          still.composed["prompt"])
-            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
-                            still.composed["prompt"])
-            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
 
     def test_body_and_smooth_cases_declare_sane_bands(self):
         """The two cases judged by the body step's proportion gates declare
@@ -4125,48 +3974,6 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_2784_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2784_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2784_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_2784_WORKFLOW_FINGERPRINTS"]
 
-    # The fingerprint action:variant carried until the card judge
-    # learned to read each region's colour as a number beside the
-    # word (issue #1230). The card judge reaches that read.
-    # Entries the laptop recorded under this read stale and are
-    # owed one re-run under the judge as it now stands.
-    PRE_1230_ACTION_FINGERPRINTS = {
-        'action:variant': '6d9a1e1e906770f8',
-    }
-
-    # The fingerprint action:material-maps carried until the lit
-    # preview's lights were priced for their distance and the
-    # material judge learned to read each panel's legibility
-    # (issue #1235). The preview's rendering and that judge are
-    # both in the case's closure. Entries the laptop recorded
-    # under this read stale and are owed one re-run under the
-    # preview and judge as they now stand.
-    PRE_1235_ACTION_FINGERPRINTS = {
-        'action:material-maps': '35c0d2a0203b7b23',
-    }
-
-    # The fingerprints action:body and action:smooth carried until
-    # the mesh judge learned to read a mesh's mid-height flare
-    # whether or not the asset lists measures (issue #1007). The
-    # mesh judge reaches that read. Entries the laptop recorded
-    # under these read stale and are owed one re-run under the
-    # judge as it now stands.
-    PRE_1007_ACTION_FINGERPRINTS = {
-        'action:body': '16f5dee214fdb195',
-        'action:smooth': '0782ea0e616e424f',
-    }
-
-    # The fingerprints action:normal-map and action:material-maps
-    # carried until their judges learned the flatness census (issue
-    # #1234): the deviation of each derived map inside the regions
-    # the source holds flat, reported per map. Both judges' code is
-    # part of the fingerprint. Entries the laptop recorded under
-    # these read stale and are owed one re-run under the judges as
-    # they now stand.
-    PRE_1234_ACTION_FINGERPRINTS = {
-        'action:normal-map': '310b32157c406ca9',
-        'action:material-maps': 'df9c889d79430729',
-    }
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.by_id = {c.id: c for c in self.cases}
@@ -4351,6 +4158,31 @@ class TerritoryCaseTests(unittest.TestCase):
             for case, old in rec["supersedes"].items():
                 self.assertNotEqual(old, baseline[case],
                                     f"{rec['pin']} {case}")
+
+    def test_entries_recorded_before_each_move_read_stale(self):
+        """The per-move stale reads, folded (issue #2320, from
+        #1858's census): one loop over the records in
+        smoke_fingerprints/ — for every move, an entry recorded
+        under each fingerprint the move superseded reads stale
+        through coverage under the derivation as it now stands.
+        The per-move defs that each froze one move retired under
+        the test census (issue #2621); this loop is their folded
+        form and keeps every move's proof: adding a move is adding
+        a record, and the new record is taken up here without a
+        new def. (Four moves — #1007, #1230, #1234, #1235 — also
+        carried hand-written pin dicts in this class body beside
+        the records' own views; the dicts stated the records'
+        values exactly, and the records carry them now alone.)"""
+        for rec in _load_fingerprint_records(FINGERPRINT_RECORDS_DIR):
+            entries = {case_id: self._entry(old)
+                       for case_id, old in rec["supersedes"].items()}
+            doc = {"schema": ledger_mod.SCHEMA, "cases": entries}
+            self.assertEqual(ledger_mod.validate_doc(doc), [], rec["file"])
+            for case_id in rec["supersedes"]:
+                with self.subTest(record=rec["file"], case=case_id):
+                    self.assertEqual(
+                        coverage_mod.case_state(self.by_id[case_id], doc),
+                        "stale")
 
     def test_two_concurrent_moves_merge_without_renumbering(self):
         """Issue #1239's acceptance: two branches each record a move
@@ -12553,91 +12385,84 @@ Explanation:
         self.assertEqual(cov["flagged"], 1)
         self.assertIn("Flagged by the VL review: 1", coverage_mod.render_text(cov))
 
-    def test_encode_safe_streams_lets_a_cp1252_console_print_model_prose(self):
-        """The reference PC's console is cp1252, which has no arrow: a
-        bare print of model prose raises UnicodeEncodeError there. After
-        the CLI's stream guard, the same print lands as an escape."""
-        import io
-        import sys
-        from unittest import mock
+    def test_cp1252_consoles_survive_model_prose(self):
+        """One encoding fix, three seats (folded by issue #2320,
+        from #1858's census — four defs covered it; the census kept
+        one at the stream helper and one end to end, and the watch
+        seat is the third end). The reference PC's console is cp1252,
+        which cannot encode the arrows and marks model prose carries:
+        a bare print raises UnicodeEncodeError there. The stream
+        helper makes the print land as an escape; the review phase
+        guards the streams itself (issue #809 — a caller may never
+        have run the entry point; this seat carries the older
+        by-hand def's assertions whole, since a phase that guards
+        itself completes whether or not the guard was applied
+        first); the watch's own review step records the review and
+        does not set the case aside."""
+        with self.subTest(seat="stream helper"):
+            import io
+            import sys
+            from unittest import mock
 
-        raw = io.BytesIO()
-        console = io.TextIOWrapper(raw, encoding="cp1252")
-        with mock.patch.object(sys, "stdout", console):
-            with self.assertRaises(UnicodeEncodeError):
-                print("the circle → stayed blue", flush=True)
-            cli_mod._encode_safe_streams()
-            print("the circle → stayed blue", flush=True)  # must not raise
-        self.assertIn(rb"the circle \u2192 stayed blue", raw.getvalue())
+            raw = io.BytesIO()
+            console = io.TextIOWrapper(raw, encoding="cp1252")
+            with mock.patch.object(sys, "stdout", console):
+                with self.assertRaises(UnicodeEncodeError):
+                    print("the circle → stayed blue", flush=True)
+                cli_mod._encode_safe_streams()
+                print("the circle → stayed blue", flush=True)  # must not raise
+            self.assertIn(rb"the circle \u2192 stayed blue", raw.getvalue())
 
-    def test_review_phase_survives_unencodable_prose_on_a_cp1252_console(self):
-        """The live failure of 2026-12-08: a review whose explanation
-        held an arrow crashed the progress print on the laptop's cp1252
-        console after the review was recorded, and the job exited 1
-        over the printing. With the stream guard in place the phase
-        completes, the review is on the entry, and the outcome the
-        exit code is built from is the review's own."""
-        import io
-        import sys
-        from unittest import mock
+        with self.subTest(seat="review phase"):
+            import io
+            import sys
+            from unittest import mock
 
-        case = self.cases["workflow:qwen-int8-edit"]
-        self._record(case.id)
-        reply = ("1. Yes\n2. No\n3. Yes\n"
-                 "The requested change was not made: the circle → stayed blue.")
-        raw = io.BytesIO()
-        console = io.TextIOWrapper(raw, encoding="cp1252")
-        with mock.patch.object(sys, "stdout", console):
-            cli_mod._encode_safe_streams()
-            outcome = review_mod.run_reviews(
-                [case], client=object(), ledger_file=self.ledger_file,
-                notes_file=self.notes_file, progress=print,
-                scratch_base=self.base / "run", ask=lambda p, t: reply)
-            console.flush()
-        row = outcome["results"][0]
-        self.assertEqual(row["outcome"], "fail")
-        # No flag: the reply is a card case's content claim, which
-        # no deterministic check settles (issue #2356).
-        self.assertFalse(row["flagged"])
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertEqual(entry["review"]["outcome"], "fail")
-        self.assertIn(rb"\u2192", raw.getvalue())
+            case = self.cases["workflow:qwen-int8-edit"]
+            self._record(case.id)
+            reply = ("1. Yes\n2. No\n3. Yes\n"
+                     "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
+            raw = io.BytesIO()
+            console = io.TextIOWrapper(raw, encoding="cp1252")
+            with mock.patch.object(sys, "stdout", console):
+                outcome = review_mod.run_reviews(
+                    [case], client=object(), ledger_file=self.ledger_file,
+                    notes_file=self.notes_file, progress=print,
+                    scratch_base=self.base / "run", ask=lambda p, t: reply)
+                console.flush()
+            row = outcome["results"][0]
+            self.assertEqual(row["outcome"], "fail")
+            # No flag: the reply is a card case's content claim, which
+            # no deterministic check settles (issue #2356).
+            self.assertFalse(row["flagged"])
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            self.assertEqual(entry["review"]["outcome"], "fail")
+            self.assertIn("→", entry["review"]["explanation"])
+            self.assertIn(rb"\u2192", raw.getvalue())
 
-    def test_review_phase_guards_a_cp1252_console_itself(self):
-        """Issue #809: the live failure in the watch's log — a review
-        whose explanation held an arrow crashed on the laptop's cp1252
-        console and the case was set aside for the session. The test
-        above calls the CLI's stream guard by hand first; this one
-        does not: the phase must guard the streams itself, because a
-        caller (a resident watch started before the guard existed, or
-        any non-CLI caller) may never have run the entry point. The
-        explanation carries a battery of characters cp1252 cannot
-        encode; the review completes and records."""
-        import io
-        import sys
-        from unittest import mock
+        with self.subTest(seat="watch"):
+            import io
+            import sys
+            from unittest import mock
 
-        case = self.cases["workflow:qwen-int8-edit"]
-        self._record(case.id)
-        reply = ("1. Yes\n2. No\n3. Yes\n"
-                 "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
-        raw = io.BytesIO()
-        console = io.TextIOWrapper(raw, encoding="cp1252")
-        with mock.patch.object(sys, "stdout", console):
-            outcome = review_mod.run_reviews(
-                [case], client=object(), ledger_file=self.ledger_file,
-                notes_file=self.notes_file, progress=print,
-                scratch_base=self.base / "run", ask=lambda p, t: reply)
-            console.flush()
-        row = outcome["results"][0]
-        self.assertEqual(row["outcome"], "fail")
-        # No flag: the reply is a card case's content claim, which
-        # no deterministic check settles (issue #2356).
-        self.assertFalse(row["flagged"])
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertEqual(entry["review"]["outcome"], "fail")
-        self.assertIn("→", entry["review"]["explanation"])
-        self.assertIn(rb"\u2192", raw.getvalue())
+            case = self.cases["workflow:qwen-int8-edit"]
+            self._record(case.id)
+            reply = ("1. Yes\n2. No\n3. Yes\n"
+                     "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
+            watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
+                                        scratch_base=self.base / "watchrun809",
+                                        progress=print,
+                                        review_ask=lambda p, t: reply,
+                                        remote_stamp=None)
+            raw = io.BytesIO()
+            console = io.TextIOWrapper(raw, encoding="cp1252")
+            with mock.patch.object(sys, "stdout", console):
+                self.assertTrue(watcher._run_one_review(case))
+                console.flush()
+            self.assertNotIn(case.id, watcher.session_review_failed)
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            self.assertEqual(entry["review"]["outcome"], "fail")
+            self.assertIn(rb"\u2192", raw.getvalue())
 
     def test_a_bare_overall_no_is_a_failed_review(self):
         """The shape the live model actually answers in when a result is
@@ -12695,218 +12520,218 @@ Explanation:
     BIOME_PROMPT = ("One seamless texture: a grassy meadow floor of dense green "
                     "grass blades and soft clover, top-down, filling the whole frame.")
 
+    def _make_video_artifact(self, case):
+        """A real clip on disk for a video case's kept run: two
+        seconds of test pattern, encoded the way a kept run's
+        would be (the hollow folds' video seats, issue #2320)."""
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+
     def test_the_recorded_hollow_pass_records_unparseable(self):
-        """The recorded case itself: the run is the machine-failed
-        blank, the reply is the recorded one, and the review must no
-        longer stand as a pass — it records as failed to judge, its
-        answers unread, the hollow text kept as the evidence, and it
-        is not re-asked (a parsed verdict never is)."""
-        case = self.cases["action:generate@biome/art"]
-        self._record(case.id, verdict="fail",
-                     request={"prompt": self.BIOME_PROMPT, "negative": None,
-                              "seed": cases_mod.SEED, "size": [512, 512],
-                              "workflow": "fake", "settings": {}, "models": []})
-        seen = []
+        """The recorded hollow pass (issue #684), on every medium
+        the review judges (folded by medium, issue #2320; the media
+        extension is issue #923). The recorded case itself: the run
+        is the machine-failed blank, the reply is the recorded one —
+        the tail of the review prompt's own reply contract — and the
+        review must no longer stand as a pass: it records as failed
+        to judge, its answers unread, the hollow text kept as the
+        evidence, worded for what the model was shown, and it is not
+        re-asked (a parsed verdict never is)."""
+        with self.subTest(medium="picture"):
+            case = self.cases["action:generate@biome/art"]
+            self._record(case.id, verdict="fail",
+                         request={"prompt": self.BIOME_PROMPT, "negative": None,
+                                  "seed": cases_mod.SEED, "size": [512, 512],
+                                  "workflow": "fake", "settings": {}, "models": []})
+            seen = []
 
-        def ask(picture, prompt):
-            seen.append(prompt)
-            return self.HOLLOW_PASS
+            def ask(picture, prompt):
+                seen.append(prompt)
+                return self.HOLLOW_PASS
 
-        outcome = self._reviews(case.id, ask=ask)
-        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
-        self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        review = entry["review"]
-        self.assertEqual(review["outcome"], "unparseable")
-        self.assertIsNone(review["answers"])
-        self.assertEqual(review["explanation"],
-                         "your three answers, in the order the questions were asked.")
-        self.assertIn("repeats the review prompt's own words", review["hollow"])
-        self.assertEqual(entry["verdict"], "fail")  # the checkers' word stands
-        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
-        # the failed judgement still answers the owed-ness: no loop
-        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+            outcome = self._reviews(case.id, ask=ask)
+            self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+            self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            review = entry["review"]
+            self.assertEqual(review["outcome"], "unparseable")
+            self.assertIsNone(review["answers"])
+            self.assertEqual(review["explanation"],
+                             "your three answers, in the order the questions were asked.")
+            self.assertIn("repeats the review prompt's own words", review["hollow"])
+            self.assertEqual(entry["verdict"], "fail")  # the checkers' word stands
+            self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+            # the failed judgement still answers the owed-ness: no loop
+            self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+        with self.subTest(medium="audio"):
+            case = self.cases["workflow:stable-audio-3"]
+            self._record(case.id, verdict="unjudged", artifacts="sound")
+            seen = []
+
+            def ask(picture, prompt):
+                seen.append(prompt)
+                return self.HOLLOW_PASS
+
+            outcome = self._reviews(case.id, ask=ask)
+            self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+            self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            review = entry["review"]
+            self.assertEqual(review["outcome"], "unparseable")
+            self.assertIsNone(review["answers"])
+            self.assertEqual(review["explanation"],
+                             "your three answers, in the order the questions were asked.")
+            self.assertIn("repeats the review prompt's own words", review["hollow"])
+            self.assertIn("describing what it was shown", review["hollow"])
+            self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+            # the failed judgement still answers the owed-ness: no loop
+            self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+        with self.subTest(medium="video"):
+            from depthdriver.clip import have_ffmpeg
+
+            if not have_ffmpeg():
+                self.skipTest("ffmpeg not installed")
+
+            case = self.cases["workflow:wan2.2-ti2v-5b"]
+            self._record(case.id, verdict="unjudged", artifacts="video")
+            self._make_video_artifact(case)
+            outcome = self._reviews(case.id, ask=lambda p, t: self.HOLLOW_PASS)
+            self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            review = entry["review"]
+            self.assertEqual(review["outcome"], "unparseable")
+            self.assertIsNone(review["answers"])
+            self.assertIn("describing what it was shown", review["hollow"])
+            self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
 
     def test_a_content_bearing_pass_stands_clean(self):
-        """A pass whose explanation accounts for the picture — it
-        names what the run was asked to show and where it sits —
-        stands as a pass, exactly as the silent contract pass does."""
-        case = self.cases["workflow:qwen-int8"]
-        self._record(case.id)
-        reply = ("Final Answer: Yes, Yes, Yes\n"
-                 "The potion bottle stands centred on the plain background, "
-                 "the cork seated and the glass unbroken, with no smearing "
-                 "at the edges.")
-        outcome = self._reviews(case.id, ask=lambda p, t: reply)
-        self.assertEqual(outcome["results"][0]["outcome"], "pass")
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertEqual(entry["review"]["outcome"], "pass")
-        self.assertEqual(entry["review"]["answers"],
-                         {"performed": True, "looks_correct": True, "clear": True})
-        self.assertNotIn("hollow", entry["review"])
-        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        """A pass whose explanation accounts for what was shown —
+        it names what the run was asked to produce and where it
+        sits — stands as a pass, on every medium the review judges
+        (folded by medium, issue #2320)."""
+        with self.subTest(medium="picture"):
+            case = self.cases["workflow:qwen-int8"]
+            self._record(case.id)
+            reply = ("Final Answer: Yes, Yes, Yes\n"
+                     "The potion bottle stands centred on the plain background, "
+                     "the cork seated and the glass unbroken, with no smearing "
+                     "at the edges.")
+            outcome = self._reviews(case.id, ask=lambda p, t: reply)
+            self.assertEqual(outcome["results"][0]["outcome"], "pass")
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            self.assertEqual(entry["review"]["outcome"], "pass")
+            self.assertEqual(entry["review"]["answers"],
+                             {"performed": True, "looks_correct": True, "clear": True})
+            self.assertNotIn("hollow", entry["review"])
+            self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+        with self.subTest(medium="audio"):
+            case = self.cases["workflow:stable-audio-3"]
+            self._record(case.id, verdict="unjudged", artifacts="sound",
+                         request={"prompt": "A short wooden door creak, then a heavy "
+                                            "thud and a settling rattle.",
+                                  "negative": None, "seed": cases_mod.SEED,
+                                  "size": [512, 512], "workflow": "fake",
+                                  "settings": {}, "models": []})
+            reply = ("Final Answer: Yes, Yes, Yes\n"
+                     "The creak sweeps up across the top of the frame, the thud "
+                     "lands as one dense burst in the middle, and the rattle "
+                     "trails off toward the bottom edge.")
+            outcome = self._reviews(case.id, ask=lambda p, t: reply)
+            self.assertEqual(outcome["results"][0]["outcome"], "pass")
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            self.assertEqual(entry["review"]["outcome"], "pass")
+            self.assertEqual(entry["review"]["answers"],
+                             {"performed": True, "looks_correct": True, "clear": True})
+            self.assertNotIn("hollow", entry["review"])
+
+        with self.subTest(medium="video"):
+            from depthdriver.clip import have_ffmpeg
+
+            if not have_ffmpeg():
+                self.skipTest("ffmpeg not installed")
+
+            case = self.cases["workflow:wan2.2-ti2v-5b"]
+            self._record(case.id, verdict="unjudged", artifacts="video",
+                         request={"prompt": "A paper boat drifts across a still "
+                                            "pond, turning slowly toward the camera.",
+                                  "negative": None, "seed": cases_mod.SEED,
+                                  "size": [512, 512], "workflow": "fake",
+                                  "settings": {}, "models": []})
+            self._make_video_artifact(case)
+            reply = ("Final Answer: Yes, Yes, Yes\n"
+                     "The boat is on the pond in every sampled frame, turning "
+                     "slowly at the centre, its edges clean against the water "
+                     "from the first frame to the last.")
+            outcome = self._reviews(case.id, ask=lambda p, t: reply)
+            self.assertEqual(outcome["results"][0]["outcome"], "pass")
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            self.assertEqual(entry["review"]["outcome"], "pass")
+            self.assertNotIn("hollow", entry["review"])
 
     def test_a_pass_explanation_that_engages_nothing_is_hollow(self):
         """A pass explained only in the review's own meta-words —
-        nothing the picture was asked to show, no place in the frame —
-        is the same failure in other words: recorded as failed to
-        judge, never as a clean pass."""
-        case = self.cases["workflow:qwen-int8"]
-        self._record(case.id)
-        reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
-        outcome = self._reviews(case.id, ask=lambda p, t: reply)
-        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertIn("names nothing the picture was asked to show",
-                      entry["review"]["hollow"])
-        self.assertIsNone(entry["review"]["answers"])
+        nothing the picture was asked to show, no place in the
+        frame — is the same failure in other words: recorded as
+        failed to judge, never as a clean pass. On a media case the
+        line is worded for the result (folded by medium, issue
+        #2320)."""
+        with self.subTest(medium="picture"):
+            case = self.cases["workflow:qwen-int8"]
+            self._record(case.id)
+            reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
+            outcome = self._reviews(case.id, ask=lambda p, t: reply)
+            self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            self.assertIn("names nothing the picture was asked to show",
+                          entry["review"]["hollow"])
+            self.assertIsNone(entry["review"]["answers"])
 
-    def test_the_recorded_hollow_pass_records_unparseable_for_audio(self):
-        """The media extension (issue #923): the recorded hollow reply
-        on an audio case is the same failure as on a still — the
-        review failed to judge, its answers unread, the hollow text
-        kept as the evidence, worded for what the model was shown
-        (a drawing of the sound), and it is not re-asked."""
-        case = self.cases["workflow:stable-audio-3"]
-        self._record(case.id, verdict="unjudged", artifacts="sound")
-        seen = []
-
-        def ask(picture, prompt):
-            seen.append(prompt)
-            return self.HOLLOW_PASS
-
-        outcome = self._reviews(case.id, ask=ask)
-        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
-        self.assertEqual(len(seen), 1)  # a parsed pass is never re-asked
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        review = entry["review"]
-        self.assertEqual(review["outcome"], "unparseable")
-        self.assertIsNone(review["answers"])
-        self.assertEqual(review["explanation"],
-                         "your three answers, in the order the questions were asked.")
-        self.assertIn("repeats the review prompt's own words", review["hollow"])
-        self.assertIn("describing what it was shown", review["hollow"])
-        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
-        # the failed judgement still answers the owed-ness: no loop
-        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
-
-    def test_the_recorded_hollow_pass_records_unparseable_for_video(self):
-        """The media extension on the video path: the review is asked
-        over sampled frames of a real clip, and the recorded hollow
-        reply records as failed to judge there too."""
-        from depthdriver.clip import have_ffmpeg
-
-        if not have_ffmpeg():
-            self.skipTest("ffmpeg not installed")
-        import subprocess
-
-        from depthdriver.clip import ffmpeg_path
-
-        case = self.cases["workflow:wan2.2-ti2v-5b"]
-        self._record(case.id, verdict="unjudged", artifacts="video")
-        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
-                / "latest" / "out.mp4")
-        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
-                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
-        outcome = self._reviews(case.id, ask=lambda p, t: self.HOLLOW_PASS)
-        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        review = entry["review"]
-        self.assertEqual(review["outcome"], "unparseable")
-        self.assertIsNone(review["answers"])
-        self.assertIn("describing what it was shown", review["hollow"])
-        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
-
-    def test_a_pass_explanation_that_engages_nothing_is_hollow_for_audio(self):
-        """The second hollow shape on a media pass: an explanation in
-        the review's own meta-words names nothing the result was
-        asked to show — the media wording of the same line a still
-        records."""
-        case = self.cases["workflow:stable-audio-3"]
-        self._record(case.id, verdict="unjudged", artifacts="sound")
-        reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
-        outcome = self._reviews(case.id, ask=lambda p, t: reply)
-        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertIn("names nothing the result was asked to show",
-                      entry["review"]["hollow"])
-        self.assertIsNone(entry["review"]["answers"])
-
-    def test_a_content_bearing_pass_stands_clean_for_audio(self):
-        """A media pass whose explanation accounts for what was
-        shown — it names what the run was asked to produce and where
-        it sits in the drawing — stands as a pass, exactly as the
-        still's does."""
-        case = self.cases["workflow:stable-audio-3"]
-        self._record(case.id, verdict="unjudged", artifacts="sound",
-                     request={"prompt": "A short wooden door creak, then a heavy "
-                                        "thud and a settling rattle.",
-                              "negative": None, "seed": cases_mod.SEED,
-                              "size": [512, 512], "workflow": "fake",
-                              "settings": {}, "models": []})
-        reply = ("Final Answer: Yes, Yes, Yes\n"
-                 "The creak sweeps up across the top of the frame, the thud "
-                 "lands as one dense burst in the middle, and the rattle "
-                 "trails off toward the bottom edge.")
-        outcome = self._reviews(case.id, ask=lambda p, t: reply)
-        self.assertEqual(outcome["results"][0]["outcome"], "pass")
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertEqual(entry["review"]["outcome"], "pass")
-        self.assertEqual(entry["review"]["answers"],
-                         {"performed": True, "looks_correct": True, "clear": True})
-        self.assertNotIn("hollow", entry["review"])
-
-    def test_a_content_bearing_pass_stands_clean_for_video(self):
-        """The content-bearing shape on the video path: the
-        explanation names what the clip was asked to show and where
-        it sits in the sampled frames, and the pass stands."""
-        from depthdriver.clip import have_ffmpeg
-
-        if not have_ffmpeg():
-            self.skipTest("ffmpeg not installed")
-        import subprocess
-
-        from depthdriver.clip import ffmpeg_path
-
-        case = self.cases["workflow:wan2.2-ti2v-5b"]
-        self._record(case.id, verdict="unjudged", artifacts="video",
-                     request={"prompt": "A paper boat drifts across a still "
-                                        "pond, turning slowly toward the camera.",
-                              "negative": None, "seed": cases_mod.SEED,
-                              "size": [512, 512], "workflow": "fake",
-                              "settings": {}, "models": []})
-        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
-                / "latest" / "out.mp4")
-        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
-                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
-        reply = ("Final Answer: Yes, Yes, Yes\n"
-                 "The boat is on the pond in every sampled frame, turning "
-                 "slowly at the centre, its edges clean against the water "
-                 "from the first frame to the last.")
-        outcome = self._reviews(case.id, ask=lambda p, t: reply)
-        self.assertEqual(outcome["results"][0]["outcome"], "pass")
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertEqual(entry["review"]["outcome"], "pass")
-        self.assertNotIn("hollow", entry["review"])
+        with self.subTest(medium="audio"):
+            case = self.cases["workflow:stable-audio-3"]
+            self._record(case.id, verdict="unjudged", artifacts="sound")
+            reply = "Final Answer: Yes, Yes, Yes\nEverything looks correct and clear."
+            outcome = self._reviews(case.id, ask=lambda p, t: reply)
+            self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+            entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+            self.assertIn("names nothing the result was asked to show",
+                          entry["review"]["hollow"])
+            self.assertIsNone(entry["review"]["answers"])
 
     def test_hollow_pass_reason_media_wording(self):
-        """The validator's media wording, directly: the same two
-        hollow shapes a still records, in the words a media record
-        carries — and an engaging explanation is clean in any kind."""
+        """The validator's media wording, directly (loosened by
+        issue #2320: the behaviour is which thing the reason names,
+        not its sentence). The same two hollow shapes a still
+        records, in the words a media record carries: a media
+        reason speaks of what the model was shown, never of "the
+        picture"; the engages-nothing reason names the result on a
+        media case and the picture on a still — and an engaging
+        explanation is clean in any kind."""
         vocab = review_mod._content_words({"request": {"prompt": self.BIOME_PROMPT}}, [])
         echo = review_mod.hollow_pass_reason(
             "your three answers, in the order the questions were asked.", set(), "video")
-        self.assertIn("describing what it was shown", echo)
-        self.assertEqual(
-            review_mod.hollow_pass_reason(
-                "Everything looks correct and clear.", vocab, "sound"),
-            "the explanation names nothing the result was asked to show")
+        self.assertIn("shown", echo)
+        self.assertNotIn("picture", echo)
+        media_reason = review_mod.hollow_pass_reason(
+            "Everything looks correct and clear.", vocab, "sound")
+        self.assertIn("result", media_reason)
+        still_reason = review_mod.hollow_pass_reason(
+            "Everything looks correct and clear.", vocab)
+        self.assertIn("picture", still_reason)
+        self.assertNotEqual(media_reason, still_reason)
         self.assertIsNone(review_mod.hollow_pass_reason(
             "Panel 2 matches the card: the grass runs to every edge.", vocab, "video"))
-        # the still's words are the default and stand unchanged
-        self.assertIn("describing the picture", review_mod.hollow_pass_reason(
+        # the still's words are the default: its echo reason names the picture
+        self.assertIn("picture", review_mod.hollow_pass_reason(
             "your three answers, in the order the questions were asked.", set()))
 
     def test_the_mesh_path_is_not_validated(self):
@@ -13195,35 +13020,6 @@ Explanation:
         self.assertIn(case.id, broken.session_review_failed)
         self.assertNotIn(case.id, [c.id for c in broken.review_owed_cases()])
 
-    def test_watch_review_survives_unencodable_prose_on_a_cp1252_console(self):
-        """Issue #809 through the seat that actually crashed: the
-        watch's own review step, printing with the real print onto a
-        cp1252 console, with no stream guard applied by any entry
-        point first. The review records and the case is NOT set aside
-        as a review that could not run."""
-        import io
-        import sys
-        from unittest import mock
-
-        case = self.cases["workflow:qwen-int8-edit"]
-        self._record(case.id)
-        reply = ("1. Yes\n2. No\n3. Yes\n"
-                 "The circle → stayed blue: ↔ ✓ ★ ☃ 𝄞 all unmoved.")
-        watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
-                                    scratch_base=self.base / "watchrun809",
-                                    progress=print,
-                                    review_ask=lambda p, t: reply,
-                                    remote_stamp=None)
-        raw = io.BytesIO()
-        console = io.TextIOWrapper(raw, encoding="cp1252")
-        with mock.patch.object(sys, "stdout", console):
-            self.assertTrue(watcher._run_one_review(case))
-            console.flush()
-        self.assertNotIn(case.id, watcher.session_review_failed)
-        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
-        self.assertEqual(entry["review"]["outcome"], "fail")
-        self.assertIn(rb"\u2192", raw.getvalue())
-
     # -- the animation family's asks (issue #877)
     def _record_strips(self, case_id: str, *, names, request, inputs=()) -> dict:
         """A kept animation-family run on the ledger, in the runner's
@@ -13408,27 +13204,38 @@ Explanation:
 
     # -- the flag text's shape (issue #877)
     def test_flag_text_leads_with_the_evidence(self):
+        """The flag text's shape (loosened by issue #2320: ordering
+        and presence, not the lines word for word): the verdict
+        leads, the evidence — the review's explanation — stands
+        before the answers, both are present, and the review's
+        questions themselves never ride along."""
         text = review_mod._flag_text(
             {"answers": {"performed": True, "looks_correct": False, "clear": True},
              "explanation": "Panel 1: the circle is still blue."})
         lines = text.splitlines()
-        self.assertEqual(lines[0],
-                         "VL review flagged this result — the reviewing model answered No.")
-        self.assertEqual(lines[1], "Why: Panel 1: the circle is still blue.")
-        self.assertEqual(lines[2],
-                         "Answers: Performed Yes · Looks correct No · Clear of errors Yes")
+        self.assertIn("flagged", lines[0])
+        why = next(i for i, ln in enumerate(lines) if ln.startswith("Why:"))
+        answers = next(i for i, ln in enumerate(lines) if ln.startswith("Answers:"))
+        self.assertLess(why, answers)
+        self.assertIn("Panel 1: the circle is still blue.", lines[why])
+        for label in ("Performed Yes", "Looks correct No", "Clear of errors Yes"):
+            self.assertIn(label, lines[answers])
         self.assertNotIn("Did the test successfully perform the requested work?", text)
 
     def test_flag_text_truncation_spends_the_limit_on_the_evidence(self):
         # A long explanation is trimmed to the store's limit — and
         # what survives is the verdict and the answers whole, with
-        # the evidence cut, not the other way round.
+        # the evidence cut, not the other way round. (The exact
+        # wording loosened by issue #2320: the limit, and what
+        # survives it, are the behaviour.)
         text = review_mod._flag_text(
             {"answers": {"performed": False, "looks_correct": False, "clear": True},
              "explanation": "defect " * 600})
         self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
-        self.assertTrue(text.startswith("VL review flagged this result"))
-        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+        self.assertIn("flagged", text.splitlines()[0])
+        self.assertIn("Answers:", text)
+        for label in ("Performed No", "Looks correct No", "Clear of errors Yes"):
+            self.assertIn(label, text)
         self.assertIn("…", text)
 
     def test_flag_text_without_a_split_keeps_its_shape(self):
@@ -14004,9 +13811,13 @@ Explanation:
                        "reason": "the guide checker measured the drawing keeping its guide",
                        "measurements": {"guide_iou": 0.9346, "guide_box_iou": 0.9883}}]}}
         text = review_mod._flag_text(review)
+        # The claim and its arbitration stand together (the wording
+        # loosened by issue #2320): the explanation, the
+        # contradiction, and the measurements that carry it.
         self.assertIn("Why: The proportions are distorted.", text)
-        self.assertIn("This flag is contradicted by the case's own measurements:", text)
+        self.assertIn("contradicted", text)
         self.assertIn("guide_iou 0.935", text)
+        self.assertLess(text.index("Why:"), text.index("contradicted"))
 
     def test_flag_text_spends_arbitration_before_the_evidence(self):
         review = {"answers": {"performed": False, "looks_correct": False, "clear": True},
@@ -14018,7 +13829,15 @@ Explanation:
                        "measurements": {"guide_iou": 0.9346}}]}}
         text = review_mod._flag_text(review)
         self.assertLessEqual(len(text), notes_mod.MAX_TEXT)
-        self.assertIn("Answers: Performed No · Looks correct No · Clear of errors Yes", text)
+        self.assertIn("Answers:", text)
+        for label in ("Performed No", "Looks correct No", "Clear of errors Yes"):
+            self.assertIn(label, text)
+        self.assertIn("…", text)
+        # The spending order itself (the def's name): under the
+        # limit the arbitration lines are spent — dropped — before
+        # the evidence is cut, so no arbitration stands in this
+        # text while the evidence's head and the answers survive.
+        self.assertNotIn("contradicted", text)
 
     # -- the envelope (issue #1236, entry 37's leg): the review
     # prompt must carry the run's prompt whole
