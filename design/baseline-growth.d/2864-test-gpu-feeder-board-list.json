@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":55750,"issue":"#2864","path":"tests/unit/test_gpu_feeder.py","reason":"the board list's tests: the blocked hold and the ready entry behind it, the stale and unreadable lists honoring nothing, the waiting-external hold, the normalisation reads","to":61662}]
