@@ -2504,5 +2504,157 @@ class Recreation(unittest.TestCase):
                 setlib.sha256_of(clean / variant["mesh"]), variant["sha256"])
 
 
+class RecreationForms(unittest.TestCase):
+    """The recreation forms (issue #2829): a generation class proved
+    byte-nondeterministic is judged on its measures inside stated
+    bands, under a record the manifest states per workflow case;
+    every other class stands under byte-identity. The verdict record
+    names the form that judged it."""
+
+    BANDS = {"verts": 0.05, "faces": 0.05, "pieces": 1,
+             "largest_share": 0.02}
+    RECORD = {"workflow:hi3d-int8": {
+        "form": "measures-tolerance", "bands": BANDS,
+        "earned_by": "a determinism read of the #945 shape"}}
+
+    def _store(self, tmp):
+        return Harvest._store(self, tmp)
+
+    def _hi3d(self, **overrides):
+        entry = _entry("good-hi3d-int8", **overrides)
+        entry["source"] = {"case": "workflow:hi3d-int8",
+                           "run_at": "2026-12-08T19:53:48-06:00",
+                           "slot": "latest"}
+        entry["enrolment"] = {"verts": 1000, "faces": 2000,
+                              "pieces": 4, "largest_share": 0.85}
+        return entry
+
+    def test_an_in_band_rerun_passes_and_names_the_form(self):
+        doc = _doc(self._hi3d(), recreation_forms=self.RECORD)
+        verdict = setlib.recreation_verdict(
+            doc, self._hi3d(), "f" * 64,
+            {"verts": 1040, "faces": 2080, "pieces": 3,
+             "largest_share": 0.86})
+        self.assertEqual(verdict["form"], "measures-tolerance")
+        self.assertTrue(verdict["passed"], verdict)
+        self.assertFalse(verdict["sha_held"])
+        self.assertEqual(verdict["sha256"], "f" * 64)
+        for key in setlib.MEASURES:
+            self.assertTrue(verdict["measures"][key]["within"],
+                            verdict["measures"][key])
+
+    def test_an_out_of_band_rerun_fails_and_names_the_measure(self):
+        doc = _doc(self._hi3d(), recreation_forms=self.RECORD)
+        heavy = setlib.recreation_verdict(
+            doc, self._hi3d(), "f" * 64,
+            {"verts": 1200, "faces": 2080, "pieces": 3,
+             "largest_share": 0.86})
+        self.assertFalse(heavy["passed"])
+        self.assertTrue(any(p.startswith("verts reads")
+                            for p in heavy["problems"]), heavy)
+        shifted = setlib.recreation_verdict(
+            doc, self._hi3d(), "f" * 64,
+            {"verts": 1040, "faces": 2080, "pieces": 3,
+             "largest_share": 0.90})
+        self.assertFalse(shifted["passed"])
+        self.assertTrue(any(p.startswith("largest_share reads")
+                            for p in shifted["problems"]), shifted)
+        scattered = setlib.recreation_verdict(
+            doc, self._hi3d(), "f" * 64,
+            {"verts": 1040, "faces": 2080, "pieces": 2,
+             "largest_share": 0.86})
+        self.assertFalse(scattered["passed"])
+        self.assertTrue(any(p.startswith("pieces reads")
+                            for p in scattered["problems"]), scattered)
+
+    def test_an_unrecorded_class_stands_under_byte_identity(self):
+        doc = _doc(self._hi3d())
+        exact = {"verts": 1000, "faces": 2000, "pieces": 4,
+                 "largest_share": 0.85}
+        verdict = setlib.recreation_verdict(
+            doc, self._hi3d(), "0" * 64, exact)
+        self.assertEqual(verdict["form"], "byte-identity")
+        self.assertTrue(verdict["passed"], verdict)
+        self.assertTrue(verdict["sha_held"])
+        moved = setlib.recreation_verdict(
+            doc, self._hi3d(), "f" * 64, exact)
+        self.assertFalse(moved["passed"])
+        self.assertTrue(any("sha256 moved" in p
+                            for p in moved["problems"]), moved)
+
+    def test_the_record_shape_is_validated(self):
+        def problems(record):
+            return setlib.validate_manifest(
+                _doc(self._hi3d(), recreation_forms=record))
+
+        self.assertEqual(problems(self.RECORD), [])
+        unknown = problems({"workflow:hi3d-int8": {"form": "close-enough"}})
+        self.assertTrue(any("form is 'close-enough'" in p
+                            for p in unknown), unknown)
+        short = {"workflow:hi3d-int8": {
+            "form": "measures-tolerance",
+            "bands": {"verts": 0.05, "pieces": 1, "largest_share": 0.02},
+            "earned_by": "a determinism read"}}
+        self.assertTrue(any("bands state no faces band" in p
+                            for p in problems(short)), problems(short))
+        flat = {"workflow:hi3d-int8": {
+            "form": "measures-tolerance",
+            "bands": dict(self.BANDS, verts=0),
+            "earned_by": "a determinism read"}}
+        self.assertTrue(any("the verts band is 0" in p
+                            for p in problems(flat)), problems(flat))
+        fractional = {"workflow:hi3d-int8": {
+            "form": "measures-tolerance",
+            "bands": dict(self.BANDS, pieces=1.5),
+            "earned_by": "a determinism read"}}
+        self.assertTrue(any("the pieces band is 1.5" in p
+                            for p in problems(fractional)),
+                        problems(fractional))
+        unearned = {"workflow:hi3d-int8": {
+            "form": "measures-tolerance", "bands": self.BANDS}}
+        self.assertTrue(any("names no determinism read" in p
+                            for p in problems(unearned)),
+                        problems(unearned))
+        self.assertTrue(any("is not a mapping" in p
+                            for p in problems(["workflow:hi3d-int8"])))
+
+    def test_plan_states_each_case_entrys_form(self):
+        recorded = self._hi3d()
+        standing = _entry("good-figure")
+        doc = _doc(recorded, standing, recreation_forms=self.RECORD)
+        rows = {r["id"]: r for r in recreate.plan_rows(
+            doc, {"workflow:hi3d-int8", "workflow:figure"})}
+        self.assertEqual(rows["good-hi3d-int8"]["form"],
+                         "measures-tolerance")
+        self.assertEqual(rows["good-figure"]["form"], "byte-identity")
+
+    def test_judge_reads_a_home_under_each_form(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _ledger, home, _manifest, entry = Recreation._enrol(
+                self, tmp)
+            doc = setlib.load_manifest(_manifest)
+            verdicts = recreate.judge(doc, home)
+            self.assertEqual(len(verdicts), 1)
+            self.assertEqual(verdicts[0]["form"], "byte-identity")
+            self.assertTrue(verdicts[0]["passed"], verdicts)
+            record = {"action:body@character/model": {
+                "form": "measures-tolerance", "bands": self.BANDS,
+                "earned_by": "a determinism read of the #945 shape"}}
+            doc["recreation_forms"] = record
+            enrolled = dict(doc["entries"][0]["enrolment"])
+            doc["entries"][0]["enrolment"] = dict(
+                enrolled, verts=int(enrolled["verts"] * 1.03))
+            verdicts = recreate.judge(doc, home)
+            self.assertEqual(verdicts[0]["form"], "measures-tolerance")
+            self.assertTrue(verdicts[0]["passed"], verdicts)
+            doc["entries"][0]["enrolment"] = dict(
+                enrolled, verts=enrolled["verts"] * 2)
+            verdicts = recreate.judge(doc, home)
+            self.assertFalse(verdicts[0]["passed"])
+            self.assertTrue(any(p.startswith("verts reads")
+                                for p in verdicts[0]["problems"]),
+                            verdicts)
+
+
 if __name__ == "__main__":
     unittest.main()

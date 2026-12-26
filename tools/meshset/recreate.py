@@ -24,14 +24,17 @@ What recreation takes, per entry:
                   exact — the written mesh must carry the manifest's
                   sha256 and read back its enrolment measurements.
 
-Two verbs:
+Three verbs:
 
   plan    state, per entry, the recreation step and whether the
           record states it — from repo contents alone. A case
           entry with no recreation record, a record whose ask the
           enrolled run never recorded, a case that no longer
           derives, a construction whose base chain does not
-          resolve: named, never passed over.
+          resolve: named, never passed over. A case entry's row
+          also states its recreation form (issue #2829): the form
+          the manifest's `recreation_forms` record states for its
+          case, byte-identity where no record stands.
   build   execute the deterministic half: rebuild every
           construction entry into a clean home from a standing
           home's bases, in dependency order (a construction over a
@@ -39,6 +42,13 @@ Two verbs:
           each against the manifest as it lands. Case entries are
           reported as owed-live, their meshes absent from the
           built home by design.
+  judge   judge a home of re-run meshes: per case entry, the
+          recreation verdict under its form (issue #2829) —
+          byte-identity holds the sha and the measures exact;
+          measures-tolerance reads the sha but does not hold it,
+          and reads each measure against its band. The verdict
+          records print whole: the form that judged, every
+          measure's read, and the sha's standing.
 """
 from __future__ import annotations
 
@@ -136,9 +146,42 @@ def plan_rows(doc: dict, case_ids: set[str] | None = None) -> list[dict]:
                 if rec.get("ask") is None:
                     problems.append("the enrolled run recorded no ask — "
                                     "recreation owes a re-enrolment")
-        rows.append({"id": entry.get("id"), "mode": mode,
+        form = (setlib.recreation_form(doc, entry)["form"]
+                if mode == "rerun" else None)
+        rows.append({"id": entry.get("id"), "mode": mode, "form": form,
                      "ready": not problems, "problems": problems})
     return rows
+
+
+def judge(doc: dict, home: Path) -> list[dict]:
+    """Judge a home of re-run meshes: per case entry, the recreation
+    verdict under the form the manifest states for its case (issue
+    #2829), computed from the mesh standing in the home under the
+    entry's mesh path. A case mesh absent from the home is a failed
+    verdict naming the absence — the home is what is being judged.
+    Constructions are not judged here: their recreation is the
+    build's exact rebuild, and verify_entry is their judge."""
+    verdicts: list[dict] = []
+    for entry in doc.get("entries") or []:
+        source = entry.get("source") or {}
+        if (source.get("recipe")
+                or source.get("constructed") == "good-variant"):
+            continue
+        mesh_path = home / entry["mesh"]
+        if not mesh_path.is_file():
+            form = setlib.recreation_form(doc, entry)
+            verdicts.append({
+                "id": entry.get("id"), "form": form["form"],
+                "case": form["case"], "passed": False, "sha256": None,
+                "enrolled_sha256": entry.get("sha256"),
+                "sha_held": form["form"] == "byte-identity",
+                "measures": {},
+                "problems": [f"mesh {entry['mesh']} is not in the home"]})
+            continue
+        measures = setlib.measure_glb(mesh_path)
+        verdicts.append(setlib.recreation_verdict(
+            doc, entry, setlib.sha256_of(mesh_path), measures))
+    return verdicts
 
 
 def build(doc: dict, from_home: Path, home: Path) -> tuple[list[str], list[str]]:
@@ -213,6 +256,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--home", type=Path, required=True,
                    help="the clean home to build the constructions into")
 
+    p = sub.add_parser("judge")
+    p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    p.add_argument("--home", type=Path, required=True,
+                   help="the home holding the re-run meshes to judge")
+
     args = parser.parse_args(argv)
     doc = setlib.load_manifest(args.manifest)
     if args.verb == "plan":
@@ -220,14 +268,42 @@ def main(argv: list[str] | None = None) -> int:
         rows = plan_rows(doc, case_ids)
         unready = 0
         for row in rows:
+            form = f" ({row['form']})" if row.get("form") else ""
             if row["ready"]:
-                print(f"{row['id']}: {row['mode']} — ready")
+                print(f"{row['id']}: {row['mode']}{form} — ready")
             else:
                 unready += 1
                 for problem in row["problems"]:
-                    print(f"{row['id']}: {row['mode']} — NOT READY: {problem}")
+                    print(f"{row['id']}: {row['mode']}{form} — "
+                          f"NOT READY: {problem}")
         print(f"{len(rows)} entries, {unready} not ready")
         return 1 if unready else 0
+    if args.verb == "judge":
+        verdicts = judge(doc, args.home)
+        failed = 0
+        for verdict in verdicts:
+            state = "PASS" if verdict["passed"] else "FAIL"
+            if not verdict["passed"]:
+                failed += 1
+            print(f"{verdict['id']}: {verdict['form']} — {state}")
+            for key in setlib.MEASURES:
+                read = verdict["measures"].get(key)
+                if read is None:
+                    continue
+                within = "within" if read["within"] else "OUTSIDE"
+                print(f"  {key}: read {read['read']!r}, enrolled "
+                      f"{read['enrolled']!r}, band {read['band']} — "
+                      f"{within}")
+            sha = verdict["sha256"]
+            held = ("held" if verdict["sha_held"]
+                    else "reported, not held")
+            print(f"  sha256: read {sha[:12] if sha else '—'}…, "
+                  f"enrolled {(verdict['enrolled_sha256'] or '')[:12]}… "
+                  f"— {held}")
+            for problem in verdict["problems"]:
+                print(f"  PROBLEM: {problem}")
+        print(f"{len(verdicts)} entries judged, {failed} failed")
+        return 1 if failed else 0
     if args.verb == "build":
         problems, owed = build(doc, args.from_home, args.home)
         for entry_id in owed:
