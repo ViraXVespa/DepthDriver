@@ -254,6 +254,14 @@ def _declared_can(game, raw_uses: dict) -> list | None:
     return [str(c) for c in can]
 
 
+def agent_can(game) -> list | None:
+    """The capability declaration that stands for this game, in the
+    open (see _declared_can): what the agent working this project
+    declares it can do. The generated agent skills speak it
+    (issue #1802)."""
+    return _declared_can(game, game.config.get("uses") or {})
+
+
 def _routes_to_agent(uses_media: str, media_for: dict, toggle: str) -> bool:
     """Whether one toggle's generation routes to the agent: wholly,
     under media "agent"; under "mixed", when every asset kind its

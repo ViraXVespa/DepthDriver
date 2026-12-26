@@ -206,6 +206,7 @@ line.
 | test_setup | Setup | `tests/unit/test_setup.py` |
 | test_sheet | Game data | `tests/unit/test_sheet.py` |
 | test_showcase | Repo tooling | `tests/unit/test_showcase.py` |
+| test_skills | Config & host | `tests/unit/test_skills.py` |
 | test_sizes | Sizes | `tests/unit/test_sizes.py` |
 | test_smear | Imaging | `tests/unit/test_smear.py` |
 | test_smoke | Smoke | `tests/unit/test_smoke.py` |
