@@ -37,6 +37,16 @@ def t_info(a):
 
 
 def t_trim(a):
+    framed = a.start_frame is not None or a.end_frame is not None
+    if framed and (a.start or a.end):
+        raise edit.ClipError("name the trim in seconds (--start/--end) or in frames "
+                             "(--start-frame/--end-frame), not both")
+    if framed:
+        if a.end_frame is None:
+            raise edit.ClipError("a frame-addressed trim names its --end-frame "
+                                 "(the frame the kept span stops before)")
+        out, frames = edit.trim_frames(a.clip, a.start_frame or 0, a.end_frame, _out(a, "trim"))
+        return _done(out, audio=edit.audio_report(a.clip, out), frames=frames)
     out = edit.trim(a.clip, a.start, a.end, _out(a, "trim"))
     return _done(out, audio=edit.audio_report(a.clip, out))
 
@@ -267,6 +277,8 @@ def _s_trim(p):
     _clip(p)
     p.add_argument("--start", type=float, default=0.0, help="seconds to start at (default 0)")
     p.add_argument("--end", type=float, default=0.0, help="seconds to stop at (default: the end)")
+    p.add_argument("--start-frame", type=int, help="frame to start at, in the frame-addressed form (issue #2839): the kept span is [start-frame, end-frame)")
+    p.add_argument("--end-frame", type=int, help="frame the kept span stops before, in the frame-addressed form (issue #2839)")
     _out_flag(p)
 
 

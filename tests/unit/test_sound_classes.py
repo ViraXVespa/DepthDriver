@@ -59,6 +59,31 @@ class TheFormsAgreeWithTheTable(unittest.TestCase):
         self.assertEqual(set(field["options"]), set(sound_classes.keys()))
 
 
+class TheBedClass(unittest.TestCase):
+    """Issue #2841: a film-length bed's span and level are stated as
+    data. Attempt 5's bed ran 75.3 s, mastered hot, and stood declared
+    as `general` — whose range ends at 10.0 s — with its span and level
+    carried in the description's prose, where no consumer could read
+    them. The bed class holds that statement as fields."""
+
+    def test_the_bed_class_holds_a_film_length_span(self):
+        secs = sound_classes.for_key("bed")["seconds"]
+        self.assertLessEqual(secs["min"], 75.3)
+        self.assertGreaterEqual(secs["max"], 75.3)
+
+    def test_the_bed_states_a_hot_level_and_no_variations(self):
+        rec = sound_classes.for_key("bed")
+        self.assertGreater(rec["loudness_lufs"], sound_classes.for_key("general")["loudness_lufs"])
+        self.assertFalse(rec["varied"])
+
+    def test_a_bed_cue_resolves_and_states_its_fields(self):
+        key, _ = sound_classes.resolve({"cue": "bed", "class": "bed"})
+        self.assertEqual(key, "bed")
+        stated = sound_classes.stated_fields("bed")
+        self.assertEqual(stated["seconds"], sound_classes.for_key("bed")["seconds"])
+        self.assertEqual(stated["loudness_lufs"], sound_classes.for_key("bed")["loudness_lufs"])
+
+
 class Resolve(unittest.TestCase):
     def test_the_rows_class_wins_over_the_asks(self):
         key, _ = sound_classes.resolve({"class": "step"}, "impact")

@@ -971,7 +971,7 @@ actions:
       kind: choice
       label: Sound class
       ask: The kind of sound this cue is — its length range and loudness target ride with the class
-      options: [general, step, swing, impact, mechanism, pickup, interface]
+      options: [general, step, swing, impact, mechanism, pickup, interface, bed]
       advanced: true
     - name: text
       kind: text

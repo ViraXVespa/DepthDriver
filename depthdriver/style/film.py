@@ -530,6 +530,87 @@ def panel_cues(doc: dict, step: str, panel: str) -> tuple[list[dict], list[str]]
     return cues, notes
 
 
+def scene_cue_sheet(doc: dict, step: str) -> dict:
+    """The scene's whole cue sheet (issue #2840): every cue the scene's
+    beats place, in script order, resolved against the step section's
+    sounds table — each as data: its name, its declared class and
+    description, the class's stated fields (its length range and
+    loudness target, from the sound class table), its panel, its
+    beat's place, and its beat's timestamp in the film.
+
+    The timestamp is the compile's own arithmetic: the start of the
+    panel the beat plays on, summing the authored lengths of the
+    clip-asking panels before it in table order. Where a panel before
+    it states no length the compile can stand behind, no time is
+    invented: the cue's `at` stands None and the sheet's notes name
+    the panel whose length is unstated. Cues the scene declares under
+    the bed class stand apart in the sheet's `bed` — the bed is the
+    one declaration a renderer lays under everything, not a cue at a
+    moment. A cue a beat names that the scene does not declare is
+    named in the notes and carried nowhere, panel_cues' own rule.
+    Nothing here speaks a cue in a prompt; the sheet is data, and the
+    legs that render sound read it."""
+    from depthdriver import sound_classes
+
+    section = (doc.get("sections") or {}).get(step) or {}
+    fields = section.get("data") or {}
+    declared: dict[str, dict] = {}
+    for row in fields.get("sounds") or []:
+        if isinstance(row, dict):
+            name = str(row.get("cue") or "").strip()
+            if name and name not in declared:
+                declared[name] = row
+    starts: dict[str, float | None] = {}
+    at = 0.0
+    timed = True
+    for row in panel_comp.panel_rows(fields):
+        pid = str(row.get("id") or "")
+        if not pid or not row_wants_clip(row):
+            continue
+        starts[pid] = round(at, 3) if timed else None
+        secs = row_seconds(row)
+        if secs is None:
+            timed = False
+        else:
+            at += secs
+    cues: list[dict] = []
+    bed: list[dict] = []
+    notes: list[str] = []
+    named_untimed: set[str] = set()
+    current = ""
+    for place, beat in enumerate(_beat_rows(doc), start=1):
+        named = str(beat.get("panel") or "").strip()
+        if named:
+            current = named
+        for name in _cue_names(beat):
+            row = declared.get(name)
+            if row is None:
+                notes.append(f"beat {place} names cue {name!r}, which this "
+                             f"scene does not declare — no cue is carried "
+                             f"for it")
+                continue
+            cue: dict = {"cue": name, "beat": place, "panel": current,
+                         "at": starts.get(current)}
+            if row.get("class"):
+                cue["class"] = str(row["class"])
+            if row.get("describe"):
+                cue["describe"] = str(row["describe"])
+            # The class's stated fields ride with the cue: its own named
+            # class's, or the default class's where the row names none —
+            # a cue runs under one either way, by the table's resolution.
+            stated = sound_classes.stated_fields(
+                str(row.get("class") or "") or sound_classes.default_key())
+            if stated:
+                cue["stated"] = stated
+            if cue["at"] is None and current and current not in named_untimed:
+                named_untimed.add(current)
+                notes.append(f"panel {current} states no length the compile "
+                             f"can stand behind, so the cues on it carry no "
+                             f"timestamp — their place is their panel and beat")
+            (bed if cue.get("class") == "bed" else cues).append(cue)
+    return {"cues": cues, "bed": bed, "notes": notes}
+
+
 def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
              *, seconds: float | None, takes: int, adjust: str,
              derivation: dict | None = None,
