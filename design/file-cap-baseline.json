@@ -310,12 +310,6 @@
         "issue": "#2738"
       },
       {
-        "from": 92458,
-        "to": 95570,
-        "reason": "the doctor's pack read (_doctor_pack: the setup's workflows standing, their model files' state, the pack's LoRAs present) and _doctor_picks speaking the ladder, naming a [models] pick that stands over a pack setup (issue #1820)",
-        "issue": "#1820"
-      },
-      {
         "from": 93140,
         "to": 93346,
         "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
@@ -510,12 +504,6 @@
         "to": 14595,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1878"
-      },
-      {
-        "from": 14595,
-        "to": 15262,
-        "reason": "the host file's [setup] section (downloads, license_links \u2014 both 'ask' by default) and its template comments (issue #1820)",
-        "issue": "#1820"
       },
       {
         "from": 14595,
@@ -4201,12 +4189,6 @@
         "to": 36627,
         "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
         "issue": "#2738"
-      },
-      {
-        "from": 35716,
-        "to": 37525,
-        "reason": "the doctor's pack read judged on a live game (issue #1820): a missing pack LoRA is a fix line, and the line clears when the file stands in the models folder's loras",
-        "issue": "#1820"
       },
       {
         "from": 36627,
