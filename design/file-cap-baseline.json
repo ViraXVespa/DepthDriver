@@ -4111,7 +4111,7 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 96921,
+    "bytes": 97594,
     "raises": [
       {
         "from": null,
@@ -4121,8 +4121,8 @@
       },
       {
         "from": 96584,
-        "to": 96921,
-        "reason": "test_clip.py grows by the make_scene overlay form and its docstring (DD #1866)",
+        "to": 97594,
+        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
         "issue": "#1866"
       }
     ]
@@ -4766,6 +4766,12 @@
         "to": 134326,
         "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
         "issue": "#2829"
+      },
+      {
+        "from": 134168,
+        "to": 134326,
+        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
+        "issue": "#1866"
       }
     ]
   },
@@ -5228,6 +5234,12 @@
         "to": 790532,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 781384,
+        "to": 781516,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
       }
     ]
   },
@@ -5348,6 +5360,12 @@
         "to": 459097,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 459085,
+        "to": 459097,
+        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
+        "issue": "#1866"
       }
     ]
   },
@@ -5639,9 +5657,9 @@
     "raises": [
       {
         "from": null,
-        "to": 10169,
-        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
-        "issue": "#2241"
+        "to": 10168,
+        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
+        "issue": "#1866"
       }
     ]
   },
