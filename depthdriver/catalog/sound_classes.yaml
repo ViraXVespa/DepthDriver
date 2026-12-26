@@ -73,3 +73,18 @@ classes:
   seconds: {min: 0.1, max: 1.5}
   loudness_lufs: -20.0
   varied: false
+- key: bed
+  label: Beds
+  about: >-
+    A continuous music or ambience bed under a whole piece — the score
+    and atmosphere that run from the first second to the last (issue
+    #2841: a film's bed ran 75.3 s, mastered hot, and the short classes
+    could state neither its span nor its level, so both rode in the
+    cue's description as prose no consumer could read as data). A bed
+    is one statement, not a repeated kind: it does not want variations,
+    it wants its span and its level stated, and both stand here as
+    fields. Its loudness is a hot bed's — present in every second,
+    under everything the piece lays over it.
+  seconds: {min: 1.0, max: 900.0}
+  loudness_lufs: -12.0
+  varied: false

@@ -1369,7 +1369,8 @@ class SeqExtract(TempDirCase):
         want = [0, 23, 24, 30, 47]
         res = edit.seqextract(joined, self.dir / "out", want)
         self.assertEqual(res["frames"], want)
-        p = subprocess.run([clip.ffmpeg_path(), "-v", "error", "-i", str(joined), "-vsync", "0",
+        p = subprocess.run([clip.ffmpeg_path(), "-v", "error", "-i", str(joined),
+                            "-fps_mode", "passthrough",
                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
         fsz = 160 * 90 * 3
         self.assertEqual(len(p.stdout) % fsz, 0)
@@ -1784,6 +1785,99 @@ class ClipsJoinFrames(TempDirCase):
         self.assertTrue(any("exit frame" in p for p in res["problems"]), res["problems"])
         text, _ = cli("verify", str(other), "--exit-frame", str(contract), "--json", expect=1)
         self.assertFalse(json.loads(text)["ok"])
+
+
+@needs_ffmpeg
+class ClipsFrameTrim(TempDirCase):
+    """Issue #2839: a trim owed to the frame, not the second. The specimen
+    was a 214-frame clip owed 213: the excess is one frame (0.0417 s at
+    24 fps), no seconds value names the cut, and the timestamp form wrote
+    the clip back unchanged. The frame form names the span [start, end)
+    in frames and the delivered file is counted to hold exactly it."""
+
+    def setUp(self):
+        super().setUp()
+        self.dir = Path(self.td.name)
+        self.a = make_solid_segment(self.dir / "a.mp4", self.dir / "fa",
+                                    (200, 30, 30), count=24, rate=12)
+
+    def test_a_frame_trim_keeps_exactly_the_named_span(self):
+        out, acct = edit.trim_frames(self.a, 2, 20, self.dir / "t.mp4")
+        self.assertEqual(acct, {"start_frame": 2, "end_frame": 20, "frames": 18})
+        self.assertEqual(edit.frame_count(out), 18)
+
+    def test_a_one_frame_trim_is_expressible(self):
+        out, acct = edit.trim_frames(self.a, 0, 23, self.dir / "t.mp4")
+        self.assertEqual(acct["frames"], 23)
+        self.assertEqual(edit.frame_count(out), 23)
+
+    def test_bounds_are_held_to_the_clips_counted_frames(self):
+        with self.assertRaisesRegex(ValueError, "holds 24 frames"):
+            edit.trim_frames(self.a, 0, 25, self.dir / "t.mp4")
+        with self.assertRaisesRegex(ValueError, "end_frame must come after start_frame"):
+            edit.trim_frames(self.a, 5, 5, self.dir / "t.mp4")
+
+    def test_the_cli_frame_form_and_its_refusals(self):
+        o, _ = cli("trim", str(self.a), "--end-frame", "20", "--out",
+                   str(self.dir / "t.mp4"), "--json")
+        got = json.loads(o)
+        self.assertTrue(got["ok"])
+        self.assertEqual(got["frames"], {"start_frame": 0, "end_frame": 20, "frames": 20})
+        cli("trim", str(self.a), "--end", "1", "--end-frame", "20",
+            "--out", str(self.dir / "t.mp4"), expect=2)  # the two forms do not mix
+        cli("trim", str(self.a), "--start-frame", "3",
+            "--out", str(self.dir / "t.mp4"), expect=2)  # a frame trim names its end
+
+
+@needs_ffmpeg
+class ClipsVerifyHonesty(TempDirCase):
+    """Issue #2838: verify_join's picture-level checks run, and the verdict
+    never covers a check that did not run. The specimen: a 36-part join
+    whose sources stood on disk at the manifest's own absolute paths,
+    read by every part as "not on disk" with all boundary frames
+    unchecked and `ok` still true — the frame read named an option the
+    standing ffmpeg no longer takes, the decode died, and the failure
+    was folded into the missing-source note."""
+
+    def setUp(self):
+        super().setUp()
+        self.dir = Path(self.td.name)
+        self.a = make_solid_segment(self.dir / "a.mp4", self.dir / "fa",
+                                    (200, 30, 30), count=24, rate=12)
+        self.b = make_solid_segment(self.dir / "b.mp4", self.dir / "fb",
+                                    (30, 30, 200), count=24, rate=12)
+        self.out = edit.join([self.a, self.b], self.dir / "j.mp4")
+
+    def test_the_frame_checks_run_on_a_clean_join(self):
+        res = edit.verify_join(self.out)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertTrue(res["samples"], res)
+        self.assertTrue(all(s["ok"] for s in res["samples"]))
+        self.assertIn("classification", res["boundaries"][0])
+        self.assertEqual(res["unchecked"], [])
+
+    def test_a_source_gone_from_disk_is_named_unchecked_not_covered(self):
+        self.b.unlink()
+        res = edit.verify_join(self.out)
+        self.assertTrue(res["ok"], res["problems"])
+        self.assertTrue(any("not on disk" in u for u in res["unchecked"]), res["unchecked"])
+
+    def test_a_source_that_will_not_decode_is_a_problem_with_its_ground(self):
+        real = edit._presented
+
+        def flaky(path, w, h, fps, half):
+            if Path(path) == self.b:
+                raise edit.ClipError("cannot decode the frames: a planted failure")
+            return real(path, w, h, fps, half)
+
+        with mock.patch.object(edit, "_presented", flaky):
+            res = edit.verify_join(self.out)
+        self.assertFalse(res["ok"])
+        named = [p for p in res["problems"] if "could not be decoded" in p]
+        self.assertTrue(named, res["problems"])
+        self.assertIn("a planted failure", named[0])
+        notes = " ".join(b.get("note", "") for b in res["boundaries"])
+        self.assertNotIn("not on disk", notes)
 
 
 if __name__ == "__main__":

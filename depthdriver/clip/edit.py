@@ -746,6 +746,45 @@ def trim(src, start: float, end: float, out) -> Path:
     return Path(out)
 
 
+def trim_frames(src, start_frame: int, end_frame: int, out) -> tuple[Path, dict]:
+    """Keep the frames [start_frame, end_frame) — the frame-addressed trim (issue #2839).
+
+    A trim is sometimes owed to the frame, not the second: a clip one frame over its
+    row's length has no seconds value that names the cut (at 24 fps the excess is
+    0.0417 s, and the timestamp form wrote the clip back unchanged). Frames are the
+    clip family's native unit — the audits measure in frames — so this form names
+    them: the kept span is counted off the source first (frame_count's discipline,
+    never the container's claim), the bounds are held to it in plain words, the
+    picture is cut by the trim filter's own frame indices, and the soundtrack is
+    cut to the same span in time (start_frame and end_frame at the clip's rate).
+    Returns (the output path, the frame account: the bounds kept and the frames
+    the delivered file is counted to hold)."""
+    if start_frame < 0:
+        raise ValueError("start_frame must be 0 or more")
+    if end_frame <= start_frame:
+        raise ValueError("end_frame must come after start_frame")
+    got = info(src)
+    fps = float(got["fps"])
+    if fps <= 0:
+        raise ClipError(f"the frame rate of {src} cannot be read, so a frame-addressed trim cannot be made")
+    total = frame_count(src)
+    if end_frame > total:
+        raise ValueError(f"end_frame {end_frame} is past the clip's end: {src} holds {total} frames")
+    out_path = _out(out)
+    args = ["-i", str(src),
+            "-vf", f"trim=start_frame={start_frame}:end_frame={end_frame},setpts=PTS-STARTPTS"]
+    if audio_info(src)["present"]:
+        # The soundtrack is cut to the same span in time and re-encoded: a
+        # filtered stream cannot be stream-copied (the join's own rule).
+        args += ["-af", f"atrim=start={start_frame / fps:.6f}:end={end_frame / fps:.6f},asetpts=PTS-STARTPTS",
+                 "-c:a", "aac", "-b:a", "160k"]
+    else:
+        args += ["-an"]
+    run([*args, *H264, str(out_path)])
+    kept = frame_count(out_path)
+    return out_path, {"start_frame": start_frame, "end_frame": end_frame, "frames": kept}
+
+
 def join(srcs: list, out, fade: float = 0.0, transition: str = "fade", curve: str = "linear",
          boundaries: list | None = None) -> Path:
     """Join clips in order. With `fade` > 0 each cut is a `transition` of that many seconds. Every clip is fitted to the
@@ -1070,7 +1109,7 @@ def _decode_frames(path, keep: set, vf: str | None = None, tail: int = 0) -> tup
     last = None
     n = 0
     leftover = 0
-    args = [ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path), "-vsync", "0"]
+    args = [ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path), "-fps_mode", "passthrough"]
     if vf:
         args += ["-vf", vf]
     args += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -1156,12 +1195,16 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
         hi = round(float(parts[i]["end"]) * fps) if fades[i] else b
         keep.update(range(max(0, min(lo, b) - half), min(lo, b)))
         keep.update(range(max(0, b), hi + half))
+    clip_problem = None
     try:
         joined, total_frames, last_frame = _decode_frames(path, keep, tail=1)
-    except ClipError:
+    except ClipError as exc:
         joined, total_frames, last_frame = {}, 0, None
+        clip_problem = (f"the clip's own frames could not be decoded ({exc}) — "
+                        f"the frame checks did not run")
 
     presented: dict[int, tuple[dict, int] | None] = {}
+    decode_failed: dict[int, str] = {}
 
     def part_frames(i: int):
         if i not in presented:
@@ -1171,8 +1214,13 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
             else:
                 try:
                     presented[i] = _presented(src, w, h, fps, half)
-                except ClipError:
+                except ClipError as exc:
+                    # A source that stands on disk but will not decode is not
+                    # "not on disk" (issue #2838: a dead frame read reported
+                    # every present source so, and the verdict stayed green):
+                    # the failure is a problem on the part, with its ground.
                     presented[i] = None
+                    decode_failed[i] = str(exc)
         return presented[i]
 
     def sample(frame_idx: int, part_i: int, src_idx: int, frames: dict) -> None:
@@ -1207,9 +1255,17 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
         entry: dict = {"after": parts[i].get("index", i + 1), "frame": b}
         fa, fb = part_frames(i), part_frames(i + 1)
         if fa is None or fb is None:
-            notes_by.setdefault(i, []).append(
-                "the frames at its boundary with the next part are unchecked — a part's source is not on disk")
-            entry["note"] = "a part's source is not on disk; the boundary's frames are unmeasured"
+            failed = [j for j in (i, i + 1) if j in decode_failed]
+            if failed:
+                entry["note"] = ("a part's source stands on disk but its frames could not be "
+                                  "decoded; the boundary's frames are unmeasured")
+                notes_by.setdefault(i, []).append(
+                    "the frames at its boundary with the next part are unchecked — a part's "
+                    "source stands on disk but could not be decoded")
+            else:
+                notes_by.setdefault(i, []).append(
+                    "the frames at its boundary with the next part are unchecked — a part's source is not on disk")
+                entry["note"] = "a part's source is not on disk; the boundary's frames are unmeasured"
             boundaries.append(entry)
             continue
         aframes, na = fa
@@ -1265,8 +1321,13 @@ def _join_frame_checks(path, parts, splices, got, fades, window: float) -> dict:
                             f"claims is plain")
                 entry["classification"] = {"frames": rows, "ok": not bad}
         boundaries.append(entry)
+    for i, ground in decode_failed.items():
+        problems_by.setdefault(i, []).append(
+            f"its source stands on disk at {parts[i].get('source')} but its frames could not "
+            f"be decoded ({ground}) — the frame checks against it did not run")
     return {"samples": samples, "boundaries": boundaries, "last_frame": last_frame,
-            "problems_by": problems_by, "notes_by": notes_by}
+            "problems_by": problems_by, "notes_by": notes_by,
+            **({"clip_problem": clip_problem} if clip_problem else {})}
 
 
 def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, window: float = BOUNDARY_WINDOW) -> dict:
@@ -1285,7 +1346,9 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
     on disk (see _join_frame_checks): the window frames at each boundary, the first frame and the last are
     diffed against the source frames they claim to be, and at a claimed plain cut the window frames are
     classified against the two sides' boundary frames — so a part swapped for different content of the same
-    length fails on its frames, not on its lengths. When `exit_frame` names an expected exit frame (an
+    length fails on its frames, not on its lengths. A source that stands on disk but will not decode is a
+    problem on its part, with the decode's ground — never a "not on disk" note (issue #2838) — and the
+    report's `unchecked` names every check that did not run, at the verdict's own level. When `exit_frame` names an expected exit frame (an
     image file), the clip's last frame is held to it under a max-diff-0 contract. The soundtrack is checked
     too: a manifest that records audio fails a clip whose audio stream is gone or does not run the full
     length (decode-verified), and a manifest that records none fails a clip that has gained one. Returns a
@@ -1337,6 +1400,8 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
     fchecks = (_join_frame_checks(path, parts, splices, got, bfades, window)
                if got["fps"] > 0 else {"samples": [], "boundaries": [], "last_frame": None,
                                        "problems_by": {}, "notes_by": {}})
+    if fchecks.get("clip_problem"):
+        problems.append(fchecks["clip_problem"])
     checked = []
     for i, part in enumerate(parts):
         name = f"part {part.get('index', i + 1)} ({Path(str(part.get('source', ''))).name})"
@@ -1462,9 +1527,17 @@ def verify_join(path, manifest=None, tol: float = VERIFY_TOL, exit_frame=None, w
                          "it was added after the join")
         problems += aerrs
         audio_res = {**acct, "problems": aerrs}
+    # The verdict's own account of what it did not measure (issue #2838): every
+    # part note that names an unmeasured or unchecked check stands here at the
+    # report's own level, so a green `ok` never silently covers a check that
+    # did not run — the reader sees the uncovered set without opening each part.
+    unchecked = [f"part {e['index']}: {e['note']}" for e in checked if e.get("note")]
+    if audio_res.get("state") == "unrecorded":
+        unchecked.append(f"the soundtrack: {audio_res['note']}")
     return {"ok": not problems, "clip": str(path), "manifest": str(mpath), "tol": tol,
             "probed_sec": got["sec"], "manifest_sec": total, "parts": checked, "audio": audio_res,
             "boundaries": fchecks["boundaries"], "samples": fchecks["samples"],
+            "unchecked": unchecked,
             **({"exit": exit_res} if exit_res is not None else {}),
             "problems": problems}
 
@@ -1788,7 +1861,7 @@ def sigscan(path, near, tol: int = 8, box=None, floor: int = 0) -> dict:
     leftover = 0
     with tempfile.TemporaryFile() as errlog:
         p = subprocess.Popen([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(path),
-                              "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                              "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                              stdout=subprocess.PIPE, stderr=errlog)
         try:
             while True:
@@ -2262,7 +2335,9 @@ def frames(src, out_dir, every: float = 0.0, at: list | None = None, scale_w: in
 # trim=end_frame=111 passed 220 frames. So this extractor decodes the stream in order, in the open,
 # and counts the frames itself: frame N is the Nth frame the decoder produced, which is what an
 # index citation means. Two details keep the count the decoder's own. The decode runs with
-# passthrough frame sync (-vsync 0): the default sync drops and duplicates decoded frames to fit
+# passthrough frame sync (-fps_mode passthrough — the spelling the standing ffmpeg takes;
+# -vsync, its old name, is gone from ffmpeg 8 and later, and a frame read that names it decodes
+# nothing): the default sync drops and duplicates decoded frames to fit
 # the timestamp grid — on a join whose second part runs at another rate it served 62 of the file's
 # 80 frames, so every index past the join would have named the wrong frame. And the frames are read
 # at the first frame's size, the size the decoder holds its output to when a part changes size
@@ -2292,7 +2367,7 @@ def seqextract(src, out_dir, indexes) -> dict:
     leftover = 0
     with tempfile.TemporaryFile() as errlog:
         p = subprocess.Popen([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-i", str(src),
-                              "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                              "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                              stdout=subprocess.PIPE, stderr=errlog)
         try:
             while remaining:

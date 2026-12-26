@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":226620,"issue":"#2840","path":"depthdriver/mcp/server.py","reason":"the prompt packet prints the plan's cue sheet and, for an audio packet, states in the backend's own refusal words when the game's declared route holds no audio capability (issue #2840)","to":227657}]
