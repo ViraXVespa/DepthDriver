@@ -2492,24 +2492,6 @@
     "bytes": 10173
   },
   {
-    "path": "depthdriver/sizes/runner.py",
-    "bytes": 10603,
-    "raises": [
-      {
-        "from": 10230,
-        "to": 10600,
-        "reason": "depthdriver/sizes/runner.py",
-        "issue": "#1775"
-      },
-      {
-        "from": 10600,
-        "to": 10603,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
-      }
-    ]
-  },
-  {
     "path": "depthdriver/smoke/arbitrate.py",
     "bytes": 41341,
     "raises": [

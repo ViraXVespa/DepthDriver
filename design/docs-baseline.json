@@ -223,7 +223,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14732,
+    "bytes": 14743,
     "raises": [
       {
         "from": 12272,
@@ -482,6 +482,12 @@
         "to": 14732,
         "reason": "the code-map render carries the skills module (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 14732,
+        "to": 14743,
+        "reason": "the code-map's sizes row names the sibling this cut creates: depthdriver/sizes/keep.py, split out of the size runner under the file-cap cutback (DD #2023)",
+        "issue": "#2023"
       }
     ]
   },
