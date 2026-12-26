@@ -226,6 +226,12 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
                "warnings": list(plan.warnings)}
     if plan.composed.get("scoped"):
         request["scoped"] = plan.composed["scoped"]
+    if getattr(plan, "look", None):
+        # The look record the run was planned under (issue #1816): the
+        # track, the camera profile, the pack, the palette and the
+        # reference pictures, so an agent-route run is asked for under
+        # the same declared look a local run composes from.
+        request["look"] = plan.look
     panel = panel_identity(plan)
     if panel is not None:
         request["panel"] = panel
