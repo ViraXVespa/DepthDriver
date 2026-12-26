@@ -655,6 +655,21 @@ class McpGenerate(GameCase):
         self.assertTrue(view.get("isError") or view.get("error"), view)
 
 
+class LookRecordRequest(LoadedGameCase):
+    """Issue #1816: the step request carries the plan's look record —
+    the track, camera, pack, palette and references the run was planned
+    under — so an agent-route run is asked for under the same declared
+    look a local run composes from."""
+
+    def test_the_request_carries_the_look_record(self):
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertTrue(plan.look)
+        request = B.request_from_plan(plan, type_id="coin", step="art", subject=None)
+        self.assertEqual(request["look"], plan.look)
+        for key in ("track", "camera", "pack", "palette", "refs"):
+            self.assertIn(key, request["look"])
+
+
 class PackSetupAgentRoute(LoadedGameCase):
     """Issue #1820's agent-route clause: a pack's declared setup is the
     local route's machinery. The agent route's ask — prompt, negative,
