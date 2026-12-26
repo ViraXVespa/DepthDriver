@@ -1,7 +1,11 @@
 """Run one saved workflow for a subject step. The CLI (`dd run`) and, from M3, the studio call this.
 
-Which workflow: an explicit id, else the recipe's `model`, else the game's ``[models]`` pick for the kind,
-else the hardware profile's pick, else the first catalog entry of that kind. A workflow with no saved file
+Which workflow, down the pick ladder (issue #1820): an explicit id, else the recipe's `model`
+when the recipe marks it a deliberate override (`model_override: true`), else the game's
+``[models]`` pick for the kind, else the style pack's declared setup for the kind, else the
+recipe's unmarked `model`, else the hardware profile's pick, else the first catalog entry of
+that kind. The Author's ruling the ladder stands on: the pack wins over a per-step model pick,
+unless the step is marked as a deliberate override. A workflow with no saved file
 cannot run (it is on the Build list as Missing). Protected subjects (``[[protect]]``) refuse the action.
 
 ``dry=True`` returns the filled API prompt without contacting ComfyUI, so the fill can be checked anywhere.
@@ -21,7 +25,8 @@ For a Qwen workflow a square run size sets the encode resolution instead of the 
 The plan records what it actually used in ``used``: the numeric settings that reached the
 workflow (seed, steps, strength, denoise, width, height — only the ones the workflow takes), plus a
 run's length in seconds when the workflow takes DD:seconds, plus the
-style lock's LoRA (name and strength) when the workflow takes DD:lora, so a run can be
+run's LoRA stack (each applied LoRA's name and strength, across the workflow's
+DD:lora, DD:lora2, ... slots), so a run can be
 repeated from the record, and the seed is never lost when it was rolled.
 
 The plan also proves the fill: every value it prepared is read back out of the filled
@@ -65,6 +70,7 @@ from pathlib import Path
 from depthdriver import shared
 from depthdriver.comfy import workflows as W
 from depthdriver.core import catalog, profiles
+from depthdriver.style import packs as packs_mod
 from depthdriver.style.compose import PICTURE_KINDS, compose, spoken_keys, subject_words
 
 PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review", "segment")
@@ -253,12 +259,23 @@ def video_picture_slots(game, *, recipe_model: str | None = None) -> int:
     return len(W.picture_slots(W.load(shared("workflows") / w["file"])))
 
 
-def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
-    wid = workflow or recipe_model
+def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None,
+           recipe_override: bool = False, host: dict | None = None) -> dict:
+    wid = workflow
+    named = workflow is not None
+    if wid is None and recipe_override and recipe_model and catalog.workflow(str(recipe_model)):
+        # The step's deliberate override (issue #1820): a recipe model the
+        # recipe marks as deliberate stands over the ladder whole.
+        wid, named = str(recipe_model), True
     profile = None
-    if not wid:
+    if wid is None:
         profile = profiles.active(host or {})
-        wid, _by = profiles.pick(kind, game.models, profile)
+        setup = packs_mod.setup_for(game.pack, kind)
+        tiers = [("game", game.models.get(kind)),
+                 ("pack", (setup or {}).get("workflow")),
+                 ("step", recipe_model)]
+        wid, by = profiles.pick_tiered(kind, tiers, profile, game.models)
+        named = by == "step"
     w = catalog.workflow(str(wid)) if wid else None
     if w is None:
         if wid:
@@ -267,7 +284,7 @@ def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | 
         if why is not None:
             raise LeftOutError(kind, profile, why)
         raise RunError(_no_workflow_words(kind))
-    if workflow is None and recipe_model is None and w["kind"] != kind and not (kind == "still" and w["kind"] == "multi-ref-still"):
+    if not named and w["kind"] != kind and not (kind == "still" and w["kind"] == "multi-ref-still"):
         raise RunError(f"{w['id']} is a {w['kind']} workflow, not {kind}")
     if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
         raise RunError(f"{w['label']} is not set up yet: its ComfyUI workflow is not saved (it is on the Build list)")
@@ -352,6 +369,40 @@ def _voiceless_floor(fields: dict | None, *, record: dict | None, game, type_id:
     if isinstance(description, str) and description.strip():
         return {**(fields or {}), "lore.description": description}
     return fields
+
+
+def _lora_slots(have: set[str], count: int) -> list[str]:
+    """The workflow's LoRA slots in fill order, among the DD input names
+    it takes (`have`): `lora`, then `lora2`, `lora3`, ... — the
+    numbered-slot form the picture slots use, read for as many LoRAs as
+    the run carries."""
+    out = []
+    for i in range(1, count + 1):
+        name = "lora" if i == 1 else f"lora{i}"
+        if name in have:
+            out.append(name)
+    return out
+
+
+def _pack_tier(composed: dict, game, kind: str) -> dict:
+    """The composed run with the style pack's declared setup for the kind
+    applied (issue #1820): the pack's LoRA stack for the kind stands ahead
+    of the lock's list (first-wins on a repeated name, the standing rule),
+    and the declaration rides the record as `pack_setup`, so the fill and
+    the run's record read the one word. The subject tier is applied after
+    this and heads the whole list, as it heads the lock's alone today. A
+    pack with no setup for the kind leaves the composed run exactly as it
+    stands. The setup is the local route's machinery — it shapes the
+    local fill and the plan's record; the agent route's ask (prompt,
+    negative, references, size) is composed without it, and the route's
+    required capabilities gain nothing from it."""
+    setup = packs_mod.setup_for(game.pack, kind)
+    if setup is None:
+        return composed
+    from depthdriver.config.load import normalize_loras
+
+    merged = normalize_loras(list(setup["loras"]) + list(composed.get("loras") or []))
+    return dict(composed, loras=merged, pack_setup=setup)
 
 
 def _subject_tier(composed: dict, record: dict | None) -> dict:
@@ -448,7 +499,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     except (TypeError, ValueError):
         raise RunError("every setting must be a number") from None
     recipe = game.recipe(type_id, step) or {}
-    w = choose(game, kind, workflow=workflow, recipe_model=recipe.get("model"), host=host)
+    w = choose(game, kind, workflow=workflow, recipe_model=recipe.get("model"),
+               recipe_override=bool(recipe.get("model_override")), host=host)
     # The panels step's per-panel planning (issue #2512): a run that names a
     # panel composes that row's words as its prompt (the caller's own prompt
     # still wins, the studio's precedence), and a generate-kind run on a
@@ -532,6 +584,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                            known_rels=known_rels)
     except ValueError as exc:
         raise RunError(str(exc)) from None
+    composed = _pack_tier(composed, game, w["kind"])
     composed = _subject_tier(composed, record)
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
@@ -764,19 +817,33 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         values["width"] = width
     if height is not None:
         values["height"] = height
+    # The pack's conditioning presets for the kind (issue #1820): fill
+    # values the run's own settings stand over — a key the run already
+    # carries (its seed, its prompt) keeps the run's value, and the
+    # caller's settings below replace the pack's outright. A preset the
+    # workflow does not take is named in the plan's warnings, never
+    # silently dropped (the naming stands with the notes below).
+    pack_setup = composed.get("pack_setup") or {}
+    for key, value in (pack_setup.get("settings") or {}).items():
+        values.setdefault(key, value)
     if "steps" in clean:
         values["steps"] = clean["steps"]
     if "strength" in clean:
         values["strength"] = clean["strength"]
     if "denoise" in clean:
         values["denoise"] = clean["denoise"]
-    loras = composed.get("loras") or []
-    if loras:
-        # The style lock's first LoRA reaches a workflow that takes DD:lora; the rest are dropped,
-        # never faked. A workflow that takes no LoRA keeps its own saved default, if it has one.
-        values["lora"] = str(loras[0]["name"])
-        values["lora_strength"] = float(loras[0]["strength"])
     have = {n[3:] for n in W.inputs(ui)}
+    loras = composed.get("loras") or []
+    # The LoRA stack (issue #1820): the run's LoRA list fills the
+    # workflow's LoRA slots in order — DD:lora, then DD:lora2, DD:lora3,
+    # ... — each with its strength, the numbered-slot form the picture
+    # slots use. The pack setup's LoRAs beyond the slots are named in
+    # the plan's warnings below, never silently dropped; a workflow
+    # that takes no LoRA keeps its own saved default, if it has one.
+    lora_slots = _lora_slots(have, len(loras))
+    for slot, entry in zip(lora_slots, loras):
+        values[slot] = str(entry["name"])
+        values[f"{slot}_strength"] = float(entry["strength"])
     if w["kind"] in PROMPT_KINDS and composed["prompt"] and "prompt" not in have:
         # The one prepared value that may never be dropped quietly: a workflow that
         # takes no prompt would generate from its saved text while the record
@@ -784,7 +851,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         raise RunError(f"{w['label']} cannot take this run's prompt: its workflow has no "
                        "DD:prompt input, so the words the run composed would never reach the model")
     values = {k: v for k, v in values.items() if k in have}
-    used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in ("lora", "lora_strength", "seconds")}
+    lora_keys = {key for slot in lora_slots for key in (slot, f"{slot}_strength")}
+    used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in lora_keys or k == "seconds"}
     # A picture-derived size is not an asked size: it draws no pool warning
     # (issue #694) — the warning exists for sizes someone chose.
     warning = None if picture_sized else size_warning(w, values)
@@ -808,6 +876,29 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     if mask is not None and "mask" in have:
         uploads = uploads + [Path(mask)]
     notes: list[str] = []
+    # The pack's declared LoRAs are named when they never reach the
+    # model (issue #1820: a pack's LoRAs are never silently dropped).
+    # The lock's own LoRAs keep the standing silence — a workflow that
+    # takes no LoRA keeps its saved default, and the lock's list was
+    # never a promise to every workflow — so the naming covers the
+    # pack setup's stack alone: its entries that no slot took, judged
+    # by name against what the fill actually applied.
+    applied_names = {str(values[slot]) for slot in lora_slots if slot in values}
+    unapplied_pack = [str(e["name"]) for e in (pack_setup.get("loras") or [])
+                      if str(e["name"]) not in applied_names]
+    if unapplied_pack:
+        names = ", ".join(unapplied_pack)
+        if lora_slots:
+            notes.append(f"{w['label']} takes {len(lora_slots)} LoRA(s), so {names} from the "
+                         f"style pack's setup for {w['kind']} were not applied — the workflow "
+                         f"has no slot for them.")
+        else:
+            notes.append(f"{w['label']} takes no LoRA, so {names} from the style pack's "
+                         f"setup for {w['kind']} were not applied.")
+    untaken_presets = [k for k in (pack_setup.get("settings") or {}) if k not in have]
+    if untaken_presets:
+        notes.append(f"the style pack's setup for {w['kind']} names {', '.join(untaken_presets)}, "
+                     f"which {w['label']} does not take — those presets were not applied.")
     if exclude:
         # Said in plain words wherever the plan's warnings are shown (the studio
         # job log, the CLI's stderr): this run read its subject with streams

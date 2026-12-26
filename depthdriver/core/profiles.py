@@ -295,6 +295,40 @@ def pick(kind: str | None, game_models: dict | None, profile: dict | None) -> tu
     return next((w["id"] for w in catalog.workflows() if w["kind"] == kind), None), "catalog"
 
 
+def pick_tiered(kind: str | None, tiers: list[tuple[str, object]], profile: dict | None,
+                game_models: dict | None = None) -> tuple[str | None, str]:
+    """(workflow id, who chose it) down an ordered ladder of named picks,
+    then the profile/catalog tail `pick` stands on.
+
+    `tiers` is [(who, workflow id), ...] in standing order — the run
+    path's ladder (issue #1820) is the game's own [models] pick, then
+    the style pack's declared setup, then the step's unmarked model —
+    and the first tier naming a workflow that stands in the catalog
+    wins under its own name ("game", "pack", "step"). A tier naming a
+    workflow that does not stand is passed over, the way `pick` passes
+    a game pick that names nothing. The tail is `pick` with the game's
+    models already spent: the profile's pick, its left-out verdict, or
+    the catalog's first."""
+    if not kind:
+        return None, "catalog"
+    for by, wid in tiers:
+        if wid and catalog.workflow(str(wid)):
+            return str(wid), by
+    return _pick_tail(kind, game_models, profile)
+
+
+def _pick_tail(kind: str, game_models: dict | None, profile: dict | None) -> tuple[str | None, str]:
+    """`pick`'s profile/catalog half, for a ladder whose game tier was
+    already read: the profile's pick, its left-out verdict (judged
+    against the game's models, as `pick` judges it), or the catalog."""
+    wid = ((profile or {}).get("models") or {}).get(kind)
+    if wid and catalog.workflow(str(wid)):
+        return str(wid), "profile"
+    if left_out(kind, game_models, profile) is not None:
+        return None, "profile"
+    return next((w["id"] for w in catalog.workflows() if w["kind"] == kind), None), "catalog"
+
+
 def summary(profile: dict | None, host: dict) -> dict:
     """What the studio shows about the active profile."""
     if profile is None:

@@ -213,6 +213,29 @@
           "description": "Load the current game's <content>/ops/*.py. That is Python code that runs with your permissions."
         }
       }
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How `dd setup` treats downloads (issue #1820). License acceptance is never governed here \u2014 it is always the user's own act, confirmed in the act.",
+      "properties": {
+        "downloads": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "always"
+          ],
+          "description": "Ask before downloading missing model files, or download them without asking."
+        },
+        "license_links": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "always"
+          ],
+          "description": "Ask before opening a license link in the default browser, or open it without asking."
+        }
+      }
     }
   }
 }
