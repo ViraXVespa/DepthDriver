@@ -797,5 +797,149 @@
 {"baseline": "design/docs-baseline.json", "from": 29129, "issue": "#431", "path": "design/contributor-protocol.md", "reason": "the gather packet prescription in design/contributor-protocol.md §8 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address — the job's doc, the door's read_when, and the code-map row of every system the door declares", "to": 30209},
 {"baseline": "design/file-cap-baseline.json", "from": 19176, "issue": "#945", "path": "tools/meshset/harvest.py", "reason": "the recreation record at enrolment — the enrolled run's full ask, its inputs' store paths and hashes, the enrolled mesh's store path — and the record-recreation verb that backfills the record from the ledger entry enrolment used, matched on the enrolled run's timestamp and refusing a ledger that has moved past it (issue #945)", "to": 25676},
 {"baseline": "design/file-cap-baseline.json", "from": 10329, "issue": "#945", "path": "tools/meshset/setlib.py", "reason": "the recreation contract: ASK_KEYS names the ask a recreation record carries, and recreation_problems validates a case entry's record against the entry it stands on — the ask's keys, the inputs naming the entry's reference pictures in order with store path and hash, no block on a construction (issue #945)", "to": 14328},
-{"baseline": "design/docs-baseline.json", "from": 13694, "issue": "#945", "path": "design/code-map.md", "reason": "the Repo tooling row names tools/meshset/recreate.py, the recreation path's plan and build verbs (issue #945)", "to": 13709}
+{"baseline": "design/docs-baseline.json", "from": 13694, "issue": "#945", "path": "design/code-map.md", "reason": "the Repo tooling row names tools/meshset/recreate.py, the recreation path's plan and build verbs (issue #945)", "to": 13709},
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/buildlist.py",
+    "from": 18301,
+    "to": 18325,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/chain.py",
+    "from": 28489,
+    "to": 28498,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/core/flow.py",
+    "from": 15301,
+    "to": 15307,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/api.py",
+    "from": 25306,
+    "to": 25312,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/backend.py",
+    "from": 11440,
+    "to": 11449,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/feedback.py",
+    "from": 13065,
+    "to": 13071,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/film.py",
+    "from": 16578,
+    "to": 16581,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/marks.py",
+    "from": 10188,
+    "to": 10194,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/picchecks.py",
+    "from": 95107,
+    "to": 95116,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/sim.py",
+    "from": 48639,
+    "to": 48645,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/steps.py",
+    "from": 24029,
+    "to": 24032,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "depthdriver/studio/stills.py",
+    "from": 24312,
+    "to": 24315,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/e2e/e2e.py",
+    "from": 345554,
+    "to": 345572,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/e2e/e2e.py",
+    "from": 345572,
+    "to": 345575,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/e2e/pages_demo.py",
+    "from": 37818,
+    "to": 37821,
+    "reason": "the merge composition at piece 3's landing: DD #2849's landed name-sheet cure and this piece's walk pins compose 3 bytes past either side's recorded claim in tests/e2e/pages_demo.py (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_marks.py",
+    "from": 30218,
+    "to": 30221,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_mcp.py",
+    "from": 102126,
+    "to": 102129,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  },
+  {
+    "baseline": "design/file-cap-baseline.json",
+    "path": "tests/unit/test_store_flow.py",
+    "from": 15644,
+    "to": 15647,
+    "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+    "issue": "#1785"
+  }
 ]
