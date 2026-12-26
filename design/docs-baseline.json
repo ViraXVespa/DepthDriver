@@ -989,7 +989,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19175,
+    "bytes": 19355,
     "raises": [
       {
         "from": null,
@@ -1104,6 +1104,12 @@
         "to": 19175,
         "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 19175,
+        "to": 19355,
+        "reason": "design/file-cap-baseline.json",
+        "issue": "#2523"
       }
     ]
   },

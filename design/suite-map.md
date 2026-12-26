@@ -29,9 +29,9 @@ unit suite's 197 modules; the guards phase's 22 guards
 (GUARD_INPUTS' registry, minus the three prove checks
 that stand addressed by the carried CHECK_SYSTEMS table
 and step 37's join, plus the release check the registry
-deliberately stands outside itself); the two e2e suites;
+deliberately stands outside itself); the three e2e suites;
 and the five standalone suites (smoke, bench, golden,
-sizes, probe). 226 entries. The prove umbrella's checks
+sizes, probe). 227 entries. The prove umbrella's checks
 stand outside this record by design: their rows are the
 carried system's own table, and a second copy here would
 be the drift the agreement check (issue #2368, plan step
@@ -200,7 +200,7 @@ line.
 | test_scene_panels | Game data | `tests/unit/test_scene_panels.py` |
 | test_scene_sound_cues | Game data + Style | `tests/unit/test_scene_sound_cues.py` |
 | test_schema_ids | the whole tree — it ranges over the tree's schema set as a set (the schemas/ folder), which no one row claims | `tests/unit/test_schema_ids.py` |
-| test_screen_scan | no row — it proves the shared screen scan (tests/screen_scan.py) the two e2e suites below stand on; test support, claimed by no row under #590 | `tests/unit/test_screen_scan.py` |
+| test_screen_scan | no row — it proves the shared screen scan (tests/screen_scan.py) the e2e suites below stand on; test support, claimed by no row under #590 | `tests/unit/test_screen_scan.py` |
 | test_seam_proof | Imaging | `tests/unit/test_seam_proof.py` |
 | test_sequence | Imaging | `tests/unit/test_sequence.py` |
 | test_setup | Setup | `tests/unit/test_setup.py` |
@@ -291,6 +291,7 @@ line.
 | --- | --- | --- |
 | e2e minigame walks | Studio | `tests/e2e/e2e.py` (the studio's phone surfaces in practice mode, over the fake game) |
 | e2e starter walks | Studio + CLI | `tests/e2e/e2e.py` (the same walks over a fresh starter from dd init; the scaffold half is the CLI's) |
+| e2e demo click-through | Studio | `tests/e2e/pages_demo.py` (the served demo's click-through: Home, a subject, a Generate job to completion, Coverage, Verify, a feedback report) |
 
 ## Standalone suites
 

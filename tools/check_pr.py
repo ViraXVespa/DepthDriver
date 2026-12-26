@@ -7,7 +7,7 @@
 --base REF  diff base for the affected tests (default: merge-base with origin/main)
 --full      run the whole unit suite instead of the affected tests (CI's
             form on every PR head since issue #2843)
---e2e       also run the two e2e suites locally, when this change needs them
+--e2e       also run the three e2e suites locally, when this change needs them
 --only      run only the unit phase (units) or only the guards + wheel smoke
             (guards) instead of everything (all, the default). CI runs the
             two halves as parallel jobs; a local run without the flag is
@@ -79,7 +79,7 @@ the base tip, and the tree judged is the tree that would land.
 
 The e2e suites are opt-in locally: they run here only with --e2e, as the
 last steps, and only when the change needs them (the studio or the e2e run
-itself changed). plan_e2e plans the two suites as independent chains;
+itself changed). plan_e2e plans the three suites as independent chains;
 they run in order by default, or concurrently with --e2e-parallel (they
 are separate processes with separate game copies, ports and screenshot
 directories, so a concurrent wall is the longer suite, not the sum).
@@ -478,14 +478,16 @@ def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
     a silent skip: the caller prints the returned notice. Not needed means
     no chains and no notice, whatever was asked for.
 
-    The steps come back as two independent chains: the fake-game suite on
-    its own, and the starter chain (dd init, then the starter suite — the
-    suite needs the init, so those two stay in order). The caller runs
-    them serially in this order by default, or concurrently with
-    --e2e-parallel (run_step_chains): the two suites are separate
+    The steps come back as three independent chains: the fake-game suite
+    on its own, the starter chain (dd init, then the starter suite — the
+    suite needs the init, so those two stay in order), and the served-demo
+    click-through on its own (it builds and serves its own demo
+    population, so nothing orders it against the other two). The caller
+    runs them serially in this order by default, or concurrently with
+    --e2e-parallel (run_step_chains): the suites are separate
     processes with separate temp game copies, ephemeral server ports and
     screenshot directories, so running them side by side changes nothing
-    either one observes, and the wall becomes the longer chain, not the
+    any one observes, and the wall becomes the longer chain, not the
     sum — on a machine that can host two Chromium suites at once (the
     shared worker VM cannot; see PR #863's measurements). Inside one
     suite there is no such split: its four scenarios share one server,
@@ -506,7 +508,11 @@ def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
         ("e2e, practice mode, starter types",
          [VENV, "tests/e2e/e2e.py", "--game", str(starter), "--shots", "e2e-shots/starter"], None),
     ]
-    return [minigame, starter_chain], None
+    demo: list[tuple[str, list[str], dict[str, str] | None]] = [
+        ("e2e, served demo click-through",
+         [VENV, "tests/e2e/pages_demo.py", "--shots", "e2e-shots/demo"], None),
+    ]
+    return [minigame, starter_chain, demo], None
 
 
 def _run_step_chains(chains: list[list[tuple[str, list[str], dict[str, str] | None]]]) -> list[str]:
@@ -719,7 +725,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--e2e", action="store_true",
                     help="also run the e2e suites locally, when this change needs them")
     ap.add_argument("--e2e-parallel", action="store_true",
-                    help="with --e2e, run the two suites concurrently instead of in "
+                    help="with --e2e, run the three suites concurrently instead of in "
                          "order (they are independent processes; see plan_e2e). Measured "
                          "caution: two Chromium suites at once OOM-crashed on the shared "
                          "1.5-CPU worker VM (PR #863) - use it on a machine with room.")

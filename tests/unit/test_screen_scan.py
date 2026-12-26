@@ -1,4 +1,6 @@
-"""The two end-to-end suites share one screen scan (issue #977)."""
+"""The end-to-end programs share one screen scan (issue #977): the phone
+walks and the served-demo click-through judge their screens through the
+one scan module, and this test proves both programs read it."""
 import unittest
 
 from depthdriver.core import catalog, chain
