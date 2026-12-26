@@ -6,4 +6,4 @@ It exists because media generation on its own has no memory and no one accountab
 
 What stands in the repo: the subject store and its schema; an MCP server, the tool surface an agent calls directly; the `dd` command line, its sibling surface for humans and scripts; the Studio, a plain-words review surface where a human approves work; a deterministic imaging toolkit; the generation backends behind both routes; Smoke, the case-based verification system whose recorded verdicts are the proof behind the project's claims; video, audio, and mesh pipelines; export into game projects; a brand system; benchmarks; and health marks that record every model and workflow as Working, Broken, or Untested — the machinery behind the claim that it tells you what's broken.
 
-DepthDriver is one of three sibling projects. It produces the content a game ships with, and it runs on the working discipline GameRight carries.
+DepthDriver is one of three sibling projects. It produces the content games and other media ship with, and it runs on the working discipline GameRight carries.
