@@ -223,7 +223,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14732,
+    "bytes": 14755,
     "raises": [
       {
         "from": 12272,
@@ -482,6 +482,12 @@
         "to": 14732,
         "reason": "the code-map render carries the skills module (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 14732,
+        "to": 14755,
+        "reason": "the code-map's Repo tooling row names the sibling this cut creates: tools/gameright_locate.py, split out of baseline_gr_check.py under the file-cap cutback (DD #2023)",
+        "issue": "#2023"
       }
     ]
   },

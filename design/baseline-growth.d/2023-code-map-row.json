@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":14732,"issue":"#2023","path":"design/code-map.md","reason":"the code-map's Repo tooling row names the sibling this cut creates: tools/gameright_locate.py, split out of baseline_gr_check.py under the file-cap cutback (DD #2023) — the render's own row for the new file, 23 bytes","to":14755}]
