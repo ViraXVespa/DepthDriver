@@ -54,6 +54,7 @@ prompts:
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
 - {prompt: "Record my sort of this subject's reference pool: mark each picture I name with the form I classified it as, so a later run can be fed just the entries carrying that word", type: should, expect: [refs_tag]}
+- {prompt: "Mark this standing pool picture as the subject's plate — her full-figure picture on a flat, keyable ground that a scene's layers will be composited from", type: should, expect: [refs_plate]}
 - {prompt: "Name this pool picture as the subject's sample source, the picture generated fills are made from", type: should, expect: [refs_seed]}
 - {prompt: "This character has a signature expression the standard expression set cannot name — declare it as her own signature expression so her portraits can be filed under it", type: should, expect: [refs_signature_add]}
 - {prompt: "Take away one of this subject's declared signature expressions — the name is hers no longer", type: should, expect: [refs_signature_remove]}
