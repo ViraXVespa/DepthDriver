@@ -486,18 +486,6 @@
     ]
   },
   {
-    "path": "depthdriver/comfy/pairs.py",
-    "bytes": 10483,
-    "raises": [
-      {
-        "from": null,
-        "to": 10483,
-        "reason": "the pair guard's exemption table gains the zimage pair's recorded difference, with its reason (DD #870)",
-        "issue": "#870"
-      }
-    ]
-  },
-  {
     "path": "depthdriver/comfy/variants.py",
     "bytes": 13535,
     "raises": [
@@ -2229,7 +2217,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 229120,
+    "bytes": 229075,
     "raises": [
       {
         "from": 177543,
@@ -2932,7 +2920,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 92730,
+    "bytes": 93214,
     "raises": [
       {
         "from": 85088,
@@ -2987,6 +2975,18 @@
         "to": 92730,
         "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
         "issue": "#2828"
+      },
+      {
+        "from": 92730,
+        "to": 93012,
+        "reason": "DD #2874: the smoke runner's op cases plant through the Studio's section save",
+        "issue": "#2874"
+      },
+      {
+        "from": 93012,
+        "to": 93214,
+        "reason": "DD #2874: the op-case plant's exception stated in place",
+        "issue": "#2874"
       }
     ]
   },
