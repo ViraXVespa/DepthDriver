@@ -1,5 +1,23 @@
 schema: dd.mesh-set/1
 set: mesh-review-known-verdict
+recreation_forms:
+  workflow:hi3d-int8:
+    form: measures-tolerance
+    bands:
+      verts: 0.05
+      faces: 0.05
+      pieces: 1
+      largest_share: 0.02
+    earned_by: 'DD #945''s determinism run, 2026-12-25 (Report 3 on
+      #945): three repeats of good-hi3d-int8 under a fixed seed read
+      A1 != A2 = A3, the enrolled head''s code on the day''s host read
+      A2''s mesh again, and the hunyuan control reproduced its
+      enrolled mesh byte-for-byte in the same job — the class is
+      byte-nondeterministic, so its recreation is judged on measures
+      (DD #2829). Observed draws against the enrolments: verts and
+      faces +1.2% to +4.1%, largest_share within 0.010, pieces 3
+      against an enrolment of 4 — one small component, present in one
+      draw and merged or absent in the others, at near-zero mass.'
 entries:
 - id: good-body-character
   kind: good
