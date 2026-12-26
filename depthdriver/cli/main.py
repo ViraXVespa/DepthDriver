@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
+"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, skills, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
 from __future__ import annotations
 
 import argparse
@@ -19,12 +19,12 @@ from depthdriver.config.host import host_path, load_host, who, write_template
 from depthdriver.config.load import load_game
 from depthdriver.config.uses import effective_uses
 from depthdriver.config.schema import validate
-from depthdriver.core import buildlist, catalog, profiles
+from depthdriver.core import buildlist, catalog, profiles, skills as skills_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 
-TEMPLATE_DIR = PKG_DIR / "templates" / "game"
+TEMPLATE_DIR = PKG_DIR / "templates" / "project"
 
 
 def _game(args) -> "object":
@@ -96,7 +96,7 @@ def _starter_scenario_lines(game) -> list[str]:
     if report["written"]:
         lines.append(f"Starter scenarios: wrote {len(report['written'])} "
                      f"({', '.join(report['written'])}) in depthdriver/scenarios/ — one for each "
-                     "type this game is set up to make. They are yours: edit them freely; "
+                     "type this project is set up to make. They are yours: edit them freely; "
                      "setup never overwrites one that stands.")
         if report["pack"]:
             lines.append(f"They are written for the style pack your config names ({report['pack']}).")
@@ -108,7 +108,7 @@ def _starter_scenario_lines(game) -> list[str]:
             lines.append("No style pack is named in your config, so the starters are written "
                          "to work with any style pack.")
     elif report["kept"] and not report["skipped"]:
-        lines.append("Starter scenarios: every type this game is set up to make already has "
+        lines.append("Starter scenarios: every type this project is set up to make already has "
                      "one standing; nothing was overwritten.")
     return lines
 
@@ -184,7 +184,7 @@ def _add_missing_starter_checks(dest: Path) -> list[str]:
                 f"the file was left unchanged"]
     path.write_text("\n".join(lines), encoding="utf-8")
     line = (f"Added the starter's checklist role(s) to {rel}: "
-            f"{', '.join(missing)} (the game predates them; its own roles "
+            f"{', '.join(missing)} (the project predates them; its own roles "
             f"and fixes were not touched)")
     if fixes:
         line += f"; with the fix-library entries they name: {', '.join(fixes)}"
@@ -619,7 +619,7 @@ def _doctor_route_verdict(route_read) -> None:
                         if c in backend.capabilities]
             _line(True, words + f" — declares {', '.join(declared)}")
         else:
-            _line(None, words + " — no capabilities declared in the game's "
+            _line(None, words + " — no capabilities declared in the project's "
                                 "[generation] section: each step names the "
                                 "capability it needs at planning time")
         return
@@ -733,12 +733,12 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
     if local:
         _line(up, f"ComfyUI at {host['comfy']['url']}" + ("" if up else " is not answering (start ComfyUI for real runs; practice mode does not need it)"))
     else:
-        _line(None, f"ComfyUI at {host['comfy']['url']}" + (" is answering" if up else " is not answering") + " — this game's generation route does not use it, so it is not a fix here")
+        _line(None, f"ComfyUI at {host['comfy']['url']}" + (" is answering" if up else " is not answering") + " — this project's generation route does not use it, so it is not a fix here")
     models = _models_dir(host)
     if models is None:
         _line(None, "ComfyUI models folder: not set in the host file")
     elif not local:
-        _line(None, f"ComfyUI models folder: {models} — its files are not judged: this game's generation route does not use the local route's models")
+        _line(None, f"ComfyUI models folder: {models} — its files are not judged: this project's generation route does not use the local route's models")
     else:
         _line(models.is_dir(), f"ComfyUI models folder: {models}")
         if models.is_dir():
@@ -837,14 +837,14 @@ def doctor_machine() -> int:
 
 
 def cmd_doctor(args) -> int:
-    """Checks this machine and the game. Starts nothing and runs no model."""
+    """Checks this machine and the project. Starts nothing and runs no model."""
     _FIX[0] = 0
     host = load_host()
     print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
     route_read = _doctor_route_read(args)
     uses_read = _doctor_uses_read(args, host)
     prof, detected_gb = _doctor_machine(host, route_read, uses_read)
-    print("This game")
+    print("This project")
     try:
         root, how = find_game(args.game)
     except GameNotFound as exc:
@@ -891,12 +891,12 @@ def _doctor_rig(host: dict, blender_found: bool) -> None:
 
 
 def _doctor_ops_host(host: dict) -> None:
-    """Game-folder ops are a host-file switch (never a game-repo one). A note, never a fix."""
+    """Project-folder ops are a host-file switch (never a project-repo one). A note, never a fix."""
     on = bool(((host or {}).get("ops") or {}).get("folder"))
-    _line(None, "game-folder ops: " + (
-        "on (this machine loads the current game's <content>/ops/*.py)"
+    _line(None, "project-folder ops: " + (
+        "on (this machine loads the current project's <content>/ops/*.py)"
         if on else
-        "off (set [ops] folder = true in the host file to load a game's ops/*.py; a game repo cannot turn this on)"
+        "off (set [ops] folder = true in the host file to load a project's ops/*.py; a project repo cannot turn this on)"
     ))
 
 
@@ -947,7 +947,7 @@ def _doctor_picks(game, prof: dict | None, detected_gb: float | None = None) -> 
         return
     hint = (game.config.get("gpu") or {}).get("profile")
     if hint and hint != prof["id"]:
-        _line(None, f"the game's [gpu] profile is {hint!r} (the size its [models] picks were tuned on); this machine uses {prof['id']!r}")
+        _line(None, f"the project's [gpu] profile is {hint!r} (the size its [models] picks were tuned on); this machine uses {prof['id']!r}")
     # The fit is judged against the card when one was detected (issue
     # #1849): the smaller of the profile and the card is the truth the
     # first run meets. The words stay the shared FIT_WORDS either way —
@@ -1008,7 +1008,7 @@ def _doctor_nodes(host: dict, game, prof: dict | None, route_read=None) -> None:
     the check is not made for it either, and reads as the same kind
     of note."""
     if not _route_is_local(route_read):
-        _line(None, "node packs: not checked — this game's generation route does not use ComfyUI's node packs")
+        _line(None, "node packs: not checked — this project's generation route does not use ComfyUI's node packs")
         return
     if prof is None:
         return
@@ -1260,6 +1260,27 @@ def cmd_build_list(args) -> int:
         sys.stdout.write(text)
         return 0
     return _write_or_check(lay.build, text, args.check)
+
+
+# ---- agent skills (issue #1802) ------------------------------------------------------------
+
+def cmd_skills(args) -> int:
+    game, _ = _game(args)
+    lay = Layout.real(game)
+    text = skills_mod.skills_markdown(game)
+    if args.print:
+        sys.stdout.write(text)
+        return 0
+    path = lay.skills
+    if args.check:
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+            print(f"{path} is stale. Run `dd skills` and commit it.")
+            return 1
+        print(f"{path} is current")
+        return 0
+    changed = buildlist.write_if_changed(path, text)
+    print(f"{'wrote' if changed else 'unchanged'} {path}")
+    return 0
 
 
 def cmd_status(args) -> int:
@@ -1658,9 +1679,9 @@ def build_parser() -> argparse.ArgumentParser:
     # StartupParser speaks an MCP startup failure on the protocol stream.
     # Every other command keeps argparse's own error (issue #2572).
     from depthdriver.mcp.cli import StartupParser
-    p = StartupParser(prog="dd", description=f"{NAME}: a phone studio and pipeline for game art made with ComfyUI.")
+    p = StartupParser(prog="dd", description=f"{NAME}: a phone studio and pipeline for media made from subject data with ComfyUI.")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("init", help="set up a game: depthdriver.toml, starter types, and a generated starter scenario per type")
+    s = sub.add_parser("init", help="set up a project: depthdriver.toml, starter types, and a generated starter scenario per type")
     s.add_argument("path", nargs="?")
     s.add_argument("--name")
     s.add_argument("--types", nargs="*", help="only these starter types")
@@ -1671,19 +1692,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--set", dest="set_answers", action="append", metavar="QUESTION=ANSWER", help="one setup answer, over --answers; repeatable (issue #1783)")
     s.add_argument("--ask", action="store_true", help="print what the given answers leave open and write nothing (issue #1783)")
     s.set_defaults(fn=cmd_init)
-    s = sub.add_parser("check", help="validate the game's config, types, recipes and lists (offline)")
-    s.add_argument("--game")
+    s = sub.add_parser("check", help="validate the project's config, types, recipes and lists (offline)")
+    s.add_argument("--project", "--game", dest="game")
     s.add_argument("--stores", nargs="*", metavar="STORE", default=None,
-                   help="pin-compat mode: run the shipped schemas over these game folders "
-                        "(with no folders, the game this command finds) and fail if a store "
+                   help="pin-compat mode: run the shipped schemas over these project folders "
+                        "(with no folders, the project this command finds) and fail if a store "
                         "no longer fits them — the read a schema pin owes the stores on "
                         "this machine (issue #1672)")
     s.set_defaults(fn=cmd_check)
-    s = sub.add_parser("doctor", help="check this machine and the game; runs nothing")
-    s.add_argument("--game")
+    s = sub.add_parser("doctor", help="check this machine and the project; runs nothing")
+    s.add_argument("--project", "--game", dest="game")
     s.set_defaults(fn=cmd_doctor)
     s = sub.add_parser("migrate", help="upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays")
-    s.add_argument("--game")
+    s.add_argument("--project", "--game", dest="game")
     s.add_argument("--dry-run", action="store_true",
                    help="list the schema upgrades the project needs and change nothing")
     s.set_defaults(fn=cmd_migrate)
@@ -1691,7 +1712,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--check", action="store_true", help="validate every profile file and exit")
     s.set_defaults(fn=cmd_profiles)
     s = sub.add_parser("studio", help="start the phone studio")
-    s.add_argument("--game")
+    s.add_argument("--project", "--game", dest="game")
     s.add_argument("--simulate", action="store_true", help="practice mode: separate store, fake jobs, no GPU")
     s.add_argument("--demo", action="store_true", help="public demo mode: the real studio over a populated demo game (built by tools/build_demo.py), with job submissions run simulated (also DD_DEMO=1)")
     s.add_argument("--demo-name", help="demo mode only: the public name the demo is served under (its public door's name), which the serve answers to beside the machine's own names (also DD_DEMO_NAME)")
@@ -1700,17 +1721,22 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--pin")
     s.add_argument("--status", action="store_true", help="read the studio's liveness (answering? its checkout? its last exit?) and exit, starting nothing")
     s.set_defaults(fn=cmd_studio)
-    s = sub.add_parser("build-list", help="write the game's depthdriver/BUILD.md")
-    s.add_argument("--game")
+    s = sub.add_parser("build-list", help="write the project's depthdriver/BUILD.md")
+    s.add_argument("--project", "--game", dest="game")
     s.add_argument("--check", action="store_true", help="fail when the file is stale instead of writing it")
     s.add_argument("--print", action="store_true", help="print the list instead of writing it")
     s.set_defaults(fn=cmd_build_list)
-    s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
+    s = sub.add_parser("skills", help="write the game's depthdriver/SKILLS.md — the project-aware agent skills, generated from its setup")
     s.add_argument("--game")
+    s.add_argument("--check", action="store_true", help="fail when the file is stale instead of writing it")
+    s.add_argument("--print", action="store_true", help="print the skills instead of writing them")
+    s.set_defaults(fn=cmd_skills)
+    s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
+    s.add_argument("--project", "--game", dest="game")
     s.set_defaults(fn=cmd_status)
     s = sub.add_parser("run", help="run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI; --dry-run does not; --backend runs it as a job of record)")
     s.add_argument("kind", help="still, edit, review, mesh, refine, tile, audio, ... (a workflow kind)")
-    s.add_argument("--game")
+    s.add_argument("--project", "--game", dest="game")
     s.add_argument("--type", help="subject type (or give --subject)")
     s.add_argument("--step", required=True, help="the step whose recipe gives the prompt")
     s.add_argument("--subject", help="subject id: its fields for that step join the prompt; [[protect]] applies")
@@ -1751,7 +1777,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_run)
     s = sub.add_parser("run-answer", help="answer an agent-route run's request with the artifacts you made (issue #1808), or with your route's refusal when your tools declined it (issue #2715)")
     s.add_argument("session", help="the session folder the run waits in, or its job id")
-    s.add_argument("--game")
+    s.add_argument("--project", "--game", dest="game")
     s.add_argument("--file", action="append", help="one artifact file you made (repeat per file)")
     s.add_argument("--refuse", metavar="KIND", help="answer a refusal instead of artifacts: the refusal's error kind, in your route's own vocabulary (issue #2715); --message carries its words")
     s.add_argument("--message", help="the refusal's own message, with --refuse")
@@ -1760,7 +1786,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--panel", help="the panel row this answer is for, when the run's step request names one (a panels step's run): the artifact files against that row")
     s.set_defaults(fn=cmd_run_answer)
     s = sub.add_parser("keyset", help="generate a subject's pose keys as one set against a master key's skeleton (needs ComfyUI)")
-    s.add_argument("--game")
+    s.add_argument("--project", "--game", dest="game")
     s.add_argument("--subject", required=True, help="subject id: its type and the step's fields drive the redraw runs")
     s.add_argument("--step", required=True, help="the step whose recipe gives the prompt")
     s.add_argument("--master", required=True, help="the master key picture: its skeleton conditions every guide and gates every drawing")

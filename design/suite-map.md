@@ -206,6 +206,7 @@ line.
 | test_setup | Setup | `tests/unit/test_setup.py` |
 | test_sheet | Game data | `tests/unit/test_sheet.py` |
 | test_showcase | Repo tooling | `tests/unit/test_showcase.py` |
+| test_skills | Config & host | `tests/unit/test_skills.py` |
 | test_sizes | Sizes | `tests/unit/test_sizes.py` |
 | test_smear | Imaging | `tests/unit/test_smear.py` |
 | test_smoke | Smoke | `tests/unit/test_smoke.py` |
@@ -213,6 +214,7 @@ line.
 | test_smoke_categories | Smoke | `tests/unit/test_smoke_categories.py` |
 | test_smoke_freshderive | Smoke | `tests/unit/test_smoke_freshderive.py` |
 | test_smoke_keptrun | Smoke | `tests/unit/test_smoke_keptrun.py` |
+| test_smoke_use_gating | Smoke | `tests/unit/test_smoke_use_gating.py` |
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
 | test_sound_classes | Package shell | `tests/unit/test_sound_classes.py` |
 | test_sound_finish | Package shell | `tests/unit/test_sound_finish.py` |
@@ -228,6 +230,7 @@ line.
 | test_studio | Studio | `tests/unit/test_studio.py` |
 | test_studio_liveness | Studio | `tests/unit/test_studio_liveness.py` |
 | test_studio_running_lock | Studio | `tests/unit/test_studio_running_lock.py` |
+| test_studio_use_gating | Studio | `tests/unit/test_studio_use_gating.py` |
 | test_stylegate | Imaging | `tests/unit/test_stylegate.py` |
 | test_subject_references | Core store & flow | `tests/unit/test_subject_references.py` |
 | test_subject_travel | Game data | `tests/unit/test_subject_travel.py` |

@@ -180,7 +180,7 @@ def scratch_game(base: Path):
     dest = base / "game"
     if dest.exists():
         _clear_scratch(dest)
-    shutil.copytree(PKG_DIR / "templates" / "game", dest)
+    shutil.copytree(PKG_DIR / "templates" / "project", dest)
     cfg = dest / "depthdriver.toml"
     cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Smoke test"), encoding="utf-8")
     project = dest / "project.godot"
@@ -1598,6 +1598,48 @@ def _setup_block(exc: Exception) -> tuple[str, bool] | None:
 
 # ---- the sweep -------------------------------------------------------------------------
 
+def _setup_fit(case, uses, profile, game_models) -> str | None:
+    """Why this case does not fit the active setup, or None when it
+    fits (issue #1781). The setup is the active hardware profile and
+    the run game's [uses] — the scratch game is the shipped template,
+    whose [uses] stand at their defaults, so in the standard sweep
+    the profile leg is the live one; a game that declares its uses
+    otherwise is judged by the same read. A workflow case fits when
+    every workflow it exercises is a kind the setup uses
+    (Uses.kind_used folds the [uses] gate, the media routing and the
+    profile's deliberate left-outs); an action case fits when its
+    action stands open under the same verdicts the Studio hides by
+    (issue #1780) and its workflow kind is not left out. The reason
+    is plain words: the profile's own why for a left-out kind, the
+    [uses] line's why for a closed gate. Op and command cases
+    exercise no kind and no gated action: they always fit."""
+    from depthdriver.core import catalog, profiles
+
+    if case.kind == "workflow":
+        for wid in case.workflows:
+            kind = (catalog.workflow(wid) or {}).get("kind")
+            if not kind or uses.kind_used(kind, profile, game_models):
+                continue
+            if profile is not None:
+                left = profiles.left_out(kind, game_models, profile)
+                if left is not None:
+                    return left
+            why = uses.gate_why(kind)
+            if why is not None:
+                return why
+            return (f"the project's media routes {kind} generation to an agent, "
+                    "so this local case does not fit this setup")
+        return None
+    if case.kind == "action":
+        name = case.id.split(":", 1)[1].split("@", 1)[0] if ":" in case.id else ""
+        if name and not uses.action_open(name):
+            return uses.action_why(name)
+        kind = (catalog.actions().get(name) or {}).get("workflow_kind")
+        if kind and profile is not None:
+            return profiles.left_out(kind, game_models, profile)
+    return None
+
+
 def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
               wait_s: float = 900, progress=print, scratch_base: Path | None = None,
               cancelled=None) -> dict:
@@ -1622,13 +1664,24 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     gone — is reported `blocked` with the plain reason and never
     recorded (issue #1753): the ledger's `fail` is a judged graph's
     word. A server that stops answering stops the sweep: every later
-    case is reported blocked, not run and not failed."""
+    case is reported blocked, not run and not failed.
+
+    A case that does not fit the active setup — its kind left out by
+    the hardware profile, or gated off by the game's [uses] — is
+    reported `not for this setup` with the reason, never scheduled
+    and never recorded either (issue #1781): it did not run, so there
+    is no run to record, and the run's own listing is its record."""
     from depthdriver.comfy.client import Client, ComfyCancelled
     from depthdriver.config.host import load_host
+    from depthdriver.config.uses import effective_uses
+    from depthdriver.core import profiles
 
     host = load_host()
     base = scratch_base or (ledger_mod.ledger_path().parent / "smoke-run")
     game = scratch_game(base)
+    profile = profiles.active(host)
+    uses = effective_uses(game, profile)
+    game_models = game.models
     fixture_paths = fixtures.build(base / "fixtures")
     if client is None:
         client = Client.from_host(host, game.wip)
@@ -1648,6 +1701,12 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         if case.skip:
             results.append({"case": case.id, "verdict": "skipped", "problems": [case.skip]})
             progress(f"skip {case.id} — {case.skip}")
+            continue
+        fit = _setup_fit(case, uses, profile, game_models)
+        if fit is not None:
+            results.append({"case": case.id, "verdict": "not for this setup",
+                            "problems": [fit]})
+            progress(f"not for this setup {case.id} — {fit}")
         else:
             runnable.append(case)
     unscheduled = schedule_mod.count_changes(runnable)

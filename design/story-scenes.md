@@ -565,6 +565,53 @@ scope (the scene-wide row and a panel-named row of the same
 name are the declaration and its override, not a duplication),
 and every panel a row names declared.
 
+**Lettering as storyboard data (issue #2553).** The detail
+layer's sharpest tracked case stands as its own table: a
+*lettering* table on the panels step declares typeset text as
+a panel's content — a word, a number, a typeset beat. One row
+is one piece of lettering on one panel: its key, the text
+itself, and its typesetting as direction — the face, the
+weight, the placement, the scale — with its hold and its
+entry and exit in the timing form the panel's own length
+uses. Whether lettering renders deterministically or rides
+the packet as generation direction was the build's first
+question, and the standing rule settles it: lettering is
+typeset by the tooling and composited, exactly, the way the
+scene's detail objects are — it rides the film segment as
+data beside them, and no lettering is ever spoken into a
+generation prompt, because text is typeset, never generated
+into art. `dd check` judges the table like the scene's other
+declarations: the panel declared, the key standing once on
+its panel, the text standing, the entry and exit forms in
+their vocabularies, the scale and hold as numbers more than
+none.
+
+**Generative fill, declared (issue #2584).** The detail
+layer's other face: a *fills* table on the panels step
+declares that a panel's detail is generative — produced by
+running the detail layer through a generation pass to fill
+out what does not need to be tracked: shadows, background
+detail. One row declares one panel's detail generative and
+states its latitude, the words naming what the pass may
+invent; the storyboard says *that* the detail is generative
+and with what latitude, and does not enumerate it. The
+declaration is the line the packet itself draws: the fill
+speaks in the panel's packet under its own label, the one
+sanctioned invention, while tracked detail (lettering, the
+standing detail objects, entities) stays held by its
+declarations and the environment and subject layers stay
+constrained by theirs — a fill is never theirs to sanction.
+The boundary against a treatment (issue #2550) is the
+declaration's kind: a treatment modifies the rendering of
+declared content — a kind from a closed vocabulary, a
+strength, a look that is a rendering target — while a fill
+invents content the storyboard declines to declare anywhere
+else, so it carries no kind and no strength; its latitude is
+open words. The compiled segment carries the declaration as
+data beside its spoken sentence. `dd check` judges the
+table: the panel declared, the latitude standing, one
+declaration per panel.
+
 **Scene-level notation law (issue #2623).** The action
 notation is judged twice: per panel, by the check that reads
 each row's text on its own, and over the scene, by a pass that
@@ -642,6 +689,32 @@ strength outside 0–1, a ramp over a single panel, a span naming
 panels the scene does not declare, a generative kind with no look —
 each is a problem in plain words. A treatment row is a preset: it is
 never edited into a different treatment; a variant is a new row.
+
+**Locks as schedulable objects (issue #2554).** A scene may also
+*schedule* its style locks: a locks table on the panels step names,
+per layer, a home lock and alternates — each a standing lock in the
+style system, named the way the style system names it, never a
+re-description per panel. One row names one lock on one layer and
+the panel it takes effect from, the authored sync point; a row
+naming no panel is the layer's home lock, standing from the scene's
+start. A switch holds whole-scene for its layer until the next
+switch on that layer — never a per-panel drift — so the same
+alternate recurs identically for the same cue, the schedule naming
+the same standing lock each time. Locks are per-layer, not
+per-panel: locks are spatial before they are temporal, a scene's
+layers standing under different locks in the same frame at once,
+each switching at its own sync points. A lock switch is a
+different object from a treatment: a treatment is what the film
+does to the standing look over its span, after which the standing
+look resumes; a switch changes the standing look itself, and holds
+until the next switch. The schedule resolves per panel
+(`style/locks.py`) and the compiled film plan carries each
+segment's standing locks as data — the lock named as data, the way
+a post treatment is carried, for the generation to honour; nothing
+speaks a lock in a prompt. `dd check` judges the table like the
+scene's other declarations: the layer in its vocabulary, the
+lock's name standing, a switch's panel declared, one home lock per
+layer, and one switch per layer at any one panel.
 
 **Environments on a scene (issue #2580).** A scene may also declare
 its *environments*: the places its panels stand in, named once as

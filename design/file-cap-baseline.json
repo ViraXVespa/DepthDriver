@@ -9,11 +9,27 @@
   },
   {
     "path": "depthdriver/audio_ingest.py",
-    "bytes": 42511
+    "bytes": 42917,
+    "raises": [
+      {
+        "from": 42511,
+        "to": 42917,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/bench/runner.py",
-    "bytes": 15131
+    "bytes": 15134,
+    "raises": [
+      {
+        "from": 15131,
+        "to": 15134,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/blender/rig_judge.py",
@@ -45,7 +61,7 @@
   },
   {
     "path": "depthdriver/brand.py",
-    "bytes": 29938,
+    "bytes": 29964,
     "raises": [
       {
         "from": null,
@@ -58,6 +74,12 @@
         "to": 29938,
         "reason": "brand check glyph coverage: brand.py gains the sfnt cmap reader and the glyph-coverage leg of the prove check, judging a surface's rendered text against the faces that render it",
         "issue": "#2148"
+      },
+      {
+        "from": 29938,
+        "to": 29964,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -75,7 +97,7 @@
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 40989,
+    "bytes": 40992,
     "raises": [
       {
         "from": 29596,
@@ -94,6 +116,12 @@
         "to": 40989,
         "reason": "depthdriver/catalog/scenarios.py",
         "issue": "#1912"
+      },
+      {
+        "from": 40989,
+        "to": 40992,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -111,7 +139,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 91020,
+    "bytes": 92458,
     "raises": [
       {
         "from": 51536,
@@ -256,6 +284,24 @@
         "to": 91020,
         "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
         "issue": "#2504"
+      },
+      {
+        "from": 91020,
+        "to": 91335,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 91335,
+        "to": 91338,
+        "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
+        "issue": "#1785"
+      },
+      {
+        "from": 91338,
+        "to": 92458,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -445,7 +491,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 46219,
+    "bytes": 46222,
     "raises": [
       {
         "from": 35228,
@@ -524,18 +570,36 @@
         "to": 46219,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 46219,
+        "to": 46222,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "depthdriver/config/uses.py",
-    "bytes": 14297,
+    "bytes": 18872,
     "raises": [
       {
         "from": null,
         "to": 14297,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 14297,
+        "to": 18556,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      },
+      {
+        "from": 18556,
+        "to": 18872,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -787,7 +851,7 @@
   },
   {
     "path": "depthdriver/core/notproven.py",
-    "bytes": 25857,
+    "bytes": 26344,
     "raises": [
       {
         "from": 21162,
@@ -812,6 +876,12 @@
         "to": 25857,
         "reason": "grouping 18 slice 2: the review and tune not-proven lists gain the GAP dispositions (DD #1810, DD #1813) \u2014 the pixel-level judgments, the scene-layout comparison, and edit locality written down in the owning checkers' lists",
         "issue": "#1810"
+      },
+      {
+        "from": 25857,
+        "to": 26344,
+        "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
+        "issue": "#1815"
       }
     ]
   },
@@ -841,7 +911,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 92289,
+    "bytes": 92423,
     "raises": [
       {
         "from": 46812,
@@ -950,12 +1020,18 @@
         "to": 92289,
         "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
         "issue": "#2547"
+      },
+      {
+        "from": 92289,
+        "to": 92423,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 260399,
+    "bytes": 271657,
     "raises": [
       {
         "from": 161972,
@@ -1142,12 +1218,30 @@
         "to": 260399,
         "reason": "Grouping 14 slice 7: the scene-level notation pass beside the per-panel check, and the design record (DD #2623)",
         "issue": "#2623"
+      },
+      {
+        "from": 260399,
+        "to": 268164,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 268164,
+        "to": 268165,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 268165,
+        "to": 271657,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 119512,
+    "bytes": 121205,
     "raises": [
       {
         "from": 103812,
@@ -1226,6 +1320,12 @@
         "to": 119512,
         "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
         "issue": "#2547"
+      },
+      {
+        "from": 119512,
+        "to": 121205,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1619,13 +1719,19 @@
   },
   {
     "path": "depthdriver/glyphs.py",
-    "bytes": 25816,
+    "bytes": 25845,
     "raises": [
       {
         "from": 25639,
         "to": 25816,
         "reason": "the glyphs CLI handlers gain their ValueError catches (issue #1836): _cmd_render and _cmd_add print the one-line refusal and return 1 instead of letting the traceback escape",
         "issue": "#1836"
+      },
+      {
+        "from": 25816,
+        "to": 25845,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1647,7 +1753,15 @@
   },
   {
     "path": "depthdriver/golden/runner.py",
-    "bytes": 15396
+    "bytes": 15399,
+    "raises": [
+      {
+        "from": 15396,
+        "to": 15399,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/imaging/anchors.py",
@@ -1685,7 +1799,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 129989,
+    "bytes": 130018,
     "raises": [
       {
         "from": 118368,
@@ -1728,6 +1842,12 @@
         "to": 129989,
         "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
+      },
+      {
+        "from": 129989,
+        "to": 130018,
+        "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2247,7 +2367,7 @@
   },
   {
     "path": "depthdriver/ops/cli.py",
-    "bytes": 16790,
+    "bytes": 16822,
     "raises": [
       {
         "from": 15690,
@@ -2260,6 +2380,12 @@
         "to": 16790,
         "reason": "dd ops presets names an unreadable style/filters.yaml and still lists the shipped presets (issue #1856)",
         "issue": "#1856"
+      },
+      {
+        "from": 16790,
+        "to": 16822,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2317,13 +2443,19 @@
   },
   {
     "path": "depthdriver/sizes/runner.py",
-    "bytes": 10600,
+    "bytes": 10603,
     "raises": [
       {
         "from": 10230,
         "to": 10600,
         "reason": "depthdriver/sizes/runner.py",
         "issue": "#1775"
+      },
+      {
+        "from": 10600,
+        "to": 10603,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2369,7 +2501,15 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 12783
+    "bytes": 12786,
+    "raises": [
+      {
+        "from": 12783,
+        "to": 12786,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/cli.py",
@@ -2433,13 +2573,19 @@
   },
   {
     "path": "depthdriver/smoke/driverid.py",
-    "bytes": 12824,
+    "bytes": 12827,
     "raises": [
       {
         "from": null,
         "to": 12824,
         "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
         "issue": "#2601"
+      },
+      {
+        "from": 12824,
+        "to": 12827,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2578,7 +2724,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 89575,
+    "bytes": 92528,
     "raises": [
       {
         "from": 85088,
@@ -2615,6 +2761,19 @@
         "to": 89575,
         "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
         "issue": "#2340"
+      },
+      
+      {
+        "from": 89575,
+        "to": 92525,
+        "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
+        "issue": "#1781"
+      },
+      {
+        "from": 92525,
+        "to": 92528,
+        "reason": "the merge composition at piece 2's landing: the stated-form template lookup and PR #2836's growth compose in smoke/runner.py (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2704,13 +2863,19 @@
   },
   {
     "path": "depthdriver/smoke/why.py",
-    "bytes": 14782,
+    "bytes": 14788,
     "raises": [
       {
         "from": 14460,
         "to": 14782,
         "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
         "issue": "#2601"
+      },
+      {
+        "from": 14782,
+        "to": 14788,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -2747,6 +2912,18 @@
         "to": 25306,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/studio/backend.py",
+    "bytes": 11440,
+    "raises": [
+      {
+        "from": null,
+        "to": 11440,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
       }
     ]
   },
@@ -2982,7 +3159,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 23704,
+    "bytes": 24029,
     "raises": [
       {
         "from": 21244,
@@ -3019,6 +3196,12 @@
         "to": 23704,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 23704,
+        "to": 24029,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
       }
     ]
   },
@@ -3138,7 +3321,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 36024,
+    "bytes": 38036,
     "raises": [
       {
         "from": null,
@@ -3205,6 +3388,18 @@
         "to": 36024,
         "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
         "issue": "#2581"
+      },
+      {
+        "from": 36024,
+        "to": 37240,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 37240,
+        "to": 38036,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
@@ -3270,7 +3465,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 54158,
+    "bytes": 58962,
     "raises": [
       {
         "from": null,
@@ -3355,6 +3550,18 @@
         "to": 54158,
         "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
         "issue": "#2581"
+      },
+      {
+        "from": 54158,
+        "to": 58961,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 58961,
+        "to": 58962,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
       }
     ]
   },
@@ -3388,7 +3595,15 @@
   },
   {
     "path": "depthdriver/video_ingest.py",
-    "bytes": 31131
+    "bytes": 31363,
+    "raises": [
+      {
+        "from": 31131,
+        "to": 31363,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "depthdriver/voice_embed.py",
@@ -3442,13 +3657,19 @@
   },
   {
     "path": "tests/unit/test_agentrun.py",
-    "bytes": 12688,
+    "bytes": 12694,
     "raises": [
       {
         "from": null,
         "to": 12688,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 12688,
+        "to": 12694,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3634,25 +3855,37 @@
   },
   {
     "path": "tests/unit/test_chain.py",
-    "bytes": 21637,
+    "bytes": 21640,
     "raises": [
       {
         "from": null,
         "to": 21637,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 21637,
+        "to": 21640,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
   {
     "path": "tests/unit/test_check_pr.py",
-    "bytes": 21685,
+    "bytes": 21688,
     "raises": [
       {
         "from": null,
         "to": 21685,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 21685,
+        "to": 21688,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3670,7 +3903,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 35058,
+    "bytes": 35716,
     "raises": [
       {
         "from": null,
@@ -3689,6 +3922,12 @@
         "to": 35058,
         "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
         "issue": "#2504"
+      },
+      {
+        "from": 35058,
+        "to": 35716,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3730,13 +3969,25 @@
   },
   {
     "path": "tests/unit/test_config.py",
-    "bytes": 60412,
+    "bytes": 60809,
     "raises": [
       {
         "from": null,
         "to": 60412,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 60412,
+        "to": 60806,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 60806,
+        "to": 60809,
+        "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3754,13 +4005,19 @@
   },
   {
     "path": "tests/unit/test_data.py",
-    "bytes": 187501,
+    "bytes": 187519,
     "raises": [
       {
         "from": null,
         "to": 187501,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 187501,
+        "to": 187519,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3826,13 +4083,19 @@
   },
   {
     "path": "tests/unit/test_docs_check.py",
-    "bytes": 19098,
+    "bytes": 19101,
     "raises": [
       {
         "from": null,
         "to": 19098,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 19098,
+        "to": 19101,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -3850,13 +4113,19 @@
   },
   {
     "path": "tests/unit/test_drivers_run.py",
-    "bytes": 80343,
+    "bytes": 80346,
     "raises": [
       {
         "from": null,
         "to": 80343,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 80343,
+        "to": 80346,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4198,13 +4467,19 @@
   },
   {
     "path": "tests/unit/test_mcp.py",
-    "bytes": 102120,
+    "bytes": 102126,
     "raises": [
       {
         "from": null,
         "to": 102120,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 102120,
+        "to": 102126,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4258,13 +4533,19 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 122237,
+    "bytes": 126956,
     "raises": [
       {
         "from": null,
         "to": 122237,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 122237,
+        "to": 126956,
+        "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
+        "issue": "#2326"
       }
     ]
   },
@@ -4294,13 +4575,25 @@
   },
   {
     "path": "tests/unit/test_notproven.py",
-    "bytes": 12471,
+    "bytes": 13063,
     "raises": [
       {
         "from": null,
         "to": 12471,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 12471,
+        "to": 13060,
+        "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
+        "issue": "#1815"
+      },
+      {
+        "from": 13060,
+        "to": 13063,
+        "reason": "the merge composition at piece 2's landing: the stated-form template path and PR #2827's growth compose in test_notproven.py (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4330,13 +4623,25 @@
   },
   {
     "path": "tests/unit/test_panel_film.py",
-    "bytes": 32209,
+    "bytes": 37490,
     "raises": [
       {
         "from": null,
         "to": 32209,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 32209,
+        "to": 35241,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 35241,
+        "to": 37490,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
@@ -4354,13 +4659,19 @@
   },
   {
     "path": "tests/unit/test_pictures_registry.py",
-    "bytes": 10249,
+    "bytes": 10252,
     "raises": [
       {
         "from": null,
         "to": 10249,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 10249,
+        "to": 10252,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4402,13 +4713,19 @@
   },
   {
     "path": "tests/unit/test_progression.py",
-    "bytes": 32725,
+    "bytes": 32728,
     "raises": [
       {
         "from": null,
         "to": 32725,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 32725,
+        "to": 32728,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4438,13 +4755,19 @@
   },
   {
     "path": "tests/unit/test_ref_fills.py",
-    "bytes": 29440,
+    "bytes": 29443,
     "raises": [
       {
         "from": null,
         "to": 29440,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 29440,
+        "to": 29443,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4606,13 +4929,25 @@
   },
   {
     "path": "tests/unit/test_scene_panels.py",
-    "bytes": 39108,
+    "bytes": 47864,
     "raises": [
       {
         "from": null,
         "to": 39108,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 39108,
+        "to": 44338,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 44338,
+        "to": 47864,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
@@ -4654,13 +4989,19 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 790502,
+    "bytes": 790532,
     "raises": [
       {
         "from": null,
         "to": 790502,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 790502,
+        "to": 790532,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4726,13 +5067,19 @@
   },
   {
     "path": "tests/unit/test_story_scene.py",
-    "bytes": 28042,
+    "bytes": 28057,
     "raises": [
       {
         "from": null,
         "to": 28042,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 28042,
+        "to": 28057,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4750,7 +5097,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 459073,
+    "bytes": 459097,
     "raises": [
       {
         "from": null,
@@ -4763,6 +5110,12 @@
         "to": 459073,
         "reason": "DD #1857: the folded table-driven wiring test stands in test_studio.py; the loosened assertions return most of its length, the table carries the rest",
         "issue": "#1857"
+      },
+      {
+        "from": 459073,
+        "to": 459097,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -4900,13 +5253,19 @@
   },
   {
     "path": "tests/unit/test_uses.py",
-    "bytes": 13660,
+    "bytes": 17202,
     "raises": [
       {
         "from": null,
         "to": 13660,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 13660,
+        "to": 17202,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
       }
     ]
   },
@@ -5132,7 +5491,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 41238,
+    "bytes": 44944,
     "raises": [
       {
         "from": 29729,
@@ -5184,8 +5543,14 @@
       },
       {
         "from": 40896,
-        "to": 41238,
-        "reason": "plan_e2e gains the served-demo click-through as a third e2e chain (DD #2523)",
+        "to": 44602,
+        "reason": "DD #2843: the board slimming \u2014 the check runner's measured shard weights and the committed table they balance by",
+        "issue": "#2843"
+      },
+      {
+        "from": 44602,
+        "to": 44944,
+        "reason": "design/file-cap-baseline.json",
         "issue": "#2523"
       }
     ]
@@ -5252,7 +5617,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29102,
+    "bytes": 29123,
     "raises": [
       {
         "from": 15793,
@@ -5283,6 +5648,12 @@
         "to": 29102,
         "reason": "the verify-only adoption re-states standing text in four baselined files: the claim check's failure form in tools/claims.py (issue #2370), the commit-time generation form in tools/docs_check.py and tools/docs_gen.py, and the carried sorter as the machinery in design/issue-organization.md (issue #2478)",
         "issue": "#2478"
+      },
+      {
+        "from": 29102,
+        "to": 29123,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },
@@ -5496,7 +5867,7 @@
   },
   {
     "path": "tools/meshset/run.py",
-    "bytes": 63617,
+    "bytes": 66158,
     "raises": [
       {
         "from": 31963,
@@ -5563,6 +5934,12 @@
         "to": 63617,
         "reason": "the fabrication-cache rename cure (issue #2676): _rename_staging_into_place \u2014 the bounded rename retry with backoff and the serve-the-standing-target fallthrough after a failed rename \u2014 with its module prose",
         "issue": "#2676"
+      },
+      {
+        "from": 63617,
+        "to": 66158,
+        "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
+        "issue": "#2326"
       }
     ]
   },

@@ -1,5 +1,9 @@
-# The changelog derivation mode this repo declares: labelled
-# (GameRight issue #761; adopted here in issue #2180). Entry
-# labels are the landing step's assignments, never authoring
-# claims — see changelog/README.md, "Landing".
-mode: labelled
+# The changelog derivation mode this repo declares: weekly
+# (GameRight issue #1994; the Author's ruling of 2026-12-25 —
+# "The second number should increment weekly." — adopted here
+# in issue #2799). Entry labels read 0.<week>.<count>: the week
+# from the epoch declared in changelog/epoch, the count the
+# landing's order within its week, both assigned by the landing
+# step, never authoring claims — see changelog/README.md,
+# "Landing".
+mode: weekly

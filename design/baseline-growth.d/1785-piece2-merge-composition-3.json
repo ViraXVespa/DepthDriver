@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":92525,"issue":"#1785","path":"depthdriver/smoke/runner.py","reason":"the merge composition at piece 2's landing: this piece's template lookup in its stated form and PR #2836's growth land in the same file, and the rises compose past either side's recorded claim (DD #1785 piece 2)","to":92528}]

@@ -101,14 +101,14 @@ tree moves.
   `paths`, `types`, `storage`, `export`, `style`, `generation`,
   `models`).
 - The framing lives in the scaffold template
-  (`depthdriver/templates/game/depthdriver.toml`): its header "DepthDriver
+  (`depthdriver/templates/project/depthdriver.toml`): its header "DepthDriver
   game config", `[paths] export`'s comment "what the game reads",
   `[style]`'s "Game-wide style lock", the default style prompt "Game
   art, one clear subject…", the story-scene lock's negative carrying
   "game sprite", and the coverage comment "What the game already
   uses". Classification: **rewrite** — the template's comments and
   default values are the first copy a new project reads.
-- The template directory itself is `depthdriver/templates/game/` — the
+- The template directory itself is `depthdriver/templates/project/` — the
   only built-in template is named "game". Classification: **rewrite**
   (the directory is internal, but its name is the scaffold's identity;
   rename to `templates/project/` with the lookup carried so a tree
@@ -209,7 +209,7 @@ it already stands as its own card:
    `DD_GAME` aliased; help and refusal copy (surface 1, 8). Rides
    with the init/doctor slices where they share the flag.
 2. **Template and config copy** — the scaffold template's comments and
-   defaults, the `templates/game/` → `templates/project/` rename
+   defaults, the `templates/project/` → `templates/project/` rename
    (surface 3).
 3. **Studio copy** — the source wording pass; dist rebuilt by the
    Studio build (surface 4).

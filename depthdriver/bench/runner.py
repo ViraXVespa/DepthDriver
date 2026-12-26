@@ -45,7 +45,7 @@ def _scratch_game(base: Path, *, styled: bool = False):
     dest = base / "game"
     if dest.exists():
         shutil.rmtree(dest)
-    shutil.copytree(PKG_DIR / "templates" / "game", dest)
+    shutil.copytree(PKG_DIR / "templates" / "project", dest)
     cfg = dest / "depthdriver.toml"
     text = cfg.read_text(encoding="utf-8").replace("{name}", "Benchmark")
     if styled:

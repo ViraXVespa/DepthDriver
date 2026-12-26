@@ -18,13 +18,14 @@ loads the installed package anyway (issue #1867). The same goes for a
 
 | Command | What it does |
 |---|---|
-| `dd init` | set up a game: depthdriver.toml, starter types, and a generated starter scenario per type |
-| `dd check` | validate the game's config, types, recipes and lists (offline) |
-| `dd doctor` | check this machine and the game; runs nothing |
+| `dd init` | set up a project: depthdriver.toml, starter types, and a generated starter scenario per type |
+| `dd check` | validate the project's config, types, recipes and lists (offline) |
+| `dd doctor` | check this machine and the project; runs nothing |
 | `dd migrate` | upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays |
 | `dd profiles` | list the hardware profiles and what each one runs |
 | `dd studio` | start the phone studio |
-| `dd build-list` | write the game's depthdriver/BUILD.md |
+| `dd build-list` | write the project's depthdriver/BUILD.md |
+| `dd skills` | write the game's depthdriver/SKILLS.md — the project-aware agent skills, generated from its setup |
 | `dd status` | list the game's Working / Broken marks and notes (read only) |
 | `dd run` | run one workflow for a subject step on its route (the local ComfyUI route needs ComfyUI; --dry-run does not; --backend runs it as a job of record) |
 | `dd run-answer` | answer an agent-route run's request with the artifacts you made (issue #1808), or with your route's refusal when your tools declined it (issue #2715) |

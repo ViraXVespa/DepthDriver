@@ -383,7 +383,7 @@ class Duplicated(Base):
         self.assertNotIn("duplicated", c)
 
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+TEMPLATE = REPO / "depthdriver" / "templates" / "project"
 
 
 class TemplateCompose(RootCase):

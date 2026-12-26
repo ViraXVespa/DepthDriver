@@ -13,19 +13,25 @@ PR as the change:
 
 - **Filename in flight:** `next-<slug>.md` — the versionless
   working name, where `<slug>` is a short distinguishing phrase.
-  This repo declares the **labelled** derivation mode
-  (`changelog/mode`; GameRight issue #761, adopted here in issue
-  #2180): an entry's version label is its landing position in the
-  version line, and a landing position exists only at landing, so
-  no author assigns one. An entry may instead be written carrying
-  a label (`M.m.p-<slug>.md`), but the machinery treats a carried
-  label as provisional: the check judges the entry by its
-  position-to-be and never refuses the label, and the landing
-  step replaces it with the assigned one.
-- **Filename at landing:** `M.m.p-<slug>.md`, assigned by the
-  landing step (see *Landing*, below): the standing chain's end
-  raised by this entry's bump, read from the chain as it stands
-  at the moment of landing.
+  This repo declares the **weekly** derivation mode
+  (`changelog/mode`; GameRight issue #1994, adopted here in issue
+  #2799 on the Author's ruling of 2026-12-25: "The second number
+  should increment weekly."): an entry's label reads
+  `0.<week>.<count>` — the week in 7-day spans from the epoch
+  declared in `changelog/epoch` (week 1 is the week of the
+  changelog discipline's adoption, the 0.2.0 release,
+  2026-12-08), the count the landing's order within its week.
+  A landing position exists only at landing, so no author
+  assigns one. An entry may instead be written carrying a label
+  (`M.m.p-<slug>.md`), but the machinery treats a carried label
+  as provisional: the check judges the entry by its position-to-be
+  and never refuses the label, and the landing step replaces it
+  with the assigned one.
+- **Filename at landing:** `0.<week>.<count>-<slug>.md`, assigned
+  by the landing step (see *Landing*, below): the landing week's
+  next count, read from the chain as it stands at the moment of
+  landing — so the next number is the current week's next count,
+  never a hand-taken minor.
 - **Format:** two header lines, a blank line, then a plain-words
   summary of the change:
 
@@ -40,7 +46,10 @@ PR as the change:
 - **reset** (optional, rare) declares a version-line restart: an entry
   carrying `reset: M.m.p` makes its release take exactly that version
   instead of the derived one. It exists for renames and new lineages,
-  and every reset declaration in a release must agree.
+  and every reset declaration in a release must agree. The weekly
+  scheme carries no resets: its line restarts only by a new epoch
+  declared in `changelog/epoch`, and an entry carrying `reset:`
+  under the weekly mode is refused by name.
 - **Choosing a bump:** `patch` is the default. Routine work —
   fixes, docs, incremental additions of the ordinary kind — declares
   `patch`. Minors and majors are incremented only on demand: a new
@@ -94,7 +103,7 @@ gameright doc changelog check --range origin/main...HEAD --base-ref origin/main 
 
 A change set fails if it adds no entry, adds more than one, or adds a
 malformed one (missing bump, missing `ship`, empty summary). Under
-the labelled mode the check judges a new entry by its position-to-be:
+the weekly mode the check judges a new entry by its position-to-be:
 a working name is lawful, and a carried label is stated as
 provisional on the verdict's face and never refused. On a landed tree
 (the local check, with no change set) the same check judges the

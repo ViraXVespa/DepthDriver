@@ -24,6 +24,7 @@ from depthdriver.core.jobs import Job
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.backend import Backend
 from depthdriver.style import film as film_comp
+from depthdriver.style import locks as lock_mod
 from depthdriver.style import panels as panel_comp
 from tests.helpers import RootCase, template_game
 
@@ -669,6 +670,127 @@ class SceneDetails(FilmCase):
                          self.segment("bins")["prompt"])
         self.assertNotIn("house face",
                          self.segment("caught")["prompt"])
+
+
+class LetteringAndFill(FilmCase):
+    """Issues #2553, #2584: a panel's lettering rides its segment
+    as data — its key, text, typesetting direction and timing —
+    and is never spoken into the prompt, because text is typeset,
+    never generated into art. A panel's generative fill rides as
+    data too, and speaks in the prompt under its own label: the
+    packet's one sanctioned invention, inside the detail layer."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS,
+            "lettering": [
+                {"panel": "bins", "key": "count", "text": "3",
+                 "face": "a condensed grotesque", "weight": "black",
+                 "placement": "centred", "scale": 2, "hold": 1.5,
+                 "enter": "type-on", "exit": "fade"},
+                {"panel": "bins", "key": "word", "text": "DAWN"}],
+            "fills": [
+                {"panel": "bins",
+                 "latitude": "shadows and background detail"}]}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def segment(self, panel):
+        plan = film_comp.compile_scene(self.game, self.store,
+                                       self.doc, "panels")
+        return next(s for s in plan["segments"]
+                    if s["panel"] == panel)
+
+    def test_the_lettering_rides_the_segment_as_data(self):
+        self.assertEqual(self.segment("bins")["lettering"], [
+            {"key": "count", "text": "3",
+             "face": "a condensed grotesque", "weight": "black",
+             "placement": "centred", "enter": "type-on",
+             "exit": "fade", "scale": 2, "hold": 1.5},
+            {"key": "word", "text": "DAWN"}])
+
+    def test_the_lettering_is_never_spoken(self):
+        prompt = self.segment("bins")["prompt"]
+        self.assertNotIn("DAWN", prompt)
+        self.assertNotIn("condensed grotesque", prompt)
+
+    def test_a_panel_with_no_lettering_carries_none(self):
+        segment = self.segment("caught")
+        self.assertNotIn("lettering", segment)
+        self.assertNotIn("fill", segment)
+
+    def test_the_fill_rides_as_data_and_speaks_its_latitude(self):
+        segment = self.segment("bins")
+        self.assertEqual(segment["fill"],
+                         {"latitude": "shadows and background detail"})
+        self.assertIn("Detail fill: shadows and background detail.",
+                      segment["prompt"])
+
+    def test_the_still_words_carry_the_fill_but_not_the_lettering(self):
+        fields = self.doc["sections"]["panels"]["data"]
+        row = panel_comp.panel_row(fields, "bins")
+        words = panel_comp.panel_words(self.game, self.store, "bins",
+                                       row, fields=fields)
+        self.assertIn("Detail fill: shadows and background detail.",
+                      words)
+        self.assertNotIn("DAWN", words)
+
+
+class LockSchedule(FilmCase):
+    """Issue #2554: the scene's lock schedule resolves per panel —
+    a layer's home lock from the scene's start, a switch holding
+    whole-scene for its layer from its panel onward, layers
+    switching independently — and rides the segment as data, never
+    spoken into the prompt."""
+
+    LOCKS = [
+        {"layer": "frame", "lock": "polished-chibi"},
+        {"layer": "frame", "lock": "watercolor wash", "at": "caught"},
+        {"layer": "subject", "lock": "muted anime", "at": "caught"},
+        {"layer": "subject", "lock": "company style"},
+    ]
+
+    def setUp(self):
+        super().setUp()
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS, "locks": self.LOCKS}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        self.approve_picture("caught")
+
+    def segment(self, panel):
+        plan = film_comp.compile_scene(self.game, self.store,
+                                       self.doc, "panels")
+        return next(s for s in plan["segments"]
+                    if s["panel"] == panel)
+
+    def test_the_home_locks_stand_before_any_switch(self):
+        self.assertEqual(self.segment("bins")["locks"],
+                         {"frame": "polished-chibi",
+                          "subject": "company style"})
+
+    def test_a_switch_holds_from_its_panel_onward(self):
+        self.assertEqual(self.segment("caught")["locks"],
+                         {"frame": "watercolor wash",
+                          "subject": "muted anime"})
+
+    def test_the_resolution_reads_the_table_directly(self):
+        fields = {"panels": PANELS, "locks": self.LOCKS}
+        self.assertEqual(lock_mod.panel_locks(fields, "offer"),
+                         {"frame": "watercolor wash",
+                          "subject": "muted anime"})
+        self.assertEqual(lock_mod.panel_locks(fields, "nowhere"), {})
+
+    def test_the_locks_are_never_spoken(self):
+        prompt = self.segment("caught")["prompt"]
+        self.assertNotIn("watercolor wash", prompt)
+        self.assertNotIn("muted anime", prompt)
 
 
 class LayeredSegment(FilmCase):

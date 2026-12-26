@@ -7,7 +7,7 @@ from depthdriver.core import chain
 from depthdriver.core.check import run_check
 from tests.helpers import MINIGAME, REPO, cleanup, fresh_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+TEMPLATE = REPO / "depthdriver" / "templates" / "project"
 
 
 def _type_yaml(type_id, steps):

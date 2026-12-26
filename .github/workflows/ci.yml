@@ -1,15 +1,16 @@
 name: CI
 
 on:
-  push:
   pull_request:
 
 # A new push to a pull request cancels that PR's run still in progress —
-# only the newest code matters. Pushes are never cancelled: the
-# group is per ref, and cancel-in-progress is off for push events.
+# only the newest code matters. Pushes to main draw no run here
+# (issue #2843): a PR is merged from its landing head, the exact tree
+# that lands, already judged whole by this board — the push twin only
+# ever re-bought the same verdict on the same tree.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -28,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One Python only, on PRs and pushes alike: the working
+        # One Python only, on every run: the working
         # version (3.15). The version spread — the 3.11 floor and
         # the 3.13 standing line — is not paid for at PR time or
         # at the merge boundary; it is checked once, at release,
@@ -76,29 +77,17 @@ jobs:
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
-      # A PR runs only the tests its change touches (plus the always-run
-      # cross-cutting set); a push runs everything — and so does a PR
-      # whose head is the landing head (issue #2317): a head that
-      # already contains the base tip is the exact tree that would
-      # land, so it is judged with the push form, the whole suite, and
-      # the selection stands down for it. The selector owns the shape
-      # test (tools/affected_tests.py --landing-head; its docstring
-      # carries the mechanism's statement, including what it does not
-      # catch). The guards job below applies the same rule to the
-      # guards. The guards and the wheel smoke are the separate guards
-      # job below, in parallel.
-      - name: Name the run's shape (PR)
-        id: shape
-        if: github.event_name == 'pull_request'
-        run: echo "landing=$(python tools/affected_tests.py --landing-head --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }})" >> "$GITHUB_OUTPUT"
-      - name: Unit tests, shard ${{ matrix.shard }}/4 (PR, affected)
-        if: github.event_name == 'pull_request' && steps.shape.outputs.landing != 'true'
-        run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only units --shard ${{ matrix.shard }}/4
-      - name: Unit tests, shard ${{ matrix.shard }}/4 (PR, landing head — full suite)
-        if: github.event_name == 'pull_request' && steps.shape.outputs.landing == 'true'
-        run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
-      - name: Unit tests, shard ${{ matrix.shard }}/4 (push, full suite)
-        if: github.event_name == 'push'
+      # Every PR head runs the whole suite (issue #2843). The board
+      # used to run only the affected selection on an ordinary head
+      # and the full suite on the landing head (issue #2317), so a
+      # landing paid for both forms across its merge-up cycle, and
+      # the affected form's coverage was the full form's, on a
+      # smaller tree. The full step stands alone now: each head is
+      # judged as the tree it is, and the landing head's verdict is
+      # that head's own. The guards job below applies the same rule
+      # to the guards. The guards and the wheel smoke are the
+      # separate guards job below, in parallel.
+      - name: Unit tests, shard ${{ matrix.shard }}/4 (full suite)
         run: python tools/check_pr.py --full --only units --shard ${{ matrix.shard }}/4
 
   # The unit phase's aggregate verdict (issue #2478, curing #2371's shard
@@ -121,26 +110,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.15"
-      # The same shape test the test job runs (issue #2317), so the
-      # selection named below is the selection the shards executed:
-      # the full suite on a push or on a PR's landing head, the
-      # affected selection on any other PR head.
-      - name: Name the run's shape (PR)
-        id: shape
-        if: github.event_name == 'pull_request'
-        run: echo "landing=$(python tools/affected_tests.py --landing-head --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }})" >> "$GITHUB_OUTPUT"
+      # The shards ran the full suite on this head (issue #2843), so
+      # the selection named below is that partition — re-derived by
+      # the same function the shards themselves ran.
       - name: Name the selection each shard executed
         run: |
           {
             echo "## The unit selection, shard by shard"
             echo
-            if [ "${{ github.event_name }}" = "push" ]; then
-              python tools/ci_shard_verdict.py --full
-            elif [ "${{ steps.shape.outputs.landing }}" = "true" ]; then
-              python tools/ci_shard_verdict.py --full
-            else
-              python tools/ci_shard_verdict.py --base ${{ github.event.pull_request.base.sha }}
-            fi
+            python tools/ci_shard_verdict.py --full
           } | tee "$RUNNER_TEMP/shard-verdict.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: The shard matrix's verdict
         run: |
@@ -154,7 +132,7 @@ jobs:
   # with the unit shards (issue #860): they cost ~45s together, and as a
   # separate job a cheap red (file cap, docs, roadmap) surfaces in about a
   # minute instead of after the whole unit phase. The guards are not
-  # Python-version-sensitive, so one job on the working version serves both PRs and pushes.
+  # Python-version-sensitive, so one job on the working version serves every run.
   guards:
     runs-on: ubuntu-latest
     # The roadmap guard derives from the board (issue #898): its
@@ -225,34 +203,16 @@ jobs:
             echo "$dist $version"
             echo "$dist $version" >> "$GITHUB_STEP_SUMMARY"
           done
-      - name: Name the run's shape (PR)
-        id: shape
-        if: github.event_name == 'pull_request'
-        run: echo "landing=$(python tools/affected_tests.py --landing-head --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }})" >> "$GITHUB_OUTPUT"
-      # On a PR the guards are scoped to the surfaces the change touches
-      # (issue #894: check_pr scopes when --base is given without --full;
-      # a guard whose inputs the change never touches cannot be staled
-      # by it, and another branch's landing cannot redden this one
-      # through it). The push-to-main step below passes --full and runs
-      # every guard, as before.
-      # A PR on its landing head (issue #2317) takes the push form
-      # instead: every guard, unscoped, on the tree that would land.
-      - name: Guards + wheel smoke (PR)
-        if: github.event_name == 'pull_request' && steps.shape.outputs.landing != 'true'
-        env:
-          ROADMAP_CHECK_REQUIRED: "1"
-          BASELINE_GR_REQUIRED: "1"
-          GH_TOKEN: ${{ github.token }}
-        run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }} --only guards
-      - name: Guards + wheel smoke (PR, landing head — every guard)
-        if: github.event_name == 'pull_request' && steps.shape.outputs.landing == 'true'
-        env:
-          ROADMAP_CHECK_REQUIRED: "1"
-          BASELINE_GR_REQUIRED: "1"
-          GH_TOKEN: ${{ github.token }}
-        run: python tools/check_pr.py --full --only guards
-      - name: Guards + wheel smoke (push)
-        if: github.event_name == 'push'
+      # Every guard runs on every PR head, unscoped (issue #2843).
+      # The PR form used to scope the guards to the surfaces the
+      # change touches (issue #894: check_pr scopes when --base is
+      # given without --full), with the full form reserved for pushes
+      # and landing heads (issue #2317) — the same double payment
+      # the unit phase carried across a landing's merge-up cycle.
+      # The full form stands alone now. The scoping rule itself
+      # stands where it is separately mechanised: the generated
+      # checks' guard gates and this file's e2e gate.
+      - name: Guards + wheel smoke
         env:
           ROADMAP_CHECK_REQUIRED: "1"
           BASELINE_GR_REQUIRED: "1"
@@ -277,17 +237,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.15"
-      # Decide before paying for the installs: on a PR the e2e runs only
-      # when the studio or the e2e run itself changed; on a push
-      # they always run.
+      # Decide before paying for the installs: the e2e runs only
+      # when the studio or the e2e run itself changed.
       - id: affected
         name: Is the e2e run needed for this change?
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
             echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
-          fi
       # The skip verdict, where a reviewer actually looks (issue
       # #1002): when the suite does not run, this job still succeeds
       # — that is the #894 gating, unchanged — but its green must
@@ -306,7 +261,7 @@ jobs:
           {
             echo "## SKIPPED — the e2e suite did not run"
             echo
-            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes, in the nightly, and on any change that touches its inputs."
+            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs on any change that touches its inputs."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning title=e2e-minigame SKIPPED::The e2e suite did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
           head_sha="${{ github.event.pull_request.head.sha }}"
@@ -383,11 +338,7 @@ jobs:
       - id: affected
         name: Is the e2e run needed for this change?
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
             echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
-          fi
       # The skip verdict, where a reviewer actually looks (issue
       # #1002): when the suite does not run, this job still succeeds
       # — that is the #894 gating, unchanged — but its green must
@@ -406,7 +357,7 @@ jobs:
           {
             echo "## SKIPPED — the e2e suite did not run"
             echo
-            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs in full on pushes, in the nightly, and on any change that touches its inputs."
+            echo "This change touches neither the studio nor the e2e run itself (tools/affected_tests.py --e2e-needed, issue #894), so the suite was not run. This job's green check means \"not needed for this change\", not \"passed\". The suite runs on any change that touches its inputs."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning title=e2e-starter SKIPPED::The e2e suite did not run for this change (the #894 gate); this job's green check is a skip, not a pass (issue #1002)."
           head_sha="${{ github.event.pull_request.head.sha }}"

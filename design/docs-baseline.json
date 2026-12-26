@@ -1,7 +1,7 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 36675,
+    "bytes": 36687,
     "raises": [
       {
         "from": 33873,
@@ -127,7 +127,7 @@
   },
   {
     "path": "design/README.md",
-    "bytes": 11306,
+    "bytes": 11817,
     "raises": [
       {
         "from": 8201,
@@ -194,6 +194,12 @@
         "to": 11306,
         "reason": "the design index gains its row for the de-gaming inventory record",
         "issue": "#1784"
+      },
+      {
+        "from": 11303,
+        "to": 11817,
+        "reason": "design index rows for the two new design records (project-uses, subject-operations)",
+        "issue": "#1949"
       }
     ]
   },
@@ -211,7 +217,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14707,
+    "bytes": 14732,
     "raises": [
       {
         "from": 12272,
@@ -458,6 +464,18 @@
         "to": 15053,
         "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
         "issue": "#1783"
+      },
+      {
+        "from": 14707,
+        "to": 14719,
+        "reason": "Grouping 23 slice 2 (DD #2554): the code-map's render gains the lock schedule's module row, growing the map past its recorded size",
+        "issue": "#2554"
+      },
+      {
+        "from": 14719,
+        "to": 14732,
+        "reason": "the code-map render carries the skills module (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -839,7 +857,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 51503,
+    "bytes": 55637,
     "raises": [
       {
         "from": 20357,
@@ -936,12 +954,24 @@
         "to": 51503,
         "reason": "Grouping 14 slice 7: the scene-level notation pass beside the per-panel check, and the design record (DD #2623)",
         "issue": "#2623"
+      },
+      {
+        "from": 51503,
+        "to": 54042,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 54042,
+        "to": 55637,
+        "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
+        "issue": "#2554"
       }
     ]
   },
   {
     "path": "design/studio-rebuild.md",
-    "bytes": 73538,
+    "bytes": 73535,
     "raises": [
       {
         "from": 73309,
@@ -959,7 +989,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19142,
+    "bytes": 19355,
     "raises": [
       {
         "from": null,
@@ -1059,15 +1089,41 @@
       },
       {
         "from": 18962,
-        "to": 19142,
-        "reason": "plan_e2e gains the served-demo click-through as a third e2e chain (DD #2523)",
+        "to": 19039,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      },
+      {
+        "from": 19039,
+        "to": 19113,
+        "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
+        "issue": "#1781"
+      },
+      {
+        "from": 19113,
+        "to": 19175,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
+      },
+      {
+        "from": 19175,
+        "to": 19355,
+        "reason": "design/file-cap-baseline.json",
         "issue": "#2523"
       }
     ]
   },
   {
     "path": "docs/ARCHITECTURE.md",
-    "bytes": 9088
+    "bytes": 9091,
+    "raises": [
+      {
+        "from": 9088,
+        "to": 9091,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
   },
   {
     "path": "docs/BENCHMARKS.md",
@@ -1075,7 +1131,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 27232,
+    "bytes": 27368,
     "raises": [
       {
         "from": 16885,
@@ -1160,6 +1216,12 @@
         "to": 27232,
         "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
         "issue": "#1783"
+      },
+      {
+        "from": 27232,
+        "to": 27368,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
       }
     ]
   },
@@ -1225,7 +1287,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62737,
+    "bytes": 62867,
     "raises": [
       {
         "from": 44717,
@@ -1394,6 +1456,18 @@
         "to": 62737,
         "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
         "issue": "#2308"
+      },
+      {
+        "from": 62737,
+        "to": 62749,
+        "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 62749,
+        "to": 62867,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
       }
     ]
   },
@@ -1407,7 +1481,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 55189,
+    "bytes": 55907,
     "raises": [
       {
         "from": 53412,
@@ -1438,6 +1512,12 @@
         "to": 55189,
         "reason": "the merged docs/SMOKE.md carries both this branch's review-bound bullet (issue #2018) and the DD_SMOKE_FILE sentence that landed on main under issue #1929 while this branch stood open; the join measures 55189 bytes",
         "issue": "#2018"
+      },
+      {
+        "from": 55189,
+        "to": 55907,
+        "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
+        "issue": "#1781"
       }
     ]
   },
@@ -1579,7 +1659,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 10286,
+    "bytes": 10292,
     "raises": [
       {
         "from": 8167,
@@ -1622,6 +1702,12 @@
         "to": 11216,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
+      },
+      {
+        "from": 10286,
+        "to": 10292,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
       }
     ]
   },

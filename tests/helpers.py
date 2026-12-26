@@ -150,7 +150,7 @@ def cleanup(path: Path) -> None:
     shutil.rmtree(path.parent, ignore_errors=True)
 
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+TEMPLATE = REPO / "depthdriver" / "templates" / "project"
 
 
 def template_game(name: str, backend: str = "sqlite") -> Path:

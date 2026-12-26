@@ -459,6 +459,108 @@ steps:
       label: Panels it stands over
       kind: list
       help: Panel ids from the Panels table above, one per line. Leave blank to stand over the whole scene.
+  - key: lettering
+    label: Lettering
+    kind: table
+    help: A panel's lettering (issue #2553) — typeset text standing as content on a panel, a word, a number, a typeset beat. One row is one piece of lettering on one panel — its key, the text itself, and its typesetting as direction (the face, the weight, the placement, the scale), with its hold and its entry and exit in the timing form. Lettering is typeset deterministically by the tooling and composited; it is never generated into art and never spoken into a generation prompt. The rows ride the panel's film segment as data, the way the scene's detail objects do, for the legs that typeset and composite to read exactly.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above — the panel this lettering stands on.
+    - key: key
+      label: Key
+      kind: text
+      help: The lettering's name — the breakdown and the plan cite it. Unique on its panel.
+    - key: text
+      label: Text
+      kind: long
+      help: The words themselves — the panel's content, stated exactly as they are to be typeset.
+    - key: face
+      label: Face
+      kind: text
+      help: The typesetting face, in your own words — a condensed grotesque, a hand-lettered scrawl. Leave blank to say nothing.
+    - key: weight
+      label: Weight
+      kind: text
+      help: The type's weight, in your own words — light, bold, black. Leave blank to say nothing.
+    - key: placement
+      label: Placement
+      kind: text
+      help: Where the lettering stands in the frame, in your own words — centred, low over the picture, full-frame. Leave blank to say nothing.
+    - key: scale
+      label: Scale
+      kind: number
+      step: 0.05
+      help: The lettering's size as a multiple of its standing size. Leave blank for the standing size.
+    - key: hold
+      label: Hold (seconds)
+      kind: number
+      step: 0.5
+      help: How long the lettering holds, in seconds — the timing form the panel's own length uses. Leave blank to hold for the panel's length.
+    - key: enter
+      label: Enters
+      kind: choice
+      options:
+      - cut
+      - fade
+      - type-on
+      labels:
+        cut: Cut in
+        fade: Fade in
+        type-on: Types on
+      help: How the lettering enters. Leave blank for a plain cut in.
+    - key: exit
+      label: Leaves
+      kind: choice
+      options:
+      - cut
+      - fade
+      labels:
+        cut: Cut out
+        fade: Fade out
+      help: How the lettering leaves. Leave blank for a plain cut out.
+  - key: fills
+    label: Generative fills
+    kind: table
+    help: A panel's generative fill (issue #2584) — the storyboard declaring that a panel's detail layer is invented by a generation pass, and with what latitude, instead of being enumerated. One row declares one panel's detail generative. This is the storyboard's one sanction for invention — what must hold constant is tracked detail, declared in its own tables (lettering, scene details, entities); a fill sanctions only what stands nowhere else in the record. A fill is not a treatment (issue #2550) — a treatment modifies how declared content renders, a fill invents content the storyboard declines to declare.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above — the panel whose detail layer is generative.
+    - key: latitude
+      label: Latitude
+      kind: long
+      help: What the generation pass may invent on this panel's detail layer, in your own words — shadows, background detail, texture. The environment and subject layers are never the fill's — their declarations stand as authored.
+  - key: locks
+    label: Lock schedule
+    kind: table
+    help: The scene's lock schedule (issue #2554) — style locks as schedulable objects. A scene names, per layer, a home lock and alternates, each a standing lock named the way the style system names it, never a re-description per panel. One row names one lock on one layer and the panel it takes effect from; a row naming no panel is the layer's home lock, standing from the scene's start. A switch holds whole-scene for its layer until the next switch on that layer, so the same alternate recurs identically for the same cue. A lock switch is a different object from a treatment (issue #2550) — a treatment is what the film does to the standing look over its span, a switch changes the standing look itself. The schedule resolves per panel and rides the film segment as data, the lock named as data for the generation to honour.
+    columns:
+    - key: layer
+      label: Layer
+      kind: choice
+      options:
+      - frame
+      - environment
+      - subject
+      - detail
+      labels:
+        frame: The frame (whole composite)
+        environment: Environment layer
+        subject: Subject layer
+        detail: Detail layer
+      default: frame
+      help: The layer this lock stands on — locks are per-layer, the way treatments are. The frame is the whole composite picture.
+    - key: lock
+      label: Lock
+      kind: text
+      help: The lock's name, the way the style system names it — a standing lock, named, never re-described here.
+    - key: at
+      label: Takes effect at (panel)
+      kind: text
+      help: A panel id from the Panels table above — the authored sync point the switch lands at, taking effect from that panel onward. Leave blank for the layer's home lock, the lock that stands from the scene's start until a switch names another.
   - key: treatments
     label: Treatments
     kind: table

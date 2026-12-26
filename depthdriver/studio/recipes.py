@@ -61,8 +61,9 @@ class RecipesMixin:
         if step not in self.game.steps(type_id):
             raise ApiError(404, f"{type_id} has no step {step!r}.")
         spec = self.game.step_spec(type_id, step)
+        hidden = self.hidden_actions()
         actions = [{"id": a, "label": (self.commands.get(a) or {}).get("label") or a}
-                   for a in spec.get("actions") or []]
+                   for a in spec.get("actions") or [] if a not in hidden]
         source = self._recipe_source(type_id, step)
         out: dict = {"type": type_id, "step": step,
                      "type_label": self.game.types[type_id]["label"],

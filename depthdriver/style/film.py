@@ -89,6 +89,22 @@ What the compile names but does not invent:
   is fed both frames; a route that takes one is fed the first frame
   alone, and the segment's standing last frame is named as unfed —
   never silently dropped.
+- A panel's lettering (issue #2553) rides its segment as data,
+  beside its details: each piece's key and text with the typesetting
+  direction and timing it states — the legs that typeset and
+  composite read it exactly, and nothing speaks it in a prompt,
+  because text is typeset, never generated into art. A panel's
+  declared generative fill (issue #2584) rides as data too, beside
+  its spoken sentence in the prompt: the declaration itself, so an
+  executing leg can tell the detail it must hold constant from the
+  detail it is being asked to invent.
+- A panel's standing locks (issue #2554) resolve at compile time
+  too: the scene's lock schedule read for the panel — its layers'
+  home locks and the switches that have landed by it — carried on
+  the segment as data, the lock named as data the way a post
+  treatment is, for the generation to honour. Nothing speaks a
+  lock in a prompt: a lock is the standing look's name, not words
+  to draw by.
 - A segment's authored treatments (issue #2550) resolve at compile
   time, the way its prompt does: the generative kinds are already in
   the segment's prompt, spoken by the one panel composition; the post
@@ -108,6 +124,7 @@ from pathlib import Path
 from depthdriver.core import pictures as picreg
 from depthdriver.style import derivations as deriv_mod
 from depthdriver.style import lipsync
+from depthdriver.style import locks as lock_mod
 from depthdriver.style import notation as notation_mod
 from depthdriver.style import panels as panel_comp
 from depthdriver.style import treatments as treat_mod
@@ -592,6 +609,19 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         # format the executing legs read exactly, never words the
         # prompt speaks.
         segment["details"] = details
+    lettering = panel_comp.panel_lettering(fields, panel)
+    if lettering:
+        # The panel's lettering (issue #2553), carried as data
+        # only, on the same rule as the details: the text and its
+        # typesetting direction are typeset by the tooling, never
+        # generated into art and never spoken in the prompt.
+        segment["lettering"] = lettering
+    fill = panel_comp.panel_fill(fields, panel)
+    if fill:
+        # The panel's generative fill declaration (issue #2584),
+        # carried as data beside its spoken sentence: the latitude
+        # the detail pass is sanctioned to invent within.
+        segment["fill"] = fill
     animations = panel_comp.animation_data(fields, panel)
     if animations:
         # The panel's authored animation as structure (issues
@@ -600,6 +630,13 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         # the execution leg stages, carried as data beside its
         # spoken words.
         segment["animations"] = animations
+    locks = lock_mod.panel_locks(fields, panel)
+    if locks:
+        # The locks standing on this panel (issue #2554), carried
+        # as data: the schedule's resolution for the segment — the
+        # standing look's name per layer, for the generation to
+        # honour; never words the prompt speaks.
+        segment["locks"] = locks
     props = panel_comp.prop_state(fields, panel)
     if props:
         # The scene's prop state standing in this panel (issue

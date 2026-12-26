@@ -5,8 +5,8 @@
                              [--only {all,units,guards}] [--shard INDEX/COUNT]
 
 --base REF  diff base for the affected tests (default: merge-base with origin/main)
---full      run the whole unit suite instead of the affected tests (what CI
-            runs on a push to main)
+--full      run the whole unit suite instead of the affected tests (CI's
+            form on every PR head since issue #2843)
 --e2e       also run the three e2e suites locally, when this change needs them
 --only      run only the unit phase (units) or only the guards + wheel smoke
             (guards) instead of everything (all, the default). CI runs the
@@ -18,6 +18,11 @@
             exactly one slice, and the union of the slices is the unsharded
             selection. The always-run cross-cutting set is pinned to slice
             0, whole and exactly once — see shard_partition.
+--emit-shard-weights
+            after the unit phase, fold this run's measured module times
+            into the shard-balancing table (tools/shard_weights.json,
+            see _module_weight) and write it back. The re-earning act
+            for the table: run it on a full-suite run.
 
 The unit phase runs one module at a time and prints, for every module,
 its test count and duration, next to the run's selected-vs-full module
@@ -102,8 +107,10 @@ is the one case no in-process instrument can cover.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -272,6 +279,12 @@ def _account_block(block: list[str]) -> tuple[str, str, list[str]]:
     return test_id, deciding, lines
 
 
+# The last unit phase's per-module results — (module, count line,
+# elapsed seconds, return code) per module — kept for the
+# --emit-shard-weights fold, which reads the phase's own measurements.
+LAST_UNIT_RESULTS: list[tuple[str, str, float, int]] = []
+
+
 def run_units(modules: list[str]) -> list[UnitFailure]:
     """Run the unit phase one module at a time, timing each, and return
     the failing modules' accounts.
@@ -333,21 +346,79 @@ def run_units(modules: list[str]) -> list[UnitFailure]:
         verdict = "ok" if rc == 0 else "FAILED"
         print(f"check_pr: module {module} \u2014 {count}{elapsed:.2f}s \u2014 {verdict}",
               flush=True)
+    LAST_UNIT_RESULTS.clear()
+    LAST_UNIT_RESULTS.extend(results)
     return failures
 
 
-def _module_weight(module: str) -> int:
-    """A module's shard-balancing weight: its test file's size in bytes.
+SHARD_WEIGHTS_PATH = Path(__file__).with_name("shard_weights.json")
 
-    File size is a rough proxy for run time (the big files are the slow
-    suites), it is stable for a given tree, and it needs no timing history
-    — so the partition is a pure function of the tree and two runs of the
+_measured_weights_cache: dict[str, float] | None = None
+
+
+def _measured_weights() -> dict[str, float]:
+    """The shard-balancing table: each unit module's measured run time.
+
+    tools/shard_weights.json, committed data — module name to median
+    seconds across sampled full-suite boards (issue #2843: harvested
+    from the shard jobs' own per-module lines, the measurement log
+    the unit phase prints; re-earned by --emit-shard-weights). An unreadable
+    or missing table reads as empty and _module_weight falls back to
+    file size: a degraded balance, never a wrong partition — the
+    partition's union law does not depend on the weights."""
+    global _measured_weights_cache
+    if _measured_weights_cache is None:
+        try:
+            raw = json.loads(SHARD_WEIGHTS_PATH.read_text(encoding="utf-8"))
+            _measured_weights_cache = {str(k): float(v) for k, v in raw.items()}
+        except (OSError, ValueError, AttributeError):
+            _measured_weights_cache = {}
+    return _measured_weights_cache
+
+
+def _module_weight(module: str) -> int:
+    """A module's shard-balancing weight: its measured run time, in
+    centiseconds, from the committed table (see _measured_weights).
+
+    File size, the proxy this replaced, misjudged the suite by 2x
+    end to end (issue #2843): the measured partition deals the suite
+    level where the size partition left its slowest shard at more
+    than double its lightest. A module the table does not name takes
+    the table's median — a neutral prior until its first measured
+    run enters the table. The table is committed data, so the
+    partition stays a pure function of the tree and two runs of the
     same checkout always agree on it."""
+    table = _measured_weights()
+    if table:
+        seconds = table.get(module)
+        if seconds is None:
+            seconds = statistics.median(table.values())
+        return max(1, round(seconds * 100))
     path = REPO / "tests" / "unit" / (module.rpartition(".")[2] + ".py")
     try:
         return path.stat().st_size
     except OSError:
         return 0
+
+
+def emit_shard_weights(results: list[tuple[str, str, float, int]]) -> None:
+    """Fold one unit phase's measured module times into the table.
+
+    Each module this run measured takes the median of its standing
+    table value and this run's time (a module new to the table takes
+    this run's time outright), so one run's noise moves a weight by
+    half at most and repeated re-earnings converge on the median.
+    Modules the run did not measure keep their standing values."""
+    table = dict(_measured_weights())
+    for module, _count, elapsed, _rc in results:
+        if module in table:
+            table[module] = round(statistics.median([table[module], elapsed]), 2)
+        else:
+            table[module] = round(elapsed, 2)
+    SHARD_WEIGHTS_PATH.write_text(
+        json.dumps(table, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"check_pr: shard weights re-earned — {len(results)} module times "
+          f"folded into {SHARD_WEIGHTS_PATH.name} ({len(table)} modules)")
 
 
 def shard_partition(modules: set[str], pinned: set[str], count: int) -> list[list[str]]:
@@ -363,8 +434,9 @@ def shard_partition(modules: set[str], pinned: set[str], count: int) -> list[lis
     whole in shard 0 either way.
     Shard 0's balancing weight includes the pinned set, so the remaining
     modules are dealt away from it. The rest are dealt heaviest-first
-    (weight: file size) into the currently lightest shard, ties broken by
-    shard index and then module name — a pure function of the inputs, so
+    (weight: measured run time — see _module_weight) into the currently
+    lightest shard, ties broken by shard index and then module name —
+    a pure function of the inputs, so
     the partition is identical on every machine and every run. The union
     of the shards is exactly `modules`; no module appears twice.
     """
@@ -663,6 +735,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shard", type=_shard_spec, default=None, metavar="INDEX/COUNT",
                     help="run one deterministic slice of the unit phase, INDEX from 0 "
                          "(CI's unit matrix; the slices partition the selected modules)")
+    ap.add_argument("--emit-shard-weights", action="store_true",
+                    help="after the unit phase, fold this run's measured module "
+                         "times into tools/shard_weights.json (the table's "
+                         "re-earning act; see _module_weight)")
     args = ap.parse_args(argv)
     if args.e2e and args.only != "all":
         ap.error("--e2e runs as part of the full run; it cannot combine with --only units/guards")
@@ -770,6 +846,8 @@ def _run_checks(args: argparse.Namespace) -> int:
                 failures.append(step)
                 unit_detail[step] = failure.tests
                 print(f"check_pr: FAILED at: {step}", flush=True)
+            if args.emit_shard_weights:
+                emit_shard_weights(LAST_UNIT_RESULTS)
         if args.only == "all":
             e2e_chains, e2e_notice = plan_e2e(files, args.e2e,
                                               tmp_path / "starter", tmp_path / "starter-host.toml")

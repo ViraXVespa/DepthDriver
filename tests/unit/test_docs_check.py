@@ -42,7 +42,7 @@ class DocsGuardCatchesDrift(unittest.TestCase):
     def test_a_drifted_checklist_copy_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            template = root / "depthdriver/templates/game/depthdriver/style/checks.yaml"
+            template = root / "depthdriver/templates/project/depthdriver/style/checks.yaml"
             fixture = root / "tests/fixtures/minigame/depthdriver/style/checks.yaml"
             template.parent.mkdir(parents=True)
             fixture.parent.mkdir(parents=True)

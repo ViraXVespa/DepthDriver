@@ -135,7 +135,7 @@ def _brick_rows(game_root: Path) -> list[dict]:
 def _starter_types() -> dict[str, dict]:
     """The starter types `dd init` ships, id -> the type document."""
     from depthdriver import PKG_DIR
-    folder = PKG_DIR / "templates" / "game" / "depthdriver" / "types"
+    folder = PKG_DIR / "templates" / "project" / "depthdriver" / "types"
     if not folder.is_dir():
         return {}
     out: dict[str, dict] = {}

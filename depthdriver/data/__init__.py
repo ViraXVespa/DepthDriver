@@ -3405,6 +3405,10 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     Its sound cues are judged alongside too (_scene_cue_problems,
     issue #2543): a cue name declared twice, and a beat naming a
     cue the scene does not declare.
+
+    Its lettering and its generative fill declarations are judged
+    alongside as well (_scene_lettering_problems, issue #2553;
+    _scene_fill_problems, issue #2584).
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
@@ -3623,6 +3627,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
                     out.append((sec_name, f"{label} names panel {ref!r}, "
                                           f"which this scene does not declare"))
     out.extend(_scene_treatment_problems(doc, declared_set))
+    out.extend(_scene_lock_problems(doc, declared_set))
     out.extend(_scene_environment_problems(doc))
     out.extend(_scene_placement_problems(doc, declared_set))
     out.extend(_scene_cue_problems(doc))
@@ -3630,6 +3635,8 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_part_problems(doc, declared_set))
     out.extend(_scene_animation_problems(doc, declared_set))
     out.extend(_scene_detail_problems(doc, declared_set))
+    out.extend(_scene_lettering_problems(doc, declared_set))
+    out.extend(_scene_fill_problems(doc, declared_set))
     out.extend(_scene_form_problems(doc, declared_set))
     out.extend(_scene_entity_problems(doc, declared_set))
     out.extend(_scene_notation_problems(doc))
@@ -4000,6 +4007,156 @@ def _scene_detail_problems(doc: dict,
                                           f"name stands once at "
                                           f"each scope"))
                 held.add(name)
+    return out
+
+
+def _scene_lettering_problems(doc: dict,
+                              declared: set[str]) -> list[tuple[str, str]]:
+    """A panel's lettering, judged against its panels (issue
+    #2553): the rows of any section data carrying a `lettering`
+    table (the story-scene type's panels step). A lettering row is
+    typeset content standing on one panel: its panel must be
+    declared, its key must stand and stand once on its panel, and
+    its text must stand — the text is the panel's content, carried
+    in the plan as data. Its typesetting direction is judged where
+    the vocabulary is closed: the entry and exit forms against
+    style/panels.py's lists (the type's options, the resolution
+    and this check are one list read three ways), and its scale
+    and hold as numbers more than none, the timing form the
+    panel's own length is judged in."""
+    from depthdriver.style.panels import LETTERING_ENTERS, LETTERING_EXITS
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    keys: dict[str, set[str]] = {}
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("lettering")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            panel = panel.strip() if isinstance(panel, str) else ""
+            key = row.get("key")
+            key = key.strip() if isinstance(key, str) else ""
+            label = (f"lettering {key!r} on panel {panel!r}"
+                     if key and panel else "a lettering row")
+            if not panel:
+                out.append((sec_name, f"{label} names no panel — "
+                                      f"lettering stands on a panel; "
+                                      f"name one from the panels table"))
+            elif panel not in declared:
+                out.append((sec_name, f"{label} names panel {panel!r}, "
+                                      f"which this scene does not declare"))
+            if not key:
+                out.append((sec_name, f"{label} names no key — a "
+                                      f"lettering piece is cited by its "
+                                      f"key; name one"))
+            elif panel:
+                held = keys.setdefault(panel, set())
+                if key in held:
+                    out.append((sec_name, f"{label} stands twice on "
+                                          f"panel {panel!r} — a key "
+                                          f"stands once on its panel"))
+                held.add(key)
+            text = row.get("text")
+            if not isinstance(text, str) or not text.strip():
+                out.append((sec_name, f"{label} states no text — the "
+                                      f"text is the lettering's content; "
+                                      f"state it exactly as it is to be "
+                                      f"typeset"))
+            for field, values in (("enter", LETTERING_ENTERS),
+                                  ("exit", LETTERING_EXITS)):
+                value = row.get(field)
+                if isinstance(value, str) and value.strip() \
+                        and value.strip() not in values:
+                    out.append((sec_name, f"{label} names {field} "
+                                          f"{value.strip()!r}, which the "
+                                          f"lettering vocabulary does not "
+                                          f"hold — its values are: "
+                                          f"{', '.join(values)}"))
+            for field in ("scale", "hold"):
+                value = row.get(field)
+                if value is None or (isinstance(value, str)
+                                     and not value.strip()):
+                    continue
+                parsed = None
+                if not isinstance(value, bool):
+                    try:
+                        parsed = float(str(value).strip())
+                    except (TypeError, ValueError):
+                        parsed = None
+                if parsed is None or parsed <= 0:
+                    out.append((sec_name, f"{label} names {field} "
+                                          f"{value!r}, which is not a "
+                                          f"number more than none — name "
+                                          f"one, or leave the {field} "
+                                          f"blank"))
+    return out
+
+
+def _scene_fill_problems(doc: dict,
+                         declared: set[str]) -> list[tuple[str, str]]:
+    """A panel's generative fill declaration, judged against its
+    panels (issue #2584): the rows of any section data carrying a
+    `fills` table (the story-scene type's panels step). A fill row
+    is the storyboard's one sanction for invention: its panel must
+    be declared, its latitude must stand — the latitude is the
+    declaration, the words naming what the pass may invent — and a
+    panel carries one declaration, since two latitudes over one
+    panel's detail would leave the pass to choose between them."""
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    seen: set[str] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("fills")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            panel = panel.strip() if isinstance(panel, str) else ""
+            label = (f"the fill on panel {panel!r}" if panel
+                     else "a fill row")
+            if not panel:
+                out.append((sec_name, f"{label} names no panel — a "
+                                      f"fill declares one panel's "
+                                      f"detail generative; name one "
+                                      f"from the panels table"))
+                continue
+            if panel not in declared:
+                out.append((sec_name, f"{label} names panel {panel!r}, "
+                                      f"which this scene does not "
+                                      f"declare"))
+            if panel in seen:
+                out.append((sec_name, f"{label} stands twice — a "
+                                      f"panel's detail is declared "
+                                      f"generative once, under one "
+                                      f"latitude"))
+            seen.add(panel)
+            latitude = row.get("latitude")
+            if not isinstance(latitude, str) or not latitude.strip():
+                out.append((sec_name, f"{label} states no latitude — "
+                                      f"the latitude is the declaration: "
+                                      f"the words naming what the "
+                                      f"generation pass may invent on "
+                                      f"this panel's detail layer"))
     return out
 
 
@@ -4616,6 +4773,76 @@ def _scene_treatment_problems(doc: dict, declared: set[str]) -> list[tuple[str, 
             if kind in ("color-grade", "monochrome") and look and look not in GRADE_TINTS:
                 out.append((sec_name, f"{label} names the tint {look!r}, which is "
                                       f"not one of: {', '.join(GRADE_TINTS)}"))
+    return out
+
+
+def _scene_lock_problems(doc: dict, declared: set[str]) -> list[tuple[str, str]]:
+    """The scene's lock schedule, judged against its layers and
+    panels (issue #2554): the rows of any section data carrying a
+    `locks` table (the story-scene type's panels step). A row names
+    a layer, a lock, and the panel its lock takes effect from — a
+    row naming no panel is the layer's home lock. The layer must be
+    one of style/locks.py's (the type's options, the resolution and
+    this check are one list read three ways); the lock's name must
+    stand — a schedule names standing locks, it does not describe
+    them; a switch's panel must be declared; and the schedule must
+    resolve unambiguously: one home lock per layer, and one switch
+    per layer at any one panel, since two names standing at the
+    same point would leave the resolution to choose between them."""
+    from depthdriver.style.locks import LOCK_LAYERS
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    homes: set[str] = set()
+    switches: set[tuple[str, str]] = set()
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("locks")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            layer = str(row.get("layer") or "frame").strip()
+            lock = str(row.get("lock") or "").strip()
+            at = str(row.get("at") or "").strip()
+            label = (f"the {layer} lock {lock!r}" if lock
+                     else "a lock row")
+            if layer not in LOCK_LAYERS:
+                out.append((sec_name, f"{label} names layer {layer!r}, "
+                                      f"which is not one of: "
+                                      f"{', '.join(LOCK_LAYERS)}"))
+                continue
+            if not lock:
+                out.append((sec_name, f"a lock row on the {layer} layer "
+                                      f"names no lock — a schedule names "
+                                      f"a standing lock; name one"))
+                continue
+            if not at:
+                if layer in homes:
+                    out.append((sec_name, f"{label} stands as a second "
+                                          f"home lock for the {layer} "
+                                          f"layer — a layer's home lock "
+                                          f"stands once; a later lock is "
+                                          f"a switch, naming its panel"))
+                homes.add(layer)
+                continue
+            if at not in declared:
+                out.append((sec_name, f"{label} switches at panel "
+                                      f"{at!r}, which this scene does "
+                                      f"not declare"))
+            if (layer, at) in switches:
+                out.append((sec_name, f"{label} switches the {layer} "
+                                      f"layer at panel {at!r}, where "
+                                      f"another switch already stands — "
+                                      f"one switch per layer at a panel"))
+            switches.add((layer, at))
     return out
 
 

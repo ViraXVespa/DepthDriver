@@ -11,7 +11,7 @@ from depthdriver.core import catalog
 from depthdriver.config.schema import validate
 from tests.helpers import MINIGAME, REPO, cleanup, fresh_game, template_game
 
-TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+TEMPLATE = REPO / "depthdriver" / "templates" / "project"
 
 
 class Discovery(unittest.TestCase):
@@ -23,11 +23,18 @@ class Discovery(unittest.TestCase):
 
     def test_explicit_wins(self):
         root, how = find_game(str(self.game), cwd=Path("/"), env={"DD_GAME": "/nowhere"})
-        self.assertEqual((root, how), (self.game.resolve(), "--game"))
+        self.assertEqual((root, how), (self.game.resolve(), "--project"))
 
     def test_env_next(self):
         root, how = find_game(None, cwd=Path("/"), env={"DD_GAME": str(self.game)})
         self.assertEqual(how, "DD_GAME")
+
+    def test_project_env_wins_over_game_env(self):
+        # Issue #1785, piece 1: DD_PROJECT is the stated env form and
+        # is read first; DD_GAME stands as its alias.
+        root, how = find_game(None, cwd=Path("/"),
+                              env={"DD_PROJECT": str(self.game), "DD_GAME": "/nowhere"})
+        self.assertEqual((root, how), (self.game.resolve(), "DD_PROJECT"))
 
     def test_walk_up(self):
         deep = self.game / "depthdriver" / "types"
