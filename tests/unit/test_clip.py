@@ -89,9 +89,14 @@ def make_clip(path: Path, size="160x90", sec=2, rate=12, src="testsrc2") -> Path
 
 
 def make_scene(path: Path, colour="red", sec=2, rate=12, size="160x90", move="x='10+t*30':y=35") -> Path:
-    """One quiet scene: a solid colour with a white block drifting across it — motion, but no scene change."""
+    """One quiet scene: a solid colour with a white block drifting across it — motion, but no scene change.
+
+    The block rides an overlay, not drawbox: ffmpeg 7.1+ evaluates drawbox's position when the
+    filter is configured, before `t` exists, and rejects the out-of-range result (issue #1866);
+    overlay evaluates the same motion expressions per frame."""
     clip.run(["-f", "lavfi", "-i", f"color=c={colour}:size={size}:rate={rate}:duration={sec}",
-              "-vf", f"drawbox={move}:w=20:h=20:color=white:t=fill",
+              "-f", "lavfi", "-i", f"color=c=white:size=20x20:rate={rate}:duration={sec}",
+              "-filter_complex", f"[0:v][1:v]overlay={move}",
               "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
     return path
 
