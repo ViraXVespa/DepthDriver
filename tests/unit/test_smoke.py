@@ -4161,8 +4161,8 @@ class TerritoryCaseTests(unittest.TestCase):
 
     def test_entries_recorded_before_each_move_read_stale(self):
         """The per-move stale reads, folded (issue #2320, from
-        #1858's census): one loop over the records in
-        smoke_fingerprints/ — for every move, an entry recorded
+        #1858's census): one loop over the per-move records —
+        for every move, an entry recorded
         under each fingerprint the move superseded reads stale
         through coverage under the derivation as it now stands.
         The per-move defs that each froze one move retired under
