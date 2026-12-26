@@ -474,8 +474,12 @@ def record_recreation(ledger_file: Path, home: Path, manifest_path: Path, *,
         inputs.append({"path": ref["path"],
                        "role": ref.get("role") or "The picture it built from",
                        "store": store_path, "sha256": digest})
+    # The host stack rides beside the ask as enrolment records it
+    # (issue #2828), from the same ledger entry: a backfilled record
+    # and an enrolled one state the run's stack in the same form.
     entry["recreation"] = {"ask": ask, "inputs": inputs,
-                           "mesh_source": mesh_source}
+                           "mesh_source": mesh_source,
+                           "host": ledger_entry.get("server")}
     manifest["entries"] = [entry if e["id"] == entry_id else e
                            for e in manifest["entries"]]
     _save_doc(manifest_path, manifest)

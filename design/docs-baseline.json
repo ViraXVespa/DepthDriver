@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14807,
+    "bytes": 14823,
     "raises": [
       {
         "from": 12272,
@@ -536,6 +536,12 @@
         "to": 14807,
         "reason": "DD #2864 merge-up: design/code-map.md rises by the derivation tool's place in the Repo tooling row over the current base (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md's rise stands recorded in design/baseline-growth.d/2864-suite-map-board-list-row.json",
         "issue": "#2864"
+      },
+      {
+        "from": 14807,
+        "to": 14823,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
+        "issue": "#2828"
       }
     ]
   },
@@ -1085,7 +1091,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19500,
+    "bytes": 19560,
     "raises": [
       {
         "from": null,
@@ -1224,6 +1230,12 @@
         "to": 19500,
         "reason": "DD #2864 merge-up over PR #2857: the union rises of the regenerated code map (PR #2857's tools/smoke_signals.py in the Repo tooling row; design/baseline-growth.d/2864-code-map-merge-union.json) and the merged suite record (PR #2857's test_smoke_signals row; design/baseline-growth.d/2864-suite-map-merge-union.json), over both landings' banked claims",
         "issue": "#2864"
+      },
+      {
+        "from": 19500,
+        "to": 19560,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
+        "issue": "#2828"
       }
     ]
   },

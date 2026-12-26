@@ -5366,7 +5366,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 782278,
+    "bytes": 782533,
     "raises": [
       {
         "from": null,
@@ -5396,6 +5396,12 @@
         "from": 781771,
         "to": 782278,
         "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      },
+      {
+        "from": 782278,
+        "to": 782533,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
         "issue": "#2828"
       }
     ]
@@ -6244,7 +6250,7 @@
   },
   {
     "path": "tools/meshset/harvest.py",
-    "bytes": 26857,
+    "bytes": 27121,
     "raises": [
       {
         "from": 15523,
@@ -6268,6 +6274,12 @@
         "from": 26467,
         "to": 26857,
         "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      },
+      {
+        "from": 26857,
+        "to": 27121,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
         "issue": "#2828"
       }
     ]

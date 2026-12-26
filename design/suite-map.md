@@ -125,6 +125,7 @@ line.
 | test_guidecheck | Imaging | `tests/unit/test_guidecheck.py` |
 | test_hardware | Studio | `tests/unit/test_hardware.py` |
 | test_host_schema | Config & host | `tests/unit/test_host_schema.py` |
+| test_hoststack | Smoke | `tests/unit/test_hoststack.py` |
 | test_imaging | Imaging | `tests/unit/test_imaging.py` |
 | test_imaging_mask | Imaging | `tests/unit/test_imaging_mask.py` |
 | test_img_colour_args | Imaging | `tests/unit/test_img_colour_args.py` |
