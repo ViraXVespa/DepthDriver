@@ -202,13 +202,6 @@ class SingleSource(unittest.TestCase):
             self.assertIsNone(missing["size"])
             self.assertIsNone(missing["changed"])
 
-    def test_load_host_records_the_physical_file(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = write_template(Path(tmp) / "host.toml")
-            h = load_host({"DD_HOST_FILE": str(path)})
-            self.assertEqual(h["_physical"]["resolved"], str(path.resolve()))
-            self.assertEqual(h["_physical"]["size"], path.stat().st_size)
-
     def test_weight_identity_reads_the_header(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "w.safetensors"

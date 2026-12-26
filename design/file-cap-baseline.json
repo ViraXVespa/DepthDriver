@@ -139,7 +139,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 93140,
+    "bytes": 93346,
     "raises": [
       {
         "from": 51536,
@@ -308,6 +308,12 @@
         "to": 93140,
         "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
         "issue": "#2738"
+      },
+      {
+        "from": 93140,
+        "to": 93346,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
       }
     ]
   },
@@ -467,7 +473,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 18251,
+    "bytes": 18209,
     "raises": [
       {
         "from": 12180,
@@ -4493,7 +4499,7 @@
   },
   {
     "path": "tests/unit/test_host_schema.py",
-    "bytes": 12858,
+    "bytes": 12484,
     "raises": [
       {
         "from": null,

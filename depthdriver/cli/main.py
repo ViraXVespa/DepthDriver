@@ -15,7 +15,7 @@ from urllib.request import urlopen
 
 from depthdriver import CONFIG_NAME, NAME, PKG_DIR, REPO_DIR, __version__
 from depthdriver.config.find import GameNotFound, find_game
-from depthdriver.config.host import host_path, load_host, who, write_template
+from depthdriver.config.host import host_path, load_host, physical_file, who, write_template
 from depthdriver.config.load import load_game
 from depthdriver.config.uses import effective_uses
 from depthdriver.config.schema import validate
@@ -723,12 +723,15 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
     # the reading interpreter's package identity, so the line names the
     # file this interpreter read — its resolved path, size and changed
     # time — and the interpreter that read it. Two interpreters on two
-    # strata show two different lines.
-    physical = host.get("_physical") or {}
+    # strata show two different lines. The read stands here, not in
+    # load_host: load_host's source stands inside judge identities'
+    # source closures (smoke/judgeid.py), so a line added to it would
+    # stale every reviewed case's fingerprint for a diagnostic line.
+    physical = physical_file()
     if host["_exists"]:
-        _line(True, f"host file: {physical.get('resolved') or host['_path']} "
-                    f"({physical.get('size')} bytes, changed {physical.get('changed')}, "
-                    f"via {physical.get('via')}; read by {sys.executable})")
+        _line(True, f"host file: {physical['resolved']} "
+                    f"({physical['size']} bytes, changed {physical['changed']}, "
+                    f"via {physical['via']}; read by {sys.executable})")
     else:
         _line(False, f"host file: {host['_path']}  (dd init writes one, or copy docs/CONFIG.md's example)")
     for problem in host.get("_problems") or []:

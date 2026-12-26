@@ -213,7 +213,6 @@ def load_host(env: dict | None = None) -> dict:
     out = copy.deepcopy(DEFAULTS)
     path = host_path(env)
     out["_path"] = str(path)
-    out["_physical"] = physical_file(env)
     out["_exists"] = path.is_file()
     out["_problems"] = []
     if path.is_file():
