@@ -728,16 +728,17 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     The floor scan (tools/floor_check.py, issue #1687) measured ~9s on
     the shared worker VM — parsing every .py file with the floor's
     grammar dominates — so it sits with the slow end, before the
-    release check. The layer guard (tools/layer_check.py, issue
-    #1795) sits beside it: the same whole-package parse, judged
-    against the code map's layer table and its shrink-only baseline. The front-door claims guard (tools/front_door_check.py,
+    release check. The front-door claims guard (tools/front_door_check.py,
     issue #1207) sits beside it: its text scan is instant, but the
     smoke-case derivation its figures check against renders the cases'
     fixture material once and costs about the same (~10s locally).
     The fingerprint-records check (tools/fingerprint_records.py,
     issue #2212) is a diff read over the records directory — the
     sub-second class — and sits with the baseline pawl, its
-    subject's neighbour."""
+    subject's neighbour. The layer guard (tools/layer_check.py,
+    issue #1795) parses the same whole package as the floor scan
+    and judges its imports against the layer table the code map
+    carries, so it sits with the slow end too."""
     tagged: list[tuple[str, str, list[str], dict[str, str] | None]] = [
         ("roadmap", "roadmap is current (GameRight check on design/roadmap.yaml)",
          [VENV, "tools/roadmap_check.py"], None),

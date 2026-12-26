@@ -7,7 +7,7 @@ consumer reaches the store only through the Studio; the machinery
 is what the Studio drives. The layer table stands in
 design/code-map.md's Layers section — each system mapped to a
 layer, the two straddling systems placed module by module in
-its named-assignment table, the handler modules named. This
+its named-assignment list, the handler modules named. This
 check walks every import in depthdriver/ (module- and
 function-level, via ast) and judges the pairs in five classes:
 consumer->store (a consumer surface importing the store
@@ -65,6 +65,19 @@ def read_tables(root: Path):
             section, table = line[3:].strip(), None
             continue
         if not line.startswith("|"):
+            if section == "Layers" and line.startswith("- "):
+                # list form, not tables: the roadmap judge's scan
+                # takes any table in this file for system rows
+                kind, _, rest = line[2:].partition(": ")
+                name, _, tail = rest.partition(" — Layer: ")
+                if kind == "System":
+                    sys_layer[name] = tail
+                    if "named" in tail:
+                        named_systems.add(name)
+                elif kind == "Module":
+                    named[name] = tail.split()[0]
+                elif kind == "Handler":
+                    handlers.add(name)
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if cells[0] in ("System", "Module", "Handler module"):
@@ -72,16 +85,7 @@ def read_tables(root: Path):
             continue
         if set(cells[0]) <= {"-", " "}:
             continue
-        if section == "Layers":
-            if table == "System":
-                sys_layer[cells[0]] = cells[1]
-                if "named" in cells[1]:
-                    named_systems.add(cells[0])
-            elif table == "Module":
-                named[cells[0]] = cells[1].split()[0]
-            elif table == "Handler module":
-                handlers.add(cells[0])
-        elif table == "System":
+        if table == "System":
             here = ""
             for tok in cells[1].replace("`", " ").split():
                 if not tok.endswith((".py", ".gd")):

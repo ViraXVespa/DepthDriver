@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14868,
+    "bytes": 18939,
     "raises": [
       {
         "from": 12272,
@@ -560,6 +560,12 @@
         "to": 14868,
         "reason": "the code-map render names the sibling this cut creates, depthdriver/comfy/pairgraph.py, in the ComfyUI client row (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 14868,
+        "to": 18939,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -1115,7 +1121,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19662,
+    "bytes": 19713,
     "raises": [
       {
         "from": null,
@@ -1266,6 +1272,12 @@
         "to": 19662,
         "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_pictures_registry_legacy.py, beside test_pictures_registry (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 19662,
+        "to": 19713,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },

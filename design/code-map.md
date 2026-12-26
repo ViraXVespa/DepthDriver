@@ -63,94 +63,84 @@ product layer that turns the database into a usable product and
 guides creation; every consumer — the Author, agents, the local
 AI — is a user of the Studio and reaches the store only through
 it; the machinery is what the Studio drives. The import-direction
-guard (tools/layer_check.py, issue #1795) reads the tables below,
-walks the package's imports, and fails on an edge that faces the
-wrong way, against the shrink-only baseline in
-design/layer-baseline.json. Repo tooling stands outside the
-package's layers — it is the checkers' own side.
+guard (tools/layer_check.py, issue #1795) reads the assignments
+below (list form, so the roadmap judge's table scan does not
+take them for system rows), walks the package's imports, and
+fails on an edge that faces the wrong way, against the
+shrink-only baseline in design/layer-baseline.json. Repo tooling
+stands outside the package's layers — it is the checkers' own
+side.
 
-| System | Layer |
-| --- | --- |
-| Package shell | machinery |
-| Core store & flow | store (by named assignment) |
-| Config & host | machinery |
-| Catalog | machinery |
-| CLI | consumer |
-| ComfyUI client | machinery |
-| Drivers | machinery |
-| Imaging | machinery |
-| Ops | machinery |
-| Style | machinery |
-| Studio | studio |
-| Smoke | machinery |
-| Bench | machinery |
-| Golden live runs | machinery |
-| Sizes | machinery |
-| Game data | store (by named assignment) |
-| MCP server | consumer |
-| Setup | machinery |
-| Mesh | machinery |
-| Clip | machinery |
-| Blender scripts | machinery |
-| Godot delivery | machinery |
-| Export | machinery |
-| Repo tooling | — |
+System layers:
 
-Two systems straddle the line — Core store & flow carries the
-store beside machinery pieces, and Game data carries the subject
-API beside machinery and a consumer surface — so every module of
-those two systems is placed in the named-assignment table, and
-the guard fails on a module of either system the table does not
-name: the table cannot go silently incomplete as the layout
-moves (issue #1794). A module named here takes its layer from
-this table, not from its system's row.
+- System: Package shell — Layer: machinery
+- System: Core store & flow — Layer: store (by named assignment)
+- System: Config & host — Layer: machinery
+- System: Catalog — Layer: machinery
+- System: CLI — Layer: consumer
+- System: ComfyUI client — Layer: machinery
+- System: Drivers — Layer: machinery
+- System: Imaging — Layer: machinery
+- System: Ops — Layer: machinery
+- System: Style — Layer: machinery
+- System: Studio — Layer: studio
+- System: Smoke — Layer: machinery
+- System: Bench — Layer: machinery
+- System: Golden live runs — Layer: machinery
+- System: Sizes — Layer: machinery
+- System: Game data — Layer: store (by named assignment)
+- System: MCP server — Layer: consumer
+- System: Setup — Layer: machinery
+- System: Mesh — Layer: machinery
+- System: Clip — Layer: machinery
+- System: Blender scripts — Layer: machinery
+- System: Godot delivery — Layer: machinery
+- System: Export — Layer: machinery
+- System: Repo tooling — Layer: —
 
-| Module | Layer |
-| --- | --- |
-| depthdriver.__main__ | consumer |
-| depthdriver.core | store |
-| depthdriver.core.backends | store |
-| depthdriver.core.bodyroute | machinery |
-| depthdriver.core.buildlist | machinery |
-| depthdriver.core.catalog | machinery |
-| depthdriver.core.chain | machinery |
-| depthdriver.core.check | machinery |
-| depthdriver.core.compat | store |
-| depthdriver.core.flow | machinery |
-| depthdriver.core.jobs | machinery |
-| depthdriver.core.migrations | store |
-| depthdriver.core.notproven | machinery |
-| depthdriver.core.pictures | store |
-| depthdriver.core.profiles | machinery |
-| depthdriver.core.roadmap | machinery |
-| depthdriver.core.skills | machinery |
-| depthdriver.core.status | machinery |
-| depthdriver.core.store | store |
-| depthdriver.core.subjectschema | store |
-| depthdriver.data | store |
-| depthdriver.data.bodyroute | store |
-| depthdriver.data.changelog | store |
-| depthdriver.data.cli | consumer |
-| depthdriver.data.dataset | machinery |
-| depthdriver.data.drift | machinery |
-| depthdriver.data.driftacc | machinery |
-| depthdriver.data.driftrow | machinery |
-| depthdriver.data.lora | machinery |
-| depthdriver.data.progression | store |
-| depthdriver.data.refs | store |
-| depthdriver.data.sheet | machinery |
-| depthdriver.data.sheetcheck | machinery |
-| depthdriver.data.suggest | machinery |
-| depthdriver.data.train | machinery |
-| depthdriver.data.travel | store |
-| depthdriver.data.voice | store |
+Named module assignments (the straddling systems):
 
-The consumer surfaces' handler modules — the entry modules that
-carry a surface's handlers, which machinery must not import
-(the machinery → handler class):
+- Module: depthdriver.__main__ — Layer: consumer
+- Module: depthdriver.core — Layer: store
+- Module: depthdriver.core.backends — Layer: store
+- Module: depthdriver.core.bodyroute — Layer: machinery
+- Module: depthdriver.core.buildlist — Layer: machinery
+- Module: depthdriver.core.catalog — Layer: machinery
+- Module: depthdriver.core.chain — Layer: machinery
+- Module: depthdriver.core.check — Layer: machinery
+- Module: depthdriver.core.compat — Layer: store
+- Module: depthdriver.core.flow — Layer: machinery
+- Module: depthdriver.core.jobs — Layer: machinery
+- Module: depthdriver.core.migrations — Layer: store
+- Module: depthdriver.core.notproven — Layer: machinery
+- Module: depthdriver.core.pictures — Layer: store
+- Module: depthdriver.core.profiles — Layer: machinery
+- Module: depthdriver.core.roadmap — Layer: machinery
+- Module: depthdriver.core.skills — Layer: machinery
+- Module: depthdriver.core.status — Layer: machinery
+- Module: depthdriver.core.store — Layer: store
+- Module: depthdriver.core.subjectschema — Layer: store
+- Module: depthdriver.data — Layer: store
+- Module: depthdriver.data.bodyroute — Layer: store
+- Module: depthdriver.data.changelog — Layer: store
+- Module: depthdriver.data.cli — Layer: consumer
+- Module: depthdriver.data.dataset — Layer: machinery
+- Module: depthdriver.data.drift — Layer: machinery
+- Module: depthdriver.data.driftacc — Layer: machinery
+- Module: depthdriver.data.driftrow — Layer: machinery
+- Module: depthdriver.data.lora — Layer: machinery
+- Module: depthdriver.data.progression — Layer: store
+- Module: depthdriver.data.refs — Layer: store
+- Module: depthdriver.data.sheet — Layer: machinery
+- Module: depthdriver.data.sheetcheck — Layer: machinery
+- Module: depthdriver.data.suggest — Layer: machinery
+- Module: depthdriver.data.train — Layer: machinery
+- Module: depthdriver.data.travel — Layer: store
+- Module: depthdriver.data.voice — Layer: store
 
-| Handler module |
-| --- |
-| depthdriver.cli.main |
-| depthdriver.data.cli |
-| depthdriver.mcp.server |
+Handler modules (the consumer surfaces' entry modules —
+machinery importing one is the machinery->handler class):
+
+- Handler: depthdriver.cli.main
+- Handler: depthdriver.data.cli
+- Handler: depthdriver.mcp.server

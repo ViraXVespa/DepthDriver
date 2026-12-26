@@ -38,16 +38,11 @@ MAP = """# Code map
 
 ## Layers
 
-| System | Layer |
-|---|---|
-| Store sys | store |
-| Studio sys | studio |
-| Cli sys | consumer |
-| Mach sys | machinery |
-
-| Handler module | System |
-|---|---|
-| depthdriver.cli | Cli sys |
+- System: Store sys — Layer: store
+- System: Studio sys — Layer: studio
+- System: Cli sys — Layer: consumer
+- System: Mach sys — Layer: machinery
+- Handler: depthdriver.cli
 """
 
 BASE_FILES = {"depthdriver/st.py": "", "depthdriver/studio.py": "",
@@ -150,11 +145,11 @@ class ResolutionRule(unittest.TestCase):
 class TheTableLaws(unittest.TestCase):
     def test_a_named_assignment_gap_is_a_problem(self):
         map_text = MAP.replace(
-            "| Store sys | store |",
-            "| Store sys | store (by named assignment) |").replace(
+            "- System: Store sys — Layer: store",
+            "- System: Store sys — Layer: store (by named assignment)"
+            ).replace(
             "`depthdriver/st.py`", "`depthdriver/st.py` + `st2.py`")
-        map_text += ("\n| Module | Layer |\n|---|---|\n"
-                     "| depthdriver.st | store |\n")
+        map_text += "\n- Module: depthdriver.st — Layer: store\n"
         td, root = tree({"depthdriver/st2.py": ""}, map_text=map_text)
         _, problems = lc.scan(root)
         self.assertTrue(any("does not name" in p for p in problems),
