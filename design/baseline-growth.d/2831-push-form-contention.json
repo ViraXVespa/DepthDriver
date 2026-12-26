@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":32854,"issue":"#2831","path":"tests/e2e/pages_demo.py","reason":"DD #2831: the walk's two contention cures grow the walk file against its baselined size — the menu step's settled-height poll and the Did-that-work step's server-record poll, with their comments","to":35278}]
