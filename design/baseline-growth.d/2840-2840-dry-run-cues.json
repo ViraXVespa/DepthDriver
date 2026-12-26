@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":96458,"issue":"#2840","path":"depthdriver/cli/main.py","reason":"the dry-run plan print carries the audio plan's cue sheet beside the composed prompt (issue #2840)","to":96544}]

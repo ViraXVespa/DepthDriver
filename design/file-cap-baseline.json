@@ -139,7 +139,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 96458,
+    "bytes": 96544,
     "raises": [
       {
         "from": 51536,
@@ -320,12 +320,18 @@
         "to": 96458,
         "reason": "the doctor's pack read (_doctor_pack: the setup's workflows standing, their model files' state, the pack's LoRAs present) and _doctor_picks speaking the ladder, naming a [models] pick that stands over a pack setup (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 96458,
+        "to": 96544,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
   {
     "path": "depthdriver/clip/cli.py",
-    "bytes": 25616,
+    "bytes": 26541,
     "raises": [
       {
         "from": 16211,
@@ -368,12 +374,18 @@
         "to": 25616,
         "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
         "issue": "#2544"
+      },
+      {
+        "from": 25616,
+        "to": 26541,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
   {
     "path": "depthdriver/clip/edit.py",
-    "bytes": 139185,
+    "bytes": 143869,
     "raises": [
       {
         "from": 95995,
@@ -428,6 +440,12 @@
         "to": 139185,
         "reason": "DD #2544: the verify frame checks' per-boundary fade reads completed in clip/edit.py (the board's CI caught two standing fade references the local VM's ffmpeg could not reach)",
         "issue": "#2544"
+      },
+      {
+        "from": 139185,
+        "to": 143869,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -1695,7 +1713,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 56652,
+    "bytes": 58665,
     "raises": [
       {
         "from": 34375,
@@ -1774,6 +1792,12 @@
         "to": 56652,
         "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 56652,
+        "to": 58665,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -2137,7 +2161,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 226620,
+    "bytes": 227657,
     "raises": [
       {
         "from": 177543,
@@ -2330,6 +2354,12 @@
         "to": 226620,
         "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 226620,
+        "to": 227657,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -3498,7 +3528,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 38036,
+    "bytes": 41860,
     "raises": [
       {
         "from": null,
@@ -3577,6 +3607,12 @@
         "to": 38036,
         "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
+      },
+      {
+        "from": 38036,
+        "to": 41860,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -4176,13 +4212,19 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 96584,
+    "bytes": 101113,
     "raises": [
       {
         "from": null,
         "to": 96584,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 96584,
+        "to": 101113,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },
@@ -5269,6 +5311,18 @@
         "to": 47864,
         "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_scene_sound_cues.py",
+    "bytes": 15531,
+    "raises": [
+      {
+        "from": null,
+        "to": 15531,
+        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
+        "issue": "#2840"
       }
     ]
   },

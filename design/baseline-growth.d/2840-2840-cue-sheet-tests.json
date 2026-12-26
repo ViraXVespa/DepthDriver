@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2840","path":"tests/unit/test_scene_sound_cues.py","reason":"the cue sheet's tests \u2014 placement at timestamps, stated fields carried, the undeclared cue named and carried nowhere, the length-less panel's cues untimed \u2014 and the audio packet's composition and capability statement (issue #2840)","to":15531}]

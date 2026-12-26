@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":56652,"issue":"#2840","path":"depthdriver/drivers/run.py","reason":"the bare audio plan composes its prompt from the scene's cue sheet \u2014 the bed's declaration first, then each cue at its timestamp \u2014 and carries the sheet as data in the plan (issue #2840)","to":58665}]
