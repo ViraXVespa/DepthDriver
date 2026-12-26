@@ -222,6 +222,28 @@ class ClipApplication(unittest.TestCase):
             for a, b in zip(after_one, after_two):
                 self.assertTrue(np.array_equal(a, b))
 
+    def test_a_source_that_will_not_decode_raises_with_the_decodes_ground(self):
+        # Issue #2899: the source stands on disk and probes as a clip,
+        # but its frames will not decode — the raise names the file
+        # and carries the decode's own ground, in issue #2838's form,
+        # never a bare word that the frames are not there. The wreck
+        # keeps its container (the probe still reads a video stream at
+        # the clip's rate) and loses its payload.
+        import tempfile
+
+        from depthdriver.clip import ClipError
+
+        with tempfile.TemporaryDirectory() as td:
+            src = self._clip(Path(td), "src.mp4")
+            data = bytearray(src.read_bytes())
+            for i in range(len(data) // 2, len(data) - 200):
+                data[i] ^= 0xFF
+            src.write_bytes(bytes(data))
+            with self.assertRaises(ClipError) as caught:
+                treat_mod.treat_clip(src, [{"id": "g", "kind": "grain",
+                                            "strength": 0.5, "seed": 1}])
+            self.assertIn("cannot decode src.mp4", str(caught.exception))
+
 
 def scene_doc(treatments) -> dict:
     return {"sections": {

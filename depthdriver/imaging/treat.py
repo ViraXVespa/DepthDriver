@@ -59,6 +59,7 @@ plain words, rather than standing untreated under a treated name.
 """
 from __future__ import annotations
 
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -234,7 +235,7 @@ def treat_clip(path, treatments: list[dict]) -> dict:
     place: the treated encode takes the file's place only after its
     frame count reads back equal to the decode's. Returns the facts
     {frames, fps, treatments}."""
-    from depthdriver.clip import ClipError, probe, run
+    from depthdriver.clip import ClipError, ffmpeg_path, probe, run
     from depthdriver.clip.edit import H264, frame_count
 
     src = Path(path)
@@ -252,10 +253,23 @@ def treat_clip(path, treatments: list[dict]) -> dict:
     # clip's frames have no business on a small temp volume besides.
     with tempfile.TemporaryDirectory(dir=src.parent, prefix=".treat-") as td:
         work = Path(td)
-        run(["-i", str(src), "-vsync", "0", str(work / "frame-%04d.png")])
+        # The decode names passthrough frame sync in the spelling the
+        # standing ffmpeg takes — the sync option's old name is gone
+        # from ffmpeg 8 on, and a read that names it decodes nothing — and
+        # the decode keeps ffmpeg's own last word: a source that stands
+        # on disk but will not decode raises with the decode's ground,
+        # never as frames that simply are not there (issue #2838's
+        # form, carried from the clip family).
+        decode = subprocess.run(
+            [ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+             "-i", str(src), "-fps_mode", "passthrough",
+             str(work / "frame-%04d.png")],
+            capture_output=True, text=True)
         frames = sorted(work.glob("frame-*.png"))
-        if not frames:
-            raise ClipError(f"no frames decoded from {src.name}")
+        if decode.returncode != 0 or not frames:
+            ground = (decode.stderr.strip().splitlines()
+                      or ["ffmpeg decoded no frames"])[-1]
+            raise ClipError(f"cannot decode {src.name}: {ground}")
         for i, frame_path in enumerate(frames):
             with Image.open(frame_path) as im:
                 treated = apply_treatments(im.convert("RGBA"), treatments, frame_index=i)
