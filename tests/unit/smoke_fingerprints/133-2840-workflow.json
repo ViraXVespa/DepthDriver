@@ -5,7 +5,7 @@
   ],
   "note": "The fingerprints the workflow cases carried until the sound action's class options gained the bed class (issue #2841) and the run planner learned to compose a bare audio plan from the scene's declared cues (issue #2840): the actions catalogue and the planner stand in the workflow cases' closures, so the workflow fingerprints moved. Entries recorded under the old values read stale and are owed one re-run under the catalogue and planner as they now stand.",
   "pin": "PRE_2840_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 133,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "1268993c2b20dc30",
     "workflow:direct3d-v3-1536": "f953c627302bcdfb",

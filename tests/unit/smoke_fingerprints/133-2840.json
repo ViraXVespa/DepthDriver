@@ -5,7 +5,7 @@
   ],
   "note": "The fingerprints the action cases carried until the sound action's class options gained the bed class (issue #2841) and the run planner learned to compose a bare audio plan from the scene's declared cues (issue #2840): the actions catalogue and the planner stand in every action case's closure, so every action case's fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the catalogue and planner as they now stand.",
   "pin": "PRE_2840_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 133,
   "supersedes": {
     "action:body": "5d24527a800075da",
     "action:correct": "7d69bb62052dba9a",

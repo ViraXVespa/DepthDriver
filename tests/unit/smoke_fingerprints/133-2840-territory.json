@@ -5,7 +5,7 @@
   ],
   "note": "The fingerprints the territory action cases carried until the sound action's class options gained the bed class (issue #2841) and the run planner learned to compose a bare audio plan from the scene's declared cues (issue #2840): the actions catalogue and the planner stand in every territory case's closure, so every territory fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the catalogue and planner as they now stand.",
   "pin": "PRE_2840_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 133,
   "supersedes": {
     "action:animate": "9d3690e3dca5d5b8",
     "action:body@boss/model": "91440cbb240e6244",
