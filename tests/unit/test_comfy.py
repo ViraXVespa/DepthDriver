@@ -207,6 +207,23 @@ class ClientServerRecord(unittest.TestCase):
         c = C.Client("http://stub", opener=opener)
         self.assertIsNone(c.server_version())
 
+    def test_torch_version_reads_the_system_block(self):
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/system_stats"):
+                return FakeResp(json.dumps(
+                    {"system": {"pytorch_version": "2.12.1+cu130"},
+                     "devices": []}).encode())
+            raise AssertionError(url)
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.torch_version(), "2.12.1+cu130")
+
+    def test_torch_version_unstated_is_none(self):
+        def opener(req, timeout=0):
+            return FakeResp(json.dumps({"devices": []}).encode())
+        c = C.Client("http://stub", opener=opener)
+        self.assertIsNone(c.torch_version())
+
     def test_node_packs_names_the_modules_behind_the_classes(self):
         def opener(req, timeout=0):
             url = req if isinstance(req, str) else req.full_url
@@ -229,6 +246,7 @@ class ClientServerRecord(unittest.TestCase):
             raise urllib.error.URLError("refused")
         c = C.Client("http://stub", opener=opener)
         self.assertIsNone(c.server_version())
+        self.assertIsNone(c.torch_version())
         self.assertIsNone(c.node_packs())
 
 

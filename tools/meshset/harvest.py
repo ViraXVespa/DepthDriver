@@ -271,9 +271,15 @@ def enrol_case(ledger_file: Path, home: Path, manifest_path: Path, *, case_id: s
         "sha256": setlib.sha256_of(home / mesh_rel),
         # The recreation record (issue #945): the enrolled run's full
         # ask and its inputs' provenance, so a clean machine can
-        # specify this entry's recreation from the repo alone.
+        # specify this entry's recreation from the repo alone. The
+        # host stack the enrolled run ran against rides beside the
+        # ask (issue #2828), carried from the run's ledger entry as
+        # it stands — an entry recorded before the stack was kept
+        # carries the thin build read, and one with no server block
+        # enrols None: the absence is stated, never filled in.
         "recreation": {"ask": ask, "inputs": recreation_inputs,
-                       "mesh_source": mesh_source},
+                       "mesh_source": mesh_source,
+                       "host": entry.get("server")},
         "machine_verdict": entry.get("verdict"),
         "expected": {"verdict": "clean" if kind == "good" else "flagged",
                      "claims": claims if kind == "defect" else []},
@@ -468,8 +474,12 @@ def record_recreation(ledger_file: Path, home: Path, manifest_path: Path, *,
         inputs.append({"path": ref["path"],
                        "role": ref.get("role") or "The picture it built from",
                        "store": store_path, "sha256": digest})
+    # The host stack rides beside the ask as enrolment records it
+    # (issue #2828), from the same ledger entry: a backfilled record
+    # and an enrolled one state the run's stack in the same form.
     entry["recreation"] = {"ask": ask, "inputs": inputs,
-                           "mesh_source": mesh_source}
+                           "mesh_source": mesh_source,
+                           "host": ledger_entry.get("server")}
     manifest["entries"] = [entry if e["id"] == entry_id else e
                            for e in manifest["entries"]]
     _save_doc(manifest_path, manifest)

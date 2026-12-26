@@ -364,6 +364,22 @@ class Client:
         version = system.get("comfyui_version")
         return version if isinstance(version, str) and version else None
 
+    def torch_version(self) -> str | None:
+        """The torch build the server runs, from /system_stats'
+        system block (e.g. '2.12.1+cu130'), or None when the server
+        does not answer with one. A run record names the stack it
+        ran against (issue #2828); a version the server never
+        stated is recorded as unknown, never guessed."""
+        try:
+            stats = self._request("/system_stats", timeout=8)
+        except ComfyError:
+            return None
+        system = stats.get("system")
+        if not isinstance(system, dict):
+            return None
+        version = system.get("pytorch_version")
+        return version if isinstance(version, str) and version else None
+
     def node_packs(self) -> list[str] | None:
         """The node packs the server has loaded, named by the module
         each node class came from (/object_info's python_module:
