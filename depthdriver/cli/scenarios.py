@@ -15,7 +15,6 @@ from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.host import load_host
 from depthdriver.config.load import load_game
 from depthdriver.core import profiles
-from depthdriver.core.store import Layout, Store
 
 
 def _game(args):
@@ -121,11 +120,12 @@ def cmd_apply(args) -> int:
         for row in plan["links_not_made"]:
             print(f"  Link not made: {row['as']} {row['rel']} {row['to']} — {row['reason']}")
         return 0
-    store = Store(game, Layout.real(game))
+    from depthdriver.studio.backend import ApiError, Backend
     try:
-        result = scenarios_mod.apply_scenario(game, store, scenario, args.name, keep_mine=bool(args.keep_mine))
-    except ValueError as exc:
-        print(f"{NAME}: {exc}")
+        result = Backend(game).apply_scenario(
+            args.id, {"name": args.name, "keep_mine": bool(args.keep_mine)})
+    except ApiError as exc:
+        print(f"{NAME}: {exc.message}")
         return 1
     if args.json:
         print(json.dumps(result, indent=1))
