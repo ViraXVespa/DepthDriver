@@ -1,0 +1,26 @@
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 36687,
+  "issue": "#1790",
+  "path": "CONTRIBUTING.md",
+  "reason": "the contributor routes line reframed in project terms; the longer word grows the doc (DD #1790)",
+  "to": 36690
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 22782,
+  "issue": "#1790",
+  "path": "docs/EXPORT.md",
+  "reason": "the export contract reframed around the consuming project; the longer words grow the doc (DD #1790)",
+  "to": 22849
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 9091,
+  "issue": "#1790",
+  "path": "docs/ARCHITECTURE.md",
+  "reason": "the architecture map's config line reframed (which project); the longer word grows the doc (DD #1790)",
+  "to": 9094
+ }
+]

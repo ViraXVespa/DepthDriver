@@ -1,7 +1,7 @@
 [
   {
     "path": "CONTRIBUTING.md",
-    "bytes": 36687,
+    "bytes": 36690,
     "raises": [
       {
         "from": 33873,
@@ -50,6 +50,12 @@
         "to": 36711,
         "reason": "CONTRIBUTING's Studio bullet restated in the standing form (DD #2741): the React + TypeScript sentence is longer than the demo-era line it replaces",
         "issue": "#2741"
+      },
+      {
+        "from": 36687,
+        "to": 36690,
+        "reason": "the documentation reorientation's project-terms wording grows the reframed docs by the longer words (DD #1790)",
+        "issue": "#1790"
       }
     ]
   },
@@ -1121,13 +1127,19 @@
   },
   {
     "path": "docs/ARCHITECTURE.md",
-    "bytes": 9091,
+    "bytes": 9094,
     "raises": [
       {
         "from": 9088,
         "to": 9091,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 9091,
+        "to": 9094,
+        "reason": "the documentation reorientation's project-terms wording grows the reframed docs by the longer words (DD #1790)",
+        "issue": "#1790"
       }
     ]
   },
@@ -1233,7 +1245,7 @@
   },
   {
     "path": "docs/EXPORT.md",
-    "bytes": 22782,
+    "bytes": 22849,
     "raises": [
       {
         "from": 19554,
@@ -1264,6 +1276,12 @@
         "to": 22782,
         "reason": "the merge-up of origin/main (DD #2704's landing) into the sound slice: the two landings' growth unions on the shared files \u2014 EXPORT.md carries both the class guarantee and the timing lift's contract text; store.py carries both lifts (DD #2702, DD #2703, DD #2704)",
         "issue": "#2702"
+      },
+      {
+        "from": 22782,
+        "to": 22849,
+        "reason": "the documentation reorientation's project-terms wording grows the reframed docs by the longer words (DD #1790)",
+        "issue": "#1790"
       }
     ]
   },
