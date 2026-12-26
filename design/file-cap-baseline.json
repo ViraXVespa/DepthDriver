@@ -5239,18 +5239,6 @@
     ]
   },
   {
-    "path": "tests/unit/test_propset.py",
-    "bytes": 10069,
-    "raises": [
-      {
-        "from": null,
-        "to": 10069,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
-      }
-    ]
-  },
-  {
     "path": "tests/unit/test_ref_fills.py",
     "bytes": 29443,
     "raises": [
