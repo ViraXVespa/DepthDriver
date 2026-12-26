@@ -508,12 +508,6 @@
         "issue": "#2023"
       },
       {
-        "from": 14775,
-        "to": 14786,
-        "reason": "the code-map render composed over the intervening landings: the sizes row names depthdriver/sizes/keep.py (this cut, DD #2023) beside the rows PR #2862 and PR #2857 landed \u2014 the composed size is the rows' sum, recorded here at the merge-up",
-        "issue": "#2023"
-      },
-      {
         "from": 14732,
         "to": 14753,
         "reason": "DD #2864: design/code-map.md rises by the derivation tool's place in the Repo tooling row (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md rises by the board list test module's row (design/baseline-growth.d/2864-suite-map-board-list-row.json)",
@@ -530,6 +524,12 @@
         "to": 14796,
         "reason": "DD #2864 merge-up: design/code-map.md rises by the derivation tool's place in the Repo tooling row over the current base (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md's rise by the board list test module's row stands recorded in design/baseline-growth.d/2864-suite-map-board-list-row.json",
         "issue": "#2864"
+      },
+      {
+        "from": 14775,
+        "to": 14786,
+        "reason": "the code-map render composed over the intervening landings: the sizes row names depthdriver/sizes/keep.py (this cut, DD #2023) beside the rows PR #2862 and PR #2857 landed \u2014 the composed size is the rows' sum, recorded here at the merge-up",
+        "issue": "#2023"
       },
       {
         "from": 14796,

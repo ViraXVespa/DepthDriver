@@ -329,12 +329,6 @@
       },
       {
         "from": 96458,
-        "to": 96544,
-        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
-        "issue": "#2840"
-      },
-      {
-        "from": 96458,
         "to": 97274,
         "reason": "the look lock (issue #1816): cmd_init creates the walk's new pack",
         "issue": "#1816"
@@ -1825,18 +1819,12 @@
       },
       {
         "from": 56652,
-        "to": 58665,
-        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
-        "issue": "#2840"
-      },
-      {
-        "from": 56652,
         "to": 56989,
         "reason": "the look lock (issue #1816): the plan carries the look record",
         "issue": "#1816"
       },
       {
-        "from": 58665,
+        "from": 56989,
         "to": 59002,
         "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
         "issue": "#2840"
@@ -2789,7 +2777,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -4282,12 +4282,6 @@
       },
       {
         "from": 96584,
-        "to": 101113,
-        "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
-        "issue": "#2840"
-      },
-      {
-        "from": 96584,
         "to": 97594,
         "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
         "issue": "#1866"
@@ -4299,7 +4293,7 @@
         "issue": "#1866"
       },
       {
-        "from": 101113,
+        "from": 99041,
         "to": 103570,
         "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
         "issue": "#2840"

@@ -1,1 +1,0 @@
-[{"baseline":"design/file-cap-baseline.json","from":101113,"issue":"#2838","path":"tests/unit/test_clip.py","reason":"the merge-up union: the clip fixture guards landing (DD #1866) grew the same test file beside this set's trim and verify tests, and the merged file stands at the two growths together (issues #2838, #2839)","to":103570}]
