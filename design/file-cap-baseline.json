@@ -4685,7 +4685,7 @@
   },
   {
     "path": "tests/unit/test_meshset.py",
-    "bytes": 126956,
+    "bytes": 134326,
     "raises": [
       {
         "from": null,
@@ -4698,6 +4698,12 @@
         "to": 126956,
         "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
         "issue": "#2326"
+      },
+      {
+        "from": 126956,
+        "to": 134326,
+        "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
+        "issue": "#2829"
       }
     ]
   },
@@ -6019,13 +6025,19 @@
   },
   {
     "path": "tools/meshset/recreate.py",
-    "bytes": 10621,
+    "bytes": 14397,
     "raises": [
       {
         "from": null,
         "to": 10621,
         "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
         "issue": "#945"
+      },
+      {
+        "from": 10621,
+        "to": 14397,
+        "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
+        "issue": "#2829"
       }
     ]
   },
@@ -6109,7 +6121,7 @@
   },
   {
     "path": "tools/meshset/setlib.py",
-    "bytes": 15689,
+    "bytes": 22935,
     "raises": [
       {
         "from": null,
@@ -6134,6 +6146,12 @@
         "to": 15689,
         "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
         "issue": "#945"
+      },
+      {
+        "from": 15689,
+        "to": 22935,
+        "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
+        "issue": "#2829"
       }
     ]
   },
