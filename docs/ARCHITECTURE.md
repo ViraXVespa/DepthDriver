@@ -3,7 +3,7 @@
 ```
 dd.py / dd (console script)      depthdriver/cli/main.py plus the data, smoke and scenario modules: every dd command
                                  (docs/CLI.md is the full list, generated from the parser)
-depthdriver/config/              find.py (which game), host.py (this machine), load.py (Game), schema.py (validator)
+depthdriver/config/              find.py (which project), host.py (this machine), load.py (Game), schema.py (validator)
 depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
                                  jobs.py (job registry), catalog.py (actions, workflows, field presets),
                                  status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md),

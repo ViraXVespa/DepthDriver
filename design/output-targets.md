@@ -8,7 +8,7 @@ The design leg of issue #1945. The build that puts this seam in code is a later 
 
 One send exists, and it has one writer.
 
-`Store.export` loads the subject, refuses the send while a hard dirty flag is set (unless the caller bypasses it), refuses an area the subject does not have, and writes two documents: the subject export at `<export>/<type>/<id>.json` and the updated `index.json`. Both are validated as they are written, against `schemas/export.schema.json` (`dd.export/1`) and `schemas/export-index.schema.json`. `docs/EXPORT.md` is the contract a game reads. Formatting of those two documents is the writer's business; a reader parses the JSON. The byte exception in that contract is `data.json`, and this send does not write `data.json`.
+`Store.export` loads the subject, refuses the send while a hard dirty flag is set (unless the caller bypasses it), refuses an area the subject does not have, and writes two documents: the subject export at `<export>/<type>/<id>.json` and the updated `index.json`. Both are validated as they are written, against `schemas/export.schema.json` (`dd.export/1`) and `schemas/export-index.schema.json`. `docs/EXPORT.md` is the contract a consuming project reads. Formatting of those two documents is the writer's business; a reader parses the JSON. The byte exception in that contract is `data.json`, and this send does not write `data.json`.
 
 The flow's last step is `export`, labeled "Send to the game". It is wired to that one writer.
 

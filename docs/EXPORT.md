@@ -1,17 +1,17 @@
-# Export: the contract a game reads
+# Export: the contract a consuming project reads
 
-A game reads DepthDriver's **export folder** as its single source of truth
+A consuming project reads DepthDriver's **export folder** as its single source of truth
 for content: which subjects exist, what their sections hold, and the record
-data (facets, links and pair records) the game needs at runtime. This document is the
+data (facets, links and pair records) the reader needs at runtime. This document is the
 contract for that folder — what is written, what the writing means, what a
 reader may rely on, and what it must not. The machine-checkable half lives
 in `schemas/` (`export.schema.json`, `export-index.schema.json`,
 `data-export.schema.json`); the export writers validate every document
 against those schemas as they write it, so a shape that drifts from this
-contract fails in DepthDriver, where it is produced, instead of in a game.
+contract fails in DepthDriver, where it is produced, instead of in the consuming project.
 
 Everything here is about the tree *inside* the export folder. Where the
-folder sits is the game's own setting (`[paths] export` in
+folder sits is the project's own setting (`[paths] export` in
 `depthdriver.toml`, default `depthdriver/export`).
 
 ## The tree
@@ -69,7 +69,7 @@ names. `data.json` is written by `dd data export` (the MCP
 |---|---|
 | `schema` | `dd.export/1` |
 | `id`, `type`, `name` | the subject's identity; `id` and `type` match the file's path |
-| `canvas` | the game's export canvas size in pixels (`canvas_px`), as it stood at export time |
+| `canvas` | the project's export canvas size in pixels (`canvas_px`), as it stood at export time |
 | `draw_scale` | from the subject's record; 1 unless the record says otherwise. An integer fixes the subject's staged size; the word `"exempt"` instead declares the scale exemption — the subject's form is fixed but its scale is exempt by ruling, staged at whatever size reads right per scene, and a reader must not treat it as scale-fixed |
 | `areas` | the section names this document carries |
 | `sections` | the sections themselves, below |
@@ -97,7 +97,7 @@ authored data as an object; read `section.data`, and treat a section
 without one as empty. Which sections a subject has is decided by its
 **type** (a type's steps are its sections), and what lives inside a
 section's `data` is that type's own fields — both are defined by the
-game's own type files, so this contract does not enumerate them. Anything
+project's own type files, so this contract does not enumerate them. Anything
 inside `sections` that this document doesn't name is the type's business;
 it is carried faithfully and may grow new keys without a version bump.
 
@@ -240,7 +240,7 @@ in `sections`, untouched).
   re-export, and `dd check` says so; editing a table's text alone
   changes nothing here — that text lives in the subject document,
   which the subject export refreshes.
-- `flags`, `conditions` and `relations` are the game's authored story-state
+- `flags`, `conditions` and `relations` are the project's authored story-state
   definitions, carried as declared (in `depthdriver/progression.yaml` and
   `depthdriver/relations.yaml`): the progression flags (plain marks, and
   stage flags with their stages in order), the named compound conditions
@@ -250,7 +250,7 @@ in `sections`, untouched).
   definitions only: which flags a playthrough has set and which
   interactions its log holds are the game's save state, never in this
   document. All three keys are always present, as empty lists when the
-  game declares none.
+  project declares none.
 - `generated` is a note for humans. Its wording is **not** contractual —
   never parse it, never match on it.
 - The document carries no timestamps, deliberately: an unchanged store
@@ -316,7 +316,7 @@ changes underneath its readers.
 
 ### New content types
 
-Types are the game's own vocabulary, not this contract's — the contract
+Types are the project's own vocabulary, not this contract's — the contract
 fixes the *documents*, and a new type arrives entirely inside them: new
 `type` values, with that type's own sections and facets, in documents of
 exactly the shapes above. So a new content type is a **compatible**
@@ -369,7 +369,7 @@ source, never something to paper over with placeholder content:
 
 Sound *data* rides in the subject document's `audio` array, as above. No
 audio files are written to the export tree, and this contract does not
-say when a game's sounds get made or in what order — that sequencing is
+say when a project's sounds get made or in what order — that sequencing is
 the producing pipeline's business (and is not settled by this contract).
 If audio files ever join the export, they arrive as an addition readers
 may ignore; the `audio` array's shape is the guaranteed part.
@@ -388,7 +388,7 @@ bump, to be skipped-and-reported rather than choked on.
 A reader must not rely on: key order or formatting; the wording of
 `generated`; `exported_at` as proof of freshness; the internals of
 `sections`, `facets` or link extras beyond what is written above; or
-any fixed set of types, sections or facets — those are the game's own,
+any fixed set of types, sections or facets — those are the project's own,
 read from the documents, never hardcoded.
 
 ## Exercising an export in Godot: the testbed

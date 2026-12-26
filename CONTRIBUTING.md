@@ -9,7 +9,7 @@ game's media. Start with the concepts: [What is DepthDriver?](docs/what-is-depth
 why it is; then [How does DepthDriver work?](docs/how-it-works.md) — its systems at a glance. The standing
 work stands in [ROADMAP.md](ROADMAP.md); there is plenty to do, and some of the most useful help needs no code.
 
-**What you can add.** DepthDriver grows by combining contributed features into routes for what a game needs:
+**What you can add.** DepthDriver grows by combining contributed features into routes for what a project needs:
 subject types, reusable step **bricks**, ComfyUI workflows, nodes (ComfyUI custom nodes and
 non-generative pipeline steps), and art style packs. Types and workflows can be added today; for bricks,
 nodes, style packs and routing, the design record in [design/](design/README.md) states where each stands,

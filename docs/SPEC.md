@@ -5,9 +5,9 @@ opened ComfyUI or a terminal. Every screen is phone-first and in plain words; an
 ids, model files, JSON) stays out of sight in collapsed Details panels, and the e2e run fails a screen that leaks it.
 Technical users get the `dd` command, the files and the JSON API on top of that, never instead of it.
 
-**Subjects are outlines.** A subject is the outline of the features and assets one thing in the game needs, and
+**Subjects are outlines.** A subject is the outline of the features and assets one thing in the project needs, and
 subjects link to each other so the things can interact (an outfit is worn by a character, an enemy drops an item).
-**Any art style.** Nothing generic assumes pixel art; a game's style lock (and, planned, an art style pack)
+**Any art style.** Nothing generic assumes pixel art; a project's style lock (and, planned, an art style pack)
 decides the look, the finish pass and the sizes.
 
 - A phone-first studio on the LAN. Two tabs: Home and Coverage. Plain words on every screen; no file names,
@@ -23,7 +23,7 @@ decides the look, the finish pass and the sizes.
 - Send to the game needs every step Done. A "needs a redo" flag can be sent anyway on purpose.
 - Jobs survive a page reload; one GPU job runs at a time; jobs can be cancelled. Finished jobs notify, with a
   title flash where notifications are not allowed.
-- Protected subjects, reserved ids and hidden files come from the game's config.
+- Protected subjects, reserved ids and hidden files come from the project's config.
 - Optional PIN for shared networks.
 
 ## Preview flow (important constraint)
@@ -36,4 +36,4 @@ items in the game). Preview v1 (before/after and the review queue) lands in M8; 
 From any place a thing appears (for example an item an enemy drops), holding it should offer "Edit" and jump
 straight to that thing's step, without going through its type's list.
 
-When export is wired, the game reads what DepthDriver exports as its single source of truth for art and settings.
+When export is wired, the consuming project reads what DepthDriver exports as its single source of truth for art and settings.
