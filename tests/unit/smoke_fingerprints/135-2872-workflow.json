@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the workflow cases carried until the Studio's subject operations took the full rule set (issue #2872): the driver core leg stands in the workflow cases' closures, and the operations that leg covers changed \u2014 the section save's field validation, the one chain writer, the typed link operation. Entries recorded under the old values read stale and are owed one re-run under the operations as they now stand.",
   "pin": "PRE_2872_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 135,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "54e702def81833d0",
     "workflow:direct3d-v3-1536": "3ccc334b18003c03",
