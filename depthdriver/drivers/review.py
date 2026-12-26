@@ -738,6 +738,12 @@ def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: floa
             thinking = _history_text(outs.get(title.get("Thinking"), {}))
             got = reply_text(content, thinking, key) if key else (content or thinking)
             if got:
+                # The ask's close (issue #2916): its reply was read
+                # out of the history item itself, so nothing of the
+                # run was fetched — the files it saved server-side
+                # are residue, and the ask clears its own here, the
+                # way the run funnel clears a generation run's.
+                client.clear_outputs(item)
                 return got
             last = ValueError("review returned no review text")
         raise ValueError("review returned no review text") from last

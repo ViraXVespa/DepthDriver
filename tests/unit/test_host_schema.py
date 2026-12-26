@@ -4,8 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from depthdriver.config.host import (DEFAULTS, host_path, load_host, physical_file,
-                                     update_host, weight_identity, who, write_template)
+from depthdriver.config.host import (DEFAULTS, host_path, load_host, output_dir,
+                                     physical_file, update_host, weight_identity, who,
+                                     write_template)
 from depthdriver.config.schema import validate
 
 
@@ -201,6 +202,18 @@ class SingleSource(unittest.TestCase):
             self.assertFalse(missing["exists"])
             self.assertIsNone(missing["size"])
             self.assertIsNone(missing["changed"])
+
+    def test_output_dir_prefers_the_named_output_folder(self):
+        host = {"comfy": {"root": "/srv/comfy", "output": "/srv/shared/output"}}
+        self.assertEqual(output_dir(host), Path("/srv/shared/output"))
+
+    def test_output_dir_falls_back_to_the_root(self):
+        self.assertEqual(output_dir({"comfy": {"root": "/srv/comfy"}}),
+                         Path("/srv/comfy") / "output")
+
+    def test_output_dir_names_nothing_when_the_host_file_does_not(self):
+        self.assertIsNone(output_dir({"comfy": {}}))
+        self.assertIsNone(output_dir({}))
 
     def test_weight_identity_reads_the_header(self):
         with tempfile.TemporaryDirectory() as tmp:

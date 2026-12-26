@@ -256,6 +256,24 @@ def load_host(env: dict | None = None) -> dict:
     return out
 
 
+def output_dir(host: dict) -> Path | None:
+    """The ComfyUI server's output folder, as the host file names it:
+    [comfy] output when it stands, else <root>/output, else None.
+
+    The one derivation of the output folder (the models folder's
+    stands copied in the CLI and in setup; this one stands here
+    alone). A run clearing its own server-side outputs at its close
+    (issue #2916) aims by this — and where it returns None, no folder
+    is named, so the run names its residue on its record instead of
+    clearing at a guessed path."""
+    comfy = host.get("comfy") or {}
+    if comfy.get("output"):
+        return Path(str(comfy["output"])).expanduser()
+    if comfy.get("root"):
+        return Path(str(comfy["root"])).expanduser() / "output"
+    return None
+
+
 def write_template(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():

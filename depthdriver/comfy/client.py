@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 from depthdriver.config.host import DEFAULTS as _HOST_DEFAULTS
+from depthdriver.config.host import output_dir as _host_output_dir
 
 # Host-less call sites fall back to the host file's own defaults — the one
 # definition in config/host.py, never a second copy of the addresses.
@@ -236,17 +237,24 @@ class Client:
     """One ComfyUI server. `notes_dir` (usually <wip>/_comfy) keeps the resident cache; None keeps none."""
 
     def __init__(self, url: str = DEFAULT_URL, *, notes_dir: Path | None = None, ollama: str = DEFAULT_OLLAMA,
-                 opener: Callable | None = None) -> None:
+                 opener: Callable | None = None, output_dir: Path | None = None) -> None:
         self.url = url.rstrip("/")
         self.ollama = ollama.rstrip("/")
         self.notes = Notes(notes_dir)
         self._open = opener or urllib.request.urlopen
+        # The server's output folder as a path on this machine, when the
+        # host file names one this process can aim at (issue #2916):
+        # a run's close clears its own server-side outputs from it.
+        # None — a client built from a bare URL — names no folder, and
+        # its runs name their residue instead of clearing.
+        self.output_dir = output_dir
 
     @classmethod
     def from_host(cls, host: dict, wip: Path | None = None) -> "Client":
         comfy = host.get("comfy") or {}
         oll = (host.get("ollama") or {}).get("url") or DEFAULT_OLLAMA
-        return cls(str(comfy.get("url") or DEFAULT_URL), notes_dir=None if wip is None else Path(wip) / "_comfy", ollama=oll)
+        return cls(str(comfy.get("url") or DEFAULT_URL), notes_dir=None if wip is None else Path(wip) / "_comfy",
+                   ollama=oll, output_dir=_host_output_dir(host))
 
     # -- raw requests
     def _request(self, path: str, payload: dict | None = None, timeout: float = 180) -> dict:
@@ -533,6 +541,104 @@ class Client:
             path.write_bytes(self._fetch(row))
             out.append(path)
         return out
+
+    @staticmethod
+    def output_rows(item: dict) -> list[dict]:
+        """Every file one finished prompt saved, across every output
+        key — images, audio, 3d, gifs, text, and any key a custom node
+        names — where `outputs` reads only the keys a fetch asks for.
+        This is the run's whole server-side account. Deduped by
+        (subfolder, filename): two nodes naming one file are one file
+        standing."""
+        rows: list[dict] = []
+        seen: set[tuple[str, str]] = set()
+        for node_out in (item.get("outputs") or {}).values():
+            if not isinstance(node_out, dict):
+                continue
+            for entries in node_out.values():
+                if not isinstance(entries, list):
+                    continue
+                for row in entries:
+                    if not isinstance(row, dict) or not row.get("filename"):
+                        continue
+                    key = (str(row.get("subfolder") or ""), str(row["filename"]))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    rows.append(row)
+        return rows
+
+    def clear_outputs(self, item: dict) -> dict:
+        """Clear one finished run's own server-side output files —
+        the discipline of issue #2916: the fetch harvests a run's
+        outputs to its record, and what the server's output folder
+        still holds of the run is residue the run itself removes at
+        its close, instead of leaving it to collect.
+
+        Only this run's files are ever named: the history item's own
+        rows of type "output" (a row carrying no type stands as
+        output, the shape `_fetch` reads). Rows of type "temp" name
+        the server's temp folder, not its output folder, and stand
+        outside this act. Each target is resolved and must stand
+        under the resolved output folder — a row naming a path
+        outside it is refused and named in the account, never
+        followed. No other run's file can be named: a history item
+        carries its own prompt's rows alone, so an output another
+        record still cites is never this act's to take.
+
+        The folder is the host file's, carried from `from_host`.
+        When no folder is named, or the named folder is not a
+        directory this process can reach (a run driven from another
+        machine than the server's), nothing is deleted and the
+        account names the residue instead — the run says so on its
+        record; it does not clear at a guess.
+
+        The account: {"folder": the folder aimed at, or None,
+        "named": how many output files the run left server-side,
+        "cleared": how many no longer stand (removed here, or
+        already gone), "bytes": the bytes removed, "left": one
+        {"file", "why"} for each file that still stands}."""
+        rows = [r for r in self.output_rows(item)
+                if str(r.get("type") or "output") == "output"]
+        account: dict = {"folder": None if self.output_dir is None else str(self.output_dir),
+                         "named": len(rows), "cleared": 0, "bytes": 0, "left": []}
+
+        def leave(row: dict, why: str) -> None:
+            name = str(row["filename"])
+            sub = str(row.get("subfolder") or "").replace("\\", "/").strip("/")
+            account["left"].append({"file": f"{sub}/{name}" if sub else name, "why": why})
+
+        if self.output_dir is None:
+            for row in rows:
+                leave(row, "the host file names no ComfyUI output folder for this machine")
+            return account
+        if not self.output_dir.is_dir():
+            for row in rows:
+                leave(row, "the ComfyUI output folder is not reachable from this process")
+            return account
+        root = self.output_dir.resolve()
+        for row in rows:
+            target = root / str(row.get("subfolder") or "") / str(row["filename"])
+            try:
+                resolved = target.resolve()
+            except OSError as exc:
+                leave(row, f"its path could not be resolved ({exc})")
+                continue
+            if not resolved.is_relative_to(root):
+                leave(row, "it names a path outside the output folder, so it was not followed")
+                continue
+            if not resolved.is_file():
+                account["cleared"] += 1  # already gone: the folder carries no residue of it
+                continue
+            try:
+                size = resolved.stat().st_size
+                resolved.unlink()
+            except OSError as exc:
+                leave(row, f"it could not be removed ({exc})")
+                continue
+            account["cleared"] += 1
+            account["bytes"] += size
+        return account
 
     # -- inputs
     def upload(self, path: Path, *, subfolder: str = "dd", image: bool | None = None) -> str:

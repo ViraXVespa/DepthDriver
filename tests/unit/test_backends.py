@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from tests.helpers import GameCase, LoadedGameCase
+from tests.helpers import GameCase, LoadedGameCase, TempDirCase
 
 from depthdriver.cli.main import main
 from depthdriver.core.store import Layout, Store
@@ -717,6 +717,88 @@ setup:
         for key in ("prompt", "negative", "references", "size", "makes"):
             self.assertEqual(b[key], a[key], key)
         self.assertEqual(B.required_capabilities(packed), B.required_capabilities(plain))
+
+
+class _StubPlan:
+    def __init__(self):
+        self.workflow = {"id": "wf-stub", "kind": "still"}
+        self.api = {}
+        self.uploads = []
+        self.dest = None
+
+
+class _StubClient:
+    """The run funnel's client seam, with the clearing act stubbed:
+    no server anywhere."""
+
+    def __init__(self, fail: bool = False):
+        self.fail = fail
+        self.cleared_items = []
+
+    def upload(self, path):
+        return Path(path).name
+
+    def queue(self, graph):
+        return "prompt-1"
+
+    def wait(self, prompt_id, timeout, cancelled=None):
+        return {"outputs": {"1": {"images": [{"filename": "art_00001_.png",
+                                              "subfolder": "dd", "type": "output"}]}}}
+
+    def save_all(self, item, folder, keys):
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "art_00001_.png"
+        path.write_bytes(b"png")
+        return [path]
+
+    def clear_outputs(self, item):
+        self.cleared_items.append(item)
+        if self.fail:
+            raise OSError("the disk is gone")
+        return {"folder": "/out", "named": 1, "cleared": 1, "bytes": 3, "left": []}
+
+
+class ComfyClose(TempDirCase):
+    """Issue #2916 at the funnel: a landed run's provenance carries
+    its clearing account into its record, and a clearing failure is
+    named there instead of raised over the run."""
+
+    def _execute(self, client):
+        from types import SimpleNamespace
+
+        plan = _StubPlan()
+        backend = B.ComfyBackend(client=client)
+        return backend.execute(SimpleNamespace(wip=Path(self.td.name)), plan,
+                               kind="still", dest=Path(self.td.name) / "run",
+                               timeout=10, cancelled=None,
+                               replan=lambda names: plan, emit=None,
+                               session_dir=None,
+                               request={"subject": "gold", "type": "coin", "step": "art"})
+
+    def test_the_account_rides_the_provenance(self):
+        client = _StubClient()
+        outcome = self._execute(client)
+        self.assertEqual(len(outcome.saved), 1)
+        self.assertEqual(len(client.cleared_items), 1)
+        self.assertEqual(outcome.provenance["outputs"],
+                         {"folder": "/out", "named": 1, "cleared": 1, "bytes": 3, "left": []})
+
+    def test_a_clearing_failure_is_named_not_raised(self):
+        outcome = self._execute(_StubClient(fail=True))
+        self.assertEqual(len(outcome.saved), 1, "the run still lands on its artifacts")
+        self.assertIn("could not be cleared", outcome.provenance["outputs"]["error"])
+
+    def test_the_step_record_carries_the_account(self):
+        from types import SimpleNamespace
+
+        plan = SimpleNamespace(sent={}, composed={}, used={}, workflow={"id": "wf-stub"},
+                               refs_used=[], streams_excluded=[], panel=None,
+                               provenance={"tool": "comfyui",
+                                           "outputs": {"folder": "/out", "named": 2,
+                                                       "cleared": 2, "bytes": 9, "left": []}})
+        record = execute.step_record(SimpleNamespace(wip=Path(self.td.name)), plan,
+                                     route="local", job_id="job-1")
+        self.assertEqual(record["outputs"]["cleared"], 2)
 
 
 if __name__ == "__main__":
