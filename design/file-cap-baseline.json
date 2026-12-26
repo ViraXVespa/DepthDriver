@@ -4111,13 +4111,19 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 96584,
+    "bytes": 97594,
     "raises": [
       {
         "from": null,
         "to": 96584,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 96584,
+        "to": 97594,
+        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
+        "issue": "#1866"
       }
     ]
   },
