@@ -4,6 +4,9 @@
   "key": {
     "path": "tests/unit/test_smoke.py"
   },
+  "after": [
+    "9881b54aa42d7edd31425672dcb269680961c770e2f94e5c4ac05074507051e4"
+  ],
   "entry": {
     "path": "tests/unit/test_smoke.py",
     "bytes": 784730,
