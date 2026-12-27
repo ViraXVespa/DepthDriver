@@ -1,0 +1,5 @@
+bump: minor
+kind: added
+ship: yes
+
+- The import layers are a check, not a convention (DD #1795): the code map's new Layers section carries the layer table for the ruling on #1786 — the store is just a database, the Studio is the product layer, every consumer reaches the store only through the Studio — with the two straddling systems placed module by module and the consumer surfaces' handler modules named. A new guard, `tools/layer_check.py`, walks every import in the package and fails a pair that faces the wrong way in five classes: consumer→store, machinery→store, store→Studio, store→machinery, and machinery importing a handler module. The pairs standing today stand in `design/layer-baseline.json` (110: 16 consumer→store, 49 machinery→store, 41 store→machinery, the four handler pairs; store→Studio stands at zero), which may only shrink — a new pair is landed by routing it, and the exceptions #2873's read grounds and #2874's rulings stand named on their entries. The guard runs in the PR checks beside the floor scan.

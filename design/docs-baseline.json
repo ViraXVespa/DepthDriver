@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14903,
+    "bytes": 18974,
     "raises": [
       {
         "from": 12272,
@@ -566,6 +566,12 @@
         "to": 14903,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 14903,
+        "to": 18974,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -1127,7 +1133,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19731,
+    "bytes": 19853,
     "raises": [
       {
         "from": null,
@@ -1284,6 +1290,12 @@
         "to": 19731,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 19731,
+        "to": 19853,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
