@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tools/build_showcase.py"
+  },
+  "entry": {
+    "path": "tools/build_showcase.py",
+    "bytes": 24300
+  }
+}
