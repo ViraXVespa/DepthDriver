@@ -5554,13 +5554,19 @@
   },
   {
     "path": "tests/unit/test_pre_pr_gate.py",
-    "bytes": 17984,
+    "bytes": 19321,
     "raises": [
       {
         "from": null,
         "to": 17984,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 17984,
+        "to": 19321,
+        "reason": "the delta re-gate's declaration split: declaration_for carries the range ref and the entry ref apart, with the substitution scoped to the changelog entry (issue #2971)",
+        "issue": "#2971"
       }
     ]
   },
@@ -7104,7 +7110,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 31572,
+    "bytes": 33846,
     "raises": [
       {
         "from": 14734,
@@ -7141,6 +7147,12 @@
         "to": 31572,
         "reason": "the gate gains the delta-scoped re-gate (issue #2602): the green-verdict marker, its scoping decision, and the carried-verdict run stand in the gate beside the checks they scope",
         "issue": "#2602"
+      },
+      {
+        "from": 31572,
+        "to": 33846,
+        "reason": "the delta re-gate's declaration split: declaration_for carries the range ref and the entry ref apart, with the substitution scoped to the changelog entry (issue #2971)",
+        "issue": "#2971"
       }
     ]
   },
