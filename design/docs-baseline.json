@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 19358,
+    "bytes": 19087,
     "raises": [
       {
         "from": 12272,
@@ -617,9 +617,9 @@
       },
       {
         "from": 19064,
-        "to": 19358,
-        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
-        "issue": "#1794"
+        "to": 19087,
+        "reason": "DD #2023 course 4: the code-map render names the sibling this cut creates, depthdriver/blender/rig_judge_pieces.py, in the Blender scripts row",
+        "issue": "#2023"
       }
     ]
   },
@@ -1187,7 +1187,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20186,
+    "bytes": 20347,
     "raises": [
       {
         "from": null,
@@ -1404,6 +1404,18 @@
         "to": 20186,
         "reason": "the suite record gains the test_panel_composite row (issue #2894): the composite flow's unit module named in the Unit section, as the suite-map agreement pins require",
         "issue": "#2894"
+      },
+      {
+        "from": 20186,
+        "to": 20274,
+        "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_smoke_signals_primitive.py, beside test_smoke_signals",
+        "issue": "#2023"
+      },
+      {
+        "from": 20274,
+        "to": 20347,
+        "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_hardware_shapes.py, beside test_hardware",
+        "issue": "#2023"
       }
     ]
   },
