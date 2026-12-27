@@ -62,6 +62,41 @@ ALLOW = "release-check: allow"
 # every other guard (secrets, paths, sizes) still reads the file, and a
 # game word in any other file still fails.
 GAME_WORD_EXEMPT_FILES = {"NOTICE"}
+# The size baselines and their records (issue #2935): an entry
+# whose standing form carries a `release-check: allow` note
+# (one standing entry's own path trips the game-word list)
+# stood on one line in the file form, the marker on the same
+# line as its path. The records form stands every entry
+# expanded — the baseline JSON is the fold, materialized —
+# so the entry's path lines cannot carry the marker. The
+# scan honours the note instead: in these files, a game-word
+# hit on a line naming a noted entry's path is allowed, and
+# listed as allowed.
+BASELINE_FILES = {"design/file-cap-baseline.json",
+                  "design/docs-baseline.json"}
+BASELINE_RECORDS_PREFIX = "state/baseline-records/"
+
+
+def _noted_baseline_paths(rel: str, text: str) -> set[str]:
+    """The paths of the baseline entries in this file whose
+    note carries the allow marker — the baselines' own files
+    only (the two baseline JSONs, and one baseline's record
+    files under state/baseline-records/)."""
+    if rel not in BASELINE_FILES and not rel.startswith(
+            BASELINE_RECORDS_PREFIX):
+        return set()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return set()
+    entries: list = []
+    if isinstance(data, list):
+        entries = data
+    elif isinstance(data, dict) and isinstance(data.get("entry"), dict):
+        entries = [data["entry"]]
+    return {e["path"] for e in entries
+            if isinstance(e, dict) and isinstance(e.get("path"), str)
+            and ALLOW in str(e.get("note", ""))}
 NAME_SCOPE_FILES = {"README.md", "ROADMAP.md"}
 NAME_SCOPE_DIRS = ("docs/", "design/")
 MAX_BYTES = 1024 * 1024
@@ -350,6 +385,7 @@ def main(name_allow: dict[tuple[str, str], str] | None = None) -> int:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
+        noted = _noted_baseline_paths(rel, text)
         for n, line in enumerate(text.splitlines(), 1):
             found = [name for name, rx in SECRETS if rx.search(line)]
             if PATHS.search(line) and rel != "tools/release_check.py":
@@ -369,7 +405,14 @@ def main(name_allow: dict[tuple[str, str], str] | None = None) -> int:
             if not found:
                 continue
             where = f"{rel}:{n}: " + "; ".join(found)
-            if ALLOW in line and not any(f in ("private key", "GitHub token", "AWS key") for f in found):
+            if (len(found) == 1 and found[0].startswith("game word:")
+                    and any(p in line for p in noted)):
+                allowed.append(
+                    where + " — allowed, reason: (the baseline entry's "
+                    "note carries the marker; the records form stands "
+                    "the entry expanded, so its path lines cannot "
+                    "carry it — issue #2935)")
+            elif ALLOW in line and not any(f in ("private key", "GitHub token", "AWS key") for f in found):
                 reason = allow_reason(line)
                 allowed.append(where + (f" — allowed, reason: {reason}" if reason else " — allowed, no reason stated"))
             else:

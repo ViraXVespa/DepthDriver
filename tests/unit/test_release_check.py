@@ -302,6 +302,93 @@ class ReleaseCheck(unittest.TestCase):
                 for p in patches:
                     p.stop()
 
+    def test_noted_baseline_paths(self):
+        # Issue #2935: the baselines' files only — an entry
+        # whose note carries the marker names its path; other
+        # files, other entries and unreadable text name none.
+        text = json.dumps([{"path": "a.py", "bytes": 1,
+                            "note": "release-check: allow"},
+                           {"path": "b.py", "bytes": 2}])
+        self.assertEqual(
+            rc._noted_baseline_paths("design/file-cap-baseline.json", text),
+            {"a.py"})
+        self.assertEqual(rc._noted_baseline_paths("docs/page.md", text),
+                         set())
+        record = json.dumps({"baseline": "design/file-cap-baseline.json",
+                             "kind": "bank", "key": {"path": "a.py"},
+                             "entry": {"path": "a.py", "bytes": 1,
+                                       "note": "release-check: allow"},
+                             "after": []})
+        self.assertEqual(
+            rc._noted_baseline_paths(
+                "state/baseline-records/file-cap-baseline/x.json", record),
+            {"a.py"})
+        self.assertEqual(
+            rc._noted_baseline_paths("design/file-cap-baseline.json",
+                                     "not json"), set())
+
+    def test_baseline_note_allow_end_to_end(self):
+        # Issue #2935: a baseline entry whose path trips the
+        # game-word list and whose note carries the marker —
+        # in the records form its path lines stand expanded in
+        # the materialized baseline and in its record files,
+        # where no line can carry the marker. The run allows
+        # those lines, listed as allowed; the same entry
+        # without the note fails.
+        import io
+        import subprocess
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        gram = "zor" + "blax"  # a made-up filename stem, hashed locally
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools").mkdir()
+            (root / "tools" / "denylist.sha256").write_text(
+                rc._h(gram) + "\n", encoding="utf-8")
+            (root / "design").mkdir()
+            records_dir = (root / "state" / "baseline-records"
+                           / "file-cap-baseline")
+            records_dir.mkdir(parents=True)
+            entry = {"path": "tools/zor" + "blax.py", "bytes": 10,
+                     "note": "release-check: allow"}
+            (root / "design" / "file-cap-baseline.json").write_text(
+                json.dumps([entry], indent=2), encoding="utf-8")
+            record = {"baseline": "design/file-cap-baseline.json",
+                      "kind": "bank", "key": {"path": entry["path"]},
+                      "entry": entry, "after": []}
+            record_file = records_dir / "x.json"
+            record_file.write_text(json.dumps(record, indent=2),
+                                   encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            patches = [mock.patch.object(rc, "REPO", root),
+                       mock.patch.object(rc, "HASHES", root / "tools" / "denylist.sha256"),
+                       mock.patch.object(rc, "NAMES", root / "tools" / "project-names.sha256"),
+                       mock.patch.object(rc, "NAMES_ALLOW", root / "tools" / "project-names-allowlist.txt"),
+                       mock.patch.object(rc, "PLAIN", root / ".depthdriver-denylist"),
+                       mock.patch.object(rc, "stale_generated", lambda: []),
+                       mock.patch.object(rc, "stale_packages", lambda: []),
+                       mock.patch.object(rc, "dependency_lists", lambda: [])]
+            for p in patches:
+                p.start()
+            try:
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(), 0)
+                self.assertIn("the baseline entry's note", out.getvalue())
+                # The note removed from the record's entry: its
+                # path lines fail, the baseline's still pass.
+                record["entry"] = {"path": entry["path"], "bytes": 10}
+                record_file.write_text(json.dumps(record, indent=2),
+                                       encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(rc.main(), 1)
+                self.assertIn("baseline-records", out.getvalue())
+            finally:
+                for p in patches:
+                    p.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

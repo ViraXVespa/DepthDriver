@@ -5468,7 +5468,7 @@
   },
   {
     "path": "tests/unit/test_release_check.py",
-    "bytes": 16702,
+    "bytes": 21291,
     "raises": [
       {
         "from": null,
@@ -5481,6 +5481,12 @@
         "to": 16702,
         "reason": "DD #1835: the stale-packages fixture carries the package-dir mapping its listed names stand by (tests/unit/test_release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 16702,
+        "to": 21291,
+        "reason": "the release check's tests gain the baseline-note allow: the noted-paths read and the end-to-end planted form",
+        "issue": "#2935"
       }
     ]
   },
@@ -6922,7 +6928,7 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 21387,
+    "bytes": 23404,
     "raises": [
       {
         "from": 23516,
@@ -6941,6 +6947,12 @@
         "to": 21387,
         "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 21387,
+        "to": 23404,
+        "reason": "the release check honours a baseline entry's allow note in the records form: the entry stands expanded in the fold and its record files, so its path lines cannot carry the marker",
+        "issue": "#2935"
       }
     ]
   },
