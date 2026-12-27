@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/export/targets.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/export/targets.py",
+    "bytes": 10928,
+    "raises": [
+      {
+        "from": null,
+        "to": 10928,
+        "reason": "DD #2323: the plain-files delivery carries each picture's anchors in its manifest (growth record design/baseline-growth.d/2323-export-anchors.json)",
+        "issue": "#2323"
+      }
+    ]
+  }
+}

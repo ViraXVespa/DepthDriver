@@ -1,0 +1,58 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/story-scenes.md"
+  },
+  "after": [
+    "7869be48fc62d24ea885a828ac2e9c8bb47aca5fbfb44b0084f99bd68cb17e9e"
+  ],
+  "entry": {
+    "path": "design/story-scenes.md",
+    "bytes": 36135,
+    "raises": [
+      {
+        "from": 20357,
+        "to": 20731,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 20731,
+        "to": 21478,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      },
+      {
+        "from": 21478,
+        "to": 25227,
+        "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
+        "issue": "#2542"
+      },
+      {
+        "from": 25227,
+        "to": 26675,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      },
+      {
+        "from": 26675,
+        "to": 29653,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 29653,
+        "to": 34485,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
+      },
+      {
+        "from": 34485,
+        "to": 36135,
+        "reason": "the perspective derivation lands (issue #2577): design/story-scenes.md's waiting paragraph gives place to the derivation's own section \u2014 the depth reading, the geometric crossing against the depth scale, the dial the authored scale overrides, and the attributed speaking",
+        "issue": "#2577"
+      }
+    ]
+  }
+}

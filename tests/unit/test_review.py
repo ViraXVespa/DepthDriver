@@ -40,6 +40,7 @@ class AskerCancel(unittest.TestCase):
         self.pic.parent.mkdir(parents=True, exist_ok=True)
         Image.new("RGB", (8, 8), (255, 0, 255)).save(self.pic)
         self.waits = []
+        self.cleared = []
 
     def tearDown(self):
         from tests.helpers import cleanup
@@ -59,6 +60,10 @@ class AskerCancel(unittest.TestCase):
             def wait(self, prompt_id, timeout, cancelled=None):
                 test.waits.append(cancelled)
                 return behaviour(cancelled)
+
+            def clear_outputs(self, item):
+                test.cleared.append(item)
+                return {"folder": None, "named": 0, "cleared": 0, "bytes": 0, "left": []}
 
         return Client()
 
@@ -91,6 +96,8 @@ class AskerCancel(unittest.TestCase):
         got = self.ask_with(self.fake_client(behaviour), cancelled=lambda: False)
         self.assertEqual(json.loads(got)["checks"], [])
         self.assertEqual(len(self.waits), 1)
+        self.assertEqual(len(self.cleared), 1,
+                         "a landed ask clears its own server-side outputs (issue #2916)")
 
     def test_a_plain_failure_still_retries(self):
         calls = {"n": 0}

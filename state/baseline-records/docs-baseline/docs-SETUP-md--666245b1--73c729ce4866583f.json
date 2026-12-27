@@ -1,0 +1,20 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "docs/SETUP.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "docs/SETUP.md",
+    "bytes": 8833,
+    "raises": [
+      {
+        "from": null,
+        "to": 8833,
+        "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
+        "issue": "#1820"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "design/issue-organization.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "design/issue-organization.md",
+    "bytes": 13622
+  }
+}

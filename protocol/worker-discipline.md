@@ -58,14 +58,56 @@ it up as a side quest.
   landing gate (next section): discipline before opening, not a
   verdict. Never merge without all checks green; if CI shows no
   runs at all, see `ci-diagnosis.md` before anything else.
-- **The changelog label is assigned at landing, never authored**
-  (issue #2180; the labelled mode, GameRight #761): an entry flies
-  under the working name `next-<slug>.md`. When the PR is green
-  and about to merge, run the landing step on the branch's clean
-  checkout — `gameright doc changelog land --base-ref origin/main`
-  — push its mechanical commit, re-read CI green on the new head,
-  and only then merge. Nobody renumbers an entry by hand; a red
+- **Local prove follows the change's reach** (issue #2925, the
+  position stated on issue #2853): a local run runs the selection
+  the change touches — `tools/affected_tests.py`'s selection and
+  `tools/check_pr.py`'s scoped guards, both reading the registry
+  in `design/affected.yaml` — never the whole suite as a habit.
+  A re-gate after a fix is delta-scoped: the gate's marker
+  carries a byte-identical tree's verdict, and an advanced tree
+  is judged over the range since the marker (issue #2602). A
+  head the watcher reads green on the board is not re-proved
+  locally. A full local suite run is a deliberate, named act —
+  diagnosis, declared as such — never a default.
+- **The changelog label is assigned at the merge, never authored**
+  (issue #2180; the weekly mode, GameRight #1994; the merge form,
+  issue #2936): an entry flies under the working name
+  `next-<slug>.md` through its PR and through the merge itself.
+  After the merge, run the merge act on a clean checkout of the
+  merged main — `gameright doc changelog land --merged` — and land
+  its mechanical commit as an assignment-only PR (a pool
+  assignment, judged by recomputation); one assignment can number
+  several landings' entries, and it runs as the landing's closing
+  step, on the merge's day. There is no branch-side assignment
+  under the weekly derivation — the branch step refuses, naming
+  the merge act. Nobody renumbers an entry by hand; a red
   changelog check is never cured by renaming the file.
+- **Baselines land as claims, chained at landing** (issue #2935;
+  the growth ledger's rendered-at-landing form, issues
+  #2211/#2256, stands within it): in a branch, a size-baseline
+  change is claims only — the save (`gameright prove baselines
+  --save --allow-raise "<reason>" --raise-issue #<issue>`)
+  writes the decision as a claim under
+  `state/baseline-records/<baseline>/`, the change's growth
+  record is authored as a claim (baseline, path, to, reason,
+  issue — no `from`) in `design/baseline-growth.d/`, and the
+  baseline JSONs and `design/baseline-growth.json` stand as
+  they stood at the base. Nobody re-saves a baseline JSON in a
+  branch, and nobody chains a record by hand against a moving
+  base: the old in-branch re-save, and the merge-up
+  `--landing-with` re-derivation a seat ran as a cure when two
+  sides' chains interleaved, retired with this form. The
+  landing act is one landing PR off the merged main, in order:
+  the chaining — the coupled landing store over the merged
+  tree (`gameright prove baselines --save --landing-with
+  <the merged ref>`), which chains every standing claim from
+  its entry's standing head, in landing order, and
+  materializes the baseline JSONs from the folds; the
+  assembly — `python tools/baseline_growth.py --assemble
+  --base <the landing PR's base>`, which assigns each growth
+  claim its `from` from the entry's value in that base's
+  chain, staging claims on one entry in ascending-`to` order;
+  then the render below.
 - **The growth ledger is rendered at landing, never carried**
   (issues #2211/#2256): a PR carries its size-baseline records as
   growth records in `design/baseline-growth.d/` and leaves

@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/smoke.py"
+  },
+  "after": [
+    "530f8e060d5f01ab8646f8ddb0f548968c6b5500a6ea5629aa525e92184c4eca"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/smoke.py",
+    "bytes": 47699,
+    "raises": [
+      {
+        "from": 42632,
+        "to": 45044,
+        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+        "issue": "#2043"
+      },
+      {
+        "from": 45044,
+        "to": 46221,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
+      },
+      {
+        "from": 46221,
+        "to": 47699,
+        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+        "issue": "#2005"
+      }
+    ]
+  }
+}

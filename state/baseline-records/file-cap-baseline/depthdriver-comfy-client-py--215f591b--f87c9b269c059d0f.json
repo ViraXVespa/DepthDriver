@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/comfy/client.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/comfy/client.py",
+    "bytes": 28750
+  }
+}

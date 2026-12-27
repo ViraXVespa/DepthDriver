@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/affected_tests.py"
+  },
+  "after": [
+    "3f5a1505d6137d5cb29a86766cca58ff679c8a8355aa70fd103a04bb2587a4c2"
+  ],
+  "entry": {
+    "path": "tools/affected_tests.py",
+    "bytes": 27121,
+    "raises": [
+      {
+        "from": 25726,
+        "to": 25758,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 25758,
+        "to": 25901,
+        "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
+        "issue": "#2179"
+      },
+      {
+        "from": 25901,
+        "to": 27121,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
+      }
+    ]
+  }
+}

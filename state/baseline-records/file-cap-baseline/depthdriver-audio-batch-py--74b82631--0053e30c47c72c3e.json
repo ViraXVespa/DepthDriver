@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/audio_batch.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/audio_batch.py",
+    "bytes": 18128
+  }
+}

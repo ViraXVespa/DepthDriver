@@ -697,7 +697,7 @@ def cmd_refs_add(args) -> int:
         doc = _op(lambda: _api(args).data_refs_add(
             type_id, subject_id, Path(args.file).resolve(),
             family=args.family, slot=args.slot, source_kind=args.source, by=args.by,
-            replace=args.replace, tags=args.tag))
+            replace=args.replace, tags=args.tag, plate=args.plate))
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -730,6 +730,26 @@ def cmd_refs_tag(args) -> int:
              if e["path"] == args.name or Path(e["path"]).name == args.name][0]
     words = ", ".join(entry.get("tags") or [])
     print(f"{Path(entry['path']).name} now carries: {words or 'no tags'}")
+    return 0
+
+
+def cmd_refs_plate(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = _op(lambda: _api(args).data_refs_plate(type_id, subject_id, args.name,
+                                                     plate=not args.remove, by=args.by))
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    entry = [e for e in doc["refs"]["pool"]
+             if e["path"] == args.name or Path(e["path"]).name == args.name][0]
+    if entry.get("kind") == "plate":
+        print(f"{Path(entry['path']).name} now stands as a plate for {type_id}/{subject_id}")
+    else:
+        print(f"{Path(entry['path']).name} no longer stands as a plate for {type_id}/{subject_id}")
     return 0
 
 
@@ -2090,6 +2110,8 @@ def add_parser(sub) -> None:
                     help="write the new bytes over the pool file of the same name")
     ra.add_argument("--tag", action="append", metavar="WORD",
                     help="a tag for the entry: a word a classification of the pool is recorded in, that a run's pick can select by (repeat)")
+    ra.add_argument("--plate", action="store_true",
+                    help="file the picture as the subject's plate (kind: plate): its full-figure picture on a flat, keyable ground, that a scene's layers composite from; its form rides its --tag words")
     ra.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
     ra.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     ra.add_argument("--json", action="store_true", help="print the record's refs")
@@ -2104,6 +2126,14 @@ def add_parser(sub) -> None:
     rt.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     rt.add_argument("--json", action="store_true", help="print the record's refs")
     rt.set_defaults(fn=cmd_refs_tag)
+    rpl = d.add_parser("refs-plate", help="mark one standing pool picture as the subject's plate (kind: plate): its full-figure picture on a flat, keyable ground, that a scene's layers composite from; --remove takes the mark off")
+    rpl.add_argument("subject", help="the subject, as type/id")
+    rpl.add_argument("name", help="the ref's path in the record, or its file name")
+    rpl.add_argument("--remove", action="store_true", help="take the plate mark off the entry")
+    rpl.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
+    rpl.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rpl.add_argument("--json", action="store_true", help="print the record's refs")
+    rpl.set_defaults(fn=cmd_refs_plate)
     rp = d.add_parser("refs-place", help="put one pool picture in a slot, or back in the loose pool (no --family)")
     rp.add_argument("subject", help="the subject, as type/id")
     rp.add_argument("name", help="the ref's path in the record, or its file name")

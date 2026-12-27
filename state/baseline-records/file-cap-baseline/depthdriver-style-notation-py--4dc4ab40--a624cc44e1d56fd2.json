@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/style/notation.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/style/notation.py",
+    "bytes": 17225,
+    "raises": [
+      {
+        "from": null,
+        "to": 17225,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tools/env_check.py"
+  },
+  "after": [
+    "b1b7f16e49fb4d8d17aac3e818bfc8ec71d527c6501de62c07c63de2c05d7a01"
+  ],
+  "entry": {
+    "path": "tools/env_check.py",
+    "bytes": 15238,
+    "raises": [
+      {
+        "from": 16667,
+        "to": 17039,
+        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+        "issue": "#1741"
+      }
+    ]
+  }
+}

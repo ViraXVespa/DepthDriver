@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2894","path":"tests/unit/test_driverid.py","reason":"the carrier pins re-read for the composite case (issue #2894) carry the module over the cap as a new entry: core 97 and the panels leg gaining action:composite, with the addition's ground in the pin's docstring","to":10173}]

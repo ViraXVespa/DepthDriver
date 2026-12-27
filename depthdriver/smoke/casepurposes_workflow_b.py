@@ -11,12 +11,13 @@ _WORKFLOW_PURPOSE_B = {
                      "drawing keeps the control's pose and placement, and wrong "
                      "when the figure's pose drifts from the control or the "
                      "control is ignored."),
-    "zimage-turbo-edit": ("This case proves the Z-Image Turbo edit workflow makes "
-                          "exactly the one named change to the test card: the blue "
-                          "circle becomes yellow, and everything else on the card "
-                          "stays exactly as it was. It is wrong when the named "
-                          "change is missing, or when anything else moves, changes "
-                          "colour or is redrawn."),
+    "zimage-turbo-edit": ("This case proves the zimage-turbo-edit workflow — "
+                          "Qwen-Image-Edit-2511 since issue #2763, under the id "
+                          "it was born with — makes exactly the one named change "
+                          "to the test card: the blue circle becomes yellow, and "
+                          "everything else on the card stays exactly as it was. "
+                          "It is wrong when the named change is missing, or when "
+                          "anything else moves, changes colour or is redrawn."),
     "krea2-turbo-edit": ("This case proves Krea 2 Turbo's reference generation "
                          "preserves the figure it is given while dressing it. It "
                          "takes in the silhouette — one arm raised, the other "

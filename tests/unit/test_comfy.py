@@ -1147,5 +1147,100 @@ class SavedWorkflows(unittest.TestCase):
         self.assertEqual(back["3"]["inputs"]["filename_prefix"], "dd/t")
 
 
+class ClearOutputs(TempDirCase):
+    """Issue #2916: a finished run clears its own server-side outputs
+    at its close — exactly the files its history item names, from the
+    output folder the host file names, and nothing else."""
+
+    def setUp(self):
+        super().setUp()
+        self.out = Path(self.td.name) / "output"
+        (self.out / "dd").mkdir(parents=True)
+        self.client = C.Client("http://127.0.0.1:9", output_dir=self.out)
+
+    def put(self, rel: str, data: bytes = b"x") -> Path:
+        path = self.out / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return path
+
+    def test_clears_exactly_the_runs_own_output_rows(self):
+        mine = self.put("dd/gold-art_00001_.png", b"12345")
+        text = self.put("dd/gold-art_00001_.txt", b"note")
+        other = self.put("dd/other-art_00001_.png", b"keep")
+        stray = self.put("loose.png", b"keep")
+        item = {"outputs": {
+            "3": {"images": [{"filename": "gold-art_00001_.png", "subfolder": "dd", "type": "output"}]},
+            "7": {"text": [{"filename": "gold-art_00001_.txt", "subfolder": "dd", "type": "output"}]},
+            "9": {"images": [{"filename": "gold-art_00001_.png", "subfolder": "dd", "type": "output"}]},
+        }}
+        account = self.client.clear_outputs(item)
+        self.assertEqual(account["named"], 2, "the same file named by two nodes is one file")
+        self.assertEqual(account["cleared"], 2)
+        self.assertEqual(account["bytes"], 9)
+        self.assertEqual(account["left"], [])
+        self.assertFalse(mine.exists())
+        self.assertFalse(text.exists())
+        self.assertTrue(other.exists(), "another run's output is never this run's to clear")
+        self.assertTrue(stray.exists(), "a file no run named is never cleared")
+
+    def test_temp_rows_and_untyped_rows(self):
+        temp = self.put("dd/preview_00001_.png")
+        plain = self.put("dd/gold-art_00002_.png")
+        item = {"outputs": {
+            "1": {"images": [{"filename": "preview_00001_.png", "subfolder": "dd", "type": "temp"}]},
+            "2": {"images": [{"filename": "gold-art_00002_.png", "subfolder": "dd"}]},
+        }}
+        account = self.client.clear_outputs(item)
+        self.assertEqual(account["named"], 1, "a temp row names the temp folder, not the output folder")
+        self.assertEqual(account["cleared"], 1)
+        self.assertTrue(temp.exists())
+        self.assertFalse(plain.exists(), "a row with no type stands as output")
+
+    def test_no_folder_named_names_the_residue(self):
+        client = C.Client("http://127.0.0.1:9")
+        item = {"outputs": {"1": {"images": [{"filename": "a.png", "subfolder": "dd", "type": "output"}]}}}
+        account = client.clear_outputs(item)
+        self.assertIsNone(account["folder"])
+        self.assertEqual(account["cleared"], 0)
+        self.assertEqual([row["file"] for row in account["left"]], ["dd/a.png"])
+        self.assertIn("no ComfyUI output folder", account["left"][0]["why"])
+
+    def test_an_unreachable_folder_names_the_residue(self):
+        client = C.Client("http://127.0.0.1:9", output_dir=Path(self.td.name) / "elsewhere" / "output")
+        item = {"outputs": {"1": {"images": [{"filename": "a.png", "subfolder": "dd", "type": "output"}]}}}
+        account = client.clear_outputs(item)
+        self.assertEqual(account["cleared"], 0)
+        self.assertEqual(len(account["left"]), 1)
+        self.assertIn("not reachable", account["left"][0]["why"])
+
+    def test_a_row_escaping_the_folder_is_refused_and_named(self):
+        outside = Path(self.td.name) / "outside.png"
+        outside.write_bytes(b"keep")
+        item = {"outputs": {"1": {"images": [{"filename": "outside.png", "subfolder": "..", "type": "output"}]}}}
+        account = self.client.clear_outputs(item)
+        self.assertEqual(account["cleared"], 0)
+        self.assertEqual(len(account["left"]), 1)
+        self.assertIn("outside the output folder", account["left"][0]["why"])
+        self.assertTrue(outside.exists())
+
+    def test_an_already_gone_file_counts_as_cleared(self):
+        item = {"outputs": {"1": {"images": [{"filename": "gone.png", "subfolder": "dd", "type": "output"}]}}}
+        account = self.client.clear_outputs(item)
+        self.assertEqual(account["cleared"], 1)
+        self.assertEqual(account["bytes"], 0)
+        self.assertEqual(account["left"], [])
+
+    def test_output_rows_reads_every_key_and_skips_unshaped_rows(self):
+        item = {"outputs": {
+            "1": {"text": ['{"checks": []}']},
+            "2": {"images": [{"filename": "a.png", "subfolder": "dd", "type": "output"}],
+                  "audio": [{"filename": "b.wav", "subfolder": "", "type": "output"}]},
+            "3": {"weird": [{"filename": "c.bin", "subfolder": "", "type": "output"}]},
+        }}
+        rows = C.Client.output_rows(item)
+        self.assertEqual([r["filename"] for r in rows], ["a.png", "b.wav", "c.bin"])
+
+
 if __name__ == "__main__":
     unittest.main()

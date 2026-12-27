@@ -1,0 +1,52 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/imaging/cli.py"
+  },
+  "after": [
+    "820d678b34568d855ba51382d4a2073db289b940dea629e8b720310c8ab9ac02"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/cli.py",
+    "bytes": 127563,
+    "raises": [
+      {
+        "from": 118368,
+        "to": 122307,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
+      },
+      {
+        "from": 122307,
+        "to": 123788,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 123788,
+        "to": 124157,
+        "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
+        "issue": "#2718"
+      },
+      {
+        "from": 124157,
+        "to": 124886,
+        "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
+        "issue": "#2767"
+      },
+      {
+        "from": 124886,
+        "to": 127310,
+        "reason": "grouping 18 slice 1: the tween placement warning (DD #2559) and the assemble one-shot load estimate and refusal (DD #2535) grow the three imaging files they cure",
+        "issue": "#2559"
+      },
+      {
+        "from": 127310,
+        "to": 127563,
+        "reason": "grouping 18 slice 3: region patches gain erase/mirror/shift and store-record part resolution (DD #2308 pieces 1+2) \u2014 the applier, its parts reader, and the verb's record route",
+        "issue": "#2308"
+      }
+    ]
+  }
+}

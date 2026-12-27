@@ -1203,7 +1203,19 @@ class EditPictureSize(Base):
     default resampled the result away from what was edited (a 256x256
     card came back at 512x512). A size asked for still wins, and the
     picture's size draws no pool warning: it was not asked for, it was
-    given."""
+    given.
+
+    The zimage-turbo-edit row's form of that rule changed with issue
+    #2763's adoption of Qwen-Image-Edit-2511: the row declares no size
+    inputs at all, so the plan fills no width or height for it — the
+    picture's size governs inside the graph, where the
+    FluxKontextImageScale output is both the encoders' reference and
+    the VAEEncode the sampler's latent comes from. The protection
+    stands in that form: no pool, no placeholder and no asked size can
+    resample the edit away from its picture, because no size reaches
+    the graph from outside it. The grain-floor test the latent form
+    carried retired with the latent derivation it pinned — the scale
+    node's sizing is the model's own, not the plan's."""
 
     def _picture(self, size: tuple[int, int]) -> Path:
         path = self.root / f"given-{size[0]}x{size[1]}.png"
@@ -1211,27 +1223,37 @@ class EditPictureSize(Base):
         return path
 
     def test_zimage_edit_with_no_size_asked_takes_its_pictures_size(self):
+        # The adopted form (issue #2763, see the class note): the plan
+        # fills no size for this row — its graph takes the picture's
+        # size itself, the scaled picture feeding the sampler's latent.
         given = self._picture((512, 256))
         p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="zimage-turbo-edit",
                    images=[given], seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (512, 256))
-        latent = W.by_class(p.api, "EmptySD3LatentImage")[0][1]["inputs"]
-        self.assertEqual((latent["width"], latent["height"]), (512, 256))
+        self.assertNotIn("width", p.used)
+        self.assertNotIn("height", p.used)
+        load_id = W.by_class(p.api, "LoadImage")[0][0]
+        scale_id, scale = W.by_class(p.api, "FluxKontextImageScale")[0]
+        self.assertEqual(scale["inputs"]["image"], [load_id, 0])
+        sampler = W.by_class(p.api, "KSampler")[0][1]
+        latent = p.api[sampler["inputs"]["latent_image"][0]]
+        self.assertEqual(latent["class_type"], "VAEEncode")
+        self.assertEqual(latent["inputs"]["pixels"], [scale_id, 0])
         self.assertEqual(p.warnings, [])
 
-    def test_an_asked_for_size_still_wins_over_the_picture(self):
+    def test_an_asked_for_size_has_no_slot_on_the_qwen_edit_row(self):
+        # The row declares no size inputs, so an asked size cannot win
+        # over the picture the way it wins on a latent-sized row: the
+        # plan records no size for it, and the graph's picture path
+        # stands exactly as the unasked plan's does.
         given = self._picture((512, 256))
         p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="zimage-turbo-edit",
                    images=[given], size=(384, 384), seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (384, 384))
-        # The ask was someone's choice, so the pool warning still speaks.
-        self.assertEqual(len(p.warnings), 1)
-
-    def test_a_picture_off_the_latent_grain_floors_to_it(self):
-        given = self._picture((510, 250))
-        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="zimage-turbo-edit",
-                   images=[given], seed=1)
-        self.assertEqual((p.used["width"], p.used["height"]), (504, 248))
+        self.assertNotIn("width", p.used)
+        self.assertNotIn("height", p.used)
+        self.assertEqual(p.warnings, [])
+        sampler = W.by_class(p.api, "KSampler")[0][1]
+        latent = p.api[sampler["inputs"]["latent_image"][0]]
+        self.assertEqual(latent["class_type"], "VAEEncode")
 
     def test_a_still_with_a_reference_picture_keeps_the_pool_default(self):
         # A still's picture is a reference, not the thing being redrawn:

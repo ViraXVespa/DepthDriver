@@ -1,27 +1,29 @@
-"""The baseline pawl (tools/baseline_pawl.py, issues #1730/#2179).
+"""The baseline pawl (tools/baseline_pawl.py, issues #1730/#2179/#2935).
 
-The proves judge a tree against the baseline committed in the
-same change, so an upward re-save inside a growing change
-failed without its record and passed with it; a downward
-re-save passed bare; an orphan record, and a record that stood
-at the base edited or removed, failed. Since #2179 the record
-is a growth record in design/baseline-growth.d/ — the ledger
-renders at landing from the union of growth records — so these
-tests plant the PR shapes in those terms: a move covered by a
-growth record the change adds, the ledger standing untouched
-as it stood at the base, and any change to the ledger — a
-hand-carried record or the branch's own render — refused
-(issue #2211). The one ledger a pull request may carry is
-the landing render itself (issue #2256): judged on the
-ledger texts, byte for byte — TheRender below.
+The pawl judges the records surface of a change. Since #2935
+the banks stand in records form — chained records under
+state/baseline-records/<baseline>/, the baseline JSON their
+fold materialized — and a change stands in one of two shapes:
 
-Since #2187 the pawl also reads a tree as it stands, no base
-(the landed read): the ledger against the render of its own
-growth records, whole, a hand-carried record named with the
-record identified — the read the landing carry runs on a push
-to main, so a hand-carry is named at its own landing.
+- a branch change: the JSONs stand as they stood at the base;
+  what the change adds stands as claims — a baseline claim
+  (the decision, no "after") and a growth claim (the record,
+  no "from") — and records standing at the base are
+  append-only;
+- a landing change: the act judged whole — every claim at
+  the base chained by a record carrying its decision, no
+  claim standing at the head, each JSON its fold's exact
+  materialized text, and the growth records assembled,
+  chaining byte-exact across the act's moves.
+
+The ledger is not hand-carried in either shape (issue
+#2211); the one ledger a pull request may carry is the
+landing render (issue #2256), judged on the ledger texts,
+byte for byte — TheRender below. Since #2187 the pawl also
+reads a tree as it stands, no base (the landed read).
 """
 import importlib.util
+import json
 import unittest
 
 from tests.helpers import REPO
@@ -35,24 +37,54 @@ FC = "design/file-cap-baseline.json"
 DOCS = "design/docs-baseline.json"
 
 
-def maps(fc_base=None, fc_head=None, docs_base=None, docs_head=None):
-    base = {FC: fc_base, DOCS: docs_base}
-    head = {FC: fc_head, DOCS: docs_head}
-    return base, head
+def E(path, b):
+    return {"path": path, "bytes": b}
+
+
+def bank(rel, payload=None, records=None, json_text="auto"):
+    files = {name: json.dumps(rec) for name, rec in (records or {}).items()}
+    if json_text == "auto":
+        json_text = bp.payload_text(payload or [])
+    return bp.Bank(rel, files, json_text)
+
+
+def make_banks(fc=None, docs=None):
+    return {FC: bank(FC, **(fc or {})), DOCS: bank(DOCS, **(docs or {}))}
 
 
 def record(path="tools/x.py", frm=100, to=200, baseline=FC,
-           reason="the wiring this change adds", issue="#1730"):
+           reason="the wiring this change adds", issue="#2935"):
     return {"baseline": baseline, "path": path, "from": frm, "to": to,
             "reason": reason, "issue": issue}
 
 
-def verdict(base, head, base_groups=(), head_groups=None, ledger=None,
-            base_ledger=None):
-    """bp.check over growth record groups; by default the head
-    growth records are the base's plus nothing, the base ledger
-    is the render of the base growth records, and the head ledger
-    stands as that same render (not yet re-rendered)."""
+def gclaim(path="tools/x.py", to=200, baseline=FC,
+           reason="the wiring this change adds", issue="#2935"):
+    return {"baseline": baseline, "path": path, "to": to,
+            "reason": reason, "issue": issue}
+
+
+def claim_rec(path, b, kind="raise", baseline=FC):
+    return {"baseline": baseline, "kind": kind, "key": {"path": path},
+            "entry": E(path, b)}
+
+
+def bank_rec(path, b, baseline=FC):
+    return {"baseline": baseline, "kind": "bank", "key": {"path": path},
+            "entry": E(path, b), "after": []}
+
+
+def chained(rec, after):
+    return dict(rec, after=after)
+
+
+def verdict(fc_base=None, fc_head=None, docs_base=None, docs_head=None,
+            base_groups=(), head_groups=None, ledger=None,
+            base_ledger=None, base_text=None, head_text=None):
+    """bp.check over planted banks and growth record groups; by
+    default the head growth records are the base's, the base
+    ledger is the union of the base growth records, and the
+    head ledger stands as that same list (not yet re-rendered)."""
     base_groups = [list(g) for g in base_groups]
     head_groups = ([list(g) for g in head_groups] if head_groups is not None
                    else [list(g) for g in base_groups])
@@ -60,152 +92,302 @@ def verdict(base, head, base_groups=(), head_groups=None, ledger=None,
         base_ledger = bp._union(base_groups)
     if ledger is None:
         ledger = list(base_ledger)
-    return bp.check(base, head, base_groups, head_groups,
-                    base_ledger, ledger)
+    return bp.check(make_banks(fc_base, docs_base),
+                    make_banks(fc_head, docs_head),
+                    base_groups, head_groups, base_ledger, ledger,
+                    base_ledger_text=base_text, head_ledger_text=head_text)
 
 
-class UpwardMoves(unittest.TestCase):
+class TheBranchForm(unittest.TestCase):
+    def test_an_in_branch_claim_passes(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json": claim_rec("tools/x.py", 200)}},
+            head_groups=[[gclaim()]])
+        self.assertEqual(found, [])
+
+    def test_a_chained_record_without_the_landing_act_fails(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"bank--a.json": bank_rec("tools/x.py", 200)}},
+            head_groups=[[gclaim()]])
+        self.assertTrue(any("not the fold of its records" in p
+                            for p in found), found)
+
+    def test_a_carried_json_is_refused_when_records_stand(self):
+        stood = {"bank--a.json": bank_rec("tools/x.py", 100)}
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)], "records": stood},
+            fc_head={"payload": [E("tools/x.py", 200)], "records": stood},
+            head_groups=[[record()]])
+        self.assertTrue(any("not the fold of its records" in p
+                            for p in found), found)
+
+    def test_a_growth_record_carrying_its_from_is_refused_in_a_branch(self):
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = verdict(fc_base=same, fc_head=same,
+                        head_groups=[[record()]])
+        self.assertTrue(any("carries its from in a branch change" in p
+                            for p in found), found)
+
+    def test_a_growth_claim_without_a_reason_fails(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json": claim_rec("tools/x.py", 200)}},
+            head_groups=[[gclaim(reason="  ")]])
+        self.assertTrue(any("states no reason" in p for p in found), found)
+
+    def test_a_growth_claim_without_an_issue_fails(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json": claim_rec("tools/x.py", 200)}},
+            head_groups=[[gclaim(issue="the audit")]])
+        self.assertTrue(any("names no authorising issue" in p
+                            for p in found), found)
+
+    def test_a_growth_claim_naming_no_upward_move_fails(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"shrink--a.json":
+                                 claim_rec("tools/x.py", 90, kind="shrink")}},
+            head_groups=[[gclaim(to=90)]])
+        self.assertTrue(any("names no upward move" in p for p in found),
+                        found)
+
+    def test_staged_growth_claims_pass(self):
+        # A merge-up moved the entry again: the branch stages
+        # a second claim over the first, and the pair rises
+        # from the base's chain to the claimed form.
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json": claim_rec("tools/x.py", 200),
+                                 "raise--b.json": claim_rec("tools/x.py", 250)}},
+            head_groups=[[gclaim(to=200), gclaim(to=250)]])
+        self.assertEqual(found, [])
+
+    def test_staged_growth_claims_short_of_the_move_fail(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json": claim_rec("tools/x.py", 250)}},
+            head_groups=[[gclaim(to=200)]])
+        self.assertTrue(any("claims must cover the move" in p
+                            for p in found), found)
+
+    def test_a_growth_claim_for_no_standing_entry_fails(self):
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = verdict(fc_base=same, fc_head=same,
+                        head_groups=[[gclaim(path="tools/y.py", to=50)]])
+        self.assertTrue(any("names no entry standing" in p for p in found),
+                        found)
+
+    def test_a_record_file_edited_in_a_branch_fails(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)],
+                     "records": {"bank--a.json": bank_rec("tools/x.py", 100)}},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"bank--a.json": bank_rec("tools/x.py", 150)}})
+        self.assertTrue(any("was edited" in p for p in found), found)
+
+    def test_a_record_file_removed_in_a_branch_fails(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)],
+                     "records": {"bank--a.json": bank_rec("tools/x.py", 100)}},
+            fc_head={"payload": [E("tools/x.py", 100)]})
+        self.assertTrue(any("was removed" in p for p in found), found)
+
+    def test_a_resolve_claim_is_refused(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"resolve--a.json":
+                                 claim_rec("tools/x.py", 200, kind="resolve")}})
+        self.assertTrue(any("cannot stand as a claim" in p for p in found),
+                        found)
+
+    def test_a_claim_for_the_wrong_baseline_is_refused(self):
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json":
+                                 claim_rec("tools/x.py", 200, baseline=DOCS)}})
+        self.assertTrue(any("whose records it stands among" in p
+                            for p in found), found)
+
+
+class TheLandingForm(unittest.TestCase):
+    def base(self):
+        return {"payload": [E("tools/x.py", 100)],
+                "records": {"bank--a.json": bank_rec("tools/x.py", 100),
+                            "claim--b.json": claim_rec("tools/x.py", 200)}}
+
+    def head(self):
+        genesis = bank_rec("tools/x.py", 100)
+        return {"payload": [E("tools/x.py", 200)],
+                "records": {"bank--a.json": genesis,
+                            "raise--c.json": chained(
+                                claim_rec("tools/x.py", 200),
+                                [bp.record_digest(genesis)])}}
+
+    def test_the_landing_act_passes_whole(self):
+        found = verdict(fc_base=self.base(), fc_head=self.head(),
+                        base_groups=[[gclaim()]],
+                        head_groups=[[record()]])
+        self.assertEqual(found, [])
+
+    def test_a_claim_left_standing_at_a_landing_fails(self):
+        found = verdict(
+            fc_base=self.base(),
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": self.base()["records"]},
+            base_groups=[[gclaim()]], head_groups=[[record()]])
+        self.assertTrue(any("no chained record in this landing" in p
+                            for p in found), found)
+        self.assertTrue(any("stands unchained at the head" in p
+                            for p in found), found)
+
+    def test_an_unassembled_growth_claim_at_a_landing_fails(self):
+        found = verdict(fc_base=self.base(), fc_head=self.head(),
+                        base_groups=[[gclaim()]],
+                        head_groups=[[gclaim()]])
+        self.assertTrue(any("stands unassembled at the head of a landing"
+                            in p for p in found), found)
+
+    def test_a_landing_record_that_does_not_chain_fails(self):
+        found = verdict(fc_base=self.base(), fc_head=self.head(),
+                        base_groups=[[gclaim()]],
+                        head_groups=[[record(frm=150)]])
+        self.assertTrue(any("do not chain across" in p for p in found),
+                        found)
+
+    def test_the_migration_shape_passes(self):
+        # Records arriving on a tree that stood in file form:
+        # the fold of the records is the standing payload, and
+        # the JSON is its materialization — the shape this
+        # form's own adoption lands in.
+        found = verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"bank--a.json": bank_rec("tools/x.py", 100)}})
+        self.assertEqual(found, [])
+
+
+class LandingMovesOnAFileFormTree(unittest.TestCase):
+    """A tree whose records do not stand yet (the base this
+    form's adoption is judged against) is judged in the
+    landing shape on its JSON moves, as the pawl always has."""
+
     def test_upward_resave_without_a_record_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        found = verdict(base, head)
-        self.assertEqual(len(found), 1)
-        self.assertIn("tools/x.py rose 100 -> 200", found[0])
-        self.assertIn("baseline-growth.d", found[0])
+        found = verdict(fc_base={"payload": [E("tools/x.py", 100)]},
+                        fc_head={"payload": [E("tools/x.py", 200)]})
+        self.assertTrue(any("rose 100 -> 200" in p for p in found), found)
 
-    def test_upward_resave_with_a_matching_growth_record_passes(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        self.assertEqual(verdict(base, head, head_groups=[[record()]]), [])
+    def test_upward_resave_with_a_matching_record_passes(self):
+        found = verdict(fc_base={"payload": [E("tools/x.py", 100)]},
+                        fc_head={"payload": [E("tools/x.py", 200)]},
+                        head_groups=[[record()]])
+        self.assertEqual(found, [])
 
     def test_a_record_for_another_baseline_does_not_cover(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        found = verdict(base, head, head_groups=[[record(baseline=DOCS)]])
-        self.assertTrue(any("rose 100 -> 200" in p for p in found))
+        found = verdict(fc_base={"payload": [E("tools/x.py", 100)]},
+                        fc_head={"payload": [E("tools/x.py", 200)]},
+                        head_groups=[[record(baseline=DOCS)]])
+        self.assertTrue(any("rose 100 -> 200" in p for p in found), found)
 
     def test_a_record_with_the_wrong_to_does_not_cover(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        found = verdict(base, head, head_groups=[[record(to=250)]])
-        self.assertTrue(any("rose 100 -> 200" in p for p in found))
-        self.assertTrue(any("names no upward move" in p for p in found))
+        found = verdict(fc_base={"payload": [E("tools/x.py", 100)]},
+                        fc_head={"payload": [E("tools/x.py", 200)]},
+                        head_groups=[[record(to=250)]])
+        self.assertTrue(any("do not chain across" in p for p in found),
+                        found)
 
     def test_the_docs_baseline_is_judged_too(self):
-        base, head = maps(docs_base={"README.md": 100},
-                          docs_head={"README.md": 200})
-        found = verdict(base, head)
-        self.assertEqual(len(found), 1)
-        self.assertIn("README.md rose 100 -> 200", found[0])
+        found = verdict(docs_base={"payload": [E("README.md", 100)]},
+                        docs_head={"payload": [E("README.md", 200)]})
+        self.assertTrue(any("rose 100 -> 200" in p for p in found), found)
 
     def test_new_entry_without_a_record_fails(self):
-        base, head = maps(fc_base={}, fc_head={"tools/x.py": 200})
-        found = verdict(base, head)
-        self.assertEqual(len(found), 1)
-        self.assertIn("new baseline entry at 200", found[0])
+        found = verdict(fc_base={"payload": []},
+                        fc_head={"payload": [E("tools/x.py", 200)]})
+        self.assertTrue(any("new entry" in p for p in found), found)
 
     def test_new_entry_with_a_record_passes(self):
-        base, head = maps(fc_base={}, fc_head={"tools/x.py": 200})
-        self.assertEqual(
-            verdict(base, head, head_groups=[[record(frm=None)]]), [])
+        found = verdict(fc_base={"payload": []},
+                        fc_head={"payload": [E("tools/x.py", 200)]},
+                        head_groups=[[record(frm=None)]])
+        self.assertEqual(found, [])
 
-
-class DownwardMoves(unittest.TestCase):
     def test_downward_resave_passes_bare(self):
-        base, head = maps(fc_base={"tools/x.py": 200},
-                          fc_head={"tools/x.py": 100})
-        self.assertEqual(verdict(base, head), [])
+        found = verdict(fc_base={"payload": [E("tools/x.py", 200)]},
+                        fc_head={"payload": [E("tools/x.py", 100)]})
+        self.assertEqual(found, [])
 
     def test_a_vanished_entry_passes_bare(self):
-        base, head = maps(fc_base={"tools/x.py": 200}, fc_head={})
-        self.assertEqual(verdict(base, head), [])
+        found = verdict(fc_base={"payload": [E("tools/x.py", 200)]},
+                        fc_head={"payload": []})
+        self.assertEqual(found, [])
 
     def test_no_change_passes(self):
-        base, head = maps(fc_base={"tools/x.py": 200},
-                          fc_head={"tools/x.py": 200})
-        self.assertEqual(verdict(base, head), [])
+        same = {"payload": [E("tools/x.py", 200)]}
+        self.assertEqual(verdict(fc_base=same, fc_head=same), [])
 
     def test_a_deleted_baseline_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 200}, fc_head=None)
-        found = verdict(base, head)
-        self.assertEqual(len(found), 1)
-        self.assertIn("gone in this change", found[0])
+        found = verdict(fc_base={"payload": [E("tools/x.py", 200)]},
+                        fc_head={"json_text": None})
+        self.assertTrue(any("does not stand in this change" in p
+                            for p in found), found)
 
 
-class TheGrowthRecords(unittest.TestCase):
-    def test_an_orphan_record_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 100})
-        found = verdict(base, head, head_groups=[[record()]])
-        self.assertEqual(len(found), 1)
-        self.assertIn("names no upward move", found[0])
-
+class TheGrowthRecordsStanding(unittest.TestCase):
     def test_an_edited_historical_record_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        stood = record()
-        edited = record(reason="a quieter story")
-        found = verdict(base, head, base_groups=[[stood]],
-                        head_groups=[[edited]])
-        self.assertTrue(any("edited or removed" in p for p in found))
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = verdict(fc_base=same, fc_head=same,
+                        base_groups=[[record()]],
+                        head_groups=[[record(reason="a quieter story")]])
+        self.assertTrue(any("edited or removed" in p for p in found),
+                        found)
 
     def test_a_removed_historical_record_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 100})
-        found = verdict(base, head, base_groups=[[record()]],
-                        head_groups=[[]], ledger=[])
-        self.assertTrue(any("edited or removed" in p for p in found))
-
-    def test_a_record_without_a_reason_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        found = verdict(base, head, head_groups=[[record(reason="  ")]])
-        self.assertTrue(any("states no reason" in p for p in found))
-
-    def test_a_record_without_an_issue_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        found = verdict(base, head, head_groups=[[record(issue="the audit")]])
-        self.assertTrue(any("names no authorising issue" in p for p in found))
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = verdict(fc_base=same, fc_head=same,
+                        base_groups=[[record()]], head_groups=[[]],
+                        ledger=[])
+        self.assertTrue(any("edited or removed" in p for p in found),
+                        found)
 
 
 class TheLedger(unittest.TestCase):
     def test_a_hand_carried_ledger_record_fails(self):
-        # The pre-#2179 shape: the record appended to the ledger
-        # itself, no growth record. The move is uncovered and the
-        # ledger differs from the base's — two failures.
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        found = verdict(base, head, ledger=[record()])
-        self.assertTrue(any("rose 100 -> 200" in p for p in found))
+        found = verdict(fc_base={"payload": [E("tools/x.py", 100)]},
+                        fc_head={"payload": [E("tools/x.py", 200)]},
+                        ledger=[record()])
+        self.assertTrue(any("rose 100 -> 200" in p for p in found), found)
         self.assertTrue(any("differs from the ledger at the base"
-                            in p for p in found))
+                            in p for p in found), found)
 
     def test_a_branch_rendered_ledger_fails(self):
-        # The #2179–#2211 shape, retired: the branch re-rendered
-        # the ledger over its own growth records. The render is a
-        # true render and the move is covered — and the change
-        # still fails, because a branch does not carry the
-        # ledger at all (issue #2211).
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200})
-        found = verdict(base, head, head_groups=[[record()]],
-                        ledger=[record()])
+        found = verdict(fc_base={"payload": [E("tools/x.py", 100)]},
+                        fc_head={"payload": [E("tools/x.py", 200)]},
+                        head_groups=[[record()]], ledger=[record()])
         self.assertEqual(len(found), 1)
         self.assertIn("differs from the ledger at the base", found[0])
         self.assertIn("does not carry the ledger", found[0])
 
     def test_any_ledger_change_fails_even_a_well_formed_one(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 100})
-        found = verdict(base, head, ledger=[record()])
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = verdict(fc_base=same, fc_head=same, ledger=[record()])
         self.assertEqual(len(found), 1)
         self.assertIn("differs from the ledger at the base", found[0])
 
     def test_a_deleted_ledger_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 100})
-        found = verdict(base, head, base_groups=[],
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = verdict(fc_base=same, fc_head=same, base_groups=[],
                         base_ledger=[record()], ledger=[])
         self.assertEqual(len(found), 1)
         self.assertIn("differs from the ledger at the base", found[0])
@@ -213,29 +395,26 @@ class TheLedger(unittest.TestCase):
 
 class TheRender(unittest.TestCase):
     """The landing render (issue #2256): with the ledger texts
-    read, a change whose baselines and growth records stand as
-    they stood at the base and whose ledger is the byte-exact
-    render of the base's growth records passes — the one ledger
-    a pull request may carry. Every deviation falls back to a
-    refusal."""
+    read, a change whose surface stands as it stood at the base
+    and whose ledger is the byte-exact render of the base's
+    growth records passes — and a landing may carry the render
+    of its own head's records. Every other ledger a change
+    carries falls back to a refusal."""
 
     def judge(self, *, base_groups=(), head_groups=None, base_ledger,
-              ledger, base_text, head_text, moved=False):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 200 if moved else 100})
+              ledger, base_text, head_text, fc_base=None, fc_head=None):
+        same = {"payload": [E("tools/x.py", 100)]}
         head_groups = ([list(g) for g in head_groups]
                        if head_groups is not None
                        else [list(g) for g in base_groups])
-        return bp.check(base, head, [list(g) for g in base_groups],
-                        head_groups, base_ledger, ledger,
+        return bp.check(make_banks(fc_base or same),
+                        make_banks(fc_head or same),
+                        [list(g) for g in base_groups], head_groups,
+                        base_ledger, ledger,
                         base_ledger_text=base_text,
                         head_ledger_text=head_text)
 
     def test_the_exact_render_passes(self):
-        # The backlog's shape: the base ledger stands behind its
-        # growth records (the records landed; the render did
-        # not), and the change carries the render, nothing else
-        # in the surface.
         stood = record()
         self.assertEqual(self.judge(
             base_groups=[[stood]], base_ledger=[], ledger=[stood],
@@ -243,9 +422,6 @@ class TheRender(unittest.TestCase):
             head_text=bp._render_text([stood])), [])
 
     def test_a_hand_altered_byte_refuses(self):
-        # One byte differs from the render — a space the JSON
-        # reads straight past, so the records agree and only
-        # the bytes convict it.
         stood = record()
         extra = record(path="tools/y.py", frm=10, to=90)
         exact = bp._render_text([stood, extra])
@@ -258,42 +434,33 @@ class TheRender(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("not the exact render", found[0])
 
-    def test_a_render_bundled_with_a_baseline_move_refuses(self):
-        # The render plus another move in the pawl's surface: a
-        # baseline re-save, recorded, in the same change.
-        # The ledger carried is a true render — of the head's
-        # growth records — and the change still refuses: an
-        # ordinary change does not carry the ledger (#2211).
+    def test_a_render_carried_by_a_landing_passes(self):
+        # The render bundled with the landing's own move: the
+        # ledger is the byte-exact render of the head's growth
+        # records, which is the one form a landing may carry.
         old = record(path="tools/z.py", frm=5, to=9)
         found = self.judge(
             base_groups=[[old]], head_groups=[[old, record()]],
-            base_ledger=[old], ledger=[old, record()], moved=True,
+            base_ledger=[old], ledger=[old, record()],
+            fc_head={"payload": [E("tools/x.py", 200)]},
             base_text=bp._render_text([old]),
             head_text=bp._render_text([old, record()]))
-        self.assertEqual(len(found), 1)
-        self.assertIn("differs from the ledger at the base", found[0])
-        self.assertIn("does not carry the ledger", found[0])
+        self.assertEqual(found, [])
 
-    def test_a_branch_render_over_its_own_growth_records_refuses(self):
-        # The #2211 shape with the texts read: the change adds
-        # the growth record for its move and renders over its
-        # own growth records. The render is exact over the
-        # head's set — and refuses, because the render a pull
-        # request may carry is the base's.
+    def test_a_render_bundled_with_new_growth_records_refuses(self):
+        # No baseline move, but the growth records moved: not
+        # the render shape, and no landing act — the ledger a
+        # change carries in this shape is refused (#2211).
+        old = record(path="tools/z.py", frm=5, to=9)
         found = self.judge(
-            base_groups=[], head_groups=[[record()]], base_ledger=[],
-            ledger=[record()], moved=True,
-            base_text=bp._render_text([]),
-            head_text=bp._render_text([record()]))
-        self.assertEqual(len(found), 1)
-        self.assertIn("differs from the ledger at the base", found[0])
+            base_groups=[[old]], head_groups=[[old, record()]],
+            base_ledger=[old], ledger=[old, record()],
+            base_text=bp._render_text([old]),
+            head_text=bp._render_text([old, record()]))
+        self.assertTrue(any("does not carry the ledger" in p
+                            for p in found), found)
 
     def test_a_render_from_stale_growth_records_refuses(self):
-        # The ledger was rendered from growth records that are
-        # not the base's — a superset, as when the renderer's
-        # tree stood on a moved main the change is not judged
-        # against. The surface stands still and the bytes are a
-        # true render of the wrong set.
         stood = record()
         extra = record(path="tools/y.py", frm=10, to=90)
         found = self.judge(
@@ -305,10 +472,6 @@ class TheRender(unittest.TestCase):
         self.assertIn("not the exact render", found[0])
 
     def test_a_render_over_a_hand_carried_base_refuses_and_names_it(self):
-        # The base ledger carries a record no growth record
-        # carries (#2187's shape). The render of the base's
-        # growth records would drop it silently; the pawl
-        # refuses with the record named instead.
         stood = record()
         stray = record(path="tools/y.py", frm=10, to=90)
         found = self.judge(
@@ -329,28 +492,24 @@ class TheRender(unittest.TestCase):
             head_text=bp._render_text([stood])), [])
 
 
-class TheMigration(unittest.TestCase):
+class TheMigrationOfTheLedger(unittest.TestCase):
     def test_history_carried_into_growth_records_needs_no_move(self):
-        # The #2179 migration's shape: the base has a ledger and
-        # no growth records; the change carries the ledger's
-        # records into a growth record file, verbatim, and the
-        # ledger stands untouched, exactly as at the base.
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 100})
+        same = {"payload": [E("tools/x.py", 100)]}
         stood = record()
         self.assertEqual(
-            verdict(base, head, base_groups=[], head_groups=[[stood]],
-                    base_ledger=[stood], ledger=[stood]), [])
+            verdict(fc_base=same, fc_head=same, base_groups=[],
+                    head_groups=[[stood]], base_ledger=[stood],
+                    ledger=[stood]), [])
 
     def test_a_carried_record_invented_beyond_the_ledger_fails(self):
-        base, head = maps(fc_base={"tools/x.py": 100},
-                          fc_head={"tools/x.py": 100})
+        same = {"payload": [E("tools/x.py", 100)]}
         stood = record()
-        invented = record(path="tools/y.py", frm=1, to=2)
-        found = verdict(base, head, base_groups=[],
-                        head_groups=[[stood, invented]],
+        found = verdict(fc_base=same, fc_head=same, base_groups=[],
+                        head_groups=[[stood, gclaim(path="tools/y.py",
+                                                     to=2)]],
                         base_ledger=[stood], ledger=[stood])
-        self.assertTrue(any("names no upward move" in p for p in found))
+        self.assertTrue(any("names no entry standing" in p
+                            for p in found), found)
 
 
 class TheLandedRead(unittest.TestCase):
@@ -370,9 +529,6 @@ class TheLandedRead(unittest.TestCase):
         self.assertIn("hand-carried", found[0])
 
     def test_the_2187_stray_is_caught_and_named(self):
-        # The record that stood unnamed until #2184's gate: for
-        # depthdriver/brand.py, to 29938, no from field, carried
-        # in no growth record — and malformed besides.
         stray = {"to": 29938, "path": "depthdriver/brand.py",
                  "baseline": FC}
         found = bp.check_landed([[]], [stray])
@@ -417,6 +573,43 @@ class TheLandedRead(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("no growth record carrying it", found[0])
 
+    def test_a_standing_claim_is_named(self):
+        banks = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                               "records": {"bank--a.json":
+                                           bank_rec("tools/x.py", 100),
+                                           "claim--b.json":
+                                           claim_rec("tools/x.py", 200)}})
+        found = bp.check_landed([[]], [], head_banks=banks)
+        self.assertTrue(any("claim(s) stand unchained" in p
+                            for p in found), found)
+
+    def test_a_standing_claim_is_the_permitted_lag_pre_carry(self):
+        banks = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                               "records": {"bank--a.json":
+                                           bank_rec("tools/x.py", 100),
+                                           "claim--b.json":
+                                           claim_rec("tools/x.py", 200)}})
+        lag = []
+        found = bp.check_landed([[]], [], allow_unrendered=True,
+                                head_banks=banks, lag=lag)
+        self.assertEqual(found, [])
+        self.assertTrue(any("stand unchained" in line for line in lag),
+                        lag)
+
+    def test_a_stale_materialization_is_named(self):
+        banks = make_banks(fc={"payload": [E("tools/x.py", 150)],
+                               "records": {"bank--a.json":
+                                           bank_rec("tools/x.py", 100)}})
+        found = bp.check_landed([[]], [], head_banks=banks)
+        self.assertTrue(any("not the fold of its records" in p
+                            for p in found), found)
+
+    def test_an_unassembled_growth_claim_is_named(self):
+        claim = gclaim()
+        found = bp.check_landed([[claim]], [claim])
+        self.assertEqual(len(found), 1)
+        self.assertIn("stands unassembled", found[0])
+
 
 class TheLandedReadOnTheStandingTree(unittest.TestCase):
     """The standing tree itself, read whole: the migration's
@@ -426,9 +619,9 @@ class TheLandedReadOnTheStandingTree(unittest.TestCase):
     read must pass, or it would fail every landing. A branch
     carrying growth records not yet landed (issue #2211) is
     the one permitted difference: its records stand
-    unrendered until the carry renders them, so the bare
-    read may name only those, and the read with unrendered
-    permitted passes whole."""
+    unrendered — and, in this form, unassembled — until the
+    landing act, so the bare read may name only those, and
+    the read with the lag permitted passes whole."""
 
     def _ledger(self):
         ledger, problem = bp.parse_records(
@@ -443,7 +636,9 @@ class TheLandedReadOnTheStandingTree(unittest.TestCase):
         self.assertEqual(
             bp.check_landed(groups, ledger, allow_unrendered=True), [])
         for problem in bp.check_landed(groups, ledger):
-            self.assertIn("but not in the ledger", problem)
+            self.assertTrue(
+                "but not in the ledger" in problem
+                or "stands unassembled" in problem, problem)
 
     def test_the_migrations_records_stand_in_the_ledger(self):
         migration, problem = bp.parse_records(
@@ -454,6 +649,44 @@ class TheLandedReadOnTheStandingTree(unittest.TestCase):
         ledger_canons = {bp._canon(r) for r in self._ledger()}
         for rec in migration:
             self.assertIn(bp._canon(rec), ledger_canons, rec)
+
+
+class TheRecordsGrammarAndFold(unittest.TestCase):
+    def test_the_digest_is_the_canonical_identity(self):
+        rec = claim_rec("tools/x.py", 200)
+        shuffled = {"entry": rec["entry"], "key": rec["key"],
+                    "kind": rec["kind"], "baseline": rec["baseline"]}
+        self.assertEqual(bp.record_digest(rec), bp.record_digest(shuffled))
+
+    def test_the_fold_chains_bank_and_raise(self):
+        genesis = bank_rec("tools/x.py", 100)
+        raise_rec = chained(claim_rec("tools/x.py", 200),
+                            [bp.record_digest(genesis)])
+        chain, claimed, problem = bp.fold_records([genesis, raise_rec])
+        self.assertEqual(problem, "")
+        self.assertEqual(chain, [E("tools/x.py", 200)])
+        self.assertEqual(claimed, [E("tools/x.py", 200)])
+
+    def test_a_claim_applies_over_the_chain(self):
+        chain, claimed, problem = bp.fold_records(
+            [bank_rec("tools/x.py", 100), claim_rec("tools/x.py", 200)])
+        self.assertEqual(problem, "")
+        self.assertEqual(chain, [E("tools/x.py", 100)])
+        self.assertEqual(claimed, [E("tools/x.py", 200)])
+
+    def test_a_fork_refuses(self):
+        genesis = bank_rec("tools/x.py", 100)
+        digest = bp.record_digest(genesis)
+        a = chained(claim_rec("tools/x.py", 200), [digest])
+        b = chained(claim_rec("tools/x.py", 300), [digest])
+        _, _, problem = bp.fold_records([genesis, a, b])
+        self.assertIn("fork", problem)
+
+    def test_payload_text_is_the_materialized_form(self):
+        payload = [E("tools/x.py", 100)]
+        self.assertEqual(bp.payload_text(payload),
+                         json.dumps(payload, indent=2) + "\n")
+        self.assertEqual(bp.payload_text([]), "[]\n")
 
 
 class TheParsers(unittest.TestCase):

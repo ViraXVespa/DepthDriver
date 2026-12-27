@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/imaging/regionpatch.py"
+  },
+  "after": [
+    "479ea939e93fb7d77e4b918a0234c25accf35c6bf72807ff3675885a41a26760"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/regionpatch.py",
+    "bytes": 23678,
+    "raises": [
+      {
+        "from": null,
+        "to": 15098,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
+      },
+      {
+        "from": 15098,
+        "to": 19269,
+        "reason": "grouping 18 slice 3: region patches gain erase/mirror/shift and store-record part resolution (DD #2308 pieces 1+2) \u2014 the applier, its parts reader, and the verb's record route",
+        "issue": "#2308"
+      },
+      {
+        "from": 19269,
+        "to": 23678,
+        "reason": "region patches, piece 3 (issue #2308): the state-set form \u2014 the stack record and its verb surface in regionpatch.py and cli.py, and the build's own test growth",
+        "issue": "#2308"
+      }
+    ]
+  }
+}

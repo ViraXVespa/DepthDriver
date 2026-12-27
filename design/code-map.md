@@ -31,12 +31,12 @@ Two recorded calls (issue #590):
 | System | Live files |
 | --- | --- |
 | Package shell | `depthdriver/__init__.py` + `__main__.py`, `glyphs.py`, `ingest.py`, `telemetry.py`, `video_ingest.py`, `video_batch.py`, `video_text.py`, `video_transcribe.py`, `yamlio.py`, `audio_ingest.py`, `audio_measures.py`, `audio_transcribe.py`, `audio_diarize.py`, `audio_batch.py`, `dialog.py`, `voice_embed.py`, `voicecal.py`, `brand.py`, `sound_classes.py`, `sound_finish.py` — the package root: version and entry point, plus the loose shared modules (glyph art, sheet ingest, video ingest as citable source material, telemetry client, YAML in/out) |
-| Core store & flow | `depthdriver/core/__init__.py` + `backends.py`, `buildlist.py`, `catalog.py`, `chain.py`, `check.py`, `flow.py`, `jobs.py`, `notproven.py`, `profiles.py`, `status.py`, `store.py`, `subjectschema.py`, `roadmap.py`, `compat.py`, `migrations.py`, `bodyroute.py`, `pictures.py`, `skills.py` — subjects, links, flags and export in the store; the store-owned picture registry every surface writes and the export reads; each record swept against the published subject schema; step gates; the job registry; the action/workflow catalog; Working/Broken marks; the Build list; hardware profiles |
+| Core store & flow | `depthdriver/core/__init__.py` + `backends.py`, `buildlist.py`, `catalog.py`, `chain.py`, `check.py`, `flow.py`, `jobs.py`, `notproven.py`, `profiles.py`, `status.py`, `store.py`, `subjectschema.py`, `roadmap.py`, `compat.py`, `migrations.py`, `bodyroute.py`, `pictures.py`, `skills.py`, `typedrift.py` — subjects, links, flags and export in the store; the store-owned picture registry every surface writes and the export reads; each record swept against the published subject schema; step gates; the job registry; the action/workflow catalog; Working/Broken marks; the Build list; hardware profiles |
 | Config & host | `depthdriver/config/__init__.py` + `find.py`, `host.py`, `load.py`, `schema.py`, `uses.py` — which game, this machine, the loaded Game, the config validator |
 | Catalog | `depthdriver/catalog/__init__.py` + `bricks.py`, `scenarios.py` — the catalog data files' Python side: bricks naming and scenario routing |
 | CLI | `depthdriver/cli/__init__.py` + `main.py`, `runner.py`, `scenarios.py`, `init_walk.py` — the dd command surface and its shared runner plumbing |
 | ComfyUI client | `depthdriver/comfy/__init__.py` + `client.py`, `variants.py`, `workflows.py`, `pairs.py`, `pairgraph.py` — ComfyUI over HTTP, and filling saved workflows by their DD titles; `depthdriver/nodes/__init__.py` + `cli.py`, `core.py`, `registry.py`, `status.py`, `install.py` |
-| Drivers | `depthdriver/drivers/__init__.py` + `agent_tune.py`, `animate.py`, `cutout.py`, `finish.py`, `keyset.py`, `mesh.py`, `preview_run.py`, `pose_variant.py`, `proportion.py`, `ref_fill.py`, `review.py`, `rig.py`, `run.py`, `stage.py`, `tune.py`, `turnaround.py`, `views.py` — the pipeline steps that make or finish an asset: run, review, tune, views, animate, finish; `agent_tune.py` runs the one tune loop on the agent route, the agent answering its review and edit questions session by session (#2065); `ref_fill.py` grows a subject's planned ref tree from its sample source (#768); `pose_variant.py` makes pose variants of an established subject under her face reference — the face drawn fresh per pose, each key gated by the face-hold check (#1106); `keyset.py`, `backends.py`, `execute.py`, `agentrun.py`, `rig_judge.py`, `rig_probe.py` generates a pose-key set against one master skeleton, measuring every drawing inside the loop (#1104) |
+| Drivers | `depthdriver/drivers/__init__.py` + `agent_tune.py`, `animate.py`, `cutout.py`, `finish.py`, `keyset.py`, `mesh.py`, `preview_run.py`, `pose_variant.py`, `proportion.py`, `ref_fill.py`, `review.py`, `rig.py`, `run.py`, `stage.py`, `tune.py`, `turnaround.py`, `views.py` — the pipeline steps that make or finish an asset: run, review, tune, views, animate, finish; `agent_tune.py` runs the one tune loop on the agent route, the agent answering its review and edit questions session by session (#2065); `ref_fill.py` grows a subject's planned ref tree from its sample source (#768); `pose_variant.py` makes pose variants of an established subject under her face reference — the face drawn fresh per pose, each key gated by the face-hold check (#1106); `keyset.py`, `backends.py`, `execute.py`, `agentrun.py`, `rig_judge.py`, `rig_probe.py`, `composite.py` generates a pose-key set against one master skeleton, measuring every drawing inside the loop (#1104) |
 | Imaging | `depthdriver/imaging/__init__.py` + `_band.py`, `_mask.py`, `animqa.py`, `assemble.py`, `census.py`, `clean.py`, `cli.py`, `color.py`, `compare.py`, `crop.py`, `cv.py`, `filters.py`, `flatfinish.py`, `gridfix.py`, `grow.py`, `guidecheck.py`, `imgio.py`, `key.py`, `look.py`, `marching.py`, `material.py`, `normal.py`, `ocr.py`, `palette.py`, `pixelgrid.py`, `recolour.py`, `regionpatch.py`, `resize.py`, `rewrite.py`, `seamproof.py`, `sequence.py`, `smear.py`, `stack.py`, `tile.py`, `tween.py`, `wang.py`, `wfc.py`, `stripgrid.py`, `keyreg.py`, `keycal.py`, `facereg.py`, `markergate.py`, `anchors.py`, `posevar.py`, `colourgate.py`, `propset.py`, `figurekey.py`, `stylegate.py`, `stageqa.py`, `treat.py` — the built-in non-generative image tools behind dd img |
 | Ops | `depthdriver/ops/__init__.py` + `builtin.py`, `chains.py`, `cli.py`, `core.py`, `plugins.py`, `post.py` — the tools as named ops: the registry, chains and third-party plugins |
 | Style | `depthdriver/style/__init__.py` + `compose.py`, `packs.py`, `panels.py`, `film.py`, `treatments.py`, `notation.py`, `lipsync.py`, `derivations.py`, `locks.py`, `typeset.py`, `typeset_render.py` — prompt composition for one run, style packs, the storyboard film compile (#2542), the authored treatments vocabulary (#2550), the action notation (#2585), the lip-sync track: a line's viseme derivation, its fit, and the packet's mouth words (#2545), and per-model derivations of the direction vocabulary (#2546) |
@@ -53,4 +53,95 @@ Two recorded calls (issue #590):
 | Blender scripts | `depthdriver/blender/__init__.py` + `capture.py`, `pose.py`, `stand_in.py`, `rig_math.py`, `rig_mesh.py`, `rig_judge.py`, `rig_judge_measure.py` — scripts that run inside Blender (capture, pose, stand-in, rig); never imported, except rig_math.py, the rig script's pure maths, which the unit tests import |
 | Godot delivery | `depthdriver/godot/__init__.py` + `cli.py`, `deliver.py`, `sample_art.py`, `trial.py`, `trial_art.py`; `depthdriver/godot/testbed/dd_export_loader.gd` + `dd_paperdoll.gd`, `dd_preview_stage.gd`, `dd_self_check.gd`, `dd_subject_stage.gd`, `dd_testbed.gd`; `depthdriver/godot/trial/dd_trial.gd` + `dd_trial_check.gd` — delivering art into a Godot project, and the GDScript testbed and trial scenes that prove it |
 | Export | `depthdriver/export/__init__.py`; `depthdriver/export/godot/__init__.py` + `tileset.py` — engine export: the Godot tileset writer; `depthdriver/export/targets.py` — the delivery targets one send dispatches on (the Godot subject export, plain files) and their checks |
-| Repo tooling | `tools/affected_tests.py` + `baseline_pawl.py`, `baseline_growth.py`, `baseline_gr_check.py`, `build_demo.py`, `check_pr.py`, `ci_shard_verdict.py`, `pre_pr_gate.py`, `message_scan.py`, `claims.py`, `cli_doc.py`, `docs_check.py`, `env_check.py`, `field_notes.py`, `find_flagged.py`, `fingerprint_records.py`, `floor_check.py`, `mcp_doc.py`, `mcp_prose.py`, `mcp_registry.py`, `merge_driver_generated.py`, `readme_shots.py`, `release_check.py`, `resolve_generated.py`, `setup_merge_drivers.py`, `trigger_evals.py`, `vram_check.py`, `venv_paths.py`, `roadmap_check.py`, `build_showcase.py`, `build_app.py`, `meshset_check.py`, `index_doc.py`, `verb_registration.py`, `front_door_check.py`, `build_triage_page.py`, `gpu_feeder.py`, `run_batching.py`, `route.py`, `coupling.py`, `check_pr_timing.py`, `app_bundle_check.py`, `docs_gen.py`, `probes.py`, `smoke_signals.py`, `gameright_locate.py`, `gpu_board_list.py` — PR checks, claims, doc generators, releases (unshipped); `tools/meshset/__init__.py` + `setlib.py`, `construct.py`, `harvest.py`, `run.py`, `recreate.py`, `protocol.py`; `tools/rigset/__init__.py` + `setlib.py`, `verify.py`, `measure_blend.py`, `manufacture.py`, `blender_common.py` — the known-verdict rig set's corpus tooling (DD #2708) |
+| Repo tooling | `tools/affected_tests.py` + `baseline_pawl.py`, `baseline_growth.py`, `baseline_gr_check.py`, `build_demo.py`, `check_pr.py`, `ci_shard_verdict.py`, `pre_pr_gate.py`, `message_scan.py`, `claims.py`, `cli_doc.py`, `docs_check.py`, `env_check.py`, `field_notes.py`, `find_flagged.py`, `fingerprint_records.py`, `floor_check.py`, `mcp_doc.py`, `mcp_prose.py`, `mcp_registry.py`, `merge_driver_generated.py`, `readme_shots.py`, `release_check.py`, `resolve_generated.py`, `setup_merge_drivers.py`, `trigger_evals.py`, `vram_check.py`, `venv_paths.py`, `roadmap_check.py`, `build_showcase.py`, `build_app.py`, `meshset_check.py`, `index_doc.py`, `verb_registration.py`, `front_door_check.py`, `build_triage_page.py`, `gpu_feeder.py`, `run_batching.py`, `route.py`, `coupling.py`, `check_pr_timing.py`, `app_bundle_check.py`, `docs_gen.py`, `probes.py`, `smoke_signals.py`, `gameright_locate.py`, `gpu_board_list.py`, `layer_check.py` — PR checks, claims, doc generators, releases (unshipped); `tools/meshset/__init__.py` + `setlib.py`, `construct.py`, `harvest.py`, `run.py`, `recreate.py`, `protocol.py`; `tools/rigset/__init__.py` + `setlib.py`, `verify.py`, `measure_blend.py`, `manufacture.py`, `blender_common.py` — the known-verdict rig set's corpus tooling (DD #2708) |
+
+## Layers
+
+The layering the Author ruled on 2026-12-26 (issue #1786): the
+store is just a database, no rules of its own; the Studio is the
+product layer that turns the database into a usable product and
+guides creation; every consumer — the Author, agents, the local
+AI — is a user of the Studio and reaches the store only through
+it; the machinery is what the Studio drives. The import-direction
+guard (tools/layer_check.py, issue #1795) reads the assignments
+below (list form, so the roadmap judge's table scan does not
+take them for system rows), walks the package's imports, and
+fails on an edge that faces the wrong way, against the
+shrink-only baseline in design/layer-baseline.json. Repo tooling
+stands outside the package's layers — it is the checkers' own
+side.
+
+System layers:
+
+- System: Package shell — Layer: machinery
+- System: Core store & flow — Layer: store (by named assignment)
+- System: Config & host — Layer: machinery
+- System: Catalog — Layer: machinery
+- System: CLI — Layer: consumer
+- System: ComfyUI client — Layer: machinery
+- System: Drivers — Layer: machinery
+- System: Imaging — Layer: machinery
+- System: Ops — Layer: machinery
+- System: Style — Layer: machinery
+- System: Studio — Layer: studio
+- System: Smoke — Layer: machinery
+- System: Bench — Layer: machinery
+- System: Golden live runs — Layer: machinery
+- System: Sizes — Layer: machinery
+- System: Game data — Layer: store (by named assignment)
+- System: MCP server — Layer: consumer
+- System: Setup — Layer: machinery
+- System: Mesh — Layer: machinery
+- System: Clip — Layer: machinery
+- System: Blender scripts — Layer: machinery
+- System: Godot delivery — Layer: machinery
+- System: Export — Layer: machinery
+- System: Repo tooling — Layer: —
+
+Named module assignments (the straddling systems):
+
+- Module: depthdriver.__main__ — Layer: consumer
+- Module: depthdriver.core — Layer: store
+- Module: depthdriver.core.backends — Layer: store
+- Module: depthdriver.core.bodyroute — Layer: machinery
+- Module: depthdriver.core.buildlist — Layer: machinery
+- Module: depthdriver.core.catalog — Layer: machinery
+- Module: depthdriver.core.chain — Layer: machinery
+- Module: depthdriver.core.check — Layer: machinery
+- Module: depthdriver.core.compat — Layer: store
+- Module: depthdriver.core.flow — Layer: machinery
+- Module: depthdriver.core.jobs — Layer: machinery
+- Module: depthdriver.core.migrations — Layer: store
+- Module: depthdriver.core.notproven — Layer: machinery
+- Module: depthdriver.core.pictures — Layer: store
+- Module: depthdriver.core.profiles — Layer: machinery
+- Module: depthdriver.core.roadmap — Layer: machinery
+- Module: depthdriver.core.skills — Layer: machinery
+- Module: depthdriver.core.status — Layer: machinery
+- Module: depthdriver.core.store — Layer: store
+- Module: depthdriver.core.subjectschema — Layer: store
+- Module: depthdriver.core.typedrift — Layer: machinery
+- Module: depthdriver.data — Layer: store
+- Module: depthdriver.data.bodyroute — Layer: store
+- Module: depthdriver.data.changelog — Layer: store
+- Module: depthdriver.data.cli — Layer: consumer
+- Module: depthdriver.data.dataset — Layer: machinery
+- Module: depthdriver.data.drift — Layer: machinery
+- Module: depthdriver.data.driftacc — Layer: machinery
+- Module: depthdriver.data.driftrow — Layer: machinery
+- Module: depthdriver.data.lora — Layer: machinery
+- Module: depthdriver.data.progression — Layer: store
+- Module: depthdriver.data.refs — Layer: store
+- Module: depthdriver.data.sheet — Layer: machinery
+- Module: depthdriver.data.sheetcheck — Layer: machinery
+- Module: depthdriver.data.suggest — Layer: machinery
+- Module: depthdriver.data.train — Layer: machinery
+- Module: depthdriver.data.travel — Layer: store
+- Module: depthdriver.data.voice — Layer: store
+
+Handler modules (the consumer surfaces' entry modules —
+machinery importing one is the machinery->handler class):
+
+- Handler: depthdriver.cli.main
+- Handler: depthdriver.data.cli
+- Handler: depthdriver.mcp.server

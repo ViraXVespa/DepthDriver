@@ -314,17 +314,25 @@ class ComfyBackend(Backend):
             keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",),
                     "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
             saved = client.save_all(item, folder, keys)
+            # The run's close (issue #2916): the fetch above harvested
+            # the run's outputs to its folder; what the server's
+            # output folder still holds of this run is residue, and
+            # the run clears it itself, here — the one funnel every
+            # generation run passes through. The account rides the
+            # provenance into the run's record.
+            outputs = _outputs_account(client, item)
             if not saved and p.workflow["kind"] == "review":
                 p.dest = folder
                 outcome["ok"] = True
-                return Outcome(plan=p, saved=[], provenance={"tool": "comfyui"})
+                return Outcome(plan=p, saved=[], provenance={"tool": "comfyui",
+                                                             "outputs": outputs})
             if not saved:
                 from depthdriver.comfy.client import ComfyError
                 raise ComfyError("ComfyUI finished but saved nothing")
             p.dest = saved[0]
             outcome["ok"] = True
             return Outcome(plan=p, saved=list(saved),
-                           provenance={"tool": "comfyui"})
+                           provenance={"tool": "comfyui", "outputs": outputs})
 
 
 class AgentBackend(Backend):
@@ -459,6 +467,19 @@ class AgentBackend(Backend):
             provenance["cost"] = answer["cost"]
         plan.dest = saved[0] if saved else None
         return Outcome(plan=plan, saved=saved, provenance=provenance)
+
+
+def _outputs_account(client, item) -> dict:
+    """One finished run's clearing account (issue #2916): its own
+    server-side outputs, cleared at its close or named as residue on
+    its record. A failure to clear never fails the run — its
+    artifacts stand, and the run's verdict is theirs — so a failure
+    here is named in the account, in plain words, instead of raised
+    over a landed run."""
+    try:
+        return client.clear_outputs(item)
+    except Exception as exc:
+        return {"error": f"the run's server-side outputs could not be cleared: {exc}"}
 
 
 def _same_bytes(a: Path, b: Path) -> bool:

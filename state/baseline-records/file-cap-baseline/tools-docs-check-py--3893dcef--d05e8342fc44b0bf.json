@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/docs_check.py"
+  },
+  "after": [
+    "b756e1de4067296a1c18ca01536ec98490f38f32c779cd0755b191cce51f9c3c"
+  ],
+  "entry": {
+    "path": "tools/docs_check.py",
+    "bytes": 27369,
+    "raises": [
+      {
+        "from": 15793,
+        "to": 18454,
+        "reason": "docs_check gains a relative-Markdown-link guard resolving every link target against the tracked files (issue #1865)",
+        "issue": "#1865"
+      },
+      {
+        "from": 18454,
+        "to": 22227,
+        "reason": "docs_check gains the environment-override guard (issue #1929)",
+        "issue": "#1929"
+      },
+      {
+        "from": 22227,
+        "to": 27369,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
+      }
+    ]
+  }
+}

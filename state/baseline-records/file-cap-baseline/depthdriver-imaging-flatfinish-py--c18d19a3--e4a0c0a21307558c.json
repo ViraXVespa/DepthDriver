@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/flatfinish.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/flatfinish.py",
+    "bytes": 17320
+  }
+}

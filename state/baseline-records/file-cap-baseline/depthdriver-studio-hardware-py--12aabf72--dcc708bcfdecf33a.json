@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/hardware.py"
+  },
+  "after": [
+    "2e2d4ea181811c5a0d442e8e542cd1a6f98dd902d8349e403cf0b65c11991ad4"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/hardware.py",
+    "bytes": 17124,
+    "raises": [
+      {
+        "from": 14976,
+        "to": 15103,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 15103,
+        "to": 16169,
+        "reason": "a hardware profile or download body of the wrong shape is refused in plain words instead of a 500 (issue #1860)",
+        "issue": "#1860"
+      },
+      {
+        "from": 16169,
+        "to": 17124,
+        "reason": "the download's running flag is claimed under its own lock before planning, and given back if the start is refused",
+        "issue": "#1862"
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/field-notes/practice/generated-files.md"
+  },
+  "after": [
+    "1053c8c693abc0642d2b39bc20642e9f98e26741e043a621711fc4d3e709076b"
+  ],
+  "entry": {
+    "path": "docs/field-notes/practice/generated-files.md",
+    "bytes": 9526,
+    "raises": [
+      {
+        "from": 8167,
+        "to": 8470,
+        "reason": "the generated-files note records that main carries the MCP inventory table",
+        "issue": "#2102"
+      },
+      {
+        "from": 8470,
+        "to": 9103,
+        "reason": "the generated-files inventory gains the what-it-does index's carry row",
+        "issue": "#2103"
+      },
+      {
+        "from": 9103,
+        "to": 9526,
+        "reason": "the generated-files note records that main carries the CLI command table",
+        "issue": "#2101"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "README.md"
+  },
+  "after": [
+    "d28254f64a242c9834e1ca84b35e44917de270f495bcbd8e729054210f590e74"
+  ],
+  "entry": {
+    "path": "README.md",
+    "bytes": 28383,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      }
+    ]
+  }
+}

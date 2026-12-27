@@ -2,54 +2,85 @@
  "1": {
   "class_type": "CLIPLoader",
   "inputs": {
-   "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+   "clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
    "device": "default",
-   "type": "lumina2"
+   "type": "qwen_image"
   }
  },
  "10": {
-  "class_type": "SaveImage",
+  "class_type": "FluxKontextImageScale",
   "inputs": {
-   "filename_prefix": "dd/zimage-turbo-edit",
-   "images": [
-    "9",
+   "image": [
+    "12",
     0
    ]
   }
  },
  "11": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "10",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "12": {
   "class_type": "LoadImage",
   "inputs": {
    "image": "dd-input.png"
   }
  },
- "15": {
-  "class_type": "NAGuidance",
+ "13": {
+  "class_type": "KSampler",
   "inputs": {
-   "model": [
-    "4",
-    0
-   ],
-   "nag_alpha": 0.5,
-   "nag_scale": 2.5,
-   "nag_tau": 1.5
-  }
- },
- "16": {
-  "class_type": "TextEncodeZImageOmni",
-  "inputs": {
-   "auto_resize_images": true,
-   "clip": [
-    "1",
-    0
-   ],
-   "image1": [
+   "cfg": 3.0,
+   "denoise": 1.0,
+   "latent_image": [
     "11",
     0
    ],
-   "prompt": "",
+   "model": [
+    "5",
+    0
+   ],
+   "negative": [
+    "9",
+    0
+   ],
+   "positive": [
+    "8",
+    0
+   ],
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "steps": 40
+  }
+ },
+ "14": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "13",
+    0
+   ],
    "vae": [
     "3",
+    0
+   ]
+  }
+ },
+ "15": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "dd/zimage-turbo-edit",
+   "images": [
+    "14",
     0
    ]
   }
@@ -57,14 +88,14 @@
  "2": {
   "class_type": "UNETLoader",
   "inputs": {
-   "unet_name": "z_image_turbo_int8_convrot.safetensors",
+   "unet_name": "qwen_image_edit_2511_int8_convrot.safetensors",
    "weight_dtype": "default"
   }
  },
  "3": {
   "class_type": "VAELoader",
   "inputs": {
-   "vae_name": "ae.safetensors"
+   "vae_name": "qwen_image_vae.safetensors"
   }
  },
  "4": {
@@ -74,27 +105,47 @@
     "2",
     0
    ],
-   "shift": 3.0
+   "shift": 3.1
   }
  },
  "5": {
-  "class_type": "EmptySD3LatentImage",
+  "class_type": "CFGNorm",
   "inputs": {
-   "batch_size": 1,
-   "height": 256,
-   "width": 256
+   "model": [
+    "4",
+    0
+   ],
+   "pre_cfg": false,
+   "strength": 1
   }
  },
  "6": {
-  "class_type": "TextEncodeZImageOmni",
+  "class_type": "TextEncodeQwenImageEditPlus",
   "inputs": {
-   "auto_resize_images": true,
    "clip": [
     "1",
     0
    ],
    "image1": [
-    "11",
+    "10",
+    0
+   ],
+   "prompt": "",
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "7": {
+  "class_type": "TextEncodeQwenImageEditPlus",
+  "inputs": {
+   "clip": [
+    "1",
+    0
+   ],
+   "image1": [
+    "10",
     0
    ],
    "prompt": "",
@@ -105,43 +156,23 @@
   }
  },
  "8": {
-  "class_type": "KSampler",
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
   "inputs": {
-   "cfg": 1.0,
-   "denoise": 1.0,
-   "latent_image": [
-    "5",
-    0
-   ],
-   "model": [
-    "15",
-    0
-   ],
-   "negative": [
-    "16",
-    0
-   ],
-   "positive": [
+   "conditioning": [
     "6",
     0
    ],
-   "sampler_name": "res_multistep",
-   "scheduler": "simple",
-   "seed": 1,
-   "steps": 8
+   "reference_latents_method": "index_timestep_zero"
   }
  },
  "9": {
-  "class_type": "VAEDecode",
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
   "inputs": {
-   "samples": [
-    "8",
+   "conditioning": [
+    "7",
     0
    ],
-   "vae": [
-    "3",
-    0
-   ]
+   "reference_latents_method": "index_timestep_zero"
   }
  }
 }

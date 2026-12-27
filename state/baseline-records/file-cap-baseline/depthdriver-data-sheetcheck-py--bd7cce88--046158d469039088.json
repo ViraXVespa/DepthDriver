@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/data/sheetcheck.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/data/sheetcheck.py",
+    "bytes": 26118,
+    "raises": [
+      {
+        "from": null,
+        "to": 26118,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
+      }
+    ]
+  }
+}

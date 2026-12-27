@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/panels.py"
+  },
+  "after": [
+    "75248a70654544d762bf5bd31d738fa24368d44de5e54aee1e940405b36a7e8e"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/panels.py",
+    "bytes": 22099,
+    "raises": [
+      {
+        "from": 22000,
+        "to": 22041,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      },
+      {
+        "from": 22041,
+        "to": 22099,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      }
+    ]
+  }
+}

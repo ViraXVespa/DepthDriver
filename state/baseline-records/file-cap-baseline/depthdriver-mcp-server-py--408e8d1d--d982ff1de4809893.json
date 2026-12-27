@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/mcp/server.py"
+  },
+  "after": [
+    "931fb613a6560a2e86b70b8b3f16cae5e757466ab029f4509d32693e0a1ab051"
+  ],
+  "entry": {
+    "path": "depthdriver/mcp/server.py",
+    "bytes": 178964,
+    "raises": [
+      {
+        "from": 177543,
+        "to": 178964,
+        "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
+        "issue": "#2061"
+      }
+    ]
+  }
+}

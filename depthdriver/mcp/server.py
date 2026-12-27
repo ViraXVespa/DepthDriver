@@ -27,7 +27,7 @@ from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
 from depthdriver.data import (all_associations, association_feed,
                               association_words, brick_ref_declaration,
-                              families_with_origin, find, find_links,
+                              cast_types, families_with_origin, find, find_links,
                               find_pair_records, get, graph, linked_flags,
                               read_cell_catalog, ref_drift, ref_tree, rule_feed,
                               rule_words, subject_fills, subject_ref_rules,
@@ -583,7 +583,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("conditions", "The project's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
               _args(**_paging({})),
               _h_conditions),
-        _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove, refs_seed or refs_tag.",
+        _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, the plates (the pool entries standing as plates, kind: plate, each with its form tags), and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove, refs_seed or refs_tag.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: ref_tree(s.backend.store, a["type"], a["id"])),
         _Tool("refs_drift", "Measure one subject's reference pool — and any candidate pictures named — against its locked references (the sample source and the identity family): every current pool member and candidate is read on palette (colour-word shares), style register (the stylegate measures against the locked or derived profile), face identity (facereg reads against the master's) and — where the subject declares accessory regions — accessories (each region's colour, material-class shares and presence), and the report names where a picture departs, with the measures and bands, the classes no read can score named unmeasured (accessories among them, for a subject that declares no regions), and — with out, a folder path (needs --write) — a drift heatmap written for each drifting picture and cited in its row. Read-only without out. Not for the pool's planned tree, use refs; not for changing the pool, use refs_add, refs_place or refs_remove.",
@@ -593,7 +593,7 @@ def _data_tools() -> list[_Tool]:
               _h_refs_drift),
         _Tool("sheet_patterns", "Pattern consistency across subjects' pool sheets: every current pool picture is read, multi-view sheets are split into their panels, and a colour region's pattern (a line colour inside the region, measured line-thin and by the shortness of the region's runs) is compared across the views of a sheet set and, view by view, across a subject's sibling sheets. Returns the candidates — a pattern standing in exactly one view — each with its subject, sheet, file, view, region and the measures in every compared view, plus the pictures that could not be read and why. Candidates only: whether a flagged variation breaks the subject's canon or is a legitimate variant is a person's call, and the tool edits nothing. Optionally one subject's, as type/id. Read-only. Not for the project's own validation, use check; not for measuring a pool against its locked references, use refs_drift.",
               _args(subject=_opt(_str("only this subject, as type/id"))), _h_sheet_patterns),
-        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh or sound), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition; for a panel whose clip is missing, the packet is the panel's film segment (its compiled prompt and the frames its route is fed, the next panel's picture named as the authored last frame) — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the project's whole build list, use build.",
+        _Tool("art_needs", "Everything one subject still needs, art-wise: each step's state and the artifact kind it is missing (picture, clip, mesh, sound or plate), the prompt packet attached for every gap a generated picture can close — for a step that makes one picture per panel row, one packet per missing panel under packets, each the row's own composition; for a panel whose clip is missing, the packet is the panel's film segment (its compiled prompt and the frames its route is fed, the next panel's picture named as the authored last frame) — the needs no picture generation can satisfy named plainly as blockers — a step that needs a mesh, pictures waiting for a person's approval, fields that need words — and the reference pool's families and slots with their states (filled, gap, proposed, awaiting), each empty slot's fill words, and the filled slots whose picture predates a design change named stale, with the change's stamp, and the pool's plates: a cast subject (a type the cast families plan for) holding no plate reads a plate gap under refs.plates, needs_kind plate, with no packet — a plate is named as a need here, and the drive's generation answers it. Read-only. Not for the reference pool alone, use refs; not for one step's packet on its own, use prompt; not for the project's whole build list, use build.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_art_needs),
         _Tool("video_sources", "The video source material ingested into this project: each video's id, name, length, extracted frame count, where it was published (url, post id, date) and whether its transcript and on-screen text have been read. Read-only. Not for one video's whole record, use video_source; not for bringing a video in, use video_ingest.",
@@ -696,7 +696,7 @@ def _data_tools() -> list[_Tool]:
               _args("id", id=_str("the ingested video's id"),
                     by=_opt(_str("who is running the step"))),
               _h_video_screen_text),
-        _Tool("refs_add", "Add a picture — or a video, a motion reference, which files with kind: video on its entry: the video itself is never fed to a run, but frames derived from it are — to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. A different file with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a file already in the pool, use refs_place.",
+        _Tool("refs_add", "Add a picture — or a video, a motion reference, which files with kind: video on its entry: the video itself is never fed to a run, but frames derived from it are — to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. With plate set, the picture files as the subject's plate (kind: plate): its full-figure picture on a flat, keyable ground, the material a scene's layers composite from — a plate fills no slot and supersedes nothing, and its form rides its tags. A different file with the same file name is filed beside the one already there, unless replace is set, which writes the new bytes over that file. Needs --write. Not for moving a file already in the pool, use refs_place; not for marking a picture already in the pool as a plate, use refs_plate.",
               _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
                     file=_str("the picture's path on this machine"),
                     family=_opt(_str("the reference family, for example identity (with slot)")),
@@ -704,8 +704,15 @@ def _data_tools() -> list[_Tool]:
                     source=_opt(_str("where the picture came from: provided, generated, kept or external (default provided)")),
                     replace=_opt(_bool("write the new bytes over the pool file of the same name; otherwise a different picture with that name is filed beside it")),
                     tags=_opt(_strs("the entry's tags: free-form words a classification of the pool is recorded in (by form, by treatment, by any dimension a run's pick can select by); change a standing entry's with refs_tag")),
+                    plate=_opt(_bool("file the picture as the subject's plate (kind: plate); its form rides its tags")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_add),
+        _Tool("refs_plate", "Mark one standing pool entry as the subject's plate — or take the mark off with plate: false. The mark is the entry's kind (kind: plate): the subject's full-figure picture on a flat, keyable ground, the material a scene's layers composite from; its form rides its tags (change them with refs_tag). A plate fills no slot and supersedes nothing, wherever it sits, and marking changes nothing else on the entry. A motion reference (kind: video) refuses the mark. The picture is named by its record path or its file name. Needs --write. Not for filing a new picture as a plate, use refs_add with plate set.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the ref's path in the record, or its file name"),
+                    plate=_opt(_bool("false takes the plate mark off; default true")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_plate),
         _Tool("refs_tag", "Record a sort on one standing pool entry: its tags — the per-entry dimension a classification of the pool is written in, by form, by treatment, by any dimension a run's pick can then select by (a pick naming a tag is fed every current entry carrying it). Give exactly one of add (words the entry does not carry yet; naming one it carries changes nothing), remove (words it carries; naming one it does not changes nothing) or set (the whole list at once). The picture is named by its record path or its file name. The words are the project's own vocabulary — their shape is checked, their meaning never is. Needs --write. Not for filing a picture, use refs_add; not for the subject's prompt tags, use tag_pool.",
               _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
                     name=_str("the ref's path in the record, or its file name"),
@@ -1160,7 +1167,15 @@ def _h_refs_add(server: "Server", args: dict) -> dict:
                                                 source_kind=args.get("source") or "provided",
                                                 by=args.get("by") or server.by,
                                                 replace=bool(args.get("replace")),
-                                                tags=args.get("tags")))
+                                                tags=args.get("tags"),
+                                                plate=bool(args.get("plate"))))
+
+
+def _h_refs_plate(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return _op(lambda: server.api.data_refs_plate(args["type"], args["id"], args["name"],
+                                                  plate=args.get("plate") is not False,
+                                                  by=args.get("by") or server.by))
 
 
 def _h_refs_tag(server: "Server", args: dict) -> dict:
@@ -1844,7 +1859,7 @@ def _art_step(server: "Server", type_id: str, subject_id: str, row: dict) -> dic
     return out
 
 
-def _art_refs(tree: dict) -> dict:
+def _art_refs(tree: dict, game) -> dict:
     """The refs half of the art-needs map, from the refs tool's own tree."""
     families = []
     for fam in tree["families"]:
@@ -1870,7 +1885,22 @@ def _art_refs(tree: dict) -> dict:
                 row["attempt"] = slot["attempt"]
             slots.append(row)
         families.append({"id": fam["id"], "label": fam["label"], "slots": slots})
+    # The plate need (#2896), in the slots' own grammar: a cast subject
+    # holding no current plate reads a gap in the plate class — core,
+    # the way a core slot's gap is core — and any other type reads it
+    # proposed, the plan offering what nothing owes. No packet rides
+    # the gap: a plate is not closed by the packet machinery.
+    plates = tree.get("plates") or []
+    cast = cast_types(game)
+    if plates:
+        plate_row = {"state": "filled", "needs_kind": None,
+                     "entries": [p["path"] for p in plates]}
+    elif tree["subject"]["type"] in cast or "all" in cast:
+        plate_row = {"state": "gap", "needs_kind": "plate", "entries": []}
+    else:
+        plate_row = {"state": "proposed", "needs_kind": None, "entries": []}
     return {"counts": tree["counts"], "sample": tree["sample"], "families": families,
+            "plates": plate_row,
             "loose": [e.get("path") for e in tree["loose"]]}
 
 
@@ -1881,7 +1911,7 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
     steps = [_art_step(server, type_id, subject_id, row)
              for row in server.backend.step_states(doc)
              if row["kind"] not in ("start", "export")]
-    refs = _art_refs(ref_tree(store, type_id, subject_id))
+    refs = _art_refs(ref_tree(store, type_id, subject_id), store.game)
     counts = {"steps_filled": sum(1 for s in steps if s["state"] == "filled"),
               "steps_gap": sum(1 for s in steps if s["state"] == "gap"),
               "steps_blocked": sum(1 for s in steps if s["state"] == "blocked"),
@@ -1890,7 +1920,8 @@ def _h_art_needs(server: "Server", args: dict) -> dict:
               "ref_slots_gap": refs["counts"]["gaps"],
               "ref_slots_proposed": refs["counts"]["proposed"],
               "ref_slots_awaiting": refs["counts"]["awaiting"],
-              "ref_slots_stale": refs["counts"]["stale"]}
+              "ref_slots_stale": refs["counts"]["stale"],
+              "ref_plates_gap": 1 if refs["plates"]["needs_kind"] == "plate" else 0}
     return {"subject": {"type": type_id, "id": doc["id"], "name": doc["name"]},
             "steps": steps, "refs": refs, "counts": counts}
 

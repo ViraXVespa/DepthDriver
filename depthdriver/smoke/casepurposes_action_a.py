@@ -71,6 +71,17 @@ _ACTION_PURPOSE_A = {
              "against its panel for review. It is wrong when the clip "
              "is missing, is not the panel's scene in motion, or stands "
              "against a panel that did not ask for one."),
+    "composite": ("This case proves the composite action makes a "
+                  "story-scene panel's picture from the art that "
+                  "already stands — the environment's approved "
+                  "picture as the base, each placed subject's art "
+                  "keyed, scaled by the placement's height and the "
+                  "environment's perspective derivation, and laid at "
+                  "its anchor — and registers it against its panel "
+                  "for review. It is wrong when the picture is "
+                  "missing, when a placed subject is absent or stands "
+                  "at the wrong size or place, or when the picture "
+                  "shows art the panel does not declare."),
     "cutout": ("This case proves the cutout action cuts a character's "
                "approved picture into the named parts — back arm, torso, "
                "head, front arm — as full-canvas layers, completing what "

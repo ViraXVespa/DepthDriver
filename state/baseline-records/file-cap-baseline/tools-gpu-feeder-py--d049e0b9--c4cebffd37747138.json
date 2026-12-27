@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/gpu_feeder.py"
+  },
+  "after": [
+    "b6b36bfb378d2ab8c6372418c09d2cd11bb17ac2f09c50d6c6bfd608f6bf61c6"
+  ],
+  "entry": {
+    "path": "tools/gpu_feeder.py",
+    "bytes": 19224,
+    "raises": [
+      {
+        "from": null,
+        "to": 11719,
+        "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+        "issue": "#2310"
+      },
+      {
+        "from": 11719,
+        "to": 12280,
+        "reason": "tools/gpu_feeder.py",
+        "issue": "#2334"
+      },
+      {
+        "from": 12280,
+        "to": 19224,
+        "reason": "the #2353 job classes: entry_problem judges the class denomination (an unknown class or touch is named, never dispatched on a guess), plan_cycle dispatches per lane \u2014 GPU entries on channel idleness, CPU entries on the CPU lane's admission room under queue/settings.json \u2014 and build_job carries the denomination onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2353"
+      }
+    ]
+  }
+}

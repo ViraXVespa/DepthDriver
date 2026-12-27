@@ -26,7 +26,8 @@ stated — never silently rowed.
 
 The population, counted from the runners (2026-12-21): the
 unit suite's 197 modules; the guards phase's 22 guards
-(GUARD_INPUTS' registry, minus the three prove checks
+(the registry design/affected.yaml declares — GUARD_INPUTS
+is tools/affected_tests.py's read of it — minus the three prove checks
 that stand addressed by the carried CHECK_SYSTEMS table
 and step 37's join, plus the release check the registry
 deliberately stands outside itself); the three e2e suites;
@@ -138,6 +139,7 @@ line.
 | test_keycal | Imaging | `tests/unit/test_keycal.py` |
 | test_keyreg | Imaging | `tests/unit/test_keyreg.py` |
 | test_keyset | Drivers | `tests/unit/test_keyset.py` |
+| test_layer_check | Repo tooling | `tests/unit/test_layer_check.py` |
 | test_link_index | Core store & flow | `tests/unit/test_link_index.py` |
 | test_lipsync | Style + Drivers | `tests/unit/test_lipsync.py` |
 | test_look | Imaging | `tests/unit/test_look.py` |
@@ -146,6 +148,7 @@ line.
 | test_markergate | Imaging | `tests/unit/test_markergate.py` |
 | test_marks | Core store & flow | `tests/unit/test_marks.py` |
 | test_material_maps | Imaging | `tests/unit/test_material_maps.py` |
+| test_material_maps_functions | Imaging | `tests/unit/test_material_maps_functions.py` |
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
@@ -165,6 +168,7 @@ line.
 | test_ocr | Imaging | `tests/unit/test_ocr.py` |
 | test_ops | Ops | `tests/unit/test_ops.py` |
 | test_packs | Style | `tests/unit/test_packs.py` |
+| test_panel_composite | Drivers + Style + Studio | `tests/unit/test_panel_composite.py` |
 | test_panel_film | Style + Studio + MCP server | `tests/unit/test_panel_film.py` |
 | test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
@@ -249,6 +253,7 @@ line.
 | test_tune | Drivers | `tests/unit/test_tune.py` |
 | test_tuningcorpus | Smoke | `tests/unit/test_tuningcorpus.py` |
 | test_tween | Imaging | `tests/unit/test_tween.py` |
+| test_typedrift | Core store & flow | `tests/unit/test_typedrift.py` |
 | test_typeset | Style + MCP server | `tests/unit/test_typeset.py` |
 | test_uses | Config & host | `tests/unit/test_uses.py` |
 | test_verb_registration | Repo tooling | `tests/unit/test_verb_registration.py` |
@@ -280,6 +285,7 @@ line.
 | front_door | Repo tooling | `tools/front_door_check.py` |
 | game_list | Core store & flow | `depthdriver/core/buildlist.py` |
 | index_doc | Repo tooling | `tools/index_doc.py` |
+| layers | Repo tooling | `tools/layer_check.py` |
 | mcp_doc | Repo tooling | `tools/mcp_doc.py` |
 | meshset | Repo tooling | `tools/meshset_check.py` |
 | profiles | Core store & flow | `depthdriver/core/profiles.py` |

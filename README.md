@@ -65,7 +65,7 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 > [roadmap](#roadmap) is generated from its source so it cannot drift from the plan. The
 > studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
 > with the Build list, and the signal-chain data model all work today — that operations layer is the
-> proved part, and none of it is a claim on faith: a **123-case smoke suite** — 82 of its cases run
+> proved part, and none of it is a claim on faith: a **124-case smoke suite** — 83 of its cases run
 > <!-- claim: readme-smoke-suite --> against a real ComfyUI and 41 run on the CPU alone — exercises the workflows,
 > the studio actions and every layout brick end to end on the reference machine, and keeps re-running
 > whatever goes stale (see [Proved, not promised](#proved-not-promised)). Generation is
@@ -215,8 +215,8 @@ The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](do
 What is proved today is the operations layer and the machinery around generation — exercised end to end,
 on the reference 16 GB machine, by machinery that runs whether or not anyone is watching:
 
-- <!-- claim: proved-smoke --> <!-- claim: proved-smoke-breakdown --> **123 smoke cases** — 37 workflows, 59 actions, 26 op cases covering all six layout bricks plus
-  marching squares, and 1 command case. Of the 123, 82 run real workflows and real studio actions against a
+- <!-- claim: proved-smoke --> <!-- claim: proved-smoke-breakdown --> **124 smoke cases** — 37 workflows, 60 actions, 26 op cases covering all six layout bricks plus
+  marching squares, and 1 command case. Of the 124, 83 run real workflows and real studio actions against a
   real ComfyUI, 41 run on the CPU alone (the op and command cases and 14 of the actions; the nightly CI runs
   exactly those). They judge what comes
   back (grids judged cell-for-cell, masks by adherence, sheets against their own packing spec). A background
@@ -280,12 +280,12 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**184 of 296 pieces done (62%), and 2 in the holding pen (5 done).**
+**207 of 296 pieces done (70%), and 2 in the holding pen (5 done).**
 
-██████░░░░ 62%
+███████░░░ 70%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 34 of 40 done (In Progress)
-- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 2 of 17 done (In Progress)
+- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 3 of 17 done (In Progress)
 - M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
 - M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 15 of 15 done (Done)
@@ -296,15 +296,15 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
 - M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 2 of 5 done (In Progress)
 - M22 — The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game: 0 of 3 done (Audited)
-- M23 — The VL tuning line: every judging surface tuned against known-verdict material and passing its stated bar before its verdicts count: 5 of 9 done (In Progress)
+- M23 — The VL tuning line: every judging surface tuned against known-verdict material and passing its stated bar before its verdicts count: 7 of 9 done (In Progress)
 - M24 — Mesh judging: the mesh surface’s corpus and bar, and the verdicts held on them re-earned: 4 of 8 done (In Progress)
-- M25 — The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed: 13 of 18 done (In Progress)
-- M26 — House tooling and CI: the tree’s own machinery, checks and records kept true: 10 of 21 done (In Progress)
-- M27 — Queue and watcher machinery: the laptop queue, the self-feeding feeder and the smoke watcher’s standing machinery: 3 of 6 done (In Progress)
-- M28 — Drivers, imaging and generation wiring: the generation routes and image machinery the studio drives: 16 of 27 done (In Progress)
-- M29 — The core store, game data and export: the subject store and what a game takes out of it: 3 of 11 done (In Progress)
-- M30 — Project use and de-gaming: DepthDriver worked on real projects, its game-shaped assumptions named and lifted: 4 of 13 done (In Progress)
-- M31 — Clip, film and media workflows: the assembled-media surfaces — clips, film and the contest-era production line: 1 of 11 done (In Progress)
+- M25 — The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed: 15 of 18 done (In Progress)
+- M26 — House tooling and CI: the tree’s own machinery, checks and records kept true: 13 of 21 done (In Progress)
+- M27 — Queue and watcher machinery: the laptop queue, the self-feeding feeder and the smoke watcher’s standing machinery: 5 of 6 done (In Progress)
+- M28 — Drivers, imaging and generation wiring: the generation routes and image machinery the studio drives: 18 of 27 done (In Progress)
+- M29 — The core store, game data and export: the subject store and what a game takes out of it: 5 of 11 done (In Progress)
+- M30 — Project use and de-gaming: DepthDriver worked on real projects, its game-shaped assumptions named and lifted: 11 of 13 done (In Progress)
+- M31 — Clip, film and media workflows: the assembled-media surfaces — clips, film and the contest-era production line: 3 of 11 done (In Progress)
 - M32 — The B17 marketing sets: the front door and the marketing surfaces the rework named: 0 of 7 done (Audited)
 - M33 — The banned-word scrub: the house’s accounting word family out of the tree, in her replacement vocabulary: 2 of 2 done (Done)
 - M34 — The agentic loop: whole games built by an outside agent against DepthDriver, friction filed in the act: 0 of 1 done (Audited)

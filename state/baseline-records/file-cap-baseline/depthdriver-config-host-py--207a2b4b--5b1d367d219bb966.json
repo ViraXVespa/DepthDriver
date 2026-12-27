@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/config/host.py"
+  },
+  "after": [
+    "57420e7977b91f1d6376130c0a7a098491f7671803725ad248a900cfae1e6a2c"
+  ],
+  "entry": {
+    "path": "depthdriver/config/host.py",
+    "bytes": 12431,
+    "raises": [
+      {
+        "from": 12180,
+        "to": 12431,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      }
+    ]
+  }
+}

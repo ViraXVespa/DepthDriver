@@ -1,0 +1,46 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/smoke.py"
+  },
+  "after": [
+    "983f5a11029a58c744533dc4d43d31d237d75cc5528114d6801dcc596dce7417"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/smoke.py",
+    "bytes": 56622,
+    "raises": [
+      {
+        "from": 42632,
+        "to": 45044,
+        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+        "issue": "#2043"
+      },
+      {
+        "from": 45044,
+        "to": 46221,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
+      },
+      {
+        "from": 46221,
+        "to": 47699,
+        "reason": "the note-write accounting: _smoke_note_accounting computes the coverage layer's person verdict and flag for one case from the store a note write landed in, and the four note endpoints carry it in their answers",
+        "issue": "#2005"
+      },
+      {
+        "from": 47699,
+        "to": 55974,
+        "reason": "issue #2322: the smoke payload's staleness is judged by the watch's code \u2014 watch.py's lock records the checkout beside the code stamp; studio/smoke.py carries the clock's second hand (the watch-code derivation routes, the behind-the-watch naming) with its docstrings",
+        "issue": "#2322"
+      },
+      {
+        "from": 55974,
+        "to": 56622,
+        "reason": "the smoke payload serves the machine-author names (issue #1861)",
+        "issue": "#1861"
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/meshset/setlib.py"
+  },
+  "after": [
+    "ce9cfdcba1d999c01f9d7d3ea60ac3b16ebf1fbb5fdd9b8fddb7eb6b6388f517"
+  ],
+  "entry": {
+    "path": "tools/meshset/setlib.py",
+    "bytes": 15689,
+    "raises": [
+      {
+        "from": null,
+        "to": 10329,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 10329,
+        "to": 14328,
+        "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
+        "issue": "#945"
+      },
+      {
+        "from": 14322,
+        "to": 14936,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
+      },
+      {
+        "from": 14936,
+        "to": 15689,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
+      }
+    ]
+  }
+}

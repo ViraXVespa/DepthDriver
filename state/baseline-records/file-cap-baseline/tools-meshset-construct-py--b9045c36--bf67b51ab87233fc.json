@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tools/meshset/construct.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tools/meshset/construct.py",
+    "bytes": 10045
+  }
+}

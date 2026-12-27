@@ -837,6 +837,25 @@ def cast_subject(store, cid: str) -> dict | None:
     return None
 
 
+def form_entry(store, cdoc: dict, form: str) -> dict | None:
+    """The first current pool entry carrying the form as a tag whose
+    file stands, or None (issues #2568, #2561; the composite flow's
+    selection, issue #2894 — the composition reads the pool here so
+    the machinery does not reach the store direct)."""
+    from depthdriver.data import refs
+
+    try:
+        pool = refs.run_pool(store, str(cdoc.get("type") or ""),
+                             str(cdoc.get("id") or ""))
+    except Exception:
+        return None
+    for entry in pool:
+        if form in refs.entry_tags(entry) and entry.get("exists") \
+                and entry.get("file"):
+            return entry
+    return None
+
+
 def _form_resolves(store, cdoc: dict, form: str) -> bool:
     """Whether a named form resolves for a subject (issues #2568,
     #2561): the subject's reference pool carries at least one

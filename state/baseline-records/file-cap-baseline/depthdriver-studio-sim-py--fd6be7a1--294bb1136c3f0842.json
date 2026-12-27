@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/sim.py"
+  },
+  "after": [
+    "4205fae5d9edf9e9081f2513de79d49499b6f8e7dcb0794b171b8eeb14176611"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/sim.py",
+    "bytes": 48639,
+    "raises": [
+      {
+        "from": 46348,
+        "to": 46417,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 46417,
+        "to": 48600,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
+      },
+      {
+        "from": 48600,
+        "to": 48639,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
+      }
+    ]
+  }
+}

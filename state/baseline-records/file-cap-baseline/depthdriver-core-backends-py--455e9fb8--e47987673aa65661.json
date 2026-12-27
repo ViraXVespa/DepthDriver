@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/backends.py"
+  },
+  "after": [
+    "9ac440c8037ce7a4aaa6fedf282effefb230e046d6b760c9d7d6551906ea7c13"
+  ],
+  "entry": {
+    "path": "depthdriver/core/backends.py",
+    "bytes": 32364,
+    "raises": [
+      {
+        "from": 25841,
+        "to": 27318,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      },
+      {
+        "from": 27318,
+        "to": 28355,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 28355,
+        "to": 32364,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      }
+    ]
+  }
+}

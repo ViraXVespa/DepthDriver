@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/CONFIG.md"
+  },
+  "after": [
+    "6028b5dbbc04ca667477d40a7820ba2fa4d6f0f874a80868c8eb3624e2f1b1b9"
+  ],
+  "entry": {
+    "path": "docs/CONFIG.md",
+    "bytes": 16969,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      }
+    ]
+  }
+}

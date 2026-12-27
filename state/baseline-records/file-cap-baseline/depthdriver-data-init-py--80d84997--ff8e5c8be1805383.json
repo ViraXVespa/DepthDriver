@@ -1,0 +1,154 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/__init__.py"
+  },
+  "after": [
+    "a3aa3544721b04a313981b3d40f8d857d0ba19e719aec86c8e71ac5d4527349d"
+  ],
+  "entry": {
+    "path": "depthdriver/data/__init__.py",
+    "bytes": 222130,
+    "raises": [
+      {
+        "from": 161972,
+        "to": 162514,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 162514,
+        "to": 166706,
+        "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
+        "issue": "#2120"
+      },
+      {
+        "from": 166706,
+        "to": 168790,
+        "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
+        "issue": "#1921"
+      },
+      {
+        "from": 168790,
+        "to": 170766,
+        "reason": "set_fields applies its batch to one in-memory copy and saves once: the _apply_* split of set_field and its dispatched setters lands in the data module",
+        "issue": "#1964"
+      },
+      {
+        "from": 170766,
+        "to": 171627,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 171627,
+        "to": 171777,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 171777,
+        "to": 172548,
+        "reason": "set_field refuses a step-named path with the sections path written out",
+        "issue": "#1913"
+      },
+      {
+        "from": 172548,
+        "to": 179811,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      },
+      {
+        "from": 179811,
+        "to": 192630,
+        "reason": "remove_subject and the referential sweep (referential_problems and the named-path walk) land in the data module",
+        "issue": "#1954"
+      },
+      {
+        "from": 192630,
+        "to": 199834,
+        "reason": "issue #1952: the data layer carries the dialog and marker one-home machinery on the merged tree",
+        "issue": "#1952"
+      },
+      {
+        "from": 199834,
+        "to": 200700,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 200695,
+        "to": 200839,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
+      },
+      {
+        "from": 200839,
+        "to": 202214,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      },
+      {
+        "from": 202214,
+        "to": 203229,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 203229,
+        "to": 209593,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 209593,
+        "to": 209838,
+        "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+        "issue": "#1895"
+      },
+      {
+        "from": 209838,
+        "to": 209858,
+        "reason": "load_relations and load_streams refuse an unreadable file in plain words (issue #1856)",
+        "issue": "#1856"
+      },
+      {
+        "from": 209858,
+        "to": 209867,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 209867,
+        "to": 220133,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
+      },
+      {
+        "from": 220133,
+        "to": 220134,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): final sizes after the docstring insertions",
+        "issue": "#2580"
+      },
+      {
+        "from": 220134,
+        "to": 220358,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair; re-based on the merged tree over the storyboard layers' landing, the entry re-recorded at its exact composed size",
+        "issue": "#2547"
+      },
+      {
+        "from": 220358,
+        "to": 221615,
+        "reason": "storyboard slice 4: the action field's home (DD #2541) and authored timing (DD #2540)",
+        "issue": "#2541"
+      },
+      {
+        "from": 221615,
+        "to": 222130,
+        "reason": "the dd check sweep guards (issue #1897): per-sweep guards in run_check, the export-as-authored fallback in export_problems, and validate_conditions on export_data/export_progression \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
+        "issue": "#1897"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/config/load.py"
+  },
+  "after": [
+    "2fcb7af1517629606c6ada78713a49aa792aec034bba49bf69a82eca45cd9f80"
+  ],
+  "entry": {
+    "path": "depthdriver/config/load.py",
+    "bytes": 35645,
+    "raises": [
+      {
+        "from": 35228,
+        "to": 35645,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      }
+    ]
+  }
+}

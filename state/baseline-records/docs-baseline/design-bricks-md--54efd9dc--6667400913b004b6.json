@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/bricks.md"
+  },
+  "after": [
+    "8da9f40c309ce9559416c6ad201a839ca5b324330b24a16dc4881886a81cbe2f"
+  ],
+  "entry": {
+    "path": "design/bricks.md",
+    "bytes": 17285,
+    "raises": [
+      {
+        "from": 16732,
+        "to": 17285,
+        "reason": "issue #1914: the shipped note in design/bricks.md \u00a71.2 \u2014 a brick's requires, inputs and gates are read and enforced",
+        "issue": "#1914"
+      }
+    ]
+  }
+}

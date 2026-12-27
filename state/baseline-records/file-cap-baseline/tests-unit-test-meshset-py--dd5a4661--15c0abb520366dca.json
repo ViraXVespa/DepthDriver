@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_meshset.py"
+  },
+  "after": [
+    "d417ce99ea3d82e48d2839bdb5c666e451921a0df191fab87ba3625dd819fa07"
+  ],
+  "entry": {
+    "path": "tests/unit/test_meshset.py",
+    "bytes": 135688,
+    "raises": [
+      {
+        "from": null,
+        "to": 122237,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 122237,
+        "to": 126956,
+        "reason": "DD #2326: the meshset summary counts reading independence \u2014 run.py's identity and distinct-count scoring, test_meshset.py's planted-set acceptance tests",
+        "issue": "#2326"
+      },
+      {
+        "from": 126956,
+        "to": 134326,
+        "reason": "DD #2829: the recreation-forms record, its judge, and the recreate judge verb grow setlib, recreate, and their tests",
+        "issue": "#2829"
+      },
+      {
+        "from": 134168,
+        "to": 135688,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      }
+    ]
+  }
+}

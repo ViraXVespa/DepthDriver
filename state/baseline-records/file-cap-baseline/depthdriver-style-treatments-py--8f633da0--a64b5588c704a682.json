@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/style/treatments.py"
+  },
+  "after": [
+    "59d3189606c47c82be60c2841b89e060c7e72ce77502e1ba7f3ed221bf377735"
+  ],
+  "entry": {
+    "path": "depthdriver/style/treatments.py",
+    "bytes": 12592,
+    "raises": [
+      {
+        "from": null,
+        "to": 11910,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 11910,
+        "to": 12440,
+        "reason": "issue #2546: treatment_words and spoken_treatments take a derivation's treatment frames at the seam \u2014 the kind's frame spoken with the derivation's look and strength words standing in for the neutral ones",
+        "issue": "#2546"
+      },
+      {
+        "from": 12440,
+        "to": 12592,
+        "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
+        "issue": "#2718"
+      }
+    ]
+  }
+}

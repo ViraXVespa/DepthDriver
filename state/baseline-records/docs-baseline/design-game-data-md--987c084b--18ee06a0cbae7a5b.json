@@ -1,0 +1,28 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/game-data.md"
+  },
+  "after": [
+    "945ddb058227f7fc5d9fc964545dedca6751d6cb3f85eb619b1a31ed0f85d467"
+  ],
+  "entry": {
+    "path": "design/game-data.md",
+    "bytes": 74364,
+    "raises": [
+      {
+        "from": 73842,
+        "to": 74193,
+        "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+        "issue": "#2062"
+      },
+      {
+        "from": 74193,
+        "to": 74364,
+        "reason": "the fixed project id documented in the config key table and the game-data design record (issue #1959)",
+        "issue": "#1959"
+      }
+    ]
+  }
+}

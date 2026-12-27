@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tools/roadmap_check.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tools/roadmap_check.py",
+    "bytes": 17451
+  }
+}

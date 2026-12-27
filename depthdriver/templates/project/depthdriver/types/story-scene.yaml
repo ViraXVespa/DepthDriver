@@ -773,6 +773,7 @@ steps:
   - use: sounds
   actions:
   - generate
+  - composite
   - variant
   - tune
   - review

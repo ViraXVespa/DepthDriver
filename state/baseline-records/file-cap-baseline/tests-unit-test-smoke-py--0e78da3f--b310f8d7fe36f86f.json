@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_smoke.py"
+  },
+  "after": [
+    "8d4ab00718ec9dc7334076ca91be8753a585bd875d634294fffeeed585643dec"
+  ],
+  "entry": {
+    "path": "tests/unit/test_smoke.py",
+    "bytes": 781771,
+    "raises": [
+      {
+        "from": null,
+        "to": 790502,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 790502,
+        "to": 790532,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      },
+      {
+        "from": 781384,
+        "to": 781516,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
+      },
+      {
+        "from": 781516,
+        "to": 781771,
+        "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
+        "issue": "#1820"
+      }
+    ]
+  }
+}

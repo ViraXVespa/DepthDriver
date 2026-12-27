@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/__init__.py"
+  },
+  "after": [
+    "6fa53eb221fb2fc1b69a091da43783c93644d283befa051630846240bc6c11b5"
+  ],
+  "entry": {
+    "path": "depthdriver/data/__init__.py",
+    "bytes": 162514,
+    "raises": [
+      {
+        "from": 161972,
+        "to": 162514,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      }
+    ]
+  }
+}

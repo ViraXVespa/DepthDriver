@@ -1,0 +1,52 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/gpu_feeder.py"
+  },
+  "after": [
+    "25873a88bd48c6f84b5791f65403fbd8f410be213da99a2644a7a0e0124efa7e"
+  ],
+  "entry": {
+    "path": "tools/gpu_feeder.py",
+    "bytes": 46200,
+    "raises": [
+      {
+        "from": null,
+        "to": 11719,
+        "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+        "issue": "#2310"
+      },
+      {
+        "from": 11719,
+        "to": 12280,
+        "reason": "tools/gpu_feeder.py",
+        "issue": "#2334"
+      },
+      {
+        "from": 12280,
+        "to": 19224,
+        "reason": "the #2353 job classes: entry_problem judges the class denomination (an unknown class or touch is named, never dispatched on a guess), plan_cycle dispatches per lane \u2014 GPU entries on channel idleness, CPU entries on the CPU lane's admission room under queue/settings.json \u2014 and build_job carries the denomination onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2353"
+      },
+      {
+        "from": 19224,
+        "to": 33666,
+        "reason": "the #2394 release conditions and route standing: condition_state judges a staged entry's release condition (after_entry / after_job) from the queue's own records, plan_cycle holds unmet conditions and broken or undenominated routes by name without blocking the entries behind them, run_cycle reads route standing from done results joined to their job files and writes each outcome onto its registry entry, and build_job carries the condition and the route onto the job file; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2394"
+      },
+      {
+        "from": 33666,
+        "to": 35054,
+        "reason": "the #2394 route-instant fix: _instant/_at_or_after/_strictly_after parse the two stamp shapes (staging-machine offset, runner offset) and route standing compares instants; the file crosses the cap with the addition and stands recorded",
+        "issue": "#2394"
+      },
+      {
+        "from": 35029,
+        "to": 46200,
+        "reason": "chain precedence (GameRight #1326): the feeder reads the chain-route declaration record and honors candidacy, reservation and gap-naming; its tests grow with the claim's cases",
+        "issue": "#2522"
+      }
+    ]
+  }
+}

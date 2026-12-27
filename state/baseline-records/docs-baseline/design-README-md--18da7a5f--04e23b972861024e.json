@@ -1,0 +1,40 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/README.md"
+  },
+  "after": [
+    "9fec2a0b50c1a4e83e6dbbe7160df5ae8313c5b76fa25ee9982edcaa12ed4ae5"
+  ],
+  "entry": {
+    "path": "design/README.md",
+    "bytes": 9056,
+    "raises": [
+      {
+        "from": 8201,
+        "to": 8427,
+        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+        "issue": "#2084"
+      },
+      {
+        "from": 8427,
+        "to": 8645,
+        "reason": "the design index names the output-target seam",
+        "issue": "#1945"
+      },
+      {
+        "from": 8645,
+        "to": 8876,
+        "reason": "the design index gains the checklist-coverage row for the articulation and identity checks",
+        "issue": "#2113"
+      },
+      {
+        "from": 8876,
+        "to": 9056,
+        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+        "issue": "#2091"
+      }
+    ]
+  }
+}

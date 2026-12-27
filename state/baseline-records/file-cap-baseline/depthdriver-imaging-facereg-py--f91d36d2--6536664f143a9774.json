@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/facereg.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/facereg.py",
+    "bytes": 29463
+  }
+}

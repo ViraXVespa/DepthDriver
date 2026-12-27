@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_drivers_run.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tests/unit/test_drivers_run.py",
+    "bytes": 80343,
+    "raises": [
+      {
+        "from": null,
+        "to": 80343,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  }
+}

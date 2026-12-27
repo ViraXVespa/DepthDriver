@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/arbitrate.py"
+  },
+  "after": [
+    "1e1f3a5b2111911a3584dca22adf121a4dfb24c148ba8528e1415f644fb899c7"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/arbitrate.py",
+    "bytes": 21027,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      }
+    ]
+  }
+}
