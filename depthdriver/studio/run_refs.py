@@ -25,7 +25,7 @@ def run_refs(backend, doc: dict, step: str, w: dict,
     `error`, in the assembly's own plain words, for the card to show.
     `working` is how many of the workflow's picture slots the run's own
     pictures take; the assembly's room is what is left."""
-    from depthdriver import shared
+    from depthdriver import shared, video_ingest
     from depthdriver.comfy import workflows as W
     from depthdriver.data.refs import assemble_refs, associations_for_run, run_pool
     from depthdriver.style import compose as compose_mod
@@ -34,7 +34,9 @@ def run_refs(backend, doc: dict, step: str, w: dict,
     if w["kind"] not in PICTURE_KINDS:
         return None
     try:
-        pool = run_pool(backend.store, doc["type"], doc["id"])
+        pool = run_pool(backend.store, doc["type"], doc["id"],
+                        extract_frames=video_ingest.extract_frames,
+                        format_time=video_ingest.format_time)
     except ValueError:
         pool = []
     shown_pool = [{"path": e["path"], "name": e["name"], "family": e["family"],
@@ -65,7 +67,9 @@ def run_refs(backend, doc: dict, step: str, w: dict,
                                  situation={"step": step, "kind": w["kind"],
                                             "workflow": w["id"]},
                                  associations=associations_for_run(
-                                     backend.game, doc["type"], step, w))
+                                     backend.game, doc["type"], step, w),
+                                 extract_frames=video_ingest.extract_frames,
+                                 format_time=video_ingest.format_time)
     except ValueError as exc:
         return {"error": str(exc), "pool": shown_pool, "slots": slots}
 

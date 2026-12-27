@@ -44,11 +44,9 @@ from depthdriver.data.sheet import verify_sheet as data_sheet_verify
 from depthdriver.data.travel import export_subject as data_export_subject
 from depthdriver.data.travel import import_subject as data_import_subject
 from depthdriver.data.voice import add_voice_ref_rule as data_voice_rule_add
-from depthdriver.data.voice import build_subject_profile as data_voice_profile
 from depthdriver.data.voice import confirm_subject_profile as data_voice_confirm
 from depthdriver.data.voice import recast_subject_voice as data_voice_recast
 from depthdriver.data.voice import remove_voice_ref_rule as data_voice_rule_remove
-from depthdriver.data.voice import seat_voice_ref as data_voice_add
 from depthdriver.studio import ref_families as studio_ref_families
 from depthdriver.studio import ref_fills as studio_ref_fills
 from depthdriver.studio import ref_rules as studio_ref_rules
@@ -399,13 +397,12 @@ class Api:
     def data_voice_add(self, type_id: str, sid: str, citation: object, family: str | None = None,
                        slot: str | None = None, source_kind: str = "provided",
                        provenance: object = None, by: str | None = None) -> dict:
-        return self._data_op(lambda: data_voice_add(self.b.store, type_id, sid, citation,
-                                                    family=family, slot=slot,
-                                                    source_kind=source_kind,
-                                                    provenance=provenance, by=by))
+        return self._data_op(lambda: self.b.seat_voice_ref(
+            type_id, sid, citation, family=family, slot=slot,
+            source_kind=source_kind, provenance=provenance, by=by))
 
     def data_voice_profile(self, type_id: str, sid: str, by: str | None = None) -> dict:
-        return self._data_op(lambda: data_voice_profile(self.b.store, type_id, sid, by=by))
+        return self._data_op(lambda: self.b.build_subject_profile(type_id, sid, by=by))
 
     def data_voice_confirm(self, type_id: str, sid: str, by: str | None = None) -> dict:
         return self._data_op(lambda: data_voice_confirm(self.b.store, type_id, sid, by=by))

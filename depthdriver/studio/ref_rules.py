@@ -11,6 +11,7 @@ a rule's effect reads in words *before* it is saved, never after.
 
 from __future__ import annotations
 
+from depthdriver import video_ingest
 from depthdriver.core import catalog
 from depthdriver.data import (rule_feed, rule_words, set_ref_rules,
                               subject_ref_rules, subject_signatures,
@@ -21,7 +22,9 @@ from depthdriver.style.compose import PICTURE_KINDS
 def _shown(backend, doc: dict, rule: dict) -> dict:
     """One Situation as the door shows it: the rule, its sentence, and the
     pictures it would feed from this subject's pool right now."""
-    feed = rule_feed(backend.store, doc["type"], doc["id"], rule)
+    feed = rule_feed(backend.store, doc["type"], doc["id"], rule,
+                     extract_frames=video_ingest.extract_frames,
+                     format_time=video_ingest.format_time)
     return {"rule": rule,
             "words": rule_words(backend.game, doc["type"], rule,
                                 subject_signatures(doc)),

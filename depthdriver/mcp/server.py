@@ -1254,11 +1254,15 @@ def _h_refs_families(server: "Server", args: dict) -> dict:
 
 
 def _h_refs_rules(server: "Server", args: dict) -> dict:
+    from depthdriver import video_ingest
+
     store = server.backend.store
     type_id, subject_id = args["type"], args["id"]
 
     def shown(rule: dict) -> dict:
-        feed = rule_feed(store, type_id, subject_id, rule)
+        feed = rule_feed(store, type_id, subject_id, rule,
+                         extract_frames=video_ingest.extract_frames,
+                         format_time=video_ingest.format_time)
         return {"rule": rule, "words": rule_words(store.game, type_id, rule),
                 "would_feed": [e["name"] for e in feed["fed"]],
                 "empty": feed["empty"], "missing": feed["missing"]}
@@ -1289,6 +1293,7 @@ def _h_refs_rule_remove(server: "Server", args: dict) -> dict:
 
 
 def _h_refs_associations(server: "Server", args: dict) -> dict:
+    from depthdriver import video_ingest
     from depthdriver.catalog.bricks import resolve_brick
     from depthdriver.core import catalog as catalog_mod
 
@@ -1336,7 +1341,9 @@ def _h_refs_associations(server: "Server", args: dict) -> dict:
         if refusal:
             row["refusal"] = refusal
         if subject and not refusal:
-            feed = association_feed(store, subject[0], subject[1], assoc)
+            feed = association_feed(store, subject[0], subject[1], assoc,
+                                    extract_frames=video_ingest.extract_frames,
+                                    format_time=video_ingest.format_time)
             row["would_feed"] = [e["name"] for e in feed["fed"]]
             row["empty"] = feed["empty"]
             row["missing"] = feed["missing"]

@@ -1,0 +1,136 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/cli.py"
+  },
+  "after": [
+    "1625b1578b4cb0cc6d1dc0c34ecaa70abf8ba8a4e1f7396bd45a0d4483db798f"
+  ],
+  "entry": {
+    "path": "depthdriver/data/cli.py",
+    "bytes": 128451,
+    "raises": [
+      {
+        "from": 103812,
+        "to": 103825,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 104160,
+        "to": 104257,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
+      },
+      {
+        "from": 104257,
+        "to": 106329,
+        "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
+        "issue": "#1954"
+      },
+      {
+        "from": 106329,
+        "to": 106354,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 106354,
+        "to": 107006,
+        "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
+        "issue": "#1013"
+      },
+      {
+        "from": 107006,
+        "to": 111810,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 111810,
+        "to": 113719,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
+      },
+      {
+        "from": 113719,
+        "to": 115534,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
+      },
+      {
+        "from": 115534,
+        "to": 117361,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
+      },
+      {
+        "from": 117361,
+        "to": 117614,
+        "reason": "lore upload drops a leading byte-order mark before the name is read and the text is stored, and the upload command reads the file as utf-8-sig and refuses a file that is not UTF-8 in plain words (issue #1895)",
+        "issue": "#1895"
+      },
+      {
+        "from": 117614,
+        "to": 119414,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 119414,
+        "to": 119512,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
+      },
+      {
+        "from": 119512,
+        "to": 121205,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 121205,
+        "to": 122333,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
+      },
+      {
+        "from": 122333,
+        "to": 122399,
+        "reason": "DD #2873: the CLI's Api carries its jobs registry path",
+        "issue": "#2873"
+      },
+      {
+        "from": 122399,
+        "to": 124066,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 124066,
+        "to": 125920,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
+      },
+      {
+        "from": 125920,
+        "to": 127797,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      },
+      {
+        "from": 127797,
+        "to": 128451,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      }
+    ]
+  }
+}
