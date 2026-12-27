@@ -120,6 +120,7 @@ Named module assignments (the straddling systems):
 - Module: depthdriver.core.status — Layer: machinery
 - Module: depthdriver.core.store — Layer: store
 - Module: depthdriver.core.subjectschema — Layer: store
+- Module: depthdriver.core.typedrift — Layer: machinery
 - Module: depthdriver.data — Layer: store
 - Module: depthdriver.data.bodyroute — Layer: store
 - Module: depthdriver.data.changelog — Layer: store

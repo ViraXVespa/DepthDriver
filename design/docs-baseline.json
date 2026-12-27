@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 18990,
+    "bytes": 19048,
     "raises": [
       {
         "from": 12272,
@@ -601,6 +601,12 @@
         "from": 18974,
         "to": 18990,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #1795's layer-guard landing (PR #2924) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 18990,
+        "to": 19048,
+        "reason": "DD #2893: the layers registry names the new module \u2014 depthdriver.core.typedrift placed by named assignment at Layer: machinery in design/code-map.md's Layers section, as DD #1795's guard requires",
         "issue": "#2893"
       }
     ]
