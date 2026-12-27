@@ -70,6 +70,29 @@ actions:
       kind: view
       label: View to make
       ask: Which view is this for
+  composite:
+    label: Composite the panel from its layers
+    about: Builds one panel's picture from the art that already stands, with no model run — the environment's approved picture as the base plate, each placement's subject art (the pool entry carrying the form the panel names for them, or their approved picture where it names none) keyed off its ground, scaled by the placement's height and the environment's perspective derivation, and laid at the placement's anchor; then the panel's post treatments in their standing order. The result is registered as the panel's picture, pending review like a generated one. A declaration whose art does not stand refuses the run in plain words, naming every gap — a composite is never made from invented art.
+    makes: still
+    takes: none
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: still
+    family: image
+    wired: true
+    port: M7
+    inputs: the panel's declared environment, placements and forms, and the art they name
+    fields:
+    - name: panel
+      kind: panel
+      label: Panel
+      ask: Which panel
+      # Only asked on a step whose data holds a panels table (a story scene's
+      # panel step): the form plan hides the field anywhere else. Optional in
+      # the catalog because most steps have no panels; a panels step's own
+      # composite refuses in plain words when no panel is picked.
   tune:
     label: Auto-tune a picture
     about: Checks a picture and changes it until the checklist passes, or it runs out of tries.
