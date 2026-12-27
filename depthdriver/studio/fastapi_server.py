@@ -73,6 +73,7 @@ import re
 import secrets
 import socket
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler
@@ -497,14 +498,39 @@ def _served_hosts(bind_host: str = "") -> frozenset:
     if bind and bind not in ("0.0.0.0", "::"):
         hosts.add(bind)
     try:
-        name = socket.gethostname()
-        hosts.add(name.lower())
-        hosts.add(socket.getfqdn().lower())
-        for info in socket.getaddrinfo(name, None):
-            hosts.add(str(info[4][0]).lower())
+        hosts.add(socket.gethostname().lower())
     except OSError:
         pass  # a machine that cannot name itself still serves loopback
     return frozenset(hosts)
+
+
+class _ResolvedHosts:
+    """The machine's resolved names and addresses, looked up off the
+    startup path (#3011): getfqdn and getaddrinfo can stall for tens of
+    seconds. Only a request under a name outside the known set waits."""
+
+    def __init__(self):
+        self.hosts: frozenset = frozenset()
+        self._done = threading.Event()
+        threading.Thread(target=self._resolve, daemon=True).start()
+
+    def _resolve(self) -> None:
+        hosts: set = set()
+        try:
+            name = socket.gethostname()
+            hosts.add(socket.getfqdn().lower())
+            for info in socket.getaddrinfo(name, None):
+                hosts.add(str(info[4][0]).lower())
+        except OSError:
+            pass
+        finally:
+            self.hosts = frozenset(hosts)
+            self._done.set()
+
+    async def answers_to(self, name: str) -> bool:
+        while not self._done.is_set():
+            await asyncio.sleep(0.02)
+        return name in self.hosts
 
 
 def _host_name(host_header: str) -> str:
@@ -539,6 +565,7 @@ class _OwnOrigin:
     def __init__(self, app, *, served_hosts: frozenset):
         self.app = app
         self.served_hosts = served_hosts
+        self.resolved = _ResolvedHosts()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
@@ -547,7 +574,9 @@ class _OwnOrigin:
         headers = MutableHeaders(scope=scope)
         host = headers.get("Host") or ""
         arrived = str((scope.get("server") or ("", 0))[0]).lower()
-        if _host_name(host) not in self.served_hosts and _host_name(host) != arrived:
+        name = _host_name(host)
+        if (name not in self.served_hosts and name != arrived
+                and not await self.resolved.answers_to(name)):
             if scope["type"] == "websocket":
                 await send({"type": "websocket.close", "code": 4403})
             else:
