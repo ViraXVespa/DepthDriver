@@ -44,12 +44,6 @@
   },
   {
    "from": "depthdriver.cli.main",
-   "to": "depthdriver.core.pictures",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.cli.main",
    "to": "depthdriver.core.store",
    "class": "consumer->store",
    "note": "DD #2874 exception: cmd_migrate \u2014 a migration writes the store's own shape; the migration registry is the store layer's own machinery"
@@ -413,11 +407,6 @@
    "class": "machinery->store"
   },
   {
-   "from": "depthdriver.drivers.animate",
-   "to": "depthdriver.cli.main",
-   "class": "machinery->handler"
-  },
-  {
    "from": "depthdriver.drivers.execute",
    "to": "depthdriver.core.pictures",
    "class": "machinery->store",
@@ -433,11 +422,6 @@
    "from": "depthdriver.drivers.pose_variant",
    "to": "depthdriver.data.refs",
    "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.drivers.preview_run",
-   "to": "depthdriver.cli.main",
-   "class": "machinery->handler"
   },
   {
    "from": "depthdriver.drivers.preview_run",
@@ -481,11 +465,6 @@
   },
   {
    "from": "depthdriver.godot.trial",
-   "to": "depthdriver.cli.main",
-   "class": "machinery->handler"
-  },
-  {
-   "from": "depthdriver.godot.trial",
    "to": "depthdriver.core.pictures",
    "class": "machinery->store",
    "note": "DD #2874 exception: the trial's scratch store (_build_game) \u2014 a store a tool builds to throw away"
@@ -525,11 +504,6 @@
    "to": "depthdriver.data.voice",
    "class": "consumer->store",
    "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.setup.cli",
-   "to": "depthdriver.cli.main",
-   "class": "machinery->handler"
   },
   {
    "from": "depthdriver.smoke.runner",

@@ -475,7 +475,7 @@ def cmd_setup(a) -> int:
     # canonical first run, and exit 0 promises "downloaded and checked".
     # Outside a game only the doctor's machine half can run; the game
     # half waits for a game folder, and the note below says exactly that.
-    from depthdriver.cli.main import cmd_doctor, doctor_machine
+    from depthdriver.setup.doctor import cmd_doctor, doctor_machine
     print("Doctor's check:")
     try:
         find_game(None)

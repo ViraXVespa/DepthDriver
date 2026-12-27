@@ -133,7 +133,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 99117,
+    "bytes": 67339,
     "raises": [
       {
         "from": 51536,
@@ -1165,7 +1165,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 272191,
+    "bytes": 280851,
     "raises": [
       {
         "from": 161972,
@@ -1382,12 +1382,18 @@
         "to": 272191,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
         "issue": "#2896"
+      },
+      {
+        "from": 272191,
+        "to": 280851,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 125920,
+    "bytes": 127797,
     "raises": [
       {
         "from": 103812,
@@ -1496,6 +1502,12 @@
         "to": 125920,
         "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
+      },
+      {
+        "from": 125920,
+        "to": 127797,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -1633,7 +1645,7 @@
   },
   {
     "path": "depthdriver/drivers/animate.py",
-    "bytes": 24313,
+    "bytes": 24320,
     "raises": [
       {
         "from": 18439,
@@ -1646,6 +1658,12 @@
         "to": 24313,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 24313,
+        "to": 24320,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -1991,7 +2009,7 @@
   },
   {
     "path": "depthdriver/godot/trial.py",
-    "bytes": 18275,
+    "bytes": 18278,
     "raises": [
       {
         "from": 17797,
@@ -2004,6 +2022,12 @@
         "to": 18275,
         "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 18275,
+        "to": 18278,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -2295,7 +2319,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 233905,
+    "bytes": 235924,
     "raises": [
       {
         "from": 177543,
@@ -2512,6 +2536,12 @@
         "to": 233905,
         "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
+      },
+      {
+        "from": 233905,
+        "to": 235924,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -2683,7 +2713,7 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 24492,
+    "bytes": 24496,
     "raises": [
       {
         "from": 16106,
@@ -2714,6 +2744,12 @@
         "to": 24492,
         "reason": "dd setup plans the pack's declared workflows beside the profile's picks and reports its LoRAs as manual downloads; the missing-files ask and the license-link ask under the host [setup] setting, with the stop-asking answer writing the setting (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 24492,
+        "to": 24496,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -2738,6 +2774,18 @@
         "to": 11368,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/setup/doctor.py",
+    "bytes": 30621,
+    "raises": [
+      {
+        "from": null,
+        "to": 30621,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -3638,13 +3686,19 @@
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12605,
+    "bytes": 13906,
     "raises": [
       {
         "from": 12011,
         "to": 12677,
         "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
         "issue": "#1961"
+      },
+      {
+        "from": 12605,
+        "to": 13906,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -3745,8 +3799,20 @@
     ]
   },
   {
+    "path": "depthdriver/style/effects.py",
+    "bytes": 11476,
+    "raises": [
+      {
+        "from": null,
+        "to": 11476,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/style/film.py",
-    "bytes": 41860,
+    "bytes": 42450,
     "raises": [
       {
         "from": null,
@@ -3831,6 +3897,12 @@
         "to": 41860,
         "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
         "issue": "#2840"
+      },
+      {
+        "from": 41860,
+        "to": 42450,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -3908,7 +3980,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 59669,
+    "bytes": 62919,
     "raises": [
       {
         "from": null,
@@ -4011,6 +4083,12 @@
         "to": 59669,
         "reason": "the composition gains form_entry (issue #2894): the form's pool selection read in the composition, so the composite flow reaches the pool through it instead of reaching the store direct (the layer guard's named cure)",
         "issue": "#2894"
+      },
+      {
+        "from": 59669,
+        "to": 62919,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -4358,13 +4436,19 @@
   },
   {
     "path": "tests/unit/test_bricks.py",
-    "bytes": 30653,
+    "bytes": 30726,
     "raises": [
       {
         "from": null,
         "to": 30653,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 30653,
+        "to": 30726,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -4448,7 +4532,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 38436,
+    "bytes": 38464,
     "raises": [
       {
         "from": null,
@@ -4485,6 +4569,18 @@
         "to": 38436,
         "reason": "the doctor's pack read judged on a live game (issue #1820): a missing pack LoRA is a fix line, and the line clears when the file stands in the models folder's loras",
         "issue": "#1820"
+      },
+      {
+        "from": 38436,
+        "to": 38440,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
+      },
+      {
+        "from": 38440,
+        "to": 38464,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
@@ -4538,7 +4634,7 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 67083,
+    "bytes": 67087,
     "raises": [
       {
         "from": null,
@@ -4563,6 +4659,12 @@
         "to": 67083,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
         "issue": "#2916"
+      },
+      {
+        "from": 67083,
+        "to": 67087,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
@@ -4779,6 +4881,18 @@
         "to": 86824,
         "reason": "The adoption's test cures grow three standing test files: the fingerprint pins gain the move's two PRE views (test_smoke), the edit-size tests take the adopted graph's form (test_drivers_run), and the wiring test takes the Qwen encoders' form (test_workflow_variants)",
         "issue": "#2763"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_effects.py",
+    "bytes": 13976,
+    "raises": [
+      {
+        "from": null,
+        "to": 13976,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -5672,7 +5786,7 @@
   },
   {
     "path": "tests/unit/test_setup.py",
-    "bytes": 45750,
+    "bytes": 45762,
     "raises": [
       {
         "from": null,
@@ -5691,6 +5805,12 @@
         "to": 45750,
         "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
         "issue": "#1820"
+      },
+      {
+        "from": 45750,
+        "to": 45762,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
@@ -6074,7 +6194,7 @@
   },
   {
     "path": "tests/unit/test_uses.py",
-    "bytes": 17202,
+    "bytes": 17206,
     "raises": [
       {
         "from": null,
@@ -6087,6 +6207,12 @@
         "to": 17202,
         "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
         "issue": "#1780"
+      },
+      {
+        "from": 17202,
+        "to": 17206,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
@@ -7082,7 +7208,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 32878,
+    "bytes": 33425,
     "raises": [
       {
         "from": 30432,
@@ -7131,6 +7257,12 @@
         "to": 32878,
         "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
+      },
+      {
+        "from": 32878,
+        "to": 33425,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },

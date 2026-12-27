@@ -601,6 +601,7 @@ gates:
 
         from depthdriver.catalog import bricks as bricks_mod
         from depthdriver.cli import main as cli_main
+        from depthdriver.setup import doctor as setup_doctor
         from depthdriver.core import buildlist
 
         brick = """schema: dd.bricks/1
@@ -622,12 +623,12 @@ steps:
                 self.assertTrue(any("node pack 'NoSuchNode'" in w for w in words), words)
                 self.assertTrue(any("no saved workflow of kind 'no-such-kind'" in w for w in words), words)
                 # the doctor speaks the same read, as things to fix
-                cli_main._FIX[0] = 0
+                setup_doctor._FIX[0] = 0
                 out = io.StringIO()
                 with redirect_stdout(out):
-                    cli_main._doctor_bricks(game)
+                    setup_doctor._doctor_bricks(game)
                 self.assertIn("brick 'probe' (Probe) is not set up yet", out.getvalue())
-                self.assertEqual(cli_main._FIX[0], 1)
+                self.assertEqual(setup_doctor._FIX[0], 1)
                 # and the Build list carries the same row, once, with its types
                 data = buildlist.game_rows(game, {})
                 section = next(s for s in data["sections"] if s["id"] == "bricks")

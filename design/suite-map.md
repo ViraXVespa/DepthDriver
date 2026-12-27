@@ -99,6 +99,7 @@ line.
 | test_drift | Game data | `tests/unit/test_drift.py` |
 | test_driverid | Smoke | `tests/unit/test_driverid.py` |
 | test_drivers_run | Drivers | `tests/unit/test_drivers_run.py` |
+| test_effects | Style + MCP server | `tests/unit/test_effects.py` |
 | test_env_check | Repo tooling | `tests/unit/test_env_check.py` |
 | test_export_contract | Export | `tests/unit/test_export_contract.py` |
 | test_export_godot | Export | `tests/unit/test_export_godot.py` |
