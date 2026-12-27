@@ -1775,7 +1775,7 @@
   },
   {
     "path": "depthdriver/drivers/review.py",
-    "bytes": 34728,
+    "bytes": 35593,
     "raises": [
       {
         "from": 30753,
@@ -1793,6 +1793,12 @@
         "from": 34348,
         "to": 34728,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 34728,
+        "to": 35593,
+        "reason": "issue #2916: review.py grows by the ask's clearing helper (a seam without the act never fails a landed ask); test_smoke.py by the fingerprint move's three PRE_2916 pin lines",
         "issue": "#2916"
       }
     ]
@@ -5570,7 +5576,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 783298,
+    "bytes": 783553,
     "raises": [
       {
         "from": null,
@@ -5619,6 +5625,12 @@
         "to": 783298,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 783298,
+        "to": 783553,
+        "reason": "issue #2916: review.py grows by the ask's clearing helper (a seam without the act never fails a landed ask); test_smoke.py by the fingerprint move's three PRE_2916 pin lines",
+        "issue": "#2916"
       }
     ]
   },
