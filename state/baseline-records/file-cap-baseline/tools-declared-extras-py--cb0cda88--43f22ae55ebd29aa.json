@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tools/declared_extras.py"
+  },
+  "entry": {
+    "path": "tools/declared_extras.py",
+    "bytes": 11291,
+    "raises": [
+      {
+        "from": null,
+        "to": 11291,
+        "reason": "the completeness read gains the declared-modules verification: completeness now cross-checks the declaration's own module mapping against installed metadata, which is this card's cure (issue #2990)",
+        "issue": "#2990"
+      }
+    ]
+  }
+}
