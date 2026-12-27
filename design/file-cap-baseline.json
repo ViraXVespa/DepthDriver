@@ -4412,7 +4412,7 @@
   },
   {
     "path": "tests/unit/test_config.py",
-    "bytes": 63145,
+    "bytes": 63158,
     "raises": [
       {
         "from": null,
@@ -4437,6 +4437,12 @@
         "to": 63145,
         "reason": "the look lock (issue #1816): the look record resolution tests",
         "issue": "#1816"
+      },
+      {
+        "from": 63145,
+        "to": 63158,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
@@ -4557,6 +4563,18 @@
         "to": 15172,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_driverid.py",
+    "bytes": 10173,
+    "raises": [
+      {
+        "from": null,
+        "to": 10173,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
@@ -5660,7 +5678,7 @@
   },
   {
     "path": "tests/unit/test_story_scene.py",
-    "bytes": 28057,
+    "bytes": 28070,
     "raises": [
       {
         "from": null,
@@ -5673,6 +5691,12 @@
         "to": 28057,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 28057,
+        "to": 28070,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
