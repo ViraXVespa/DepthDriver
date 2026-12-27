@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_marks.py"
+  },
+  "after": [
+    "7744d83113fcba8df59c5a115dc64cc4436efceab89c5070e7b0f99a47073648"
+  ],
+  "entry": {
+    "path": "tests/unit/test_marks.py",
+    "bytes": 30221,
+    "raises": [
+      {
+        "from": null,
+        "to": 30218,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 30218,
+        "to": 30221,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

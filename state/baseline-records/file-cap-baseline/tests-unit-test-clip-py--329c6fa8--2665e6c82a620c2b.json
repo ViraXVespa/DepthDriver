@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_clip.py"
+  },
+  "after": [
+    "ca3a89e501d763ad08f95122ba150ff47fca74786df449450d4a1a9d5108e314"
+  ],
+  "entry": {
+    "path": "tests/unit/test_clip.py",
+    "bytes": 103570,
+    "raises": [
+      {
+        "from": null,
+        "to": 96584,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 96584,
+        "to": 97594,
+        "reason": "test_clip.py grows by the make_scene configure-time guards and their docstring (DD #1866)",
+        "issue": "#1866"
+      },
+      {
+        "from": 97594,
+        "to": 99041,
+        "reason": "DD #2871's settlement: the footing case stands in two named forms \u2014 the frame-count form with its expectation as tuned and the seconds form re-tuned to its scene's measured footing \u2014 and the fixture's docstring carries the two forms",
+        "issue": "#1866"
+      },
+      {
+        "from": 99041,
+        "to": 103570,
+        "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
+        "issue": "#2840"
+      }
+    ]
+  }
+}

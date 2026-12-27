@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_host_schema.py"
+  },
+  "after": [
+    "d915ca7dc8bf40707ea0dc145a9da4e1083b463d595f02f86138836d52406676"
+  ],
+  "entry": {
+    "path": "tests/unit/test_host_schema.py",
+    "bytes": 13101,
+    "raises": [
+      {
+        "from": null,
+        "to": 10065,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 10065,
+        "to": 12484,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 12484,
+        "to": 13101,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      }
+    ]
+  }
+}

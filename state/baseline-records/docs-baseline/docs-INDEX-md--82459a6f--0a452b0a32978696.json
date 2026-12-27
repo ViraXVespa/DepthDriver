@@ -1,0 +1,160 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/INDEX.md"
+  },
+  "after": [
+    "bb7746fe78910fa3e0bc0489b4f48876c45577ad3dd25a77c4a5942e339661f4"
+  ],
+  "entry": {
+    "path": "docs/INDEX.md",
+    "bytes": 62535,
+    "raises": [
+      {
+        "from": 44717,
+        "to": 44863,
+        "reason": "dd nodes lands (issue #2024): the regenerated what-it-does index gains the nodes command's row",
+        "issue": "#2024"
+      },
+      {
+        "from": 44863,
+        "to": 45276,
+        "reason": "the what-it-does index regenerates with the subjects row carrying the stated registry schemas",
+        "issue": "#2064"
+      },
+      {
+        "from": 45276,
+        "to": 46381,
+        "reason": "the what-it-does index regenerates with the tune family's tools in it (#2065)",
+        "issue": "#2065"
+      },
+      {
+        "from": 46381,
+        "to": 46471,
+        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+        "issue": "#2084"
+      },
+      {
+        "from": 46471,
+        "to": 46487,
+        "reason": "the read-only section names refs_drift among the writes for its out argument and the refs_drift row carries the gate; the regenerated index carries the gated out clause (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 46487,
+        "to": 46594,
+        "reason": "the migration registry (issue #1948): the registry section in docs/STORAGE.md, the dd migrate row in docs/INDEX.md, and migrations.py in design/code-map.md",
+        "issue": "#1948"
+      },
+      {
+        "from": 46594,
+        "to": 46832,
+        "reason": "issue #2091: the region-patch format lands \u2014 recomposed over the moved main, its doc surfaces re-raised at their composed sizes",
+        "issue": "#2091"
+      },
+      {
+        "from": 46832,
+        "to": 47081,
+        "reason": "the what-it-does index regenerates with the remove_subject operation (the subjects tool reaches 80 operations)",
+        "issue": "#1954"
+      },
+      {
+        "from": 47081,
+        "to": 47106,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 47106,
+        "to": 47146,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
+      },
+      {
+        "from": 47146,
+        "to": 48474,
+        "reason": "the substitution seam (issue #1808): the registered generation backends, the execute layer's CLI/MCP surfaces, the [generation] declaration, and the docs they carry",
+        "issue": "#1808"
+      },
+      {
+        "from": 48474,
+        "to": 48703,
+        "reason": "piece B (issue #1013): train.py settles at its final size after the diff-claim docstring cure, and docs/INDEX.md regenerates with the train-lora row; records in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 48474,
+        "to": 48706,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 48706,
+        "to": 48935,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
+      },
+      {
+        "from": 48935,
+        "to": 49311,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
+      },
+      {
+        "from": 49311,
+        "to": 49751,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
+      },
+      {
+        "from": 49751,
+        "to": 49882,
+        "reason": "the MCP doc inventory and the what-it-does index regenerated for the panel argument and the new style/panels.py module",
+        "issue": "#2512"
+      },
+      {
+        "from": 49882,
+        "to": 50070,
+        "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
+        "issue": "#2542"
+      },
+      {
+        "from": 50070,
+        "to": 50385,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 50385,
+        "to": 50547,
+        "reason": "docs/INDEX.md grows by the generator's new link line for the setup page this change adds, and the release-check confession that line carries",
+        "issue": "#2650"
+      },
+      {
+        "from": 50547,
+        "to": 50703,
+        "reason": "issue #2546: the what-it-does index regenerates with the derivations design among its sources, re-derived on the merged tree over #2650's landed growth",
+        "issue": "#2546"
+      },
+      {
+        "from": 50703,
+        "to": 50973,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 50973,
+        "to": 51284,
+        "reason": "DD #2570: catalog_type read \u2014 the MCP inventory and prose in design/mcp-server.md grow by the new operation's rows, and docs/INDEX.md regenerates with them",
+        "issue": "#2570"
+      },
+      {
+        "from": 51284,
+        "to": 62535,
+        "reason": "the agent-surface friction slice (issues #2716, #2717): every MCP root tool's surface states each operation's arguments beside its purpose, composed from the operation's own schema (depthdriver/mcp/server.py; the generated inventory in design/mcp-server.md grows with the statements), and the agent backend's answer wait re-reads an answer file that does not parse yet instead of ending the job (depthdriver/drivers/backends.py)",
+        "issue": "#2716"
+      }
+    ]
+  }
+}

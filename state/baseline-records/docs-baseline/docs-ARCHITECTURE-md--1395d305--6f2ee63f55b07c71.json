@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/ARCHITECTURE.md"
+  },
+  "after": [
+    "992d0d78ea40ca59576c6afb1723662fa789ef33b1c6edd96d5df121b1cdb3fb"
+  ],
+  "entry": {
+    "path": "docs/ARCHITECTURE.md",
+    "bytes": 9091,
+    "raises": [
+      {
+        "from": 9088,
+        "to": 9091,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

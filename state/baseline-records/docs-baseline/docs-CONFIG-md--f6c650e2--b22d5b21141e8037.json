@@ -1,0 +1,34 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/CONFIG.md"
+  },
+  "after": [
+    "85d157f639b4d87a1cd1f008d29becee006883ff273bc30acdb2a4b4cea624de"
+  ],
+  "entry": {
+    "path": "docs/CONFIG.md",
+    "bytes": 17425,
+    "raises": [
+      {
+        "from": 16885,
+        "to": 16969,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 16969,
+        "to": 17237,
+        "reason": "the config key table documents the fixed project id (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 17237,
+        "to": 17425,
+        "reason": "docs name the DD_* environment overrides the code already read (issue #1929)",
+        "issue": "#1929"
+      }
+    ]
+  }
+}

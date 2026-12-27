@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/game-data.md"
+  },
+  "after": [
+    "7fe4212cd32657e82b97793685450b38b5bd51b225769642502ac79501a94468"
+  ],
+  "entry": {
+    "path": "design/game-data.md",
+    "bytes": 74193,
+    "raises": [
+      {
+        "from": 73842,
+        "to": 74193,
+        "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+        "issue": "#2062"
+      }
+    ]
+  }
+}

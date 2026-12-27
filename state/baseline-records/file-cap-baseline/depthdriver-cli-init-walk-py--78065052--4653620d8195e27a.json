@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/cli/init_walk.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/cli/init_walk.py",
+    "bytes": 12716,
+    "raises": [
+      {
+        "from": null,
+        "to": 12716,
+        "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
+        "issue": "#1783"
+      }
+    ]
+  }
+}

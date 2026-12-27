@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "design/studio-rebuild.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "design/studio-rebuild.md",
+    "bytes": 73309
+  }
+}

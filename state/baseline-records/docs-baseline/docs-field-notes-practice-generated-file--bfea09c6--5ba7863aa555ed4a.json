@@ -1,0 +1,46 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/field-notes/practice/generated-files.md"
+  },
+  "after": [
+    "328b4d6e395ac0f3c59c6a126dd8f532c67f28982bd0018a47d3a211e1ef50b1"
+  ],
+  "entry": {
+    "path": "docs/field-notes/practice/generated-files.md",
+    "bytes": 10422,
+    "raises": [
+      {
+        "from": 8167,
+        "to": 8470,
+        "reason": "the generated-files note records that main carries the MCP inventory table",
+        "issue": "#2102"
+      },
+      {
+        "from": 8470,
+        "to": 9103,
+        "reason": "the generated-files inventory gains the what-it-does index's carry row",
+        "issue": "#2103"
+      },
+      {
+        "from": 9103,
+        "to": 9526,
+        "reason": "the generated-files note records that main carries the CLI command table",
+        "issue": "#2101"
+      },
+      {
+        "from": 9526,
+        "to": 10024,
+        "reason": "the generated-files note's build-list row records that main carries the fixture build list",
+        "issue": "#2106"
+      },
+      {
+        "from": 9987,
+        "to": 10422,
+        "reason": "the generated-files note's variants row records that main carries the workflow API variants",
+        "issue": "#2105"
+      }
+    ]
+  }
+}

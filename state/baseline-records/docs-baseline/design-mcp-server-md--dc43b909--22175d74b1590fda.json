@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "design/mcp-server.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "design/mcp-server.md",
+    "bytes": 99404
+  }
+}

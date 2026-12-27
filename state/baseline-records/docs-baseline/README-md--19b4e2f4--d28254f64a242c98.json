@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "README.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "README.md",
+    "bytes": 28376
+  }
+}

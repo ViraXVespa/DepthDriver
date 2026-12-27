@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/check.py"
+  },
+  "after": [
+    "f9c60227bd5ee7796ffe76c2b902ed114f284bbad70f25d2326c2cec5cdc0d93"
+  ],
+  "entry": {
+    "path": "depthdriver/core/check.py",
+    "bytes": 11406,
+    "raises": [
+      {
+        "from": 11150,
+        "to": 11406,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      }
+    ]
+  }
+}

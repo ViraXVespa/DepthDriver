@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/dialogue-choices.md"
+  },
+  "after": [
+    "1376a57da10544f0b3b87eb718df5e5d040141dbe6fb2873ed1a6e6dfd0244f6"
+  ],
+  "entry": {
+    "path": "design/dialogue-choices.md",
+    "bytes": 31700,
+    "raises": [
+      {
+        "from": 31695,
+        "to": 31700,
+        "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
+        "issue": "#1865"
+      }
+    ]
+  }
+}

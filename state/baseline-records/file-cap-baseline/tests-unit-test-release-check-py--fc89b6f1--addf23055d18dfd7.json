@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_release_check.py"
+  },
+  "after": [
+    "05ae08e8100ccba1c47faae5a6e2fc2960a12e1d6a3082bfa8035a2d495c1501"
+  ],
+  "entry": {
+    "path": "tests/unit/test_release_check.py",
+    "bytes": 21291,
+    "raises": [
+      {
+        "from": null,
+        "to": 16272,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 16272,
+        "to": 16702,
+        "reason": "DD #1835: the stale-packages fixture carries the package-dir mapping its listed names stand by (tests/unit/test_release_check.py)",
+        "issue": "#1835"
+      },
+      {
+        "from": 16702,
+        "to": 21291,
+        "reason": "the release check's tests gain the baseline-note allow: the noted-paths read and the end-to-end planted form",
+        "issue": "#2935"
+      }
+    ]
+  }
+}

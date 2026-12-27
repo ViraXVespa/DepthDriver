@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/chain.py"
+  },
+  "after": [
+    "5dfd7ffc822db1d9951023ae62b4fec0c669fac90f9488c3829fe80cc40e5c90"
+  ],
+  "entry": {
+    "path": "depthdriver/core/chain.py",
+    "bytes": 27949,
+    "raises": [
+      {
+        "from": 26280,
+        "to": 27949,
+        "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
+        "issue": "#1890"
+      }
+    ]
+  }
+}

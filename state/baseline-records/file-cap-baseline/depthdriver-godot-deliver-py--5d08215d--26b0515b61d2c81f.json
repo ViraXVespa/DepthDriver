@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/godot/deliver.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/godot/deliver.py",
+    "bytes": 10622
+  }
+}

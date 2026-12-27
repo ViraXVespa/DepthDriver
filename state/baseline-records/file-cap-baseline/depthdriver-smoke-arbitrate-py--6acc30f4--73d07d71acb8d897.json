@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/arbitrate.py"
+  },
+  "after": [
+    "2cd794abf0fa1816917228a867c1711f0130089277e7f93f7c0ca0209f368c49"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/arbitrate.py",
+    "bytes": 34470,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      },
+      {
+        "from": 21027,
+        "to": 34470,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
+      }
+    ]
+  }
+}

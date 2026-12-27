@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/clip/edit.py"
+  },
+  "after": [
+    "b5d6ac5c4d070d382e4dd1beeb91a876111644cbd2a3957a142097ffad6ae209"
+  ],
+  "entry": {
+    "path": "depthdriver/clip/edit.py",
+    "bytes": 109027,
+    "raises": [
+      {
+        "from": 95995,
+        "to": 104447,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 104447,
+        "to": 109027,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      }
+    ]
+  }
+}

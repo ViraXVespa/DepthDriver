@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "docs/field-notes/practice/generated-files.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "docs/field-notes/practice/generated-files.md",
+    "bytes": 8167
+  }
+}

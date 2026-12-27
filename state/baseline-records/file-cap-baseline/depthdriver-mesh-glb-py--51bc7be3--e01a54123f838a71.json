@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/mesh/glb.py"
+  },
+  "after": [
+    "f18803d13fbbf89324c9dd4e5c931566c5f1d39c53114a2c75402abfc818f16f"
+  ],
+  "entry": {
+    "path": "depthdriver/mesh/glb.py",
+    "bytes": 13157,
+    "raises": [
+      {
+        "from": 11776,
+        "to": 13157,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/studio/feedback.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/studio/feedback.py",
+    "bytes": 11783
+  }
+}

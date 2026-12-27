@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_smoke_signals.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tests/unit/test_smoke_signals.py",
+    "bytes": 10470,
+    "raises": [
+      {
+        "from": null,
+        "to": 10470,
+        "reason": "DD #2397/#2399: the two scripted smoke watches land as one new tool and its suite; growth declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2397"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/tiles.py"
+  },
+  "after": [
+    "fc18d2701a661e1dcacb1de26eedfb704b8f12d5d3c1d06ada3981ee1fc042e8"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/tiles.py",
+    "bytes": 48841,
+    "raises": [
+      {
+        "from": 48056,
+        "to": 48841,
+        "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
+        "issue": "#1918"
+      }
+    ]
+  }
+}

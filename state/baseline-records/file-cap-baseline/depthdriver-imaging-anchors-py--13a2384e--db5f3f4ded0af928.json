@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/anchors.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/anchors.py",
+    "bytes": 13617
+  }
+}

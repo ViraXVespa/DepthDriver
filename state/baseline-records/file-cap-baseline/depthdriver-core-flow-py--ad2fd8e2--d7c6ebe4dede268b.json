@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/flow.py"
+  },
+  "after": [
+    "6d39e32d0f897de57d1b61bb922d3675916b766b615401ffbf7d7fd9b37e1d92"
+  ],
+  "entry": {
+    "path": "depthdriver/core/flow.py",
+    "bytes": 14171,
+    "raises": [
+      {
+        "from": 13763,
+        "to": 14171,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      }
+    ]
+  }
+}

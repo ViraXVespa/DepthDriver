@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/ref_fill.py"
+  },
+  "after": [
+    "9253cc78f44da64224cc026100d6621291401a50a79e65f24fcffbb2ce020c4b"
+  ],
+  "entry": {
+    "path": "depthdriver/drivers/ref_fill.py",
+    "bytes": 16977,
+    "raises": [
+      {
+        "from": 16329,
+        "to": 16977,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      }
+    ]
+  }
+}

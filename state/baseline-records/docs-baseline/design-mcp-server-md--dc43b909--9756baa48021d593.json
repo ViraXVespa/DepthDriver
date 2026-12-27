@@ -1,0 +1,46 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/mcp-server.md"
+  },
+  "after": [
+    "63f3e4dd4d31386efae97ff48d23e9c990fc5bb8a7c475efac0ca96070660cfe"
+  ],
+  "entry": {
+    "path": "design/mcp-server.md",
+    "bytes": 101718,
+    "raises": [
+      {
+        "from": 99404,
+        "to": 99839,
+        "reason": "the resident-service section states the service is optional, per-machine setup (the Author's direction on #2033)",
+        "issue": "#2033"
+      },
+      {
+        "from": 99839,
+        "to": 100269,
+        "reason": "the startup-refusal behaviour is documented in the MCP design doc's Startup section",
+        "issue": "#2061"
+      },
+      {
+        "from": 100269,
+        "to": 100682,
+        "reason": "the subjects inventory row regenerates with the set description stating the registry schemas",
+        "issue": "#2064"
+      },
+      {
+        "from": 100682,
+        "to": 100830,
+        "reason": "the prompts block marked legacy in the record spec and the MCP inventory",
+        "issue": "#2062"
+      },
+      {
+        "from": 100830,
+        "to": 101718,
+        "reason": "the prompt packet's identity, parts and premises parts documented in the MCP design doc",
+        "issue": "#2063"
+      }
+    ]
+  }
+}

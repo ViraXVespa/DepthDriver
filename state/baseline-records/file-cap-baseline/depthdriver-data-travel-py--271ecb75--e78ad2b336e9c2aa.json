@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/data/travel.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/data/travel.py",
+    "bytes": 10249,
+    "raises": [
+      {
+        "from": null,
+        "to": 10249,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
+      }
+    ]
+  }
+}

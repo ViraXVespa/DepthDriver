@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/SMOKE.md"
+  },
+  "after": [
+    "3b35fb1958dad2cad78239bd6b17b4dba6539787f41f7d60e1663d6f0a5c2e99"
+  ],
+  "entry": {
+    "path": "docs/SMOKE.md",
+    "bytes": 53477,
+    "raises": [
+      {
+        "from": 53412,
+        "to": 53477,
+        "reason": "the clay panel description updated for the five-side set drawn in one shared frame (issues #2009, #2012)",
+        "issue": "#2012"
+      }
+    ]
+  }
+}

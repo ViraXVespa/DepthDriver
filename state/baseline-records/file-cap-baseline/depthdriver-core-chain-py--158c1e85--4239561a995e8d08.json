@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/chain.py"
+  },
+  "after": [
+    "9784961cefc3852fd89ee4bef61d0edd9a879c5714db37acf9a19d08e281090f"
+  ],
+  "entry": {
+    "path": "depthdriver/core/chain.py",
+    "bytes": 28498,
+    "raises": [
+      {
+        "from": 26280,
+        "to": 27949,
+        "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
+        "issue": "#1890"
+      },
+      {
+        "from": 27949,
+        "to": 28489,
+        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
+        "issue": "#1905"
+      },
+      {
+        "from": 28489,
+        "to": 28498,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

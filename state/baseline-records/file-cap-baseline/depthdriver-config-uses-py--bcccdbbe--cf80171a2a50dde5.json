@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/config/uses.py"
+  },
+  "after": [
+    "c69f671563620600ca2c48e4626fe4cd6a236605ec1a8d73ee0609289c9fa5c0"
+  ],
+  "entry": {
+    "path": "depthdriver/config/uses.py",
+    "bytes": 18556,
+    "raises": [
+      {
+        "from": null,
+        "to": 14297,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
+      },
+      {
+        "from": 14297,
+        "to": 18556,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      }
+    ]
+  }
+}

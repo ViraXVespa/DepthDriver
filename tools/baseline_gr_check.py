@@ -17,7 +17,10 @@ that proof, and it does not stand entire:
 - on the cases both judges can see, they agree — an
   unrecorded re-save is refused by both, a raise recorded in
   the standing form (the save's record on the entry, the
-  worker's growth record beside it) is passed by both, and on
+  worker's growth record beside it — since issue #2935, the
+  claims form: the save's claim under
+  state/baseline-records/, the worker's growth claim, the
+  chaining the landing act's) is passed by both, and on
   the landed tree the two landed reads agree wherever the
   growth ledger stands rendered (GameRight's --ledger-base
   judged the rendered ledger clean against the last carry
@@ -156,9 +159,13 @@ def main() -> int:
               "change — an entry rose since the base without a raise "
               "record standing on it. Record the raise in the same change "
               "(re-save through `gameright prove baselines --save "
-              "--allow-raise \"<reason>\" --raise-issue #<issue>\"), or "
-              "bring the file down instead. The pawl's growth record "
-              "under design/baseline-growth.d/ is still owed beside it.")
+              "--allow-raise \"<reason>\" --raise-issue #<issue>\" — "
+              "since issue #2935 the save writes the decision as a "
+              "claim under state/baseline-records/, and the baseline "
+              "JSON is not carried by the change; the landing act "
+              "chains the claim), or bring the file down instead. The "
+              "pawl's growth claim under design/baseline-growth.d/ is "
+              "still owed beside it.")
         return 1
     print("baseline_gr_check: no upward re-save without its raise "
           "record on the entry (GameRight's adjudication, beside the "

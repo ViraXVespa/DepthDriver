@@ -1,0 +1,46 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/meshset/harvest.py"
+  },
+  "after": [
+    "c35029ff72b2f1cb3cdc506b30b24209f714088000741c37d98d4629ab601ca2"
+  ],
+  "entry": {
+    "path": "tools/meshset/harvest.py",
+    "bytes": 27121,
+    "raises": [
+      {
+        "from": 15523,
+        "to": 19176,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 19176,
+        "to": 25676,
+        "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
+        "issue": "#945"
+      },
+      {
+        "from": 25673,
+        "to": 26467,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
+      },
+      {
+        "from": 26467,
+        "to": 26857,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      },
+      {
+        "from": 26857,
+        "to": 27121,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
+        "issue": "#2828"
+      }
+    ]
+  }
+}

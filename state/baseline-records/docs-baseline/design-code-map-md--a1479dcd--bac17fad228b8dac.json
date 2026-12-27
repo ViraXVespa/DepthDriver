@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/code-map.md"
+  },
+  "after": [
+    "624022cd91183229105a6d65fad8f5c55dab976e9417ed3e9bd0078834cfae7d"
+  ],
+  "entry": {
+    "path": "design/code-map.md",
+    "bytes": 12289,
+    "raises": [
+      {
+        "from": 12272,
+        "to": 12289,
+        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+        "issue": "#1851"
+      }
+    ]
+  }
+}

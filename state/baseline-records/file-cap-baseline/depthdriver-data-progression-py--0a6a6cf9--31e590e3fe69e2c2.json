@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/progression.py"
+  },
+  "after": [
+    "5b0284d99d854a9ba7f1dda9ec067632ac1a8dcec68bcad39a60b1630e55ac17"
+  ],
+  "entry": {
+    "path": "depthdriver/data/progression.py",
+    "bytes": 15870,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      },
+      {
+        "from": 15570,
+        "to": 15576,
+        "reason": "load_progression refuses an unreadable progression.yaml in plain words (issue #1856)",
+        "issue": "#1856"
+      },
+      {
+        "from": 15576,
+        "to": 15870,
+        "reason": "the dd check sweep guards (issue #1897): per-sweep guards in run_check, the export-as-authored fallback in export_problems, and validate_conditions on export_data/export_progression \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
+        "issue": "#1897"
+      }
+    ]
+  }
+}

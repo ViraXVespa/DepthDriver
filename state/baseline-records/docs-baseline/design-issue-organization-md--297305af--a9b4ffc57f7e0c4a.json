@@ -1,0 +1,34 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/issue-organization.md"
+  },
+  "after": [
+    "14a25c64b32e2c4c78a8eaa0d2b2721ebd82b93c550dd1c59a2cf1bc4f35412b"
+  ],
+  "entry": {
+    "path": "design/issue-organization.md",
+    "bytes": 20634,
+    "raises": [
+      {
+        "from": 13622,
+        "to": 16922,
+        "reason": "issue #1901: the sorting revision grows design/issue-organization.md and the code-map patch grows design/code-map.md, both denominated in design/baseline-growth.d/",
+        "issue": "#1901"
+      },
+      {
+        "from": 16922,
+        "to": 20627,
+        "reason": "the state-label consolidation: issue-organization.md restates the state axis in the consolidated vocabulary and records the consolidation revision",
+        "issue": "#2242"
+      },
+      {
+        "from": 20627,
+        "to": 20634,
+        "reason": "the banned-word prose rename: the plain words run longer in tools/issue_sort.py and design/issue-organization.md and shorter in the five files that shrank",
+        "issue": "#2404"
+      }
+    ]
+  }
+}

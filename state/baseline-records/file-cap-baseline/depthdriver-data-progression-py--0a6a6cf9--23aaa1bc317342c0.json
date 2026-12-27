@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/progression.py"
+  },
+  "after": [
+    "23c90f3025799377e65845c3ee8985dcd0822e9ca3c7735fc2751ae0ea83af26"
+  ],
+  "entry": {
+    "path": "depthdriver/data/progression.py",
+    "bytes": 15570,
+    "raises": [
+      {
+        "from": 15309,
+        "to": 15570,
+        "reason": "the condition-key near-miss sweep (condition_key_notes in the data module), its dd check wiring and its progression design words land",
+        "issue": "#2121"
+      }
+    ]
+  }
+}

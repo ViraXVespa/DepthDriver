@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/meshset/run.py"
+  },
+  "after": [
+    "162ccd50853a9b26707751a2108c84e58e04cfd68be67c1e9e08fc3d6d974204"
+  ],
+  "entry": {
+    "path": "tools/meshset/run.py",
+    "bytes": 42665,
+    "raises": [
+      {
+        "from": 31963,
+        "to": 41626,
+        "reason": "the fabrication cache (#2057): the fingerprint, the cache read/write with provenance, the recording ask, and the cache-aware reading loop in the meshset harness",
+        "issue": "#2057"
+      },
+      {
+        "from": 41626,
+        "to": 42665,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      }
+    ]
+  }
+}

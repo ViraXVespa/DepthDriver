@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "docs/ROADMAP-0.2.0.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "docs/ROADMAP-0.2.0.md",
+    "bytes": 13048
+  }
+}

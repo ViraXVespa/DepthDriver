@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/telemetry.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/telemetry.py",
+    "bytes": 18045
+  }
+}

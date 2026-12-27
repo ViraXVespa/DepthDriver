@@ -309,6 +309,7 @@ guards:
   baseline_pawl:
     - design/file-cap-baseline.json
     - design/docs-baseline.json
+    - state/baseline-records/
     - design/baseline-growth.json
     - design/baseline-growth.d/
     - tools/baseline_pawl.py
@@ -323,6 +324,7 @@ guards:
   baselines_gr:
     - design/file-cap-baseline.json
     - design/docs-baseline.json
+    - state/baseline-records/
     - design/baseline-growth.json
     - design/baseline-growth.d/
     - tools/baseline_pawl.py

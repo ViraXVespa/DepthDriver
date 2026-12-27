@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/tiles.py"
+  },
+  "after": [
+    "95c3d6a76bd777552f5761bd7e6da9d9048895ed0e3e2ec8e29e2c68b6904449"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/tiles.py",
+    "bytes": 49065,
+    "raises": [
+      {
+        "from": 48056,
+        "to": 48841,
+        "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
+        "issue": "#1918"
+      },
+      {
+        "from": 48841,
+        "to": 48974,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
+      },
+      {
+        "from": 48974,
+        "to": 49065,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
+  }
+}

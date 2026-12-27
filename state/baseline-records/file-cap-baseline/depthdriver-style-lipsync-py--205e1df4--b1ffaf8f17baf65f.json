@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/style/lipsync.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/style/lipsync.py",
+    "bytes": 19547,
+    "raises": [
+      {
+        "from": null,
+        "to": 19547,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      }
+    ]
+  }
+}

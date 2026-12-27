@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/studio/sim.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/studio/sim.py",
+    "bytes": 46348
+  }
+}
