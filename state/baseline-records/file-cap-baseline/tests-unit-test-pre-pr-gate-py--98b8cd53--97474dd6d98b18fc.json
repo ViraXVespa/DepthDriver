@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_pre_pr_gate.py"
+  },
+  "after": [
+    "545fba510b7e22be84ef2db4eac3ecfc08e03b765a5ce1d88d47af3392a72c44"
+  ],
+  "entry": {
+    "path": "tests/unit/test_pre_pr_gate.py",
+    "bytes": 19321,
+    "raises": [
+      {
+        "from": null,
+        "to": 17984,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 17984,
+        "to": 19321,
+        "reason": "the delta re-gate's declaration split: declaration_for carries the range ref and the entry ref apart, with the substitution scoped to the changelog entry (issue #2971)",
+        "issue": "#2971"
+      }
+    ]
+  }
+}
