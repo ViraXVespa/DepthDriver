@@ -345,6 +345,7 @@ def _verdict_fns() -> dict:
             "wangmask": verdicts.judge_wangmask, "anim": verdicts.judge_anim,
             "frames": verdicts.judge_frames,
             "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
+            "cutout": verdicts.judge_cutout, "overlay": verdicts.judge_overlay,
             "audio": verdicts.judge_audio, "review": verdicts.judge_review,
             "check": verdicts.judge_check, "correct": verdicts.judge_correct,
             "preview": verdicts.judge_preview, "mesh-check": verdicts.judge_mesh_check,
@@ -394,6 +395,22 @@ _CERTIFIES = {
     "wang": ["the picture exists and decodes",
              "its size is the size the case asked for",
              "it is not blank", "it is not one flat colour", COLOUR_AXIS],
+    "cutout": ["the stack exists and decodes",
+               "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+               "every part the case declared stands in the rig with a "
+               "layer of its own, and no part's layer is a sliver — each "
+               "clears the driver's own all-but-missed line",
+               "the stack covers the source picture the rig cut, at the "
+               "coverage line"],
+    "overlay": ["the picture exists and decodes",
+                "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+                "the first facing sits where the overlay action recorded "
+                "placing it, read against its silhouette at the guide "
+                "checker's lines",
+                "every facing sits at the seat the case declared for it, "
+                "at the guide checker's lines",
+                "the four facings read as the same object seated the same "
+                "way, at the guide checker's lines"],
     "tile": ["the tile exists and decodes",
              "its size is the size the case asked for",
              "it is not blank", "it is not one flat colour", COLOUR_AXIS,

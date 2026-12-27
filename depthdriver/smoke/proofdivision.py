@@ -54,6 +54,12 @@ _RESIDUE = {
     "figure": ["whether the cloak is well made — the check reads its colour "
                "share, not its shape or fall"],
     "mask": ["whether the mask's edges are tight enough to cut a layer from"],
+    "cutout": ["whether the cut follows each part's true boundary inside "
+               "the silhouette — the read accounts for the source's "
+               "coverage, not the borders between parts"],
+    "overlay": ["whether the seat suits the character the item will be "
+                "worn on — the read holds the facings to the seat the "
+                "case declares for the default body"],
     "inpaint": ["whether the fill is a seamless texture",
                 "whether a keeper the mask crosses survived"],
     "wangmask": ["whether the blend across the mask edge is seamless"],
