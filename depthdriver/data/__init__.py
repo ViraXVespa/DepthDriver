@@ -3416,7 +3416,8 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
 
     Its lettering and its generative fill declarations are judged
     alongside as well (_scene_lettering_problems, issue #2553;
-    _scene_fill_problems, issue #2584).
+    _scene_fill_problems, issue #2584), and its effects layers
+    (_scene_effect_problems, issue #2897).
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
@@ -3644,6 +3645,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_animation_problems(doc, declared_set))
     out.extend(_scene_detail_problems(doc, declared_set))
     out.extend(_scene_lettering_problems(doc, declared_set))
+    out.extend(_scene_effect_problems(doc, declared_set))
     out.extend(_scene_fill_problems(doc, declared_set))
     out.extend(_scene_form_problems(doc, declared_set))
     out.extend(_scene_entity_problems(doc, declared_set))
@@ -4108,6 +4110,162 @@ def _scene_lettering_problems(doc: dict,
                                           f"number more than none — name "
                                           f"one, or leave the {field} "
                                           f"blank"))
+    return out
+
+
+def _scene_effect_problems(doc: dict,
+                           declared: set[str]) -> list[tuple[str, str]]:
+    """A panel's effects, judged against its panels (issue
+    #2897): the rows of any section data carrying an `effects`
+    table (the story-scene type's panels step). An effect row is
+    a layer standing on one panel: its panel must be declared,
+    its key must stand and stand once on its panel, and its kind
+    must stand — the kind names the effect the legs lay. Its
+    closed vocabularies are judged against style/panels.py's
+    lists (the type's options, the resolution and this check are
+    one list read three ways): the kind, the source, the depth,
+    the blend, and the timing shape (the animations table's shape
+    vocabulary, shared). Its strength is judged as a share of
+    nothing to full, its scale as a number more than none. Its
+    source must be resolvable from the row: the art and plate
+    sources name their subject, and the plate source names its
+    form — the pool entry carrying the form is the plate. Its
+    timing is judged the way an animation's is: a change states
+    both of its ends, or neither — one end standing without the
+    other, or a moving shape stating no ends, is a change the
+    film leg cannot stage."""
+    from depthdriver.style.panels import (ANIMATION_SHAPES, EFFECT_BLENDS,
+                                          EFFECT_DEPTHS, EFFECT_KINDS,
+                                          EFFECT_SOURCES)
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    keys: dict[str, set[str]] = {}
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("effects")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            panel = panel.strip() if isinstance(panel, str) else ""
+            key = row.get("key")
+            key = key.strip() if isinstance(key, str) else ""
+            label = (f"effect {key!r} on panel {panel!r}"
+                     if key and panel else "an effect row")
+            if not panel:
+                out.append((sec_name, f"{label} names no panel — "
+                                      f"an effect stands on a panel; "
+                                      f"name one from the panels table"))
+            elif panel not in declared:
+                out.append((sec_name, f"{label} names panel {panel!r}, "
+                                      f"which this scene does not declare"))
+            if not key:
+                out.append((sec_name, f"{label} names no key — an "
+                                      f"effect is cited by its key; "
+                                      f"name one"))
+            elif panel:
+                held = keys.setdefault(panel, set())
+                if key in held:
+                    out.append((sec_name, f"{label} stands twice on "
+                                          f"panel {panel!r} — a key "
+                                          f"stands once on its panel"))
+                held.add(key)
+            kind = row.get("kind")
+            kind = kind.strip() if isinstance(kind, str) else ""
+            if not kind:
+                out.append((sec_name, f"{label} names no kind — the "
+                                      f"kind is the effect the legs "
+                                      f"lay; name one"))
+            elif kind not in EFFECT_KINDS:
+                out.append((sec_name, f"{label} names kind {kind!r}, "
+                                      f"which the effects vocabulary "
+                                      f"does not hold — its values are: "
+                                      f"{', '.join(EFFECT_KINDS)}"))
+            for field, values in (("source", EFFECT_SOURCES),
+                                  ("depth", EFFECT_DEPTHS),
+                                  ("blend", EFFECT_BLENDS),
+                                  ("shape", ANIMATION_SHAPES)):
+                value = row.get(field)
+                if isinstance(value, str) and value.strip() \
+                        and value.strip() not in values:
+                    out.append((sec_name, f"{label} names {field} "
+                                          f"{value.strip()!r}, which the "
+                                          f"effects vocabulary does not "
+                                          f"hold — its values are: "
+                                          f"{', '.join(values)}"))
+            source = row.get("source")
+            source = source.strip() if isinstance(source, str) else ""
+            if source in ("art", "plate"):
+                art = row.get("art")
+                if not isinstance(art, str) or not art.strip():
+                    out.append((sec_name, f"{label} takes the {source} "
+                                          f"source but names no art "
+                                          f"subject — the subject the "
+                                          f"effect's picture stands on; "
+                                          f"name one"))
+                if source == "plate":
+                    form = row.get("form")
+                    if not isinstance(form, str) or not form.strip():
+                        out.append((sec_name, f"{label} takes the plate "
+                                              f"source but names no form "
+                                              f"— the pool entry carrying "
+                                              f"the form is the plate; "
+                                              f"name one"))
+            value = row.get("strength")
+            if value is not None and not (isinstance(value, str)
+                                          and not value.strip()):
+                parsed = None
+                if not isinstance(value, bool):
+                    try:
+                        parsed = float(str(value).strip())
+                    except (TypeError, ValueError):
+                        parsed = None
+                if parsed is None or parsed < 0 or parsed > 1:
+                    out.append((sec_name, f"{label} names strength "
+                                          f"{value!r}, which is not a "
+                                          f"share from 0 (nothing) to 1 "
+                                          f"(full) — name one, or leave "
+                                          f"the strength blank"))
+            value = row.get("scale")
+            if value is not None and not (isinstance(value, str)
+                                          and not value.strip()):
+                parsed = None
+                if not isinstance(value, bool):
+                    try:
+                        parsed = float(str(value).strip())
+                    except (TypeError, ValueError):
+                        parsed = None
+                if parsed is None or parsed <= 0:
+                    out.append((sec_name, f"{label} names scale "
+                                          f"{value!r}, which is not a "
+                                          f"number more than none — name "
+                                          f"one, or leave the scale blank"))
+            shape = row.get("shape")
+            shape = shape.strip() if isinstance(shape, str) else ""
+            frm = row.get("from")
+            frm = frm.strip() if isinstance(frm, str) else ""
+            to = row.get("to")
+            to = to.strip() if isinstance(to, str) else ""
+            if (frm and not to) or (to and not frm):
+                out.append((sec_name, f"{label} states one end of "
+                                      f"its change without the "
+                                      f"other — a change states both "
+                                      f"ends, or neither"))
+            elif shape in ("ramp", "steps", "loop") and not (frm and to):
+                out.append((sec_name, f"{label} takes the shape "
+                                      f"{shape!r} but states no ends "
+                                      f"— a change in that shape "
+                                      f"states the state it starts "
+                                      f"in and the state it ends in"))
     return out
 
 
