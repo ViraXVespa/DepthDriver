@@ -72,6 +72,19 @@ here. Tags are written at filing (`add_ref`) or onto a standing entry
 (`tag_ref` — how a sort is recorded), ride the run read (`run_pool`,
 a video's frames carrying the video's), and are selectable: a run's
 pick naming a tag is fed every current entry carrying it.
+
+Plates (#2896) are pool entries with kind: plate — a full-figure
+picture of the subject on a flat, keyable ground, the material a
+scene's layers are composited from. Like a motion reference a plate
+fills no slot and supersedes nothing; unlike one it IS a picture, so
+a run whose pick names one of its tags is fed it — the form a panel
+names resolves to the plate carrying that form tag, and a plate
+carrying no form tag is the subject's general plate. A plate is filed
+with the mark (`add_ref`) or a standing entry is marked (`plate_ref`).
+The declaration is the record's word: the tooling records that a
+picture stands as the subject's plate in a form; whether its ground
+keys cleanly is judged by the keying operations at composite time,
+not here.
 """
 from __future__ import annotations
 
@@ -587,6 +600,37 @@ def is_video(entry: dict) -> bool:
     return entry.get("kind") == "video"
 
 
+def is_plate(entry: dict) -> bool:
+    """Whether a pool entry stands as a plate (#2896): the subject's
+    full-figure picture on a flat, keyable ground, filed for the
+    record as compositing material. Like a motion reference it fills
+    no slot and supersedes nothing; unlike one it is a picture, so a
+    run whose pick names one of its tags is fed it — the form a panel
+    names resolves to the plate carrying that form tag."""
+    return entry.get("kind") == "plate"
+
+
+# The families only a cast member carries: a scene's cast is drawn from
+# the types these plan for, so a plate need stands core for them.
+CAST_FAMILIES = ("expressions", "reactions", "actions")
+
+
+def cast_types(game: Game) -> set[str]:
+    """The subject types a scene's cast is drawn from, under the families
+    in force: the types the cast families (expressions, reactions,
+    actions) plan for. A family planning for "all" puts "all" in the
+    set, and the caller reads it as every type."""
+    out: set[str] = set()
+    for fam in load_families(game)["families"]:
+        if fam["id"] in CAST_FAMILIES:
+            types = fam.get("types")
+            if types == "all":
+                out.add("all")
+            elif isinstance(types, list):
+                out.update(types)
+    return out
+
+
 def current_entries(doc: dict) -> list[dict]:
     """The record's current pool entries, in pool order."""
     return [e for e in _refs_of(doc)["pool"] if is_current(e)]
@@ -614,7 +658,7 @@ def _seat(doc: dict, entry: dict, by: str | None) -> list[dict]:
         return []
     entry.pop("superseded", None)
     entry.pop("predates_design", None)
-    if is_video(entry):
+    if is_video(entry) or is_plate(entry):
         return []
     stamp = now()
     name = _by_name(by)
@@ -703,6 +747,12 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     filled, or proposed like any optional slot. Emptiness is computed
     here, never stored, so the tree cannot drift from the pool it
     describes.
+
+    The tree also carries the subject's plates (#2896): its current
+    plate entries, each with its form tags and whether its file
+    stands, under `plates`, and their number in the counts. A plate
+    fills no slot, so the fill states above are computed on entries
+    that are neither videos nor plates.
     """
     doc = _doc(store, type_id, subject_id)
     refs = _refs_of(doc)
@@ -736,7 +786,7 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
             attempts[key] = dict(fill)
     families = []
     counts = {"pool": len(entries), "filled": 0, "gaps": 0, "proposed": 0, "awaiting": 0,
-              "stale": 0}
+              "stale": 0, "plates": 0}
     signatures = subject_signatures(doc)
     for fam in families_for_type(load_families(store.game), type_id):
         slots = []
@@ -746,7 +796,8 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
                       "signature": True} for s in signatures]
         for slot in plan:
             held = placed.pop((fam["id"], slot["id"]), [])
-            current = [e for e in held if is_current(e) and not is_video(e)]
+            current = [e for e in held if is_current(e) and not is_video(e)
+                       and not is_plate(e)]
             stale = [{"path": e["path"], "since": e["predates_design"]}
                      for e in current if e.get("predates_design")]
             counts["stale"] += len(stale)
@@ -776,10 +827,34 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     # under them) stay visible with the loose pool rather than vanishing.
     for held in placed.values():
         loose.extend(held)
+    plates = [{"path": e["path"], "tags": entry_tags(e), "exists": e["exists"]}
+              for e in entries if is_plate(e) and is_current(e)]
+    counts["plates"] = len(plates)
     return {"subject": {"id": doc["id"], "type": doc["type"], "name": doc["name"]},
             "sample": refs.get("sample"), "families": families,
             "loose": loose, "pool": entries, "counts": counts,
+            "plates": plates,
             "design_changes": refs.get("design_changes") or []}
+
+
+def plate_entries(store: Store, type_id: str, subject_id: str) -> list[dict]:
+    """The subject's current plate entries (#2896), in pool order: the
+    pictures that stand as its plates, wherever they sit in the pool."""
+    doc = _doc(store, type_id, subject_id)
+    return [e for e in _refs_of(doc)["pool"] if is_plate(e) and is_current(e)]
+
+
+def plates_for_form(store: Store, type_id: str, subject_id: str,
+                    form: str | None = None) -> list[dict]:
+    """The subject's current plates for one form: the plates carrying the
+    form as a tag — the read a compositor makes when a panel names the
+    form. With no form named, every current plate. A plate carrying no
+    form tag is the subject's general plate: it answers no form by name,
+    and a flow that takes it for a form does so as its own choice."""
+    plates = plate_entries(store, type_id, subject_id)
+    if form is None:
+        return plates
+    return [e for e in plates if form in entry_tags(e)]
 
 
 # ---- selection: what one run is fed ------------------------------------------------
@@ -1887,7 +1962,7 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
             family: str | None = None, slot: str | None = None,
             source_kind: str = "provided", by: str | None = None,
             replace: bool = False, provenance: str | None = None,
-            tags=None) -> dict:
+            tags=None, plate: bool = False) -> dict:
     """Add one picture — or one video, a motion reference (#1213) — to a
     subject's pool, placed in a slot when named.
 
@@ -1912,6 +1987,13 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     already in the pool keeps the tags it stands with; tag_ref is the
     verb that changes a standing entry's.
 
+    `plate` files the picture as the subject's plate (#2896): its entry
+    carries kind: plate, and its form rides its `tags`. A plate fills
+    no slot and supersedes nothing, wherever it is filed. A video
+    refuses the mark in plain words — a plate is a picture. An entry
+    already in the pool keeps the kind it stands with; plate_ref is
+    the verb that marks a standing entry.
+
     A picture filed into an occupied slot takes the slot over (#1100):
     the slot's previous current entry is marked superseded, and when the
     slot is a primary (identity) one, the filing is a design change —
@@ -1928,6 +2010,9 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
         raise ValueError(f"no picture at {source}")
     if src.suffix.lower() not in REF_EXTS:
         raise ValueError("references are pictures or videos: add a png, jpg, webp or mp4")
+    if plate and src.suffix.lower() in VID_EXTS:
+        raise ValueError(f"{src.name} is a video — a plate is a picture on a flat, "
+                         f"keyable ground; file the video as a motion reference instead")
     folder = subject_folder(store, type_id, subject_id)
     if folder.resolve() in src.resolve().parents or src.resolve().parent == folder.resolve():
         entry_path = _rel(store, src)
@@ -1995,6 +2080,8 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
         entry["tags"] = tags
     if src.suffix.lower() in VID_EXTS:
         entry["kind"] = "video"
+    elif plate:
+        entry["kind"] = "plate"
     if family is not None:
         entry["family"] = family
         entry["slot"] = slot
@@ -2102,6 +2189,34 @@ def tag_ref(store: Store, type_id: str, subject_id: str, name: str,
         entry["tags"] = [w for w in entry_tags(entry) if w not in drop]
     if not entry["tags"]:
         entry.pop("tags", None)
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def plate_ref(store: Store, type_id: str, subject_id: str, name: str,
+              plate: bool = True, by: str | None = None) -> dict:
+    """Mark one standing pool entry as the subject's plate (#2896) — or
+    take the mark off (`plate=False`).
+
+    The mark is the entry's kind, the axis a motion reference carries
+    kind: video on: marking declares that this picture is the subject's
+    full-figure plate on a flat, keyable ground, the material a scene's
+    layers composite from; its form rides its tags (tag_ref is the verb
+    for those). Marking changes nothing else on the entry — its family,
+    slot and tags stand as they were, and a plate fills no slot wherever
+    it sits. A motion reference refuses the mark in plain words: a
+    video is never a plate. Unmarking an entry that carries no plate
+    mark changes nothing.
+    """
+    doc = _doc(store, type_id, subject_id)
+    entry = _find_entry(doc, name)
+    if plate:
+        if is_video(entry):
+            raise ValueError(f"{name} is a motion reference — a plate is a picture "
+                             f"on a flat, keyable ground, and a video is never one")
+        entry["kind"] = "plate"
+    elif is_plate(entry):
+        entry.pop("kind", None)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -2836,8 +2951,11 @@ def ref_pool_problems(store: Store) -> list[str]:
             # A current video beside the slot's picture is the record's
             # shape since the #1213 guard (a video seating supersedes
             # nothing), not a second filling: this count is of pictures.
+            # A plate beside it is the same shape (#2896): a plate
+            # seating supersedes nothing and fills nothing.
             if (entry.get("family") and entry.get("slot")
-                    and not entry.get("superseded") and not is_video(entry)):
+                    and not entry.get("superseded") and not is_video(entry)
+                    and not is_plate(entry)):
                 currents.setdefault((str(entry["family"]), str(entry["slot"])),
                                     []).append(path)
         for (family, slot), paths in sorted(currents.items()):

@@ -1165,7 +1165,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 272122,
+    "bytes": 272191,
     "raises": [
       {
         "from": 161972,
@@ -1376,12 +1376,18 @@
         "to": 272122,
         "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
         "issue": "#2873"
+      },
+      {
+        "from": 272122,
+        "to": 272191,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 124066,
+    "bytes": 125920,
     "raises": [
       {
         "from": 103812,
@@ -1484,6 +1490,12 @@
         "to": 124066,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 124066,
+        "to": 125920,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
@@ -1525,13 +1537,19 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 143881,
+    "bytes": 149656,
     "raises": [
       {
         "from": 139316,
         "to": 143881,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 143881,
+        "to": 149656,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
       }
     ]
   },
@@ -2277,7 +2295,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 230803,
+    "bytes": 233905,
     "raises": [
       {
         "from": 177543,
@@ -2488,6 +2506,12 @@
         "to": 230803,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 230803,
+        "to": 233905,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
@@ -3160,7 +3184,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 40661,
+    "bytes": 41053,
     "raises": [
       {
         "from": 23790,
@@ -3203,6 +3227,12 @@
         "to": 40661,
         "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
         "issue": "#2873"
+      },
+      {
+        "from": 40661,
+        "to": 41053,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
       }
     ]
   },
@@ -4544,13 +4574,19 @@
   },
   {
     "path": "tests/unit/test_data_refs.py",
-    "bytes": 114462,
+    "bytes": 120457,
     "raises": [
       {
         "from": null,
         "to": 114462,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 114462,
+        "to": 120457,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
       }
     ]
   },
@@ -5030,7 +5066,7 @@
   },
   {
     "path": "tests/unit/test_mcp.py",
-    "bytes": 102129,
+    "bytes": 105078,
     "raises": [
       {
         "from": null,
@@ -5049,6 +5085,12 @@
         "to": 102129,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 102129,
+        "to": 105078,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
       }
     ]
   },
@@ -6920,7 +6962,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 32864,
+    "bytes": 32878,
     "raises": [
       {
         "from": 30432,
@@ -6963,6 +7005,12 @@
         "to": 32864,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 32864,
+        "to": 32878,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },

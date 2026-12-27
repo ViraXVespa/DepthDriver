@@ -574,6 +574,12 @@
         "issue": "#2895"
       },
       {
+        "from": 14903,
+        "to": 18974,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
         "from": 14852,
         "to": 14868,
         "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
@@ -590,12 +596,6 @@
         "to": 14919,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
         "issue": "#2893"
-      },
-      {
-        "from": 14903,
-        "to": 18974,
-        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
-        "issue": "#1795"
       },
       {
         "from": 18974,
@@ -769,7 +769,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 135503,
+    "bytes": 137133,
     "raises": [
       {
         "from": 99404,
@@ -980,6 +980,12 @@
         "to": 135503,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 135503,
+        "to": 137133,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
@@ -1328,6 +1334,12 @@
         "issue": "#2895"
       },
       {
+        "from": 19731,
+        "to": 19853,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
         "from": 19662,
         "to": 19734,
         "reason": "DD #2893: the suite record gains the test_typedrift row \u2014 the new unit module the SuiteMapAgreement pin requires the record to name",
@@ -1338,12 +1350,6 @@
         "to": 19803,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
         "issue": "#2893"
-      },
-      {
-        "from": 19731,
-        "to": 19853,
-        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
-        "issue": "#1795"
       },
       {
         "from": 19853,
@@ -1551,7 +1557,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63668,
+    "bytes": 64163,
     "raises": [
       {
         "from": 44717,
@@ -1755,6 +1761,18 @@
         "from": 63467,
         "to": 63668,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 63467,
+        "to": 63962,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
+      },
+      {
+        "from": 63962,
+        "to": 64163,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2896's cast-plates landing (PR #2923) and this change's raises standing together",
         "issue": "#2893"
       }
     ]
