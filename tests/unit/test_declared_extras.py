@@ -84,9 +84,10 @@ class SuiteDerivationTests(unittest.TestCase):
         self.assertIn("tests.unit.test_practice_shapes", suites)
 
     def test_a_suite_whose_hard_loads_cross_sets_stands_in_no_leg(self):
-        # test_proportion is a cv suite by the importer scan, but it
-        # borrows test_studio's figure helper and so hard-loads the
-        # studio's server: no single-set leg carries it; the full
+        # The proportion suite is a cv suite by the importer scan,
+        # but it borrows the studio suite's figure helper and so
+        # hard-loads the studio's server: no single-set leg carries
+        # it; the full
         # suite, whose environment carries every set, does.
         self.assertNotIn("tests.unit.test_proportion", dx.suites_for("cv"))
         self.assertNotIn("tests.unit.test_proportion", dx.suites_for("studio"))

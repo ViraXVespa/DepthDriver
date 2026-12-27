@@ -24,10 +24,10 @@ top-level module the installed distribution names imports.
 the set alone: the modules the importer scan names for its
 components (outright, or through a product module importing one),
 minus any module whose hard loads cross into another set
-(test_proportion is the specimen: a cv suite by the scan, it
-borrows test_studio's figure helper and so hard-loads the studio's
-server; the full suite, whose environment carries every set, is
-its carrying run). --completeness reads the product's own imports
+(the proportion suite is the specimen: a cv suite by the scan,
+it borrows the studio suite's figure helper and so hard-loads the
+studio's server; the full suite, whose environment carries
+every set, is its carrying run). --completeness reads the product's own imports
 (depthdriver/, dd.py) and fails by name on any import no declared
 dep carries: not stdlib, not the package itself, and not a
 top-level module of a core or extra distribution. A distribution
