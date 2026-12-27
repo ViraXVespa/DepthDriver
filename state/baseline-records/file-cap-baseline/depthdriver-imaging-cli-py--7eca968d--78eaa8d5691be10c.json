@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/imaging/cli.py"
+  },
+  "after": [
+    "b3bd0d02df57447e7b68b1f1d4334c430445fc661ee0e47c2b84412af8ecae55"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/cli.py",
+    "bytes": 122307,
+    "raises": [
+      {
+        "from": 118368,
+        "to": 122307,
+        "reason": "issue #2091: the region-patch format lands \u2014 the new imaging module at its size, the dd img patch verb in the CLI, and the doc surfaces that name it (TOOLS.md, the code-map row, the design index row, the MCP inventory)",
+        "issue": "#2091"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/imaging/key.py"
+  },
+  "after": [
+    "291ad5d769666eade6e5ad529ee2d0400464c8da020f31785806670060d2a206"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/key.py",
+    "bytes": 18506,
+    "raises": [
+      {
+        "from": 17660,
+        "to": 18506,
+        "reason": "the warm-subject spill cure: the staged keyer reads the plate's hue and limits its spill cut to part-plate pixels (issue #2505)",
+        "issue": "#2505"
+      }
+    ]
+  }
+}

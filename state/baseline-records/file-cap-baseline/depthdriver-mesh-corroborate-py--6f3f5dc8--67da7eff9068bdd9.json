@@ -1,0 +1,100 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/mesh/corroborate.py"
+  },
+  "after": [
+    "1db5bfe5cd5f956d382767e4714ec549b5849d196d88d4e110ab1dad586ced96"
+  ],
+  "entry": {
+    "path": "depthdriver/mesh/corroborate.py",
+    "bytes": 103174,
+    "raises": [
+      {
+        "from": 38074,
+        "to": 38545,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      },
+      {
+        "from": 38545,
+        "to": 40546,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 40546,
+        "to": 51125,
+        "reason": "issue #2140: corroboration settler fixes \u2014 per-side counts, per-part pose and thinness, view denomination, word-grain features",
+        "issue": "#2140"
+      },
+      {
+        "from": 51125,
+        "to": 55456,
+        "reason": "the proportion fix (issue #2176): the view-scoped proportion settlement in corroborate.py, and in review.py the proportion leg charged wherever declared parts stand with the diminished-part naming and the version 10 contract note \u2014 the size question asked in every enrolment shape, settled only on a view whose measure was successfully taken",
+        "issue": "#2176"
+      },
+      {
+        "from": 55456,
+        "to": 57604,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      },
+      {
+        "from": 57604,
+        "to": 60273,
+        "reason": "issue #2340 iteration 4: the settle leg's direction cure \u2014 the direction_contradiction outcome in the proportion gates leg (corroborate.py) and its own bucket in the reviewer-reliability counting (coverage.py)",
+        "issue": "#2340"
+      },
+      {
+        "from": 60252,
+        "to": 67869,
+        "reason": "the detachment determination re-homed to the measurement layer and its wiring (issue #2599): five baselined files grow by the build's own steps, each raise recorded per entry in design/baseline-growth.d/2599-detachment-determination.json",
+        "issue": "#2599"
+      },
+      {
+        "from": 67869,
+        "to": 83430,
+        "reason": "the proportion determination, the extra-part claim class and its check land in the measurement layer (issue #2607): proportion_determination and check_extra_part in corroborate.py, the proportion-check wiring in run.py",
+        "issue": "#2607"
+      },
+      {
+        "from": 83430,
+        "to": 83836,
+        "reason": "the board cure in the same build (issue #2607): the reference-absence marker governing the lack reading in classify, with its prose",
+        "issue": "#2607"
+      },
+      {
+        "from": 83836,
+        "to": 86323,
+        "reason": "the structural leg's corroboration standard (issue #2626): the panel object rule in check_missing_part and the structural channel's side-named settlement grow the corroboration layer",
+        "issue": "#2626"
+      },
+      {
+        "from": 86323,
+        "to": 90423,
+        "reason": "the proportion determination's head-premise gates (issue #2627): the panel gate and the head-absent gate inside proportion_determination grow the corroboration layer",
+        "issue": "#2627"
+      },
+      {
+        "from": 90423,
+        "to": 95294,
+        "reason": "the merged tree: corroborate.py carries both landings' growth \u2014 issue #2620's presence-before-shortfall cure banked at 91194 on its branch and issue #2627's proportion-head-premise growth landed on main (PR #2642); the union measures 95294",
+        "issue": "#2620"
+      },
+      {
+        "from": 95294,
+        "to": 100173,
+        "reason": "DD #2640: the voiding leg's substance read \u2014 the piece-form read behind the declaration gate in corroborate.py and the counting rules' substance rescue in protocol.py, with their tests",
+        "issue": "#2640"
+      },
+      {
+        "from": 100173,
+        "to": 103174,
+        "reason": "the panel determination lands in the measurement layer (issue #2666): panel_determination \u2014 the run's own panel verdict raised as a counted suspicion \u2014 with its module-head prose",
+        "issue": "#2666"
+      }
+    ]
+  }
+}

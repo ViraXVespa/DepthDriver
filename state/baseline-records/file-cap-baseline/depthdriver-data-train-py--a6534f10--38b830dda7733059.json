@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/train.py"
+  },
+  "after": [
+    "7e28f959886037491482aeb0aeb35361f2215a3f175a2ceb4cc2b6cee76e5530"
+  ],
+  "entry": {
+    "path": "depthdriver/data/train.py",
+    "bytes": 26655,
+    "raises": [
+      {
+        "from": null,
+        "to": 22291,
+        "reason": "piece B (issue #1013): depthdriver/data/train.py lands whole as the kohya training runner module; its growth record stands in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 22291,
+        "to": 26655,
+        "reason": "the musubi dataset-config translation (issue #2668): the runner gains the flux2-klein run's dialect translation of the shared dataset config (the key sets it knows, the plain-words refusal on a drifted key, the TOML scalar form) applied at the run-folder copy; its growth record stands in design/baseline-growth.d/2668-2668-train-config-musubi.json",
+        "issue": "#2668"
+      }
+    ]
+  }
+}

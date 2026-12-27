@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/pre_pr_gate.py"
+  },
+  "after": [
+    "090d940a5022b2c32506491862af112ecc97c18a47a6dfcf00832ed8975d7238"
+  ],
+  "entry": {
+    "path": "tools/pre_pr_gate.py",
+    "bytes": 16673,
+    "raises": [
+      {
+        "from": 14734,
+        "to": 14907,
+        "reason": "the gate collects the declared code-map check's verdict with the other declared checks, and its header names the #2055 reconciliation",
+        "issue": "#2055"
+      },
+      {
+        "from": 14907,
+        "to": 15021,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 15021,
+        "to": 16673,
+        "reason": "tools/pre_pr_gate.py",
+        "issue": "#2162"
+      }
+    ]
+  }
+}

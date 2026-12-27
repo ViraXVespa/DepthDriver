@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/cli.py"
+  },
+  "after": [
+    "66629b26094d3c6a69731e6c83665b7cc020af07b245c68a8892e54f8e8eaa7c"
+  ],
+  "entry": {
+    "path": "depthdriver/data/cli.py",
+    "bytes": 104160,
+    "raises": [
+      {
+        "from": 103812,
+        "to": 103825,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      }
+    ]
+  }
+}

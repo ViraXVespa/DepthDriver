@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/steps.py"
+  },
+  "after": [
+    "2d7628ef56958ed6114c431b0df46d8228990941d158706f4304614c4eac8724"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/steps.py",
+    "bytes": 22519,
+    "raises": [
+      {
+        "from": 21244,
+        "to": 21816,
+        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+        "issue": "#1928"
+      },
+      {
+        "from": 21816,
+        "to": 22519,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      }
+    ]
+  }
+}

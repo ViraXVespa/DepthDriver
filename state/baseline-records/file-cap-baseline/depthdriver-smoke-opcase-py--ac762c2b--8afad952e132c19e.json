@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/smoke/opcase.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/smoke/opcase.py",
+    "bytes": 19242
+  }
+}

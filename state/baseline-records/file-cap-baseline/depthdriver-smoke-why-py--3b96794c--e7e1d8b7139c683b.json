@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/why.py"
+  },
+  "after": [
+    "c4b69e5a642aad4a89684b52ee0164ab4e9c8bbc333fe0cc0e6c29f74e816443"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/why.py",
+    "bytes": 14782,
+    "raises": [
+      {
+        "from": 14460,
+        "to": 14782,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      }
+    ]
+  }
+}

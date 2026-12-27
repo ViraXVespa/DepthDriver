@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/runner.py"
+  },
+  "after": [
+    "3838bb294932c732fa8162e1d5d3612980dd3344e9efb68a1fd5fee9e6e21be9"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/runner.py",
+    "bytes": 86004,
+    "raises": [
+      {
+        "from": 85088,
+        "to": 86004,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      }
+    ]
+  }
+}

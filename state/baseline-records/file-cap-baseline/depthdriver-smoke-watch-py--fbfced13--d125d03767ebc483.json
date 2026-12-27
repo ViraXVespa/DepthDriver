@@ -1,0 +1,46 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/watch.py"
+  },
+  "after": [
+    "46b609e3684f160042ffe6dcd6f7e1c9f8f7c34245f3ec26ecbd907aa4b25ff4"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/watch.py",
+    "bytes": 127101,
+    "raises": [
+      {
+        "from": 93191,
+        "to": 106130,
+        "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+        "issue": "#2022"
+      },
+      {
+        "from": 106130,
+        "to": 113767,
+        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+        "issue": "#2043"
+      },
+      {
+        "from": 113767,
+        "to": 116486,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
+      },
+      {
+        "from": 116486,
+        "to": 121762,
+        "reason": "the lock speaks (issue #2251): WatchLock's wait seams, the acquire wait over the startup window with its log lines, the takeover's break line naming the gone watch, and the class and method docstrings carrying the new contract",
+        "issue": "#2251"
+      },
+      {
+        "from": 121762,
+        "to": 127101,
+        "reason": "the review phase gains its bound (issue #2018): watch.py carries the review deadline, its set-aside record and the phase doc; cli.py carries the --review-timeout-seconds flag; SMOKE.md names the bound in the watch section",
+        "issue": "#2018"
+      }
+    ]
+  }
+}

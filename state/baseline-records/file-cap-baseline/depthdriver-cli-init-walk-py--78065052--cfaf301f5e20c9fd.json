@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/cli/init_walk.py"
+  },
+  "after": [
+    "4653620d8195e27a3fb95c17080f8883e2e7fe0c31901efc5a4ca09dd532ed76"
+  ],
+  "entry": {
+    "path": "depthdriver/cli/init_walk.py",
+    "bytes": 13475,
+    "raises": [
+      {
+        "from": null,
+        "to": 12716,
+        "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
+        "issue": "#1783"
+      },
+      {
+        "from": 12716,
+        "to": 13475,
+        "reason": "the look lock (issue #1816): the style-pack question and its [style] pack line",
+        "issue": "#1816"
+      }
+    ]
+  }
+}

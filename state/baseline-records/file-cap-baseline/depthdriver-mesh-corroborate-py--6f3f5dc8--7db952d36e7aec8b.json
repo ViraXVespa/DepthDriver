@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/mesh/corroborate.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/mesh/corroborate.py",
+    "bytes": 38074
+  }
+}

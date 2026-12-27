@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/core/buildlist.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/core/buildlist.py",
+    "bytes": 17208
+  }
+}

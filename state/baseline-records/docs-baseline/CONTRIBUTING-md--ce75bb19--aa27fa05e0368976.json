@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "CONTRIBUTING.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "CONTRIBUTING.md",
+    "bytes": 33873
+  }
+}

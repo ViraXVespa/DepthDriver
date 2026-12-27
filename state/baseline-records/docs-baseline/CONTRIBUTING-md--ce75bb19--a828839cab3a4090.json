@@ -1,0 +1,64 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "CONTRIBUTING.md"
+  },
+  "after": [
+    "dcd884583a73c88ed43726ecb07e97d269fc6f8bf6c650aed0f6ded119cb3613"
+  ],
+  "entry": {
+    "path": "CONTRIBUTING.md",
+    "bytes": 36711,
+    "raises": [
+      {
+        "from": 33873,
+        "to": 33996,
+        "reason": "the cutover restates the Studio-code line (#2477): the app is the studio and the legacy web tree is retired",
+        "issue": "#2477"
+      },
+      {
+        "from": 33345,
+        "to": 33399,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 33399,
+        "to": 33863,
+        "reason": "CONTRIBUTING.md grew stating the three-command cold-start read (issue #2231)",
+        "issue": "#2231"
+      },
+      {
+        "from": 33863,
+        "to": 33874,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
+      },
+      {
+        "from": 33996,
+        "to": 34518,
+        "reason": "the claim-form cure: on_closed frees the hold whole (tools/claims.py), and the unified claim form stated in CONTRIBUTING.md (issue #2649)",
+        "issue": "#2649"
+      },
+      {
+        "from": 34518,
+        "to": 36478,
+        "reason": "DD #2712: the front doors state the standing forms whole and name the standing routes; the protocol's desk names corrected to the repos' names",
+        "issue": "#2712"
+      },
+      {
+        "from": 36478,
+        "to": 36664,
+        "reason": "the landing-head form restated where the PR path is described (issue #2317): check_pr's CI paragraph and partition pin, and CONTRIBUTING's verify section, state the landing form beside the affected form, as the diff-stale judge required in the same change",
+        "issue": "#2317"
+      },
+      {
+        "from": 36664,
+        "to": 36711,
+        "reason": "CONTRIBUTING's Studio bullet restated in the standing form (DD #2741): the React + TypeScript sentence is longer than the demo-era line it replaces",
+        "issue": "#2741"
+      }
+    ]
+  }
+}

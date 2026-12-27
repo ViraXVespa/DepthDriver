@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/animqa.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/animqa.py",
+    "bytes": 39948
+  }
+}

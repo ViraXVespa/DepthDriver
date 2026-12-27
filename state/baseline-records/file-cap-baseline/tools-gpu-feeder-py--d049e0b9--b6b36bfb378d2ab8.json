@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/gpu_feeder.py"
+  },
+  "after": [
+    "ab633331b46f9bdad117e99e7236b8bbce897e703597ed6339e27750bef34fe9"
+  ],
+  "entry": {
+    "path": "tools/gpu_feeder.py",
+    "bytes": 12280,
+    "raises": [
+      {
+        "from": null,
+        "to": 11719,
+        "reason": "the #2310 feeder validation: dd_subcommands derives the CLI subcommand set live from build_parser, entry_problem judges dd/command content, plan_cycle skips and names a dd entry naming no real subcommand",
+        "issue": "#2310"
+      },
+      {
+        "from": 11719,
+        "to": 12280,
+        "reason": "tools/gpu_feeder.py",
+        "issue": "#2334"
+      }
+    ]
+  }
+}

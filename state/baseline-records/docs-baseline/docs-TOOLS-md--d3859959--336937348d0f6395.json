@@ -1,0 +1,28 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/TOOLS.md"
+  },
+  "after": [
+    "90b5a3f6f42e1132a9d2e5d53af984ca57b1ae286c30ca3ad042e209193eccee"
+  ],
+  "entry": {
+    "path": "docs/TOOLS.md",
+    "bytes": 28032,
+    "raises": [
+      {
+        "from": 25883,
+        "to": 26004,
+        "reason": "the [ops] allow wording in CONTRIBUTING.md, docs/TOOLS.md and docs/CONFIG.md now states the pkg:op shape keyed by distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 26004,
+        "to": 28032,
+        "reason": "the TOOLS.md clip section gains the four missing tool rows, the audio-carry rule and the join manifest's audio disposition; docs_check.py gains the clip-tools guard",
+        "issue": "#1927"
+      }
+    ]
+  }
+}

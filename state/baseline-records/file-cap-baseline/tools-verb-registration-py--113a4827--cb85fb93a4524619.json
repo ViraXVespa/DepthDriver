@@ -1,0 +1,58 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/verb_registration.py"
+  },
+  "after": [
+    "732edc2ea004554585a0a91f729026039a7071e622315020fdb21870cf485351"
+  ],
+  "entry": {
+    "path": "tools/verb_registration.py",
+    "bytes": 32864,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      },
+      {
+        "from": 30472,
+        "to": 30941,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 30941,
+        "to": 31216,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
+      },
+      {
+        "from": 31216,
+        "to": 31695,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
+      },
+      {
+        "from": 31695,
+        "to": 32296,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
+      },
+      {
+        "from": 32296,
+        "to": 32308,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 32308,
+        "to": 32864,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      }
+    ]
+  }
+}

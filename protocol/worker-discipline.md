@@ -66,6 +66,32 @@ it up as a side quest.
   — push its mechanical commit, re-read CI green on the new head,
   and only then merge. Nobody renumbers an entry by hand; a red
   changelog check is never cured by renaming the file.
+- **Baselines land as claims, chained at landing** (issue #2935;
+  the growth ledger's rendered-at-landing form, issues
+  #2211/#2256, stands within it): in a branch, a size-baseline
+  change is claims only — the save (`gameright prove baselines
+  --save --allow-raise "<reason>" --raise-issue #<issue>`)
+  writes the decision as a claim under
+  `state/baseline-records/<baseline>/`, the change's growth
+  record is authored as a claim (baseline, path, to, reason,
+  issue — no `from`) in `design/baseline-growth.d/`, and the
+  baseline JSONs and `design/baseline-growth.json` stand as
+  they stood at the base. Nobody re-saves a baseline JSON in a
+  branch, and nobody chains a record by hand against a moving
+  base: the old in-branch re-save, and the merge-up
+  `--landing-with` re-derivation a seat ran as a cure when two
+  sides' chains interleaved, retired with this form. The
+  landing act is one landing PR off the merged main, in order:
+  the chaining — the coupled landing store over the merged
+  tree (`gameright prove baselines --save --landing-with
+  <the merged ref>`), which chains every standing claim from
+  its entry's standing head, in landing order, and
+  materializes the baseline JSONs from the folds; the
+  assembly — `python tools/baseline_growth.py --assemble
+  --base <the landing PR's base>`, which assigns each growth
+  claim its `from` from the entry's value in that base's
+  chain, staging claims on one entry in ascending-`to` order;
+  then the render below.
 - **The growth ledger is rendered at landing, never carried**
   (issues #2211/#2256): a PR carries its size-baseline records as
   growth records in `design/baseline-growth.d/` and leaves

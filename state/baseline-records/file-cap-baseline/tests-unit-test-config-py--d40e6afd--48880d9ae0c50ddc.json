@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_config.py"
+  },
+  "after": [
+    "7a56d4a63bbaf49d42b94272d0321e0087f6572ea138fc4112465f1c81ef6048"
+  ],
+  "entry": {
+    "path": "tests/unit/test_config.py",
+    "bytes": 60806,
+    "raises": [
+      {
+        "from": null,
+        "to": 60412,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 60412,
+        "to": 60806,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

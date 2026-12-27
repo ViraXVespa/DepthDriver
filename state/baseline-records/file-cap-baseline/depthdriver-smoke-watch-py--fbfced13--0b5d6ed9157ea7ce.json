@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/watch.py"
+  },
+  "after": [
+    "2abd0ca24cefd1ca38a5eafaf810572caa522bcf652887321a9835011987a828"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/watch.py",
+    "bytes": 116486,
+    "raises": [
+      {
+        "from": 93191,
+        "to": 106130,
+        "reason": "the watch fetches for itself at its cycle boundaries: the boundary probe, the settle debounce, and the guarded checkout advance in watch.py, with the settle wiring in cli.py (issue #2022)",
+        "issue": "#2022"
+      },
+      {
+        "from": 106130,
+        "to": 113767,
+        "reason": "the documented-issue skip's deferral state, issue-state cache and owed-set exclusion land in the watcher (issue #2043)",
+        "issue": "#2043"
+      },
+      {
+        "from": 113767,
+        "to": 116486,
+        "reason": "the watcher code record lands (issue #2218): the lock folds its told stamp into every record it writes and the watch retries the record at every cycle boundary; the studio smoke payload names the code absence instead of serving no stamp",
+        "issue": "#2218"
+      }
+    ]
+  }
+}

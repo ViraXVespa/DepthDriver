@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/why.py"
+  },
+  "after": [
+    "e7e1d8b7139c683b0891e41858e9d933c9ce976078486cc795dbd7b05c652eca"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/why.py",
+    "bytes": 14788,
+    "raises": [
+      {
+        "from": 14460,
+        "to": 14782,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      },
+      {
+        "from": 14782,
+        "to": 14788,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

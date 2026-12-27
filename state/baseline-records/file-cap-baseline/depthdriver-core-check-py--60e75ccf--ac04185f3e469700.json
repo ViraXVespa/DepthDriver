@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/check.py"
+  },
+  "after": [
+    "242f597438a1d27ab3e89bcaebabe25f94f3cd0f08a2cecc5eb50344fc37942f"
+  ],
+  "entry": {
+    "path": "depthdriver/core/check.py",
+    "bytes": 12317,
+    "raises": [
+      {
+        "from": 11150,
+        "to": 11406,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      },
+      {
+        "from": 11406,
+        "to": 11863,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 11863,
+        "to": 12317,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      }
+    ]
+  }
+}

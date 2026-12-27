@@ -1,0 +1,46 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/affected_tests.py"
+  },
+  "after": [
+    "269575d10f22ee3e5723afe69b34d4ab4fa09f782587d865874a02d6521c1007"
+  ],
+  "entry": {
+    "path": "tools/affected_tests.py",
+    "bytes": 27036,
+    "raises": [
+      {
+        "from": 25726,
+        "to": 25758,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 25758,
+        "to": 25901,
+        "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
+        "issue": "#2179"
+      },
+      {
+        "from": 25901,
+        "to": 27121,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
+      },
+      {
+        "from": 27121,
+        "to": 27488,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      },
+      {
+        "from": 26268,
+        "to": 27036,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      }
+    ]
+  }
+}

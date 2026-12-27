@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/verdicts.py"
+  },
+  "after": [
+    "658f640a2883e283add0e57c01e9d37486e43c714ee00456f41f3e9114e74d68"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/verdicts.py",
+    "bytes": 137052,
+    "raises": [
+      {
+        "from": 126749,
+        "to": 128565,
+        "reason": "the wang join read (issue #2357, slice 2): judge_wang folds the join score into the wang entry in verdicts.py, and the runner's wang branch calls it with the run's recorded kind and tile size",
+        "issue": "#2357"
+      },
+      {
+        "from": 128565,
+        "to": 130378,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
+        "issue": "#2357"
+      },
+      {
+        "from": 130378,
+        "to": 137052,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
+      }
+    ]
+  }
+}

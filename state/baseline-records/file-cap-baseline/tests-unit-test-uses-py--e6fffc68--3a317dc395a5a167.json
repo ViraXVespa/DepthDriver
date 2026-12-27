@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_uses.py"
+  },
+  "after": [
+    "b1832e56dd9358bb8f1dd23e01ea2ea7b4740bc589945a012864464b2fa175db"
+  ],
+  "entry": {
+    "path": "tests/unit/test_uses.py",
+    "bytes": 17202,
+    "raises": [
+      {
+        "from": null,
+        "to": 13660,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 13660,
+        "to": 17202,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      }
+    ]
+  }
+}

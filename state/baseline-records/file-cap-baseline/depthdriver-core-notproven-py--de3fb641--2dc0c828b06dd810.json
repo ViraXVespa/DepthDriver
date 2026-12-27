@@ -1,0 +1,52 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/notproven.py"
+  },
+  "after": [
+    "661e2d6e5e65c90df998e6e94c03f06d8604b1943f922fd31400886d12f1d432"
+  ],
+  "entry": {
+    "path": "depthdriver/core/notproven.py",
+    "bytes": 26875,
+    "raises": [
+      {
+        "from": 21162,
+        "to": 23233,
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
+        "issue": "#1698"
+      },
+      {
+        "from": 23233,
+        "to": 23448,
+        "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
+        "issue": "#2403"
+      },
+      {
+        "from": 23448,
+        "to": 24984,
+        "reason": "the #1807 family's gaps written down as not proven (issues #1809, #1811, #1812, #1814): the review, anim-qa and new tune notProven lists in core/notproven.py, and the tune report's attach plus its Not proven section in drivers/tune.py",
+        "issue": "#1809"
+      },
+      {
+        "from": 24984,
+        "to": 25857,
+        "reason": "grouping 18 slice 2: the review and tune not-proven lists gain the GAP dispositions (DD #1810, DD #1813) \u2014 the pixel-level judgments, the scene-layout comparison, and edit locality written down in the owning checkers' lists",
+        "issue": "#1810"
+      },
+      {
+        "from": 25857,
+        "to": 26344,
+        "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
+        "issue": "#1815"
+      },
+      {
+        "from": 26344,
+        "to": 26875,
+        "reason": "DD #1817: CHECK_NOT_PROVEN gains the asset-plan and licence entries; its pin test grows with them",
+        "issue": "#1817"
+      }
+    ]
+  }
+}

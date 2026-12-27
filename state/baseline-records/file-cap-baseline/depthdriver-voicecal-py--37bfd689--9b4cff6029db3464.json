@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/voicecal.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/voicecal.py",
+    "bytes": 14091
+  }
+}

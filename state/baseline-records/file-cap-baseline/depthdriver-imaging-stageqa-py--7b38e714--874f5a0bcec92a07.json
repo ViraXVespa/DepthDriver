@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/stageqa.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/stageqa.py",
+    "bytes": 16055
+  }
+}

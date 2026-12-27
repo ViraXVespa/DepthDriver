@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/rewrite.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/rewrite.py",
+    "bytes": 16277
+  }
+}

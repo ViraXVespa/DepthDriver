@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/feedback.py"
+  },
+  "after": [
+    "2fddb711cece6bbb337baa0bf3eee1df88aa8a5431a216b6b31f8266f1dc56f9"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/feedback.py",
+    "bytes": 13071,
+    "raises": [
+      {
+        "from": 11783,
+        "to": 13065,
+        "reason": "the feedback list stores a precise filing stamp on each report and sorts on it, dropping the file write-time tie-break that put same-minute reports in random order",
+        "issue": "#1853"
+      },
+      {
+        "from": 13065,
+        "to": 13071,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}
