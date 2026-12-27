@@ -1175,7 +1175,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19925,
+    "bytes": 20015,
     "raises": [
       {
         "from": null,
@@ -1355,6 +1355,18 @@
         "from": 19853,
         "to": 19925,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #1795's layer-guard landing (PR #2924) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 19853,
+        "to": 19943,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023), restated at the merge-ups over DD #2895's, DD #1795's and DD #2896's landings: the merged record carries every row",
+        "issue": "#2023"
+      },
+      {
+        "from": 19943,
+        "to": 20015,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023's material-maps landing (PR #2927) and this change's raises standing together",
         "issue": "#2893"
       }
     ]
@@ -1752,6 +1764,12 @@
         "issue": "#2895"
       },
       {
+        "from": 63467,
+        "to": 63962,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
+      },
+      {
         "from": 62975,
         "to": 63176,
         "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
@@ -1762,12 +1780,6 @@
         "to": 63668,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
         "issue": "#2893"
-      },
-      {
-        "from": 63467,
-        "to": 63962,
-        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
-        "issue": "#2896"
       },
       {
         "from": 63962,
