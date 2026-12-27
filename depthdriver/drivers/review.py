@@ -148,6 +148,26 @@ def prompt_for(spec: dict) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def _clear_run_outputs(client, item) -> None:
+    """Clear one landed ask's own server-side outputs (issue #2916),
+    through the client seam's clearing act where the client carries
+    it. The ask's client is a structural seam — the real `Client`
+    carries the act; a seam-shaped stand-in (a test's fake, a
+    recording wrapper) may not, and its history items name no files
+    on any disk in the first place. A clearing failure never fails
+    the ask, on the funnel's own judgement: the reply is the ask's
+    product, and a landed reply is not unmade by its housekeeping —
+    the generation funnel, the path that makes the pile, is where
+    the discipline's account stands on the record."""
+    clear = getattr(client, "clear_outputs", None)
+    if clear is None:
+        return
+    try:
+        clear(item)
+    except Exception:
+        pass
+
+
 def _kept(text: str) -> bool:
     lowered = text.lower()
     if not any(ch.isalpha() for ch in text):
@@ -743,7 +763,7 @@ def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: floa
                 # run was fetched — the files it saved server-side
                 # are residue, and the ask clears its own here, the
                 # way the run funnel clears a generation run's.
-                client.clear_outputs(item)
+                _clear_run_outputs(client, item)
                 return got
             last = ValueError("review returned no review text")
         raise ValueError("review returned no review text") from last
