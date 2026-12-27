@@ -20,12 +20,12 @@ The rules, per generated file:
   not the generator's. (A file both sides deleted — or renamed away,
   like the studio bundle's hashed assets when both sides rebuilt — is
   not that case: the generator settles what exists.)
-- Two files are generated only in part — the command table in docs/CLI.md
-  and the tool inventory in design/mcp-server.md; the rest of each is
-  hand-written prose. Those resolve only when every conflict hunk sits
-  inside the generated table; the table is then spliced fresh from its
-  source and the already-merged prose around it is kept. A hunk in the
-  prose is a real conflict and is refused.
+- Two files were generated only in part — the command table in
+  docs/CLI.md and the tool inventory in design/mcp-server.md. Since the
+  publish form (issue #2937) their tables render at the publish and the
+  committed files are hand-written prose whole, pointer included: they
+  are not generated files, and a conflict in them is a person's to
+  resolve like any prose.
 
 Files that are not generated are listed as yours to resolve by hand and are
 never touched. `--list` prints the registry: every generated path and the
@@ -40,7 +40,6 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
-import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -54,9 +53,10 @@ REPO = Path(__file__).resolve().parents[1]
 # is the same command as a person would type it.
 #
 # kind "whole": the generator rewrites the file (or the whole directory)
-# outright, and "stage" is what gets staged afterwards.
-# kind "table": only a table inside the file is generated, by the tools/
-# module named in "tool" (its render_table/table_block do the work).
+# outright, and "stage" is what gets staged afterwards. Every entry is
+# whole now: the two part-generated files (the tables in docs/CLI.md
+# and design/mcp-server.md) left the registry when their tables moved
+# to the publish (issue #2937).
 GENERATED = [
     {
         "name": "the minigame fixture's BUILD.md",
@@ -76,29 +76,6 @@ GENERATED = [
         "sources": ["depthdriver/studio/app/", "tools/build_app.py"],
         "kind": "whole",
         "stage": ["depthdriver/studio/app/dist"],
-    },
-    {
-        "name": "the workflow API variants (workflows/api/)",
-        "patterns": ["workflows/api/"],
-        "command": ["-m", "depthdriver.comfy.variants"],
-        "display": "python -m depthdriver.comfy.variants",
-        "sources": ["workflows/", "depthdriver/comfy/"],
-        "kind": "whole",
-        "stage": ["workflows/api"],
-    },
-    {
-        "name": "the command table in docs/CLI.md",
-        "patterns": ["docs/CLI.md"],
-        "tool": "cli_doc",
-        "sources": ["depthdriver/cli/"],
-        "kind": "table",
-    },
-    {
-        "name": "the tool inventory in design/mcp-server.md",
-        "patterns": ["design/mcp-server.md"],
-        "tool": "mcp_doc",
-        "sources": ["depthdriver/mcp/", "depthdriver/imaging/cli.py"],
-        "kind": "table",
     },
 ]
 
@@ -132,58 +109,6 @@ def blocked_by(entry: dict, unmerged: list[str]) -> list[str]:
         if any(matches(path, s) for s in entry["sources"]):
             out.append(path)
     return out
-
-
-def conflict_hunks(lines: list[str]) -> list[tuple[int, int]]:
-    """(start, end) line ranges of the conflict hunks in a text file."""
-    hunks = []
-    start = None
-    for i, line in enumerate(lines):
-        if line.startswith("<<<<<<<"):
-            start = i
-        elif line.startswith(">>>>>>>") and start is not None:
-            hunks.append((start, i + 1))
-            start = None
-    if start is not None:
-        hunks.append((start, len(lines)))
-    return hunks
-
-
-def table_region(lines: list[str], block: tuple[int, int],
-                 hunks: list[tuple[int, int]]) -> tuple[int, int]:
-    """The generated table's full extent in a conflicted file: the block the
-    doc tool finds, extended over table rows and conflict hunks that belong
-    to the table (a hunk interrupts the run of "|" lines the tool scans)."""
-    start, end = block
-    inside = {i for h0, h1 in hunks for i in range(h0, h1)}
-    while end < len(lines) and (lines[end].startswith("|") or end in inside):
-        end += 1
-    return start, end
-
-
-def splice_table(lines: list[str], tool) -> list[str] | str:
-    """The file's lines with the generated table spliced fresh, or a string
-    saying why that is not safe for this file."""
-    text = "\n".join(lines)
-    block = tool.table_block(text)
-    if block is None:
-        return "the generated table's header row is not findable in the conflicted file"
-    hunks = conflict_hunks(lines)
-    if not hunks:
-        return "the file has no conflict markers to resolve"
-    start, end = table_region(lines, block, hunks)
-    stray = [(a, b) for a, b in hunks if a < start or b > end]
-    if stray:
-        return ("a conflict hunk sits outside the generated table, in the "
-                "hand-written prose — that part is a real conflict")
-    return lines[:start] + tool.render_table() + lines[end:]
-
-
-def load_tool(name: str):
-    spec = importlib.util.spec_from_file_location(name, REPO / "tools" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
@@ -243,24 +168,6 @@ def resolve_whole(root: Path, entry: dict, files: list[str],
     return []
 
 
-def resolve_table(root: Path, entry: dict, path: str,
-                  stages: set[int]) -> list[str]:
-    """Splice a fresh table into a part-generated file and stage it."""
-    if stages != {1, 2, 3}:
-        return [f"{path}: not a plain both-sides-changed conflict "
-                f"(stages {sorted(stages)}) — resolve it by hand"]
-    file = root / path
-    lines = file.read_text(encoding="utf-8").splitlines()
-    result = splice_table(lines, load_tool(entry["tool"]))
-    if isinstance(result, str):
-        return [f"{path}: {result}"]
-    file.write_text("\n".join(result) + "\n", encoding="utf-8")
-    git(root, "add", "--", path)
-    if path in unmerged(root):
-        return [f"{path}: still conflicted after splicing the table"]
-    return []
-
-
 def resolve(root: Path) -> int:
     if not unmerged(root):
         print("resolve_generated: no merge conflicts in this tree — nothing to do")
@@ -283,11 +190,7 @@ def resolve(root: Path) -> int:
                 "conflicted: " + ", ".join(blockers) +
                 ". Resolve those by hand, then run this again.")
             continue
-        if entry["kind"] == "whole":
-            bad = resolve_whole(root, entry, files, stages)
-        else:
-            bad = [line for path in files
-                   for line in resolve_table(root, entry, path, stages[path])]
+        bad = resolve_whole(root, entry, files, stages)
         if bad:
             problems.extend(bad)
         else:
@@ -314,7 +217,7 @@ def show_list() -> int:
     print("Generated files and the command that regenerates each:")
     for entry in GENERATED:
         for pattern in entry["patterns"]:
-            print(f"  {pattern}  <-  {entry.get('display') or 'the table in tools/' + entry['tool'] + '.py --write'}")
+            print(f"  {pattern}  <-  {entry['display']}")
     return 0
 
 

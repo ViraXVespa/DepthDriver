@@ -30,11 +30,13 @@ the sources drift from it: a FEATURES row the floorplan does not place,
 a floorplan entry that matches nothing, a missing example file, a style
 pack the page fails to name.
 
-- `python tools/build_showcase.py` checks the committed page against a
-  fresh render and fails when they differ.
-- `python tools/build_showcase.py --write` rewrites showcase/index.html.
+- `python tools/build_showcase.py` checks that the page renders from
+  its sources. The page is not committed (issue #2937): it renders at
+  the publish, and stands unversioned where a materialization stands.
+- `python tools/build_showcase.py --out PATH` writes the rendered page
+  to PATH — the publish's copy, or a local materialization.
 
-Run by tools/check_pr.py (the check; never the write).
+Run by tools/check_pr.py (the check; never the render).
 """
 from __future__ import annotations
 
@@ -48,7 +50,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-PAGE = REPO / "showcase" / "index.html"
 FEATURES_MD = REPO / "docs" / "FEATURES.md"
 README_MD = REPO / "README.md"
 MEDIA = REPO / "docs" / "media"
@@ -495,29 +496,22 @@ def render() -> str:
 
 
 def check() -> int:
-    if not PAGE.is_file():
-        print(f"showcase check: {PAGE.relative_to(REPO)} does not exist; "
-              "run: python tools/build_showcase.py --write")
-        return 1
-    if PAGE.read_text(encoding="utf-8") != render():
-        print("showcase check: showcase/index.html is stale against its "
-              "sources (docs/FEATURES.md, the CLI parser, the MCP registry, "
-              "README.md, styles/, the floorplan); run: "
-              "python tools/build_showcase.py --write")
-        return 1
-    print("showcase check: showcase/index.html is current")
+    page = render()
+    print(f"showcase check: the page renders from its sources (docs/FEATURES.md, "
+          f"the CLI parser, the MCP registry, README.md, styles/, the floorplan) "
+          f"— {len(page)} bytes, standing at the publish")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--write", action="store_true",
-                    help="rewrite showcase/index.html from its sources")
+    ap.add_argument("--out", type=Path, metavar="PATH",
+                    help="write the rendered page to PATH (the publish's copy)")
     args = ap.parse_args(argv)
-    if args.write:
-        PAGE.parent.mkdir(parents=True, exist_ok=True)
-        PAGE.write_text(render(), encoding="utf-8")
-        print(f"showcase: wrote {PAGE.relative_to(REPO)}")
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(render(), encoding="utf-8")
+        print(f"showcase: wrote {args.out}")
         return 0
     return check()
 

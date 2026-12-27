@@ -165,7 +165,6 @@ class Selector(unittest.TestCase):
     def test_each_surface_runs_on_its_own_inputs(self):
         cases = [
             (["design/roadmap.yaml"], "roadmap"),
-            (["ROADMAP.md"], "roadmap"),
             (["workflows/catalog.yaml"], "vram"),
             (["profiles/16gb.toml"], "profiles"),
             (["depthdriver/mcp/server.py"], "mcp_doc"),
@@ -180,7 +179,7 @@ class Selector(unittest.TestCase):
             (["depthdriver/mesh/corroborate.py"], "meshset"),
             (["depthdriver/studio/app/src/main.tsx"], "app_bundle"),
             (["pyproject.toml"], "wheel"),
-            (["design/code-map.md"], "code_map"),
+            (["design/code-map-rows.md"], "code_map"),
             (["design/routes.yaml"], "load_graph"),
             (["depthdriver/core/store.py"], "file_cap"),
             ([".github/workflows/gameright.yml"], "contracts"),

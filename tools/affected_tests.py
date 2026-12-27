@@ -337,7 +337,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # The showcase page, from FEATURES.md, README's failure-honesty words,
     # the style packs, the example pictures, and the CLI/MCP counts.
     "showcase": ("docs/FEATURES.md", "README.md", "styles/", "docs/media/",
-                 "showcase/", "tools/build_showcase.py",
+                 "tools/build_showcase.py",
                  "tools/cli_doc.py", "tools/mcp_doc.py", "tools/mcp_prose.py",
                  "tools/mcp_registry.py",
                  "depthdriver/cli/", "depthdriver/mcp/",
@@ -383,7 +383,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # declarations) and the workflow files and catalog a case is
     # derived from: a change that moves the case count can stale the
     # numbers the front door states.
-    "front_door": ("README.md", "docs/FEATURES.md", "showcase/",
+    "front_door": ("README.md", "docs/FEATURES.md",
                    "design/front-door-claims.yaml",
                    "tools/front_door_check.py",
                    "depthdriver/smoke/", "workflows/"),
