@@ -142,7 +142,7 @@ class Selector(unittest.TestCase):
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
             "verb_registration", "floor", "front_door", "baseline_pawl", "baselines_gr", "app_bundle",
             "wheel", "code_map", "load_graph", "file_cap", "contracts", "fingerprint_records",
-            "layers"})
+            "layers", "declared_deps"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
 
     def test_release_guard_always_runs(self):
@@ -159,7 +159,7 @@ class Selector(unittest.TestCase):
                       "fresh_init", "verb_registration", "floor", "front_door",
                       "baseline_pawl", "baselines_gr", "app_bundle", "wheel", "code_map",
                       "load_graph", "file_cap", "contracts", "fingerprint_records",
-                      "layers"):
+                      "layers", "declared_deps"):
             self.assertNotIn(guard, needed, guard)
 
     def test_each_surface_runs_on_its_own_inputs(self):
@@ -378,7 +378,7 @@ class DeclarationForm(unittest.TestCase):
         self.assertIn("design/affected.yaml", at.FULL_TRIGGERS)
         self.assertFalse(any(t.startswith(".github/") for t in at.FULL_TRIGGERS),
                          at.FULL_TRIGGERS)
-        self.assertEqual(len(at.GUARD_INPUTS), 25)
+        self.assertEqual(len(at.GUARD_INPUTS), 26)
         self.assertIn(".gitattributes", at.NO_TESTS)
         self.assertIn("depthdriver/studio/", at.E2E_PATTERNS)
 

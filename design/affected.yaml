@@ -306,6 +306,13 @@ guards:
     - design/code-map.md
     - design/layer-baseline.json
     - tools/layer_check.py
+  declared_deps:
+    - pyproject.toml
+    - requirements.txt
+    - depthdriver/
+    - dd.py
+    - tools/declared_extras.py
+    - tools/declared_loads.py
   baseline_pawl:
     - design/file-cap-baseline.json
     - design/docs-baseline.json
