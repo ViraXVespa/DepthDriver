@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 19122,
+    "bytes": 19416,
     "raises": [
       {
         "from": 12272,
@@ -632,6 +632,12 @@
         "to": 19122,
         "reason": "merge-up union at DD #2897's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023 course 4's code-map and suite-map rows (PR #2966) and this change's rows standing together",
         "issue": "#2897"
+      },
+      {
+        "from": 19122,
+        "to": 19416,
+        "reason": "DD #1794 M1 merge-up: the merged code-map carries M1's Setup row over DD #2897's landed rows; the rise is the composition of the two landed changes",
+        "issue": "#1794"
       }
     ]
   },

@@ -57,6 +57,32 @@ class SubjectsMixin:
         except ValueError as exc:
             raise ApiError(404, str(exc)) from None
 
+    def holds_a_body(self) -> bool:
+        """Whether any subject in the store holds a 3D body (issue #2504):
+        a mesh-family file standing on its record in a state that stands.
+        A held body is work the project has already called for, whatever
+        its [uses] say. A store that will not read answers True — the fix
+        stands rather than hide behind a failed read; the doctor's game
+        half names store problems on its own lines. The doctor asks this
+        here, through the Studio, since the layout moves (issue #1794)
+        took its own direct store read out of the handler."""
+        from depthdriver.core import pictures as picreg
+
+        try:
+            for row in self.store.list_subjects():
+                doc = self.store.load(row["id"])
+                for entry in picreg.registry(doc).values():
+                    if not isinstance(entry, dict):
+                        continue
+                    if entry.get("state") not in ("pending", "approved"):
+                        continue
+                    standing = picreg.picture_file(entry)
+                    if standing and Path(str(standing)).suffix.lower() in (".glb", ".gltf", ".obj"):
+                        return True
+        except Exception:
+            return True
+        return False
+
     def _exclude_streams(self, args: dict) -> list[str]:
         """The stream names a job's args leave out of its run (`exclude_streams`:
         a list of names, or one comma-joined string), or [] when the job names

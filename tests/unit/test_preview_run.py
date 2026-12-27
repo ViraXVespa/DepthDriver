@@ -143,7 +143,7 @@ class PreviewRunDriver(unittest.TestCase):
         self.assertIn("project.godot", str(caught.exception))
 
     def test_no_godot_anywhere_refuses_in_plain_words(self):
-        with mock.patch("depthdriver.cli.main._godot", return_value=None):
+        with mock.patch("depthdriver.setup.discovery._godot", return_value=None):
             with self.assertRaises(pr.PreviewRunError) as caught:
                 pr.run_preview(self.root, self.sid, self.picture, "front", self.dest,
                                host={"godot": {"path": ""}})

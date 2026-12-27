@@ -714,8 +714,8 @@ class SetupCli(unittest.TestCase):
                                                                    "others": [{"name": n, "vram_mib": int(g * 1024), "vram_gb": float(g)} for n, g in gpu_others]}), \
                  mock.patch.object(core, "fetch", side_effect=fetch), \
                  mock.patch.object(core, "comfy_up", return_value=True), \
-                 mock.patch("depthdriver.cli.main.doctor_machine", side_effect=fake_machine), \
-                 mock.patch("depthdriver.cli.main.cmd_doctor", side_effect=fake_doctor), \
+                 mock.patch("depthdriver.setup.doctor.doctor_machine", side_effect=fake_machine), \
+                 mock.patch("depthdriver.setup.doctor.cmd_doctor", side_effect=fake_doctor), \
                  mock.patch("builtins.input", side_effect=list(answers)) as ask:
                 with redirect_stdout(out):
                     code = main(["setup", *argv])
@@ -838,7 +838,7 @@ class SetupCli(unittest.TestCase):
                  mock.patch.object(core, "poll_gpu", return_value=gpu), \
                  mock.patch.object(core, "fetch", side_effect=_fake_fetch), \
                  mock.patch.object(core, "comfy_up", return_value=True), \
-                 mock.patch("depthdriver.cli.main.doctor_machine", return_value=0):
+                 mock.patch("depthdriver.setup.doctor.doctor_machine", return_value=0):
                 with redirect_stdout(out):
                     code = main(["setup"])
         finally:
