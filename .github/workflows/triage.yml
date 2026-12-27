@@ -30,9 +30,18 @@ name: Triage dashboard
 # serving.
 #
 # The deployed artifact carries the tree's designed served
-# surface: triage/ (rendered fresh in the run), showcase/, and
-# docs/media/ (the showcase page's images). Nothing else in the
-# tree is a designed Pages surface.
+# surface: triage/ (rendered fresh in the run), docs/media/ (the
+# showcase page's images), and the publish-rendered surfaces at
+# their repo-relative paths (issue #2937, on GameRight's removal
+# build, GR #2027): the roadmap and its badge, the code map, the
+# MCP and CLI documents with their generated tables spliced in,
+# the what-it-does index, the docs copies docs_gen renders, and
+# the showcase page. Those renders stand unversioned in the tree —
+# no committed copy is owed — and this workflow is their publish:
+# the render act below runs the coupled machinery's merge-render
+# and the repo's own doc renderers over the landed tree, checks
+# the docs copies against their sources (a docs-gen stub fails
+# the publish), and copies the renders into the artifact.
 #
 # The page moves no derived surface a later change would pay for:
 # it stands outside the docs-size doc set with no baseline entry.
@@ -60,8 +69,9 @@ on:
     types: [opened, edited, closed, reopened, labeled, unlabeled, deleted]
   workflow_dispatch:
   push:
-    # A landing can move the served tree surface (showcase/, the
-    # committed copy under triage/); redeploy so the site follows.
+    # A landing can move the served surface (the publish-rendered
+    # surfaces' sources, the committed copy under triage/);
+    # redeploy so the site follows.
     branches: [main]
   pull_request:
     # On the publisher's own changes the job builds and uploads the
@@ -71,6 +81,22 @@ on:
       - "tools/build_triage_page.py"
       - "tests/unit/test_triage_page.py"
       - ".github/workflows/triage.yml"
+      - "design/roadmap.yaml"
+      - "design/code-map-rows.md"
+      - "design/mcp-server.md"
+      - "docs/CLI.md"
+      - "docs/INDEX.md"
+      - "docs/FEATURES.md"
+      - "docs/WORKFLOWS.md"
+      - "docs/TELEMETRY.md"
+      - "docs/MODELS.md"
+      - "docs/field-notes/**"
+      - "styles/**"
+      - "tools/build_showcase.py"
+      - "tools/mcp_doc.py"
+      - "tools/cli_doc.py"
+      - "tools/index_doc.py"
+      - "tools/docs_gen.py"
 
 permissions:
   contents: read # the render reads the tree; nothing is committed
@@ -108,10 +134,23 @@ jobs:
           python -m pip show gameright-core gameright-doc | grep -E "^(Name|Version)"
           gameright --version
 
-      - name: Assemble the served site
+      - name: Install the repo's doc tooling deps
+        run: python -m pip install -r requirements.txt
+
+      - name: Render the publish surfaces and assemble the served site
         run: |
-          mkdir -p _site/docs
-          cp -r showcase _site/showcase
+          gameright setup merge-render --root .
+          mkdir -p _site/design _site/docs/field-notes _site/showcase
+          python tools/mcp_doc.py --render _site/design/mcp-server.md
+          python tools/cli_doc.py --render _site/docs/CLI.md
+          python tools/index_doc.py --render _site/docs/INDEX.md
+          python tools/build_showcase.py --out _site/showcase/index.html
+          python tools/docs_gen.py --write
+          python tools/docs_check.py
+          cp ROADMAP.md roadmap-badge.json _site/
+          cp design/code-map.md _site/design/code-map.md
+          cp docs/WORKFLOWS.md docs/TELEMETRY.md docs/MODELS.md _site/docs/
+          cp docs/field-notes/README.md docs/field-notes/routes.yaml _site/docs/field-notes/
           cp -r docs/media _site/docs/media
           cp -r triage _site/triage
 

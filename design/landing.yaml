@@ -59,7 +59,7 @@ checks:
     timeout: 900
   code-map:
     run: gameright doc code-map check --root .
-    fix: map the unmapped file in design/code-map.md, on the row of the system that owns it
+    fix: map the unmapped file in design/code-map-rows.md, on the row of the system that owns it
     timeout: 900
 direct:
   claim: names the branch's own issue, which a static declaration cannot know — the gate runs it as a direct step

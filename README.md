@@ -326,7 +326,7 @@ you sit back down. Every milestone gets closer, and **every contributor makes it
   small, real tasks straight from the roadmap.
 - 🖥️ **Have a GPU?** Your VRAM numbers turn the 8, 12 and 24 GB community setups into tested ones.
 - 🎨 **Have a style or a workflow that works?** Share it and every game can use it.
-- 🗺️ **Want the big picture?** The [roadmap](ROADMAP.md) shows the current line's state, chunk by
+- 🗺️ **Want the big picture?** The [roadmap](https://viraxvespa.github.io/DepthDriver/ROADMAP.md) shows the current line's state, chunk by
   chunk; [future work](docs/FUTURE-WORK.md) lists what is waiting on hardware or a design.
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md).
