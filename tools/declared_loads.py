@@ -3,6 +3,15 @@
 the declaration read from pyproject.toml, the modules a
 distribution provides, and the sets a file hard-loads.
 
+The modules a distribution provides are its installed metadata's
+answer where it stands installed. Where it does not, the
+declaration itself answers, from pyproject.toml's
+[tool.depthdriver.declared-modules] table (issue #2990): the
+modules of the distributions whose normalised names cannot answer
+for them (opencv-python-headless -> cv2, Pillow -> PIL,
+PyYAML -> yaml). A distribution standing in neither place answers
+by its normalised name, which is all that can be said of it.
+
 A hard load is a component standing unguarded at module level in
 the file itself or, recursively, in a module it imports — what
 importing the file cannot avoid. An import under a try that
@@ -43,13 +52,31 @@ def declaration(repo: Path = REPO) -> tuple[list[str], dict[str, list[str]]]:
     return core, extras
 
 
-def import_names(dist_name: str) -> set[str]:
-    """The top-level modules a distribution provides: its installed
-    metadata when it stands installed, else its normalised name."""
+def _key(name: str) -> str:
+    """A distribution name's matching key (PEP 503's normalisation)."""
+    return re.sub(r"[-_.]+", "-", name.lower())
+
+
+def declared_modules(repo: Path = REPO) -> dict[str, set[str]]:
+    """Distribution name -> the modules it provides, as the
+    declaration itself states them in pyproject.toml's
+    [tool.depthdriver.declared-modules] table (issue #2990): the
+    distributions whose modules their normalised names cannot
+    answer for. Keyed by the normalised distribution name."""
+    data = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
+    table = (data.get("tool", {}).get("depthdriver", {})
+             .get("declared-modules", {}))
+    return {_key(name): set(modules) for name, modules in table.items()}
+
+
+def _installed_modules(dist_name: str) -> set[str] | None:
+    """The top-level modules a distribution's installed metadata
+    names, or None when the distribution does not stand installed
+    in this environment."""
     try:
         dist = importlib.metadata.distribution(dist_name)
     except importlib.metadata.PackageNotFoundError:
-        return {re.sub(r"[-_.]+", "_", dist_name.lower())}
+        return None
     top = dist.read_text("top_level.txt")
     if top:
         return {line.strip() for line in top.splitlines() if line.strip()}
@@ -58,8 +85,26 @@ def import_names(dist_name: str) -> set[str]:
         first = path.parts[0]
         if first.startswith(".") or first.endswith((".dist-info", ".egg-info")):
             continue
-        names.add(first[:-3] if first.endswith(".py") else first)
+        # The grain is the top-level name: a dotted first part
+        # (numpy.libs, a wheel's shared-library directory) is its
+        # owner's segment, not a module of its own.
+        names.add((first[:-3] if first.endswith(".py")
+                   else first).split(".")[0])
     return names or {re.sub(r"[-_.]+", "_", dist_name.lower())}
+
+
+def import_names(dist_name: str) -> set[str]:
+    """The top-level modules a distribution provides: its installed
+    metadata when it stands installed, else the declaration's own
+    mapping where the table carries it (issue #2990), else its
+    normalised name."""
+    installed = _installed_modules(dist_name)
+    if installed is not None:
+        return installed
+    mapped = declared_modules().get(_key(dist_name))
+    if mapped is not None:
+        return mapped
+    return {re.sub(r"[-_.]+", "_", dist_name.lower())}
 
 
 def component_sets() -> dict[str, str]:
