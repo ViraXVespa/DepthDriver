@@ -5,10 +5,13 @@ The population derives from pyproject.toml's declaration, never a
 list kept beside it; the studio set's starlette line is the
 specimen's cure pinned (the product imports starlette directly, so
 the declaration carries it — it no longer rides in under fastapi).
-The ambient-environment reads (an installed set's check, the
-completeness verdict) premise the suite environment's standing
-installs — the repo venv and the CI test env both carry the cv set —
-and skip where that premise does not stand, naming it.
+The completeness verdict judges the declaration, not the judging
+environment's installed set (issue #2990): a distribution that does
+not stand installed answers from the declaration's own module
+mapping, and the mapping is verified against installed metadata
+wherever the metadata stands to be read — so the verdict stands in
+any environment, and the completeness test below carries no
+environment premise.
 """
 from __future__ import annotations
 
@@ -16,9 +19,11 @@ import importlib.metadata
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import declared_extras as dx  # noqa: E402
+import declared_loads as dl  # noqa: E402
 
 
 def _installed(name: str) -> bool:
@@ -61,6 +66,29 @@ class ImportNameTests(unittest.TestCase):
         self.assertEqual(dx.import_names("no-such-dist-2946"),
                          {"no_such_dist_2946"})
 
+    def test_an_uninstalled_mapped_distribution_answers_by_the_table(self):
+        # Issue #2990: with no metadata to read, the declaration's
+        # own mapping answers — cv2 is carried by the cv set's
+        # declaration in any environment, not only where the set
+        # stands installed.
+        absent = mock.Mock(
+            side_effect=importlib.metadata.PackageNotFoundError("absent"))
+        with mock.patch.object(importlib.metadata, "distribution", absent):
+            self.assertEqual(dx.import_names("opencv-python-headless"),
+                             {"cv2"})
+            self.assertEqual(dx.import_names("PyYAML"), {"yaml", "_yaml"})
+            self.assertEqual(dx.import_names("Pillow"), {"PIL"})
+
+
+class DeclaredModulesTests(unittest.TestCase):
+    def test_the_table_names_exactly_the_unanswerable_distributions(self):
+        table = dl.declared_modules()
+        self.assertEqual(set(table), {"pyyaml", "pillow",
+                                      "opencv-python-headless"})
+        self.assertEqual(table["opencv-python-headless"], {"cv2"})
+        self.assertEqual(table["pyyaml"], {"yaml", "_yaml"})
+        self.assertEqual(table["pillow"], {"PIL"})
+
 
 class CheckSetTests(unittest.TestCase):
     def test_an_undeclared_set_is_named(self):
@@ -98,13 +126,49 @@ class SuiteDerivationTests(unittest.TestCase):
         self.assertEqual(dx.suites_for("e2e"), set())
 
 
-@unittest.skipUnless(_installed("opencv-python-headless"),
-                     "the cv set does not stand installed in this env")
 class CompletenessTests(unittest.TestCase):
     def test_the_declaration_covers_the_product(self):
         # The prove guard's verdict on the standing tree: every
-        # conditional import carries a declared dep.
+        # conditional import carries a declared dep. No environment
+        # premise stands on this test (issue #2990): the verdict
+        # judges the declaration in any environment.
         self.assertEqual(dx.completeness(), [])
+
+    def test_an_import_no_declared_dep_carries_is_named(self):
+        # The guard is not weakened by the mapping: an import no
+        # declared dep carries still reads as a problem, by name.
+        specimen = {dx.REPO / "depthdriver" / "drivers" / "proportion.py"}
+        with mock.patch.object(dx, "_product_imports",
+                               return_value={"no_such_module_2990": specimen}):
+            problems = dx.completeness()
+        self.assertTrue(any(p.startswith("no_such_module_2990:")
+                            for p in problems), problems)
+
+    def test_a_table_entry_the_metadata_contradicts_is_named(self):
+        real = dl._installed_modules
+
+        def lying(name):
+            if name == "opencv-python-headless":
+                return {"cv2", "cv3"}
+            return real(name)
+
+        with mock.patch.object(dx, "_installed_modules", lying):
+            problems = dx.completeness()
+        self.assertTrue(any(p.startswith("opencv-python-headless:")
+                            and "declared-modules table" in p
+                            for p in problems), problems)
+
+    def test_a_missing_table_entry_is_named_where_metadata_stands(self):
+        real = dl._installed_modules
+        with mock.patch.object(dx, "declared_modules", return_value={}), \
+                mock.patch.object(dx, "_installed_modules",
+                                  lambda name: {"cv2"}
+                                  if name == "opencv-python-headless"
+                                  else real(name)):
+            problems = dx.completeness()
+        self.assertTrue(any(p.startswith("opencv-python-headless:")
+                            and "declared-modules" in p
+                            for p in problems), problems)
 
 
 if __name__ == "__main__":

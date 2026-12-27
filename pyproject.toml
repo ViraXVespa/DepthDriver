@@ -35,6 +35,24 @@ studio = ["fastapi>=0.110", "uvicorn>=0.29", "websockets>=12", "starlette>=0.36"
 # unchanged key would re-download the browser on every run forever).
 e2e = ["playwright==1.65.3"]
 
+# The modules a declared distribution provides, where its normalised
+# name cannot answer for them (issue #2990). The completeness read
+# (tools/declared_extras.py) judges the declaration in environments
+# that do not carry every set — a gate whose environment lacks the
+# cv set is the standing case — and an uninstalled distribution's
+# metadata cannot be read there, so the declaration carries the
+# mapping itself, keyed by the distribution names above. Only the
+# distributions whose modules their normalised names cannot answer
+# stand here. Installed metadata, where a distribution stands
+# installed, remains the exact answer, and the completeness read
+# verifies this table against it: an entry the metadata contradicts,
+# or a distribution whose metadata provides modules beyond its
+# normalised name with no entry standing, is named as a problem.
+[tool.depthdriver.declared-modules]
+PyYAML = ["yaml", "_yaml"]
+Pillow = ["PIL"]
+opencv-python-headless = ["cv2"]
+
 [project.urls]
 Homepage = "https://github.com/ViraXVespa/DepthDriver"
 
