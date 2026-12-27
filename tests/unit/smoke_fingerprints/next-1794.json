@@ -2,13 +2,13 @@
  "issues": [
   "#1794"
  ],
- "note": "The fingerprints every action case carried until DD #1794's M2 routing rewrote the reference pool's derivation (data/refs.py): the frame family's sampler and moment format are handed in by the caller instead of the store reaching for them, and derived rows carry their formatted moment from the derivation on \u2014 the read every action case's references are assembled by, so every action fingerprint moved. Entries the laptop recorded under the old values read stale and are owed one re-run under the new.",
+ "note": "The fingerprints every action case carried until DD #1794's M2 routing rewrote the reference pool's derivation (data/refs.py): the frame family's sampler and moment format are handed in by the caller instead of the store reaching for them, and derived rows carry their formatted moment from the derivation on \u2014 the read every action case's references are assembled by, so every action fingerprint moved. Recorded first against the chain at 137 and re-recorded on the merged tree over move 138 (DD #2954/#2955), which landed while this change was in flight and touched action:cutout among its cases. Entries the laptop recorded under the old values read stale and are owed one re-run under the new.",
  "pin": "PRE_1794_ACTION_FINGERPRINTS",
  "seq": null,
  "supersedes": {
   "action:body": "191b39e4d0dc76c7",
   "action:correct": "648797d542407647",
-  "action:cutout": "96b58c863108b9be",
+  "action:cutout": "0acef4882fa108d9",
   "action:flatanim": "dbe7538d5186b7aa",
   "action:frame": "78abce719242e27a",
   "action:generate": "f819161deebb12db",
@@ -34,7 +34,7 @@
  "values": {
   "action:body": "6fcb4164f09c2f5a",
   "action:correct": "0c576ece58d66f34",
-  "action:cutout": "926f4314c6c6ec71",
+  "action:cutout": "ba1bb5c0d208b383",
   "action:flatanim": "0d9b0ac4520fef05",
   "action:frame": "357d10b88a6687e9",
   "action:generate": "20020a5b4569050f",
