@@ -1,0 +1,217 @@
+"""The typesetting leg (issue #2895): a panel's lettering rows and
+standing detail objects, declared as data, performed by the tooling
+onto the panel's picture — deterministically.
+
+The declarations (issues #2553, #2581) stood with exactly one
+consumer, the film compile carrying them onto segments as data.
+What stands proven here: the render performs the declarations (the
+lettering stands on the picture where its placement says, a border
+object draws its border, a format object fills a row's blanks, an
+object of no performed kind is named in the account), the same
+declarations over the same picture render byte for byte the same
+picture, and the leg refuses in plain words where a panel cannot
+be typeset as it stands.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.config.load import load_game
+from depthdriver.core import pictures as picreg
+from depthdriver.core.store import Layout, Store
+from depthdriver.style import typeset as typeset_mod
+from depthdriver.style import typeset_render
+from tests.helpers import RootCase, template_game
+
+PANELS = [
+    {"id": "bins", "description": "A figure crouched by the refuse bins.",
+     "cast": [], "player": "from-behind", "framing": "wide establishing shot"},
+    {"id": "caught", "description": "The receptionist, arms folded.",
+     "cast": [], "player": "over-shoulder", "framing": "close two-shot"},
+]
+LETTERING = [
+    {"panel": "bins", "key": "date", "text": "2026/12/12",
+     "face": "a mono register", "placement": "top-left"},
+    {"panel": "bins", "key": "clock", "text": "07:32 AM",
+     "face": "a mono register", "placement": "top-right"},
+    {"panel": "bins", "key": "camera", "text": "CAMERA 01",
+     "face": "a mono register", "placement": "low-right"},
+    {"panel": "bins", "key": "word", "text": "DAWN",
+     "weight": "black", "placement": "centred", "scale": 2,
+     "hold": 1.5, "enter": "type-on", "exit": "fade"},
+]
+DETAILS = [
+    {"name": "film border",
+     "words": "A film-strip border on the long edges.",
+     "panels": ["bins"]},
+    {"name": "house emblem",
+     "words": "The house emblem, standing over the scene.",
+     "panels": ["bins"]},
+]
+
+
+def _png(path: Path, size=(640, 360)) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", size, (30, 34, 48)).save(path)
+    return path
+
+
+class TypesetCase(RootCase):
+    def setUp(self):
+        self.root = template_game("Panel typeset")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("story-scene", "Caught at the Bins",
+                          "caught-at-the-bins")
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            "panels": PANELS, "lettering": LETTERING, "details": DETAILS}
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+
+    def approve_picture(self, panel: str) -> str:
+        rel = f"wip/panels/{panel}.png"
+        _png(self.root / rel)
+        doc = self.store.load("caught-at-the-bins")
+        picreg.add_picture(doc, {"file": rel, "state": "approved",
+                                 "step": "panels", "panel": panel})
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        return rel
+
+    def typeset(self, panel: str = "bins", **kw) -> dict:
+        return typeset_mod.typeset_panel(self.game, self.store, self.doc,
+                                         "panels", panel, **kw)
+
+
+class TheRender(TypesetCase):
+    def test_the_lettering_stands_where_its_placement_says(self):
+        self.approve_picture("bins")
+        account = self.typeset()
+        rows = {r["key"]: r for r in account["lettering"]}
+        self.assertEqual(rows["date"]["placement"], "top-left")
+        self.assertEqual(rows["clock"]["placement"], "top-right")
+        self.assertEqual(rows["camera"]["placement"], "low-right")
+        self.assertEqual(rows["date"]["face"], "mono")
+        self.assertLess(rows["date"]["at"][0], 100)
+        self.assertLess(rows["date"]["at"][1], 60)
+        out = Image.open(self.root / account["output"])
+        self.assertEqual(out.size, (640, 360))
+        # The corner rows drew white ink where the bare picture is dark.
+        x0, y0 = rows["date"]["at"]
+        white = sum(1 for x in range(x0, x0 + 220) for y in range(y0, y0 + 40)
+                    if out.getpixel((x, y)) == (255, 255, 255))
+        self.assertGreater(white, 10)
+        changed = sum(1 for x in range(0, 640, 7) for y in range(0, 360, 7)
+                      if out.getpixel((x, y)) != (30, 34, 48))
+        self.assertGreater(changed, 20)
+
+    def test_the_account_carries_the_timing_for_the_film_leg(self):
+        self.approve_picture("bins")
+        rows = {r["key"]: r for r in self.typeset()["lettering"]}
+        self.assertEqual(rows["word"]["enter"], "type-on")
+        self.assertEqual(rows["word"]["hold"], 1.5)
+        self.assertNotIn("enter", rows["date"])
+
+    def test_the_border_is_drawn_and_the_emblem_is_named(self):
+        self.approve_picture("bins")
+        account = self.typeset()
+        details = {d["name"]: d for d in account["details"]}
+        self.assertEqual(details["film border"]["performed"], "border")
+        self.assertEqual(details["film border"]["edges"], ["left", "right"])
+        self.assertTrue(details["film border"]["sprockets"])
+        self.assertIsNone(details["house emblem"]["performed"])
+        out = Image.open(self.root / account["output"])
+        self.assertEqual(out.getpixel((2, 2)), (12, 12, 12))
+
+    def test_the_same_declarations_render_byte_for_byte(self):
+        self.approve_picture("bins")
+        first = self.typeset(out="wip/one.typeset.png")
+        second = self.typeset(out="wip/two.typeset.png")
+        digest = lambda rel: hashlib.sha256(
+            (self.root / rel).read_bytes()).hexdigest()
+        self.assertEqual(digest(first["output"]), digest(second["output"]))
+
+    def test_a_format_object_fills_a_rows_blanks(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"]["details"] = [
+            {"name": "caption face",
+             "words": "Captions in a condensed face, low in the frame, "
+                      "burned white."}]
+        doc["sections"]["panels"]["data"]["lettering"] = [
+            {"panel": "bins", "key": "line", "text": "LOWER THIRD"}]
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+        self.approve_picture("bins")
+        account = self.typeset()
+        row = account["lettering"][0]
+        self.assertEqual(row["face"], "condensed")
+        self.assertEqual(row["placement"], "low-centre")
+        self.assertEqual(row["ink"], "white")
+        details = {d["name"]: d for d in account["details"]}
+        self.assertEqual(details["caption face"]["performed"], "format")
+
+
+class TheRefusals(TypesetCase):
+    def test_a_panel_that_does_not_stand_refuses(self):
+        with self.assertRaises(typeset_mod.TypesetError) as caught:
+            self.typeset("doorway")
+        self.assertIn("no panel called doorway", str(caught.exception))
+
+    def test_a_panel_with_no_approved_picture_refuses(self):
+        with self.assertRaises(typeset_mod.TypesetError) as caught:
+            self.typeset("bins")
+        self.assertIn("no approved picture", str(caught.exception))
+
+    def test_a_panel_declaring_nothing_refuses(self):
+        self.approve_picture("caught")
+        with self.assertRaises(typeset_mod.TypesetError) as caught:
+            self.typeset("caught")
+        self.assertIn("nothing to typeset", str(caught.exception))
+
+
+class TheReading(unittest.TestCase):
+    """The render hand's word tables, read directly."""
+
+    def test_the_faces(self):
+        self.assertEqual(typeset_render._face("a mono register"), "mono")
+        self.assertEqual(typeset_render._face("a teletype face"), "mono")
+        self.assertEqual(typeset_render._face("a condensed grotesque"),
+                         "condensed")
+        self.assertEqual(typeset_render._face("a hand-lettered scrawl"),
+                         "standing")
+
+    def test_the_weights_and_inks(self):
+        self.assertEqual(typeset_render._weight("black"), "black")
+        self.assertEqual(typeset_render._weight("bold condensed"), "bold")
+        self.assertEqual(typeset_render._weight(""), "standing")
+        self.assertEqual(typeset_render._ink("burned white"), "white")
+        self.assertEqual(typeset_render._ink("black ink"), "black")
+
+    def test_the_placements(self):
+        self.assertEqual(typeset_render._placement("top-left"),
+                         ("top", "left", False))
+        self.assertEqual(typeset_render._placement("low in the frame"),
+                         ("low", "centre", False))
+        self.assertEqual(typeset_render._placement("centred"),
+                         ("centre", "centre", False))
+        self.assertEqual(typeset_render._placement("full-frame"),
+                         ("centre", "centre", True))
+        self.assertEqual(typeset_render._placement(""),
+                         ("centre", "centre", False))
+
+    def test_a_mono_line_is_fixed_advance(self):
+        strip = typeset_render._line_strip("WW", 40, "mono", "standing",
+                                           "white")
+        one = typeset_render._line_strip("W", 40, "mono", "standing",
+                                         "white")
+        self.assertEqual(strip.width, 2 * one.width - 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
