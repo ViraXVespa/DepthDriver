@@ -30,6 +30,15 @@
 # stands empty; a future CI check that lands in none of these
 # homes prints as uncovered on every gate run until it is placed.
 #
+# One substitution exception, on a delta re-gate (issues #2602,
+# #2971): the gate substitutes the last green verdict's head as
+# the range for the range-scoped checks, but the changelog entry
+# keeps the run's governing base for its --range and --base-ref —
+# the entry law judges what the change itself carries, and the
+# union range since the marker would hand it the base's landed
+# assignment entries as the change's carriage. The board's
+# changelog check reads the base diff; the gate's reads the same.
+#
 # Nothing here names or requires a GameRight version: the gate
 # judges with the tooling its finder resolves at run time, which
 # since the coupling (issue #2112, protocol/coupling.md) is the
