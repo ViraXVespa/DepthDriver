@@ -4704,7 +4704,7 @@
       }
     ]
   },
-{
+  {
     "path": "tests/unit/test_drivers_run.py",
     "bytes": 85522,
     "raises": [
@@ -5298,7 +5298,7 @@
       }
     ]
   },
-{
+  {
     "path": "tests/unit/test_panel_film.py",
     "bytes": 37490,
     "raises": [
