@@ -733,7 +733,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 135503,
+    "bytes": 137133,
     "raises": [
       {
         "from": 99404,
@@ -944,6 +944,12 @@
         "to": 135503,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 135503,
+        "to": 137133,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
@@ -1497,7 +1503,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63467,
+    "bytes": 63962,
     "raises": [
       {
         "from": 44717,
@@ -1690,6 +1696,12 @@
         "to": 63467,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 63467,
+        "to": 63962,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },

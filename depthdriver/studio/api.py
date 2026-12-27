@@ -20,6 +20,7 @@ from depthdriver.data import create_subject as data_create
 from depthdriver.data import ingest_cell_catalog as data_refs_ingest
 from depthdriver.data import lift_facet_refs as data_refs_lift_facet
 from depthdriver.data import place_ref as data_ref_place
+from depthdriver.data import plate_ref as data_ref_plate
 from depthdriver.data import reject_fill as data_fill_reject
 from depthdriver.data import remove_family as data_family_remove
 from depthdriver.data import remove_pair_record as data_pair_remove
@@ -329,16 +330,21 @@ class Api:
     def data_refs_add(self, type_id: str, sid: str, file: object, family: str | None = None,
                       slot: str | None = None, source_kind: str = "provided",
                       by: str | None = None, replace: bool = False,
-                      tags: object = None) -> dict:
+                      tags: object = None, plate: bool = False) -> dict:
         return self._data_op(lambda: data_ref_add(self.b.store, type_id, sid, file,
                                                   family=family, slot=slot,
                                                   source_kind=source_kind, by=by,
-                                                  replace=replace, tags=tags))
+                                                  replace=replace, tags=tags, plate=plate))
 
     def data_refs_tag(self, type_id: str, sid: str, name: str, add: object = None,
                       remove: object = None, set: object = None, by: str | None = None) -> dict:
         return self._data_op(lambda: data_ref_tag(self.b.store, type_id, sid, name,
                                                   add=add, remove=remove, set=set, by=by))
+
+    def data_refs_plate(self, type_id: str, sid: str, name: str, plate: bool = True,
+                        by: str | None = None) -> dict:
+        return self._data_op(lambda: data_ref_plate(self.b.store, type_id, sid, name,
+                                                    plate=plate, by=by))
 
     def data_refs_place(self, type_id: str, sid: str, name: str, family: str | None = None,
                         slot: str | None = None, by: str | None = None) -> dict:
