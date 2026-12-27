@@ -620,6 +620,72 @@ def panel_lettering(fields: dict | None, panel: str) -> list[dict]:
     return out
 
 
+# The effects layer's vocabularies (issue #2897): the kinds an
+# effect can be, where its picture comes from, where it stands in
+# the layer stack, and how it blends over what stands under it.
+# The type declares these as its effects table's choice options
+# and the scene check (`dd check`, in data/__init__.py) judges a
+# row's values against the same lists — one list read three ways,
+# like the camera's and the lettering's. Its timing takes the
+# animations table's shape vocabulary (ANIMATION_SHAPES above):
+# the standing shape for time-varying layer content, read the
+# same way by both tables.
+EFFECT_KINDS = ("lightning", "flash", "whiteout", "static", "glow",
+                "rain", "snow", "fog", "custom")
+EFFECT_SOURCES = ("art", "plate", "procedural")
+EFFECT_DEPTHS = ("over-plate", "over-subjects", "over-frame")
+EFFECT_BLENDS = ("normal", "screen", "add", "multiply", "overlay")
+
+
+def effect_rows(fields: dict | None) -> list[dict]:
+    """The effects table's rows, in row order (issue #2897): one
+    row is one effect standing on one panel — a layer of its own
+    in the panel's stack, declared with its kind, its source, its
+    place and depth, its blend, and its timing."""
+    return [r for r in (fields or {}).get("effects") or []
+            if isinstance(r, dict)]
+
+
+def panel_effects(fields: dict | None, panel: str) -> list[dict]:
+    """One panel's effects as data (issue #2897): each row naming
+    the panel, read as {key, kind} with the declaration it states
+    beside it — its source (standing art, a declared plate, or a
+    procedural render by its own tool) with the art subject and
+    plate form the source names, its placement words, its depth
+    in the layer stack, its blend, its strength and scale, its
+    timing in the animations shape vocabulary (the shape, its
+    ends, when in the shot it falls), and its own words. The
+    effects are a layer the tooling lays — the composite step at
+    the declared depth inside its stack, the still-side leg over
+    the frame, the film compile carried as data beside them — and
+    are never spoken into a generation prompt: an effect is
+    content with a source and geometry of its own, not words for
+    a model to improvise, the flat-light rule the treatments
+    stand on carried to the layer that owns it. A row with no key
+    or no kind declares nothing and is carried nowhere; `dd check`
+    names it on the scene."""
+    out: list[dict] = []
+    for row in effect_rows(fields):
+        if str(row.get("panel") or "").strip() != panel:
+            continue
+        key = str(row.get("key") or "").strip()
+        kind = str(row.get("kind") or "").strip()
+        if not key or not kind:
+            continue
+        entry: dict = {"key": key, "kind": kind}
+        for field in ("source", "art", "form", "placement", "depth",
+                      "blend", "shape", "from", "to", "at", "words"):
+            value = row.get(field)
+            if isinstance(value, str) and value.strip():
+                entry[field] = value.strip()
+        for field in ("strength", "scale"):
+            number = _as_number(row.get(field))
+            if number is not None:
+                entry[field] = number
+        out.append(entry)
+    return out
+
+
 def fill_rows(fields: dict | None) -> list[dict]:
     """The fills table's rows, in row order (issue #2584): one row
     declares one panel's detail generative — the storyboard saying

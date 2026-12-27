@@ -711,6 +711,17 @@ def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,
         # the execution leg stages, carried as data beside its
         # spoken words.
         segment["animations"] = animations
+    effects = panel_comp.panel_effects(fields, panel)
+    if effects:
+        # The panel's declared effects (issue #2897), carried as
+        # data only, on the same rule as the lettering: an effect
+        # is a layer with a source, geometry, blend and depth of
+        # its own, laid by the tooling exactly — the still-side
+        # leg over the frame, the composite step at its depth —
+        # and its timing in the animations shape vocabulary is
+        # this leg's to stage over the segment; it is never spoken
+        # in the prompt.
+        segment["effects"] = effects
     locks = lock_mod.panel_locks(fields, panel)
     if locks:
         # The locks standing on this panel (issue #2554), carried
