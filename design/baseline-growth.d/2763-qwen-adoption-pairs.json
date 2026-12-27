@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#2763","path":"depthdriver/comfy/pairs.py","reason":"DD #2763: pairs.py carries the pair's file and recipe exemption tables — the adopted row's deliberate divergence, recorded as data beside the guard that judges it","to":13395}]

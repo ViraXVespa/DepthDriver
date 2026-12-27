@@ -165,21 +165,30 @@ class RepresentativeWorkflows(unittest.TestCase):
         save = W.by_class(api, "SaveImage")[0][1]
         self.assertEqual(save["inputs"]["images"], [scale_id, 0])
 
-    def test_zimage_edit_picture_feeds_both_omni_encoders(self):
-        # Issue #870: the edit's picture is the Omni encoders' conditioning —
-        # each TextEncodeZImageOmni takes image1 from the DD:image loader and
-        # the vae from the VAE loader — and no ControlNet patch node stands in
-        # the graph (its conditioning corrupted flat regions and the server
-        # refuses its chain once the encoders carry picture tokens).
+    def test_zimage_edit_picture_feeds_both_qwen_encoders_and_the_latent(self):
+        # Issue #870's protection, in the form issue #2763's adoption gives
+        # it: the edit's picture must reach the model as picture. On the
+        # adopted Qwen graph the scaled picture feeds both
+        # TextEncodeQwenImageEditPlus encoders (image1, with the vae from
+        # the VAE loader) and the VAEEncode whose latent the sampler
+        # samples — the picture is the conditioning and the latent both,
+        # so a wiring that dropped it would fail here the way the Omni
+        # graph's ControlNet-only path failed #870's read.
         ui = W.load(WF / "edit/zimage-turbo-edit.json")
         api = V.build_variant(ui)
         load_id = W.by_class(api, "LoadImage")[0][0]
         vae_id = W.by_class(api, "VAELoader")[0][0]
-        encoders = W.by_class(api, "TextEncodeZImageOmni")
+        scale_id, scale = W.by_class(api, "FluxKontextImageScale")[0]
+        self.assertEqual(scale["inputs"]["image"], [load_id, 0])
+        encoders = W.by_class(api, "TextEncodeQwenImageEditPlus")
         self.assertEqual(len(encoders), 2)
         for _nid, node in encoders:
-            self.assertEqual(node["inputs"]["image1"], [load_id, 0])
+            self.assertEqual(node["inputs"]["image1"], [scale_id, 0])
             self.assertEqual(node["inputs"]["vae"], [vae_id, 0])
+        encode_id, encode = W.by_class(api, "VAEEncode")[0]
+        self.assertEqual(encode["inputs"]["pixels"], [scale_id, 0])
+        sampler = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(sampler["inputs"]["latent_image"], [encode_id, 0])
         classes = {n["class_type"] for n in api.values()}
         self.assertNotIn("QwenImageDiffsynthControlnet", classes)
         self.assertNotIn("ModelPatchLoader", classes)
