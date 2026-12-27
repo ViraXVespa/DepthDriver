@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":85522,"issue":"#2763","path":"tests/unit/test_drivers_run.py","reason":"DD #2763: the edit-size tests take the adopted Qwen row's form — the plan fills no size for a row whose graph takes its picture's size itself, and the tests now pin that graph path","to":86824}]
