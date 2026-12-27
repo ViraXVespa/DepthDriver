@@ -28,10 +28,20 @@ design/affected.yaml (issue #2925), the coupled declaration
 `gameright prove affected-tests` (GameRight issues #844/#1563)
 judges this tree by. It stood hard-coded in this file until
 that landing; the tables below are read from the declaration,
-never restated here, so the tree's answers and the coupled
-judge's cannot drift apart on the registry they share. A
-declaration that cannot be read refuses in plain words, like
-the coupled loader's own rule — never a silent default.
+so the tree's answers and the coupled judge's cannot drift
+apart on the registry they share. A declaration that cannot
+be read refuses in plain words, like the coupled loader's
+own rule — never a silent default.
+
+One surface exception stands: the guard table below also
+stands in this file, in literal form, because the workflow
+generator reads the tree's guards from this file's text —
+a mapping literal is the only form its reader takes. The
+declaration and the literal are one registry on two
+surfaces; the selector's tests pin their agreement, so a
+drift between them fails on the change that makes it. The
+generator learning to read the declaration retires the
+exception (filed on the GameRight side from this landing).
 
 The module's surfaces divide by consumer:
 
@@ -297,8 +307,166 @@ def pr_modules(files: list[str]) -> set[str]:
 # this registry minus the prove umbrella's own checks, plus release,
 # and every pattern below names a path that stands in the tree.
 GUARD_INPUTS: dict[str, tuple[str, ...]] = {
-    name: tuple(patterns)
-    for name, patterns in _DECL.get("guards", {}).items()
+    # design/roadmap.yaml and its renders (ROADMAP.md, roadmap-badge.json),
+    # judged by the GameRight tooling. README.md is not an input:
+    # its progress block is one render among three, and the block's own
+    # staleness is caught by the full run on main; scoping it in would put
+    # the roadmap guard on every README-currency change for no verdict the
+    # PR path can act on.
+    "roadmap": ("design/roadmap.yaml", "ROADMAP.md", "roadmap-badge.json",
+                "tools/roadmap_check.py", "tools/coupling.py",
+                "coupling.toml", ".githooks/"),
+    # VRAM figures restated in the profiles and docs/VRAM.md, against
+    # workflows/catalog.yaml.
+    "vram": ("workflows/catalog.yaml", "profiles/", "docs/VRAM.md",
+             "tools/vram_check.py", "depthdriver/yamlio.py"),
+    # The MCP tool inventory in design/mcp-server.md, from the registry
+    # (the server's tool groups plus the dd img tool list).
+    "mcp_doc": ("depthdriver/mcp/", "depthdriver/imaging/cli.py",
+                "design/mcp-server.md", "tools/mcp_doc.py",
+                "tools/mcp_prose.py", "tools/mcp_registry.py"),
+    # The CLI command table in docs/CLI.md, from the parser.
+    "cli_doc": ("depthdriver/cli/", "docs/CLI.md", "tools/cli_doc.py"),
+    # The what-it-does index (docs/INDEX.md), from the parser, the feature
+    # tour, and the MCP registry (issue #562).
+    "index_doc": ("docs/INDEX.md", "docs/FEATURES.md", "tools/index_doc.py",
+                  "tools/cli_doc.py", "tools/mcp_doc.py", "tools/mcp_prose.py",
+                  "tools/mcp_registry.py", "tools/build_showcase.py",
+                  "depthdriver/cli/", "depthdriver/mcp/",
+                  "depthdriver/imaging/cli.py"),
+    # The showcase page, from FEATURES.md, README's failure-honesty words,
+    # the style packs, the example pictures, and the CLI/MCP counts.
+    "showcase": ("docs/FEATURES.md", "README.md", "styles/", "docs/media/",
+                 "showcase/", "tools/build_showcase.py",
+                 "tools/cli_doc.py", "tools/mcp_doc.py", "tools/mcp_prose.py",
+                 "tools/mcp_registry.py",
+                 "depthdriver/cli/", "depthdriver/mcp/",
+                 "depthdriver/imaging/cli.py"),
+    # The docs copies (tools/docs_check.py): workflow notes and the
+    # catalog's families/titles, the starter-type counts in the docs, the
+    # field-notes routes, and the telemetry kinds the code sends.
+    "docs": ("workflows/", "docs/", "README.md", "CONTRIBUTING.md",
+             "depthdriver/templates/", "depthdriver/", "tools/docs_check.py",
+             "tools/docs_gen.py",
+             # The minigame fixture's checks.yaml is a byte copy of the
+             # shipped checklist (docs_check.check_checks_copy, issue #976).
+             # The rest of that fixture is not a docs-guard input.
+             "tests/fixtures/minigame/depthdriver/style/checks.yaml"),
+    # The hardware profiles' validity against the catalog.
+    "profiles": ("profiles/", "workflows/catalog.yaml", "depthdriver/catalog/",
+                 "depthdriver/core/profiles.py", "depthdriver/core/catalog.py",
+                 "depthdriver/cli/", "dd.py"),
+    # The fixture game's BUILD.md (dd build-list --check): the fixture,
+    # the catalog, and the loaders the list is built through.
+    "game_list": ("tests/fixtures/minigame/", "workflows/catalog.yaml",
+                  "depthdriver/catalog/", "depthdriver/core/buildlist.py",
+                  "depthdriver/core/status.py", "depthdriver/core/store.py",
+                  "depthdriver/config/", "dd.py"),
+    # dd check on the fixture game validates the game against the whole
+    # data ecosystem; its inputs are broad by nature.
+    "dd_check": ("depthdriver/", "tests/fixtures/minigame/", "workflows/",
+                 "schemas/", "bricks/", "profiles/", "styles/",
+                 "glyphs/", "dd.py"),
+    # The mesh set's manifest contract (tools/meshset_check.py over
+    # setlib.validate_manifest): the committed manifest itself, the
+    # library that judges it, and the corroborate module the judgement
+    # reads its claim classes and parts from. (The set home the entries
+    # enrol — the GLBs and their measurements — is not in the repo and
+    # no PR can stale it; verify_entry stays a laptop-side check.)
+    "meshset": ("tools/meshset/manifest.yaml", "tools/meshset/setlib.py",
+                "tools/meshset_check.py", "depthdriver/mesh/corroborate.py"),
+    # The front-door claims guard (tools/front_door_check.py, issue
+    # #1207): the claims registry and the surfaces it judges (README.md,
+    # the feature tour; the showcase renders the tour). The smoke
+    # figures in the copy derive from the case derivation, so the
+    # derivation's own inputs are inputs too — the smoke package (the
+    # declarations) and the workflow files and catalog a case is
+    # derived from: a change that moves the case count can stale the
+    # numbers the front door states.
+    "front_door": ("README.md", "docs/FEATURES.md", "showcase/",
+                   "design/front-door-claims.yaml",
+                   "tools/front_door_check.py",
+                   "depthdriver/smoke/", "workflows/"),
+    # The verb-registration guard (tools/verb_registration.py, issue
+    # #922): the three registrations it diffs (the data CLI tree, the
+    # MCP _data_tools list, the studio /data routes), the parser that
+    # mounts the data tree, the backend two /data routes delegate
+    # through, the data layer the studio decode reads its function
+    # names from, and the fixture game the live Api is built over.
+    "verb_registration": ("depthdriver/data/", "depthdriver/cli/main.py",
+                          "depthdriver/mcp/server.py",
+                          "depthdriver/studio/api.py",
+                          "depthdriver/studio/backend.py",
+                          "tools/verb_registration.py",
+                          "tests/fixtures/minigame/"),
+    # The Python-floor scan (tools/floor_check.py, issue #1687): its
+    # subject is every .py file in the tree (each is parsed against
+    # the floor's grammar and the gated-call table), and the floor it
+    # judges against is declared in pyproject.toml.
+    "floor": ("*.py", "pyproject.toml", "tools/floor_check.py"),
+    # The import-direction guard (tools/layer_check.py, issue
+    # #1795): its subject is the package's whole import graph, the
+    # layer table in the code map, and its shrink-only baseline —
+    # any package change can move an edge.
+    "layers": ("depthdriver/", "design/code-map.md",
+               "design/layer-baseline.json", "tools/layer_check.py"),
+    # The import-direction guard (tools/layer_check.py, issue
+    # #1795): its subject is the package's whole import graph, the
+    # layer table in the code map, and its shrink-only baseline —
+    # any package change can move an edge.
+    "layers": ("depthdriver/", "design/code-map.md",
+               "design/layer-baseline.json", "tools/layer_check.py"),
+    # The baseline pawl (tools/baseline_pawl.py, issues
+    # #1730/#2179): the moves it judges are written in exactly
+    # these files — the two size baselines, the growth ledger,
+    # its growth records, and the guard and its renderer.
+    "baseline_pawl": ("design/file-cap-baseline.json",
+                      "design/docs-baseline.json",
+                      "design/baseline-growth.json",
+                      "design/baseline-growth.d/",
+                      "tools/baseline_pawl.py",
+                      "tools/baseline_growth.py"),
+    # GameRight's baseline adjudication (tools/baseline_gr_check.py,
+    # issues #1939/#2241): it judges the same moves the pawl judges,
+    # in GameRight's record form — the raise record standing on the
+    # entry — so it is scoped to exactly the pawl's inputs, plus its
+    # own tool. The pair run together until the equivalence #1939
+    # demands for the pawl's retirement stands across live landings.
+    "baselines_gr": ("design/file-cap-baseline.json",
+                     "design/docs-baseline.json",
+                     "design/baseline-growth.json",
+                     "design/baseline-growth.d/",
+                     "tools/baseline_pawl.py",
+                     "tools/baseline_growth.py",
+                     "tools/baseline_gr_check.py"),
+    # The fingerprint-records check (tools/fingerprint_records.py,
+    # issue #2212): the change it judges is written in exactly these
+    # files — the records themselves, and the check that names a
+    # standing number carried in flight.
+    "fingerprint_records": ("tests/unit/smoke_fingerprints/",
+                            "tools/fingerprint_records.py"),
+    # A fresh dd init, checked and build-listed: the templates and the
+    # code that stamps, checks and lists a new game.
+    "fresh_init": ("depthdriver/", "schemas/", "workflows/catalog.yaml", "dd.py"),
+    # The committed SPA bundle, from the app source (the rule check_pr
+    # has always applied to this one guard).
+    "app_bundle": ("depthdriver/studio/app/", "tools/build_app.py"),
+    # The wheel build + install smoke: the package and its data files.
+    "wheel": ("depthdriver/", "pyproject.toml", "dd.py", "schemas/",
+              "workflows/", "profiles/"),
+    # The GameRight workflow's own surfaces (gated per job there):
+    # the code map over the code roots declared in design/routes.yaml;
+    "code_map": ("depthdriver/", "tools/", "design/code-map.md",
+                 "design/routes.yaml"),
+    # the routing doors and the docs they name;
+    "load_graph": ("design/", "docs/field-notes/"),
+    # the file caps, which cap .py/.gd files under the code roots at the
+    # limits design/routes.yaml declares — only a change to a capped file
+    # (or to the limits) can newly break them;
+    "file_cap": ("*.py", "*.gd", "design/routes.yaml"),
+    # and the contracts proof, whose subject is the installed GameRight
+    # registry itself — the only repo input is the wiring that installs it.
+    "contracts": (".github/workflows/gameright.yml",),
 }
 
 ALL_GUARDS = frozenset(GUARD_INPUTS) | {"release"}

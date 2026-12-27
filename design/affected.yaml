@@ -3,10 +3,19 @@
 # grammar — read by `gameright prove affected-tests` (the
 # coupled form, GameRight issues #844/#1563) and by this
 # tree's tools/affected_tests.py, whose hard-coded tables
-# (ALWAYS_RUN, GUARD_INPUTS, FULL_TRIGGERS, the e2e patterns)
-# stood as the registry's second home until this file landed.
-# The derivation's defaults stand where this file is silent,
-# and this file governs where it speaks.
+# stood as the registry's second home until this file
+# landed. The derivation's defaults stand where this file
+# is silent, and this file governs where it speaks.
+#
+# One surface exception stands: the workflow generator
+# reads the tree's guard names from the module's text — a
+# mapping literal is the only form its reader takes — so
+# the guard table also stands in tools/affected_tests.py
+# in literal form: the same registry on two surfaces, the
+# agreement between them pinned by the selector's tests.
+# The generator learning to read this declaration retires
+# the exception (filed on the GameRight side from DD
+# #2925's landing).
 #
 # No paths:/suites: keying is declared: this tree's one unit
 # suite is doorless in design/routes.yaml (its doors govern

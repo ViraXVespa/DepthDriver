@@ -382,6 +382,37 @@ class DeclarationForm(unittest.TestCase):
         self.assertIn(".gitattributes", at.NO_TESTS)
         self.assertIn("depthdriver/studio/", at.E2E_PATTERNS)
 
+    def test_the_literal_guard_table_agrees_with_the_declaration(self):
+        # The workflow generator reads the tree's guard names from
+        # the module's literal table (a mapping literal is the
+        # only form its reader takes); the declaration is the
+        # coupled judge's home. One registry on two surfaces:
+        # this pin makes a drift between them fail on the change
+        # that makes it.
+        text = (REPO / "design" / "affected.yaml").read_text(encoding="utf-8")
+        declared = {}
+        in_guards = False
+        current = None
+        for line in text.splitlines():
+            if line.startswith("guards:"):
+                in_guards = True
+                continue
+            if not in_guards:
+                continue
+            if line and not line.startswith((" ", "#")):
+                break
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if line.startswith("  ") and not line.startswith("    ") \
+                    and stripped.endswith(":") and not stripped.startswith("- "):
+                current = stripped[:-1]
+                declared[current] = []
+            elif stripped.startswith("- ") and current is not None:
+                declared[current].append(stripped[2:].strip("\"'"))
+        self.assertEqual({k: tuple(v) for k, v in declared.items()},
+                         dict(at.GUARD_INPUTS))
+
     def test_a_workflow_change_selects_the_whole_suite(self):
         # The workflows are no longer triggers; a workflow file is
         # mapped by no branch and stands outside the no-tests

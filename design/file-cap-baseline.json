@@ -4094,7 +4094,7 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 28228,
+    "bytes": 29656,
     "raises": [
       {
         "from": null,
@@ -4104,20 +4104,20 @@
       },
       {
         "from": 24773,
-        "to": 28063,
-        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
-        "issue": "#2925"
-      },
-      {
-        "from": 24773,
         "to": 24938,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
       },
       {
-        "from": 28063,
+        "from": 24938,
         "to": 28228,
-        "reason": "the merge composes DD #2925's declaration re-derivation with DD #1795's layers guard pins and rows, landed in the same act (issue #2925)",
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration, composed at landing with DD #1795's layers guard pins (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 28228,
+        "to": 29656,
+        "reason": "the agreement pin: the selector's tests now also pin the literal guard table against the declaration (issue #2925)",
         "issue": "#2925"
       }
     ]
@@ -6068,7 +6068,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 31916,
+    "bytes": 42382,
     "raises": [
       {
         "from": 25726,
@@ -6132,15 +6132,15 @@
       },
       {
         "from": 31686,
-        "to": 31916,
-        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
-        "issue": "#2925"
-      },
-      {
-        "from": 31686,
         "to": 32049,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
+      },
+      {
+        "from": 32049,
+        "to": 42382,
+        "reason": "the guard table stands in the module in literal form again — the workflow generator reads the tree's guards from this file's text — with the declaration as the coupled judge's home and the two surfaces' agreement pinned by the selector's tests (issue #2925)",
+        "issue": "#2925"
       }
     ]
   },

@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":32049,"issue":"#2925","path":"tools/affected_tests.py","reason":"the guard table stands in the module in literal form again \u2014 the workflow generator reads the tree's guards from this file's text \u2014 with the declaration as the coupled judge's home and the two surfaces' agreement pinned (issue #2925)","to":42382}]
