@@ -1431,12 +1431,6 @@
       },
       {
         "from": 20186,
-        "to": 20255,
-        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
-        "issue": "#2897"
-      },
-      {
-        "from": 20186,
         "to": 20274,
         "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_smoke_signals_primitive.py, beside test_smoke_signals",
         "issue": "#2023"
@@ -1446,6 +1440,12 @@
         "to": 20347,
         "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_hardware_shapes.py, beside test_hardware",
         "issue": "#2023"
+      },
+      {
+        "from": 20186,
+        "to": 20255,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       },
       {
         "from": 20347,
