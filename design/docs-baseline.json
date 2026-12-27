@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 19087,
+    "bytes": 19381,
     "raises": [
       {
         "from": 12272,
@@ -620,6 +620,12 @@
         "to": 19087,
         "reason": "DD #2023 course 4: the code-map render names the sibling this cut creates, depthdriver/blender/rig_judge_pieces.py, in the Blender scripts row",
         "issue": "#2023"
+      },
+      {
+        "from": 19087,
+        "to": 19381,
+        "reason": "DD #1794 M1 merge-up: the merged code-map carries M1's Setup row over DD #2023 course 4's landed rows; the rise is the composition of the two landed changes",
+        "issue": "#1794"
       }
     ]
   },
