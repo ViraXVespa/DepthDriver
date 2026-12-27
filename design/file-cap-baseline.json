@@ -4342,7 +4342,7 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 29690,
+    "bytes": 29580,
     "raises": [
       {
         "from": null,
@@ -5853,18 +5853,6 @@
     ]
   },
   {
-    "path": "tests/unit/test_roadmap_check.py",
-    "bytes": 15633,
-    "raises": [
-      {
-        "from": null,
-        "to": 15633,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
-      }
-    ]
-  },
-  {
     "path": "tests/unit/test_route.py",
     "bytes": 14908,
     "raises": [
@@ -6472,7 +6460,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 42632,
+    "bytes": 42580,
     "raises": [
       {
         "from": 25726,
@@ -6640,7 +6628,7 @@
   },
   {
     "path": "tools/build_showcase.py",
-    "bytes": 24531
+    "bytes": 24300
   },
   {
     "path": "tools/build_triage_page.py",
@@ -6656,7 +6644,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 52146,
+    "bytes": 52143,
     "raises": [
       {
         "from": 29729,
@@ -7013,6 +7001,18 @@
     ]
   },
   {
+    "path": "tools/layer_check.py",
+    "bytes": 10098,
+    "raises": [
+      {
+        "from": null,
+        "to": 10098,
+        "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
+        "issue": "#2937"
+      }
+    ]
+  },
+  {
     "path": "tools/meshset/construct.py",
     "bytes": 11387,
     "raises": [
@@ -7326,7 +7326,7 @@
   },
   {
     "path": "tools/resolve_generated.py",
-    "bytes": 13689
+    "bytes": 10170
   },
   {
     "path": "tools/rigset/verify.py",
@@ -7341,26 +7341,8 @@
     ]
   },
   {
-    "path": "tools/roadmap_check.py",
-    "bytes": 19224,
-    "raises": [
-      {
-        "from": 17451,
-        "to": 17554,
-        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
-        "issue": "#1741"
-      },
-      {
-        "from": 17554,
-        "to": 19224,
-        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-        "issue": "#2112"
-      }
-    ]
-  },
-  {
     "path": "tools/route.py",
-    "bytes": 25399,
+    "bytes": 25856,
     "raises": [
       {
         "from": null,
@@ -7385,6 +7367,12 @@
         "to": 25399,
         "reason": "the organization layer restated on the restored address (issue #2471), re-banked on the merged tree after merging current main up: route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
         "issue": "#2471"
+      },
+      {
+        "from": 25399,
+        "to": 25856,
+        "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
+        "issue": "#2937"
       }
     ]
   },

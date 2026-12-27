@@ -4,6 +4,9 @@
   "key": {
     "path": "docs/GAMERIGHT.md"
   },
+  "after": [
+    "6145e4aefa791c60ab6a9dc5a833b61315fe8189aa697cbf5ddc50c03a654ebf"
+  ],
   "entry": {
     "path": "docs/GAMERIGHT.md",
     "bytes": 35726,

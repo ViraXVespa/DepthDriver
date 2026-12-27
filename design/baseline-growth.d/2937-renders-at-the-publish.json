@@ -17,8 +17,8 @@
   "baseline": "design/docs-baseline.json",
   "issue": "#2937",
   "path": "design/code-map-rows.md",
-  "reason": "the code map's authored rows stand as a new committed source (issue #2937)",
-  "to": 19950
+  "reason": "the code map's authored rows stand as a new committed source (issue #2937), carrying DD #1794's Studio-row voice.py entry in on the merge-up",
+  "to": 20090
  },
  {
   "baseline": "design/docs-baseline.json",
