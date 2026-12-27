@@ -20,8 +20,8 @@ from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, GENERIC, not_proven
 # ratchet) and are re-exported here — the runner and the judge
 # registry address them through this module, as they always have.
 from depthdriver.smoke.result_verdicts import (  # noqa: F401
-    judge_check, judge_describe, judge_mesh_check, judge_report,
-    judge_reviewed, judge_tune)
+    judge_check, judge_cutout, judge_describe, judge_mesh_check,
+    judge_overlay, judge_report, judge_reviewed, judge_tune)
 
 # Every word a smoke run can end with. The judges in this module produce
 # JUDGED; the runner adds the rest (a run stopped on purpose, a run that

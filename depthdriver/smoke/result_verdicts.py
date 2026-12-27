@@ -279,3 +279,219 @@ def judge_describe(result: dict) -> dict:
     return _out("pass", measurements, [], DESCRIBE_NOT_PROVEN)
 
 
+CUTOUT_NOT_PROVEN = [
+    "Whether the picture looks right, reads at game size, or matches the subject it was meant to be.",
+    "Whether the cut follows each part's true boundary inside the silhouette — the read accounts for the source silhouette's coverage and each declared part's presence, not the borders between parts inside it.",
+    "Whether the completed areas are drawn right — the read proves a part's layer is present and non-trivial, not that the completion's invention looks like the part; that reading is the VL review's.",
+]
+OVERLAY_NOT_PROVEN = [
+    "Whether the picture looks right, reads at game size, or matches the subject it was meant to be.",
+    "Whether the seat suits the character the item will be worn on — the read holds the facings to the seat the case declares for the default body, not to any wearer's proportions.",
+    "Whether the four facings' shared object is the one the setup asked for — the read proves the facings agree with each other and sit at the declared seat; the object's identity is the VL review's reading.",
+]
+
+# The cutout driver's own line for a part the finder all but missed
+# (build_rig in drivers/cutout.py): under this many visible pixels the
+# layer is mostly the edit model's invention. The judge holds a part
+# to the same line the driver names in its own report.
+CUTOUT_MIN_PART_PX = 64
+# A correct rig covers the source whole by construction — every source
+# pixel is claimed by a part or rests — so the coverage line sits a
+# hair under whole, absorbing the alpha threshold's edge pixels; a
+# named part's absence costs far more than the hair.
+CUTOUT_MIN_SOURCE_COVERAGE = 0.99
+
+_FACINGS = ("down", "left", "up", "right")
+
+
+def judge_cutout(result: dict, kept: list, *, root: Path, declared: list,
+                 color: bool = True) -> dict:
+    """The cutout action's verdict (issue #2954): the stack judged as a
+    picture, and the rig the handler recorded held to the parts the
+    case declared. The old verdict was judge_picture on the stack
+    alone — it named no part, measured no part, and never compared
+    the stack against the source, so a rig missing a part whole
+    passed whenever the stack was a sane picture; the VL review
+    answered No on the back arm on every run it reviewed while the
+    machine verdict stood pass. The reads, each standing silent where
+    its material is absent (a result carrying no parts record — the
+    practice backend's — keeps the picture verdict alone):
+
+    - every declared part stands in the rig's record by name; a part
+      the record lacks fails the run outright;
+    - a part's recorded visible area, and its layer's own silhouette
+      read off the kept file, clear the driver's all-but-missed line;
+    - the stack's silhouette covers the source picture the rig cut —
+      the keyed original the driver saved beside the parts data — at
+      the coverage line; what the stack adds outside the source is
+      measured and recorded, not failed (the rig setup's extension
+      allowance is the setup's, not this case's)."""
+    from PIL import Image
+
+    from depthdriver.imaging.guidecheck import silhouette
+    from depthdriver.smoke import verdicts
+
+    if not kept:
+        return _out("fail", {}, ["the action saved no pictures"], CUTOUT_NOT_PROVEN)
+    judged = verdicts.judge_picture(kept[0], color=color, declared=CUTOUT_NOT_PROVEN)
+    problems = judged["problems"]
+    measurements = judged["measurements"]
+    by_name = {}
+    for entry in result.get("parts") or []:
+        if isinstance(entry, dict) and entry.get("name"):
+            by_name[str(entry["name"])] = entry
+    kept_by_name = {Path(p).name: Path(p) for p in kept}
+    part_reads: dict = {}
+    for name in declared:
+        entry = by_name.get(name)
+        if entry is None:
+            problems.append(f"the rig recorded no layer for the declared part {name!r}")
+            continue
+        read: dict = {}
+        visible = entry.get("visible_px")
+        if isinstance(visible, int):
+            read["visible_px"] = visible
+            if visible < CUTOUT_MIN_PART_PX:
+                problems.append(
+                    f"the {name} layer is a sliver — {visible} visible pixels in "
+                    f"the source, under the {CUTOUT_MIN_PART_PX} the driver itself "
+                    "calls all but missed")
+        layer = kept_by_name.get(str(entry.get("file") or ""))
+        if layer is not None and layer.is_file():
+            try:
+                with Image.open(layer) as im:
+                    mask, _basis = silhouette(im.convert("RGBA"))
+                layer_px = int(mask.sum())
+                read["layer_px"] = layer_px
+                if layer_px < CUTOUT_MIN_PART_PX:
+                    problems.append(
+                        f"the {name} layer holds {layer_px} pixels of silhouette, "
+                        f"under the {CUTOUT_MIN_PART_PX} a real layer clears — the "
+                        "part is effectively missing")
+            except (OSError, ValueError):
+                pass
+        part_reads[name] = read
+    if part_reads:
+        measurements["parts"] = part_reads
+    data = result.get("data")
+    source = (root / data).parent / "source.png" if data else None
+    if source is not None and source.is_file() and Path(kept[0]).is_file():
+        try:
+            with Image.open(source) as im:
+                source_mask, _b = silhouette(im.convert("RGBA"))
+            with Image.open(kept[0]) as im:
+                stack_mask, _b = silhouette(im.convert("RGBA"))
+            if source_mask.shape == stack_mask.shape:
+                source_px = int(source_mask.sum())
+                if source_px:
+                    coverage = int((source_mask & stack_mask).sum()) / source_px
+                    measurements["stack_source_coverage"] = round(coverage, 4)
+                    measurements["stack_extension_px"] = int(
+                        (stack_mask & ~source_mask).sum())
+                    if coverage < CUTOUT_MIN_SOURCE_COVERAGE:
+                        problems.append(
+                            f"the stack covers {coverage:.1%} of the source picture "
+                            f"it cut, under the {CUTOUT_MIN_SOURCE_COVERAGE:.0%} the "
+                            "rig owes — part of the character the source showed is "
+                            "missing from the layers")
+        except (OSError, ValueError):
+            pass
+    judged["verdict"] = "fail" if problems else "pass"
+    return judged
+
+
+def judge_overlay(first, kept: list, *, placements: list, expect: dict,
+                  color: bool = True) -> dict:
+    """The overlay action's verdict (issue #2955): the first facing
+    judged as a picture, the seat read folded as it always has been
+    (the placement settlement in arbitrate stands on it), and — where
+    the run recorded placements, the plain path — every facing held
+    to the seat the case declared for it, and the four facings to
+    each other. The old verdict read the first facing alone and took
+    its seat expectation from the placement record the action itself
+    wrote, so it agreed with the run by construction and read nothing
+    of the other three facings; the VL review failed runs on
+    placement grounds under machine passes throughout. The declared
+    read: each facing's silhouette box centre and bottom against the
+    seat expects.py declares for the case, at the guide checker's
+    centroid line. The same-object read: each facing against the
+    first through the guide checker at its own lines, standing only
+    where every placement records the same seat — where the seats
+    differ by the run's own record, the read stands silent rather
+    than speaking wrong. A run that recorded no placements (the
+    restacked sheets, the practice backend) keeps the picture verdict
+    and the seat read alone."""
+    import math
+
+    from PIL import Image
+
+    from depthdriver.imaging import guidecheck
+    from depthdriver.imaging.guidecheck import _bbox, silhouette
+    from depthdriver.smoke import verdicts
+
+    judged = verdicts.judge_picture(first, color=color, declared=OVERLAY_NOT_PROVEN)
+    problems = judged["problems"]
+    measurements = judged["measurements"]
+    if placements:
+        measurements.update(verdicts.seat_read(first, placements[0]))
+    seats = (expect or {}).get("seats") or {}
+    if (placements and seats and len(kept) >= len(_FACINGS)
+            and len(placements) >= len(_FACINGS)):
+        for index, facing in enumerate(_FACINGS):
+            declared = seats.get(facing)
+            if not declared:
+                continue
+            try:
+                with Image.open(kept[index]) as im:
+                    mask, _basis = silhouette(im.convert("RGBA"))
+            except (OSError, ValueError):
+                continue
+            height, width = mask.shape
+            diag = math.hypot(width, height) or 1.0
+            box = _bbox(mask)
+            if box is None:
+                problems.append(
+                    f"the {facing} facing's picture holds no subject to seat")
+                continue
+            centre_shift = abs((box[0] + box[2]) / 2
+                               - declared["centre_x"] * width) / diag
+            bottom_gap = abs(box[3] - declared["bottom"] * height) / diag
+            measurements[f"{facing}_centre_shift"] = round(centre_shift, 4)
+            measurements[f"{facing}_bottom_gap"] = round(bottom_gap, 4)
+            if centre_shift > guidecheck.MAX_CENTROID_SHIFT:
+                problems.append(
+                    f"the {facing} facing sits off the seat the case declares: "
+                    f"its box centre is {centre_shift:.1%} of the diagonal from "
+                    f"the declared centre (the line is "
+                    f"{guidecheck.MAX_CENTROID_SHIFT:.0%})")
+            if bottom_gap > guidecheck.MAX_CENTROID_SHIFT:
+                problems.append(
+                    f"the {facing} facing floats off the seat the case declares: "
+                    f"its box bottom is {bottom_gap:.1%} of the diagonal from "
+                    f"the declared foot (the line is "
+                    f"{guidecheck.MAX_CENTROID_SHIFT:.0%})")
+        seats_seen = {(p.get("x"), p.get("y"), p.get("scale"), p.get("layer"))
+                      for p in placements[:len(_FACINGS)] if isinstance(p, dict)}
+        if len(seats_seen) == 1:
+            try:
+                with Image.open(kept[0]) as im:
+                    first_im = im.convert("RGBA").copy()
+                for index, facing in enumerate(_FACINGS[1:], start=1):
+                    with Image.open(kept[index]) as im:
+                        check = guidecheck.check_guide(
+                            first_im, im.convert("RGBA"))
+                    measurements[f"{facing}_iou"] = check.get("iou")
+                    measurements[f"{facing}_box_iou"] = check.get("box_iou")
+                    measurements[f"{facing}_centroid_shift"] = check.get(
+                        "centroid_shift")
+                    if not check.get("ok"):
+                        problems.append(
+                            f"the {facing} facing does not read as the same "
+                            f"object seated the same way as the down facing: "
+                            f"{check.get('message')}")
+            except (OSError, ValueError):
+                pass
+    judged["verdict"] = "fail" if problems else "pass"
+    return judged
+
+

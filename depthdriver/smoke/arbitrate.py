@@ -187,7 +187,8 @@ _PLACEMENT_PHRASES = ("not seated", "off centre", "off center", "not centred",
 # readings, so a blank or colour claim settles against any of them
 # — the claim names a picture-sanity property, not one judge's ask.
 _PICTURE_FAMILY = {"picture", "tile", "wang", "guide", "card", "figure", "anim",
-                   "sheet", "downsheet", "frames", "inpaint", "wangmask", "preview"}
+                   "sheet", "downsheet", "frames", "inpaint", "wangmask", "preview",
+                   "cutout", "overlay"}
 
 # The figure judge's one named change: the cloak the ask adds. A
 # sentence naming its absence raises the figure-keeping claim the
