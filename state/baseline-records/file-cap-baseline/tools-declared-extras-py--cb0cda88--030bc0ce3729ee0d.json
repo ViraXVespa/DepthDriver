@@ -4,6 +4,7 @@
   "key": {
     "path": "tools/declared_extras.py"
   },
+  "after": [],
   "entry": {
     "path": "tools/declared_extras.py",
     "bytes": 11291,
