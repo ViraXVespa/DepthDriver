@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every action case carried until DD #2928 rewrote the wait every action run stands in: the run driver leg each action case's driver part hashes now carries the derived 3,600 s ceiling as its timeout default, and the client wait beneath it follows the server's word \u2014 queue-liveness beside the history poll, a vanished prompt failed fast, the abandoned prompt cancelled at the ceiling. The wait is part of what every action case runs through, so every action fingerprint moved. Entries the laptop recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_2928_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 140,
   "supersedes": {
     "action:body": "6fcb4164f09c2f5a",
     "action:correct": "0c576ece58d66f34",
