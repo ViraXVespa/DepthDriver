@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the feature showcase page (showcase/index.html) from the sources of truth.
+"""Build the feature showcase page from the sources of truth.
 
 The showroom is an alternative landing page: a visitor browses what
 DepthDriver does, organised by the problem they bring — the six canonical

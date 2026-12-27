@@ -1,7 +1,6 @@
 [
  {
   "baseline": "design/docs-baseline.json",
-  "from": 36690,
   "issue": "#2937",
   "path": "CONTRIBUTING.md",
   "reason": "the generated-files passage re-stated in the publish form (issue #2937): the publish-rendered surfaces named beside the committed generated files",
@@ -9,7 +8,6 @@
  },
  {
   "baseline": "design/docs-baseline.json",
-  "from": 12644,
   "issue": "#2937",
   "path": "design/README.md",
   "reason": "the design index's code-map row names the authored rows source (issue #2937)",
@@ -17,7 +15,6 @@
  },
  {
   "baseline": "design/docs-baseline.json",
-  "from": null,
   "issue": "#2937",
   "path": "design/code-map-rows.md",
   "reason": "the code map's authored rows stand as a new committed source (issue #2937)",
@@ -25,7 +22,6 @@
  },
  {
   "baseline": "design/docs-baseline.json",
-  "from": 20639,
   "issue": "#2937",
   "path": "design/suite-map.md",
   "reason": "the suite map's code-map passages name the authored rows source (issue #2937)",
@@ -33,7 +29,6 @@
  },
  {
   "baseline": "design/docs-baseline.json",
-  "from": 35558,
   "issue": "#2937",
   "path": "docs/GAMERIGHT.md",
   "reason": "the roadmap-gate passage re-stated in the publish form (issue #2937)",
@@ -41,7 +36,6 @@
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": null,
   "issue": "#2937",
   "path": "tools/layer_check.py",
   "reason": "layer_check reads the code map's authored rows where they stand (issue #2937)",
@@ -49,7 +43,6 @@
  },
  {
   "baseline": "design/file-cap-baseline.json",
-  "from": 25399,
   "issue": "#2937",
   "path": "tools/route.py",
   "reason": "route reads the code map's authored rows where they stand (issue #2937)",
