@@ -85,7 +85,7 @@ def _choices() -> dict[str, str]:
 def _init_game(game_dir: Path) -> None:
     """Copy the starter template into game_dir the way `dd init` does,
     limited to the trial's types, with the game's name set."""
-    from depthdriver.cli.main import TEMPLATE_DIR
+    from depthdriver.setup.paths import TEMPLATE_DIR
 
     types = list(TRIAL_TYPES)
     for src in sorted(TEMPLATE_DIR.rglob("*")):
