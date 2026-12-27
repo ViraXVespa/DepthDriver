@@ -147,6 +147,14 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                             "the panel's picture file; the studio's "
                             "/data routes serve record reads and "
                             "writes, not batch image operations",
+    # Studio-absent: the effects leg (issue #2897) lays a panel's
+    # declared effects over its approved picture — a batch image
+    # operation over the panel's picture file, the same shape as
+    # the typesetting leg; no studio page lays a panel's effects.
+    ("effects", "studio"): "an effects laying is a batch image operation "
+                            "over the panel's picture file; the studio's "
+                            "/data routes serve record reads and "
+                            "writes, not batch image operations",
     # Studio-absent: reference sheets (#1015) are composed and audited
     # over the subject's picture files — the same batch-file shape as
     # the drift check; the sheet's registry row is read and written

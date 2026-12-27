@@ -1,0 +1,5 @@
+bump: minor
+kind: added
+ship: yes
+
+- The storyboard gains an effects layer class (DD #2897, under the Author's approved direction): a panels step `effects` table declares one effect per row on one panel — its kind (lightning, flash, whiteout, static, glow, rain, snow, fog, custom), its source (a subject's approved picture, a declared plate in a named pool form, or a procedural render), its placement and its depth in the layer stack (over the plate, over the subjects, over the frame), its blend, its strength, and its timing in the animations shape vocabulary. `dd check` judges the rows against the vocabularies; the film compile carries a panel's effects onto its segment as data; and a new effects leg (`dd data effects`, the MCP `effects` tool) lays a panel's over-frame effects over its approved picture deterministically — procedural static, flash, whiteout and glow rendered by its own tool, art and plates resolved the standing ways — naming the lower depths as standing for the composite step and any kind it does not perform, in its account.

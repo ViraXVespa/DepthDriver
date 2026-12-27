@@ -1574,6 +1574,30 @@ def cmd_typeset(args) -> int:
     return 0
 
 
+def cmd_effects(args) -> int:
+    from depthdriver.style import effects as effects_mod
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        doc = store.load(subject_id)
+        account = effects_mod.effects_panel(store.game, store, doc,
+                                             args.step, args.panel,
+                                             out=args.out)
+    except (ValueError, effects_mod.EffectsError) as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(account, indent=1))
+    else:
+        laid = sum(1 for e in account['effects']
+                   if e.get('performed') == 'laid')
+        print(f"effects {account['subject']} panel {account['panel']}: "
+              f"{account['output']} "
+              f"({laid} of {len(account['effects'])} effects laid over "
+              f"the frame, the rest named in the account)")
+    return 0
+
+
 def cmd_sheet_lock(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
@@ -2415,6 +2439,14 @@ def add_parser(sub) -> None:
     ts.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
     ts.add_argument("--json", action="store_true", help="print the render's account")
     ts.set_defaults(fn=cmd_typeset)
+    fx = d.add_parser("effects", help="lay one story-scene panel's declared effects over its approved picture: each over-frame effect resolved from its source (standing art, a declared plate, or a procedural render) and blended at its declared strength, deterministically, writing the effects still beside the picture (issue #2897)")
+    fx.add_argument("subject", help="the subject, as type/id")
+    fx.add_argument("--step", default="panels", help="the panels step (default: panels)")
+    fx.add_argument("--panel", required=True, help="the panel row whose effects to lay")
+    fx.add_argument("--out", help="write the effects still here, under the game root (default: beside the panel's picture, as <name>.effects.png)")
+    fx.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
+    fx.add_argument("--json", action="store_true", help="print the laying's account")
+    fx.set_defaults(fn=cmd_effects)
     shl = d.add_parser("sheet-lock", help="lock a subject's reference sheet: frozen against silent change until deliberately unlocked")
     shl.add_argument("subject", help="the subject, as type/id")
     shl.add_argument("--version", type=int, help="which sheet version (default: the latest)")
