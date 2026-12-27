@@ -507,28 +507,32 @@ def _served_hosts(bind_host: str = "") -> frozenset:
 class _ResolvedHosts:
     """The machine's resolved names and addresses, looked up off the
     startup path (#3011): getfqdn and getaddrinfo can stall for tens of
-    seconds. Only a request under a name outside the known set waits."""
+    seconds. A request under a name outside the known set waits only
+    until GRACE seconds after the lookup began; past that it is refused
+    unless the lookup has since named it."""
+
+    GRACE = 2.0
 
     def __init__(self):
         self.hosts: frozenset = frozenset()
         self._done = threading.Event()
+        self._deadline = time.monotonic() + self.GRACE
         threading.Thread(target=self._resolve, daemon=True).start()
 
     def _resolve(self) -> None:
-        hosts: set = set()
         try:
             name = socket.gethostname()
-            hosts.add(socket.getfqdn().lower())
-            for info in socket.getaddrinfo(name, None):
-                hosts.add(str(info[4][0]).lower())
+            self.hosts = frozenset({socket.getfqdn().lower()})
+            self.hosts = self.hosts | {str(info[4][0]).lower()
+                                       for info in socket.getaddrinfo(name, None)}
         except OSError:
             pass
         finally:
-            self.hosts = frozenset(hosts)
             self._done.set()
 
     async def answers_to(self, name: str) -> bool:
-        while not self._done.is_set():
+        while (name not in self.hosts and not self._done.is_set()
+               and time.monotonic() < self._deadline):
             await asyncio.sleep(0.02)
         return name in self.hosts
 
