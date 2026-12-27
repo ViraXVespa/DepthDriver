@@ -144,10 +144,15 @@ def register_back(game, store, subject: str, plan, *, route: str,
 
 
 def start_run(game, store, kind: str, *, backend_name: str | None = None,
-              dest: Path | None = None, timeout: float = 1800,
+              dest: Path | None = None, timeout: float = 3600,
               registry: Registry | None = None, job_id: str | None = None,
               **plan_kw) -> Job:
     """Start one step's run on a backend, as a job in the registry.
+
+    `timeout` is the wait's absolute ceiling (3,600 s, issue #2928), the
+    same bound `drivers.run` states: the wait follows the server's word
+    below it, and a ceiling expiry reaches the job's record as the
+    client's timeout error, in those words.
 
     The backend resolves from the game's `[generation]` declaration
     unless a name is given. The job's body runs the run driver on that

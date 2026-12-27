@@ -1690,7 +1690,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     reported `not for this setup` with the reason, never scheduled
     and never recorded either (issue #1781): it did not run, so there
     is no run to record, and the run's own listing is its record."""
-    from depthdriver.comfy.client import Client, ComfyCancelled
+    from depthdriver.comfy.client import Client, ComfyCancelled, ComfyTimeout
     from depthdriver.config.host import load_host
     from depthdriver.config.uses import effective_uses
     from depthdriver.core import profiles
@@ -1803,6 +1803,17 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             # is owed again — recorded `timeout`, never a failure, and
             # never one of the misleading fails the abandoned job used
             # to cascade into the cases behind it (issue #1872).
+            inputs = None
+            verdict = {"verdict": "timeout", "measurements": {}, "notProven": [],
+                       "problems": [f"{exc}; nothing was judged and the case stays owed"]}
+        except ComfyTimeout as exc:
+            # The workflow run stood in the server's queue past the
+            # wait's ceiling and the wait cancelled it there (issue
+            # #2928): the same discipline on the workflow path —
+            # nothing was judged, the case is owed again, recorded
+            # `timeout`, never the failure the old cap's plain error
+            # used to record against a run the server was still
+            # completing behind the client's back.
             inputs = None
             verdict = {"verdict": "timeout", "measurements": {}, "notProven": [],
                        "problems": [f"{exc}; nothing was judged and the case stays owed"]}
