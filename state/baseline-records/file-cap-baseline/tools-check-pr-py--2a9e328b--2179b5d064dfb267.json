@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tools/check_pr.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tools/check_pr.py",
+    "bytes": 29729
+  }
+}

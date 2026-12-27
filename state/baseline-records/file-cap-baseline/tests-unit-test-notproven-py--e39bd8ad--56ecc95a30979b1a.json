@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_notproven.py"
+  },
+  "after": [
+    "db3a9dd780ef6b8dfe54959e19c94401d68c06a9026d13fd24f2133118b1f7ea"
+  ],
+  "entry": {
+    "path": "tests/unit/test_notproven.py",
+    "bytes": 13060,
+    "raises": [
+      {
+        "from": null,
+        "to": 12471,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 12471,
+        "to": 13060,
+        "reason": "Grouping 23 slice 3 (DD #1815): the clip-continuity gap written into the review's notProven list, and its pin, grow the two files they stand in",
+        "issue": "#1815"
+      }
+    ]
+  }
+}

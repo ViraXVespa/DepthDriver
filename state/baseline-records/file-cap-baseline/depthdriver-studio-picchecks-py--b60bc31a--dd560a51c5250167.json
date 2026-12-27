@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/picchecks.py"
+  },
+  "after": [
+    "d8f780083ac92e70f5485a981ba961f91872c4eb05483306269582bff7931bdb"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/picchecks.py",
+    "bytes": 90146,
+    "raises": [
+      {
+        "from": 88940,
+        "to": 89262,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 89262,
+        "to": 89741,
+        "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
+        "issue": "#2050"
+      },
+      {
+        "from": 89741,
+        "to": 90146,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      }
+    ]
+  }
+}

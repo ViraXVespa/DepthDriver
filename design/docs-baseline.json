@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 19048,
+    "bytes": 19064,
     "raises": [
       {
         "from": 12272,
@@ -608,6 +608,12 @@
         "to": 19048,
         "reason": "DD #2893: the layers registry names the new module \u2014 depthdriver.core.typedrift placed by named assignment at Layer: machinery in design/code-map.md's Layers section, as DD #1795's guard requires",
         "issue": "#2893"
+      },
+      {
+        "from": 19048,
+        "to": 19064,
+        "reason": "the code map gains the Drivers row for depthdriver/drivers/composite.py (issue #2894): the composite flow's module mapped on the row of the system that owns it",
+        "issue": "#2894"
       }
     ]
   },
@@ -1175,7 +1181,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20095,
+    "bytes": 20186,
     "raises": [
       {
         "from": null,
@@ -1386,6 +1392,12 @@
         "to": 20095,
         "reason": "the merge composes DD #2925's declaration work with the main-side doc growth landed since (issue #2925)",
         "issue": "#2925"
+      },
+      {
+        "from": 20095,
+        "to": 20186,
+        "reason": "the suite record gains the test_panel_composite row (issue #2894): the composite flow's unit module named in the Unit section, as the suite-map agreement pins require",
+        "issue": "#2894"
       }
     ]
   },
@@ -2151,7 +2163,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 14338,
+    "bytes": 15836,
     "raises": [
       {
         "from": null,
@@ -2176,6 +2188,12 @@
         "to": 14338,
         "reason": "DD #2925 merge-up under DD #2936's landing: the discipline file carries the local-prove bullet beside the merge-act changelog bullet; baselines re-derived under the current pair",
         "issue": "#2925"
+      },
+      {
+        "from": 14338,
+        "to": 15836,
+        "issue": "#2935",
+        "reason": "this change's baselines sequence (+1498 over the merged landings' size), recorded at the merge-up"
       }
     ]
   }

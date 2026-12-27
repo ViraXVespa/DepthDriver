@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/__init__.py"
+  },
+  "after": [
+    "9bf9280114b72baabc640d07e2b3cc7fb4bc15284ae13a713e1b05349acf2393"
+  ],
+  "entry": {
+    "path": "depthdriver/data/__init__.py",
+    "bytes": 168790,
+    "raises": [
+      {
+        "from": 161972,
+        "to": 162514,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 162514,
+        "to": 166706,
+        "reason": "the scene panel-graph check (_scene_panel_problems) and its dialog_problems wiring land in the data module",
+        "issue": "#2120"
+      },
+      {
+        "from": 166706,
+        "to": 168790,
+        "reason": "the inverse-name collision check (_check_inverse_names) and its load_relations wiring land in the data module",
+        "issue": "#1921"
+      }
+    ]
+  }
+}

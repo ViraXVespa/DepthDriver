@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/imaging/assemble.py"
+  },
+  "after": [
+    "6b3a4e06dc12472a3492d82078755a45a025a4e34ee6da1a41c2edaa1bc93c4c"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/assemble.py",
+    "bytes": 12658,
+    "raises": [
+      {
+        "from": null,
+        "to": 11838,
+        "reason": "DD #2767: the native leg's cure grows the three files it cures \u2014 tween gains the prepared-tween form, assemble the identity fast path and the streamed encode, cli the --clip-only form",
+        "issue": "#2767"
+      },
+      {
+        "from": 11838,
+        "to": 12658,
+        "reason": "grouping 18 slice 1: the tween placement warning (DD #2559) and the assemble one-shot load estimate and refusal (DD #2535) grow the three imaging files they cure",
+        "issue": "#2559"
+      }
+    ]
+  }
+}

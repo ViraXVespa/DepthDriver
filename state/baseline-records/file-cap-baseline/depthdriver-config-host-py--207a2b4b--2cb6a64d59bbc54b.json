@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/config/host.py"
+  },
+  "after": [
+    "d5d9c84300270d391a321bd633ae97f29c7743b9a4df2da2fbee4e7598e91f86"
+  ],
+  "entry": {
+    "path": "depthdriver/config/host.py",
+    "bytes": 14435,
+    "raises": [
+      {
+        "from": 12180,
+        "to": 12431,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 12431,
+        "to": 12536,
+        "reason": "the [ops] allow comment now states the pkg:op shape keyed by the package's distribution name, as issue #1926 rules it",
+        "issue": "#1926"
+      },
+      {
+        "from": 12536,
+        "to": 14435,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  }
+}

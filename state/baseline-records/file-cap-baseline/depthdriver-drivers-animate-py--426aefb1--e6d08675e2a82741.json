@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/drivers/animate.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/drivers/animate.py",
+    "bytes": 18439
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/migrations.py"
+  },
+  "after": [
+    "0acec0379e94c1c6289a438ec5e1caa8be985407674de69dc483fbe1b0e4a75f"
+  ],
+  "entry": {
+    "path": "depthdriver/core/migrations.py",
+    "bytes": 19077,
+    "raises": [
+      {
+        "from": null,
+        "to": 18559,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 18559,
+        "to": 19077,
+        "reason": "the registry reads the marks document through the backend read, never Store.load_marks (which moves legacy marks in as a side effect of reading) \u2014 the enumeration comment and the regression test (issue #1948)",
+        "issue": "#1948"
+      }
+    ]
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/mcp/server.py"
+  },
+  "after": [
+    "6f23c90b48d18421f78e864a6e59f060192aa96627f2c453f4864bfcd4432190"
+  ],
+  "entry": {
+    "path": "depthdriver/mcp/server.py",
+    "bytes": 222005,
+    "raises": [
+      {
+        "from": 177543,
+        "to": 178964,
+        "reason": "the startup refusal loop (serve_refusal) lands in the MCP server module",
+        "issue": "#2061"
+      },
+      {
+        "from": 178964,
+        "to": 179750,
+        "reason": "the set tool description states the pictures row schema and the chain.edits change rows",
+        "issue": "#2064"
+      },
+      {
+        "from": 179750,
+        "to": 179923,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 179923,
+        "to": 183118,
+        "reason": "the prompt packet gains its identity, parts and premises parts",
+        "issue": "#2063"
+      },
+      {
+        "from": 183118,
+        "to": 188660,
+        "reason": "the agent-route tune exposure (#2065): run_tune's standing lines in tune.py, and the MCP tune family (tune_start/tune_answer/tune_status) in server.py",
+        "issue": "#2065"
+      },
+      {
+        "from": 188660,
+        "to": 192334,
+        "reason": "the eleven unpaged MCP list operations take the contract's limit/offset paging (issue #1925)",
+        "issue": "#1925"
+      },
+      {
+        "from": 192334,
+        "to": 192397,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 192397,
+        "to": 192894,
+        "reason": "refs_drift's out argument goes through the MCP write gate: the named _h_refs_drift handler, and the gate named in the refs_drift, set and set_many descriptions (issue #1843)",
+        "issue": "#1843"
+      },
+      {
+        "from": 192894,
+        "to": 194476,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 194476,
+        "to": 194511,
+        "reason": "issue #1891: the read-only voicecheck fix \u2014 the handler's refusal comment in server.py, re-based on the merged tree",
+        "issue": "#1891"
+      },
+      {
+        "from": 194511,
+        "to": 194788,
+        "reason": "issue #2091: patch classified in the MCP write gate \u2014 its conditional case in _img_writes",
+        "issue": "#2091"
+      },
+      {
+        "from": 194788,
+        "to": 195742,
+        "reason": "the remove_subject tool and its handler join the subjects family",
+        "issue": "#1954"
+      },
+      {
+        "from": 195742,
+        "to": 195767,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 195767,
+        "to": 202996,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 202996,
+        "to": 203388,
+        "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
+        "issue": "#1013"
+      },
+      {
+        "from": 203388,
+        "to": 207162,
+        "reason": "piece B (issue #1013): the train_lora tool joins design/mcp-server.md's generated inventory and its group-section row; depthdriver/data/cli.py and depthdriver/mcp/server.py grow by the train-lora command and tool, depthdriver/config/host.py by the [train] section, and depthdriver/data/train.py lands as the runner module \u2014 the per-file growth records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 207162,
+        "to": 208326,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
+      },
+      {
+        "from": 208320,
+        "to": 208404,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 208404,
+        "to": 209930,
+        "reason": "the sheet_patterns check (issue #2400): the new read's module, its CLI and MCP wiring and verb-registration exemption, and the operation's rows in the MCP inventory, its detail row and its what-it-does index entry",
+        "issue": "#2400"
+      },
+      {
+        "from": 209930,
+        "to": 211246,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
+      },
+      {
+        "from": 211246,
+        "to": 213227,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
+      },
+      {
+        "from": 213227,
+        "to": 213738,
+        "reason": "depthdriver/drivers/backends.py",
+        "issue": "#2513"
+      },
+      {
+        "from": 213738,
+        "to": 216826,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
+      },
+      {
+        "from": 216826,
+        "to": 218358,
+        "reason": "issue #2546: the MCP surface gains the derivations list operation beside packs, and the panel clip packet names the run's derivation and its negative additions",
+        "issue": "#2546"
+      },
+      {
+        "from": 218358,
+        "to": 220348,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 220348,
+        "to": 221895,
+        "reason": "DD #2720 merge-up re-bank: the merged tree's sizes are each side's banked size plus this change's own claimed delta (server.py 220348+1547=221895; design/mcp-server.md 120345+1214=121559; design/suite-map.md 18537+60=18597) \u2014 the deltas claimed by design/baseline-growth.d/2720-agent-run-detached.json and 2720-suite-map-row.json against their own bases",
+        "issue": "#2720"
+      },
+      {
+        "from": 221895,
+        "to": 222005,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
+      }
+    ]
+  }
+}

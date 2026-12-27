@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "docs/VRAM.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "docs/VRAM.md",
+    "bytes": 8744
+  }
+}

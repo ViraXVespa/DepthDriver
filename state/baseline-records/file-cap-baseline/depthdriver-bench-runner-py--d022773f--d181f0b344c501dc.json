@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/bench/runner.py"
+  },
+  "after": [
+    "7239905decae7781f8086826edf1d38a7ffb4ebc676c3a2c9c5bbe04c6bd5a5f"
+  ],
+  "entry": {
+    "path": "depthdriver/bench/runner.py",
+    "bytes": 15134,
+    "raises": [
+      {
+        "from": 15131,
+        "to": 15134,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

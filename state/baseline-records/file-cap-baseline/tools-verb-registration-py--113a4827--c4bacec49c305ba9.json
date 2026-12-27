@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/verb_registration.py"
+  },
+  "after": [
+    "88ed5d3e5c16dc1590ffeec8931fe30e8df8bdd13702a978a58d734d6dcd891b"
+  ],
+  "entry": {
+    "path": "tools/verb_registration.py",
+    "bytes": 31216,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      },
+      {
+        "from": 30472,
+        "to": 30941,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      },
+      {
+        "from": 30941,
+        "to": 31216,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send, its surfaces, and the docs and maps that name them, banked at landing over the merged tree",
+        "issue": "#2313"
+      }
+    ]
+  }
+}

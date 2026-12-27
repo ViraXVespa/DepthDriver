@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "docs/GAMERIGHT.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "docs/GAMERIGHT.md",
+    "bytes": 29126
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/smoke/judgeid.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/smoke/judgeid.py",
+    "bytes": 34503
+  }
+}

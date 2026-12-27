@@ -1,0 +1,28 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/dialogue-choices.md"
+  },
+  "after": [
+    "719e02847600f8d5dcbc98bd912a947b6ce690bac6f4320038fa67b5ebe0caa8"
+  ],
+  "entry": {
+    "path": "design/dialogue-choices.md",
+    "bytes": 32034,
+    "raises": [
+      {
+        "from": 31695,
+        "to": 31700,
+        "reason": "the dialogue-choices design doc's export link now points at ../docs/EXPORT.md (issue #1865)",
+        "issue": "#1865"
+      },
+      {
+        "from": 31700,
+        "to": 32034,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/scenarios.md"
+  },
+  "after": [
+    "08a11c7c1c565cfd9d57056e75fe7ec09798ef2f1b39532567b0466ab7d7726b"
+  ],
+  "entry": {
+    "path": "design/scenarios.md",
+    "bytes": 21287,
+    "raises": [
+      {
+        "from": 18909,
+        "to": 21287,
+        "reason": "docs/INDEX.md",
+        "issue": "#1935"
+      }
+    ]
+  }
+}

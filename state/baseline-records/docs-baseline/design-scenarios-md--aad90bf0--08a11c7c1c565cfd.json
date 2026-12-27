@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "design/scenarios.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "design/scenarios.md",
+    "bytes": 18909
+  }
+}

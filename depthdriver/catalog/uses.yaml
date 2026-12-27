@@ -44,6 +44,7 @@ kinds:
 actions:
   reference:    {gate: review}
   generate:     {gate: always}
+  composite:    {gate: always}
   tune:         {gate: review}
   review:       {gate: review}
   frame:        {gate: always}

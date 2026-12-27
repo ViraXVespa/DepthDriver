@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/cli.py"
+  },
+  "after": [
+    "11772fcc50b9dc5426dd2e221ed9a51e47f03d210256bc6b80bc2e883303bafa"
+  ],
+  "entry": {
+    "path": "depthdriver/data/cli.py",
+    "bytes": 106329,
+    "raises": [
+      {
+        "from": 103812,
+        "to": 103825,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 104160,
+        "to": 104257,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
+      },
+      {
+        "from": 104257,
+        "to": 106329,
+        "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
+        "issue": "#1954"
+      }
+    ]
+  }
+}

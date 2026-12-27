@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/affected_tests.py"
+  },
+  "after": [
+    "b89c414316afdb3cec32fec72e7a79303d8b629e357821d5cc5c5a434fbe9471"
+  ],
+  "entry": {
+    "path": "tools/affected_tests.py",
+    "bytes": 25758,
+    "raises": [
+      {
+        "from": 25726,
+        "to": 25758,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/brand.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/brand.py",
+    "bytes": 20869,
+    "raises": [
+      {
+        "from": null,
+        "to": 20869,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
+      }
+    ]
+  }
+}

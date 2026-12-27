@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/ops/chains.py"
+  },
+  "after": [
+    "b76213fa41b341788e6ec94cf1032d9b7ecf269a86a660b6f6e7bfff6435fb45"
+  ],
+  "entry": {
+    "path": "depthdriver/ops/chains.py",
+    "bytes": 15762,
+    "raises": [
+      {
+        "from": 15744,
+        "to": 15762,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
+  }
+}

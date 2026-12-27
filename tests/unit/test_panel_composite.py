@@ -1,0 +1,267 @@
+"""The composite step (issue #2894): a panel's picture built from its
+declared layers and the art that already stands.
+
+The flow (drivers/composite.py) is the layer declarations' second
+reader: where the composition speaks them as a generation packet,
+the flow performs them — the environment's approved picture as the
+base plate, each placement's art keyed, scaled by the landed
+perspective derivation and laid at its anchor. These tests pin the
+arithmetic (the derived factor applied exactly, the authored scale
+standing as its override, the anchor in pixels), the two art
+selections (the form's pool entry; the approved picture), and the
+refusals: a declaration whose art does not stand is a named gap,
+never an invented picture, and nothing partial is written.
+"""
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.config.load import load_game
+from depthdriver.core import pictures as picreg
+from depthdriver.core.jobs import Job
+from depthdriver.core.store import Layout, Store
+from depthdriver.drivers import composite as composite_flow
+from depthdriver.studio.backend import Backend
+from depthdriver.style.panels import PanelError
+from tests.helpers import RootCase, template_game
+
+MAGENTA = (255, 0, 255)
+RED = (200, 40, 40)
+BLUE = (40, 60, 200)
+GREEN = (90, 120, 60)
+
+
+def _plate(path: Path, size: tuple[int, int], ground, figure,
+           box: tuple[int, int, int, int]) -> Path:
+    """A plate: a flat ground with one solid figure standing on it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.new("RGB", size, ground)
+    im.paste(figure, box)
+    im.save(path)
+    return path
+
+
+def _picture(path: Path, size: tuple[int, int], colour) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", size, colour).save(path)
+    return path
+
+
+class CompositeCase(RootCase):
+    """A template game: one scene standing in one environment, its
+    cast of two — one placed by a named form, one by no form."""
+
+    def setUp(self):
+        self.root = template_game("Panel composite")
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        # Subject files live under the content root (the pool's own
+        # base); registry files are named from the game root, the
+        # base the lends resolve against.
+        self.content = self.game.content
+        for type_id, name, sid in (("npc", "Guild Receptionist", "guild-receptionist"),
+                                   ("npc", "Token Bearer", "token-bearer"),
+                                   ("npc", "Village Green", "village-green")):
+            self.store.create(type_id, name, sid)
+        # The environment's art: the place's approved picture, a
+        # 200x100 plate that becomes the composite's frame.
+        green = self.store.load("village-green")
+        rel = "subjects/npc/village-green/plate.png"
+        _picture(self.content / rel, (200, 100), GREEN)
+        picreg.add_picture(green, {"file": self._root_rel(rel),
+                                   "state": "approved", "step": "portrait"})
+        self.store.save(green)
+        # The receptionist's plate, in her pool under the form tag:
+        # a 20x60 red figure on magenta, in a 40x80 plate.
+        rel = "subjects/npc/guild-receptionist/pool/plate.png"
+        _plate(self.content / rel, (40, 80), MAGENTA, RED, (10, 10, 30, 70))
+        doc = self.store.load("guild-receptionist")
+        doc["refs"]["pool"] = [{"path": rel, "tags": ["standing"]}]
+        self.store.save(doc)
+        # The bearer's art stands as an approved picture instead: a
+        # 10x20 blue figure on magenta, in a 30x30 plate.
+        rel = "subjects/npc/token-bearer/still.png"
+        _plate(self.content / rel, (30, 30), MAGENTA, BLUE, (10, 5, 20, 25))
+        doc = self.store.load("token-bearer")
+        picreg.add_picture(doc, {"file": self._root_rel(rel),
+                                 "state": "approved", "step": "portrait"})
+        self.store.save(doc)
+        self.fields = {
+            "panels": [{"id": "caught", "description": "The receptionist, arms folded.",
+                        "cast": ["guild-receptionist", "token-bearer"],
+                        "environment": "village-green",
+                        "player": "over-shoulder", "framing": "wide"}],
+            "environments": [{"id": "village-green", "art": "village-green",
+                              "depth_scale": 0.5, "horizon": 0.4}],
+            "placements": [
+                {"panel": "caught", "subject": "guild-receptionist",
+                 "x": 0.5, "depth": "midground", "height": 0.5},
+                {"panel": "caught", "subject": "token-bearer",
+                 "x": 0.25, "y": 0.9, "height": 0.3, "scale": 2},
+            ],
+            "forms": [{"panel": "caught", "subject": "guild-receptionist",
+                       "form": "standing"}],
+        }
+        self.store.create("story-scene", "Caught at the Bins", "caught-at-the-bins")
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = self.fields
+        self.store.save(doc)
+        self.dest = self.root / "wip" / "composite.png"
+
+    def _root_rel(self, content_rel: str) -> str:
+        """A content-relative subject path named from the game root,
+        the form a registry file carries."""
+        return (self.content / content_rel).relative_to(self.root).as_posix()
+
+    def composite(self, fields=None):
+        return composite_flow.composite_panel(
+            self.store, self.root, self.fields if fields is None else fields,
+            "caught", self.dest)
+
+
+class TheComposite(CompositeCase):
+    def test_the_frame_is_the_environment_plate(self):
+        made = self.composite()
+        self.assertEqual(made["size"], [200, 100])
+        self.assertTrue(self.dest.is_file())
+
+    def test_the_derived_factor_scales_the_form_placement(self):
+        # Midground under depth_scale 0.5: the factor is sqrt(0.5),
+        # so a height of half the frame renders at 0.5 * 100 * 0.7071.
+        made = self.composite()
+        laid = made["laid"][0]
+        self.assertEqual(laid["subject"], "guild-receptionist")
+        self.assertEqual(laid["via"], "form")
+        self.assertEqual(laid["form"], "standing")
+        self.assertAlmostEqual(laid["size"][1], 35.36, delta=1.5)
+        # The figure's feet stand on the anchor: x centred on the
+        # frame's middle, y on the frame's bottom edge (unstated).
+        self.assertAlmostEqual(laid["left"] + laid["size"][0] / 2, 100, delta=3)
+        self.assertAlmostEqual(laid["top"] + laid["size"][1], 100, delta=2)
+        with Image.open(self.dest) as im:
+            px = im.convert("RGB").getpixel(
+                (laid["left"] + laid["size"][0] // 2,
+                 laid["top"] + laid["size"][1] // 2))
+        self.assertGreater(px[0], 150)
+        self.assertLess(px[1], 100)
+
+    def test_the_authored_scale_overrides_the_derivation(self):
+        # The bearer's placement states scale 2 over a height of 0.3:
+        # the rendered height is 0.3 * 100 * 2 = 60, not the derived
+        # ground-plane reading of its y.
+        made = self.composite()
+        laid = made["laid"][1]
+        self.assertEqual(laid["subject"], "token-bearer")
+        self.assertEqual(laid["via"], "approved picture")
+        self.assertAlmostEqual(laid["size"][1], 60, delta=1.5)
+        self.assertAlmostEqual(laid["top"] + laid["size"][1], 90, delta=2)
+        with Image.open(self.dest) as im:
+            px = im.convert("RGB").getpixel(
+                (laid["left"] + laid["size"][0] // 2,
+                 laid["top"] + laid["size"][1] // 2))
+        self.assertGreater(px[2], 150)
+        self.assertLess(px[0], 100)
+
+    def test_a_vacated_placement_lays_nothing(self):
+        fields = {**self.fields,
+                  "placements": [dict(p, vacated=True)
+                                 if p["subject"] == "token-bearer" else p
+                                 for p in self.fields["placements"]]}
+        made = self.composite(fields)
+        self.assertEqual([row["subject"] for row in made["laid"]],
+                         ["guild-receptionist"])
+
+
+class TheRefusals(CompositeCase):
+    def test_a_panel_with_no_environment_is_a_named_gap(self):
+        fields = {**self.fields,
+                  "panels": [dict(self.fields["panels"][0], environment="")]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("names no environment", str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_an_environment_whose_art_holds_no_picture_is_a_named_gap(self):
+        green = self.store.load("village-green")
+        green["pictures"] = {}
+        self.store.save(green)
+        with self.assertRaises(PanelError) as caught:
+            self.composite()
+        self.assertIn("holds no approved picture yet", str(caught.exception))
+        self.assertIn("no base plate", str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_a_form_no_pool_entry_carries_is_a_named_gap(self):
+        fields = {**self.fields,
+                  "forms": [{"panel": "caught",
+                             "subject": "guild-receptionist",
+                             "form": "seated"}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("'seated'", str(caught.exception))
+        self.assertIn("reference pool carries that name",
+                      str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_a_subject_with_no_art_at_all_is_a_named_gap(self):
+        doc = self.store.load("token-bearer")
+        doc["pictures"] = {}
+        self.store.save(doc)
+        with self.assertRaises(PanelError) as caught:
+            self.composite()
+        self.assertIn("holds no approved picture yet", str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_a_placement_naming_no_subject_is_refused(self):
+        fields = {**self.fields,
+                  "placements": [{"panel": "caught", "subject": "ghost",
+                                  "x": 0.5, "height": 0.5}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("places ghost", str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_an_unknown_panel_is_refused(self):
+        with self.assertRaises(PanelError) as caught:
+            composite_flow.composite_panel(self.store, self.root,
+                                           self.fields, "missing", self.dest)
+        self.assertIn("no panel called missing", str(caught.exception))
+
+
+class TheJob(CompositeCase):
+    def test_the_job_registers_the_composite_as_the_panels_picture(self):
+        backend = Backend(self.game)
+        backend.precheck("composite", "caught-at-the-bins",
+                         {"panel": "caught"})
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        result = body(job)
+        self.assertTrue(result["ok"])
+        self.assertEqual(len(result["laid"]), 2)
+        doc = self.store.load("caught-at-the-bins")
+        entries = [e for e in picreg.registry(doc).values()
+                   if e.get("panel") == "caught"]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["state"], "pending")
+        self.assertTrue((self.root / entries[0]["file"]).is_file())
+
+    def test_the_job_refuses_a_panel_that_was_not_picked(self):
+        from depthdriver.studio.backend import ApiError
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins", {})
+        job = Job("composite", "caught-at-the-bins", {},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        with self.assertRaises(ApiError) as caught:
+            body(job)
+        self.assertIn("Pick a panel first", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

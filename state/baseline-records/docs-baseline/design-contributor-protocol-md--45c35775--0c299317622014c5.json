@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "design/contributor-protocol.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "design/contributor-protocol.md",
+    "bytes": 28639
+  }
+}

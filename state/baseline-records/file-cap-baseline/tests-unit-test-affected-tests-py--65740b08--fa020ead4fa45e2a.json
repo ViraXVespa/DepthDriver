@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_affected_tests.py"
+  },
+  "after": [
+    "a1f23e80fce417c741fb44965bd41483c1e73313a5cbc8f4d9b5b3d7a38490d5"
+  ],
+  "entry": {
+    "path": "tests/unit/test_affected_tests.py",
+    "bytes": 24938,
+    "raises": [
+      {
+        "from": null,
+        "to": 24773,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 24773,
+        "to": 24938,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      }
+    ]
+  }
+}

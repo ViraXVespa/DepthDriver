@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/animate.py"
+  },
+  "after": [
+    "e6d08675e2a8274128dce5baa9332d1db55bfb7e4f01c27a8e8fa602be1b6fcd"
+  ],
+  "entry": {
+    "path": "depthdriver/drivers/animate.py",
+    "bytes": 22753,
+    "raises": [
+      {
+        "from": 18439,
+        "to": 22753,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      }
+    ]
+  }
+}

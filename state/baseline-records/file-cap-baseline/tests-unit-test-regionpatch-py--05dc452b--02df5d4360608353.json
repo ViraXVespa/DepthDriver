@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_regionpatch.py"
+  },
+  "after": [
+    "0a1a24e9b7c974e0f3055919f63f7019b77fba8b1a834e63c95c60bd373d9012"
+  ],
+  "entry": {
+    "path": "tests/unit/test_regionpatch.py",
+    "bytes": 20070,
+    "raises": [
+      {
+        "from": null,
+        "to": 14444,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 14444,
+        "to": 20070,
+        "reason": "region patches, pieces 1+2 (issue #2308): the test_regionpatch growth the ops and store-parts build carries, declared against the re-saved baseline DD #2810 banked",
+        "issue": "#2308"
+      }
+    ]
+  }
+}

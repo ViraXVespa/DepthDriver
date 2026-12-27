@@ -1,0 +1,52 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/cli.py"
+  },
+  "after": [
+    "4855ffd2b468b54bf007ad4df669f2eb38fa3f3ade9fe9f412085cd507a5b492"
+  ],
+  "entry": {
+    "path": "depthdriver/data/cli.py",
+    "bytes": 107006,
+    "raises": [
+      {
+        "from": 103812,
+        "to": 103825,
+        "reason": "the prompts block marked legacy on the surfaces that present it, and the set_fields refusal note",
+        "issue": "#2062"
+      },
+      {
+        "from": 103825,
+        "to": 104160,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 104160,
+        "to": 104257,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
+      },
+      {
+        "from": 104257,
+        "to": 106329,
+        "reason": "the remove-subject verb and its report printing, and graph's missing-subject rendering",
+        "issue": "#1954"
+      },
+      {
+        "from": 106329,
+        "to": 106354,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 106354,
+        "to": 107006,
+        "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
+        "issue": "#1013"
+      }
+    ]
+  }
+}

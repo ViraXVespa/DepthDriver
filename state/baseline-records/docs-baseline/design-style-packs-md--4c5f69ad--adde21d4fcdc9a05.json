@@ -1,0 +1,34 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/style-packs.md"
+  },
+  "after": [
+    "38e6d7472799df07682aa354f108ac8513f0c54594ca1123ad35949167cf4bbb"
+  ],
+  "entry": {
+    "path": "design/style-packs.md",
+    "bytes": 14773,
+    "raises": [
+      {
+        "from": null,
+        "to": 12430,
+        "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
+        "issue": "#1820"
+      },
+      {
+        "from": 12430,
+        "to": 12703,
+        "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
+        "issue": "#1820"
+      },
+      {
+        "from": 12703,
+        "to": 14773,
+        "reason": "the design record's look-record section (issue #1816): the resolved record, the reference-seeding default, the OKLab weighing, the not-proven set-level gap, pack creation",
+        "issue": "#1816"
+      }
+    ]
+  }
+}

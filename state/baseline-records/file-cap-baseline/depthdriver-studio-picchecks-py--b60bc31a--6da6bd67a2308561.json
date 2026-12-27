@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/studio/picchecks.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/studio/picchecks.py",
+    "bytes": 88940
+  }
+}

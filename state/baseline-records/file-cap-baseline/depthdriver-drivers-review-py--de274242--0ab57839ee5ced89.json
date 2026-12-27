@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/drivers/review.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/drivers/review.py",
+    "bytes": 30753
+  }
+}

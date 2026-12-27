@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/meshset/harvest.py"
+  },
+  "after": [
+    "7bad3706dc416b4148e79f5f6ffe19c164ac2998d3ed3ff4dc8db894c65257c7"
+  ],
+  "entry": {
+    "path": "tools/meshset/harvest.py",
+    "bytes": 25676,
+    "raises": [
+      {
+        "from": 15523,
+        "to": 19176,
+        "reason": "the J7 meshset charge/presentation fix: the charge seam in review.py, plural-reference enrolment in harvest.py, presentation scoping and plural fabrication in run.py, the references/prompt contract in setlib.py",
+        "issue": "#2155"
+      },
+      {
+        "from": 19176,
+        "to": 25676,
+        "reason": "the meshset recreation path: the recreation record and record-recreation in harvest.py, the recreation contract in setlib.py, recreate.py named on the code map (issue #945)",
+        "issue": "#945"
+      }
+    ]
+  }
+}

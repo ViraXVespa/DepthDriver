@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/refs.py"
+  },
+  "after": [
+    "55e7c312459a48639e700d060c10ae2d5544b0b5652767654678d514b26d8d2a"
+  ],
+  "entry": {
+    "path": "depthdriver/data/refs.py",
+    "bytes": 149656,
+    "raises": [
+      {
+        "from": 139316,
+        "to": 143881,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 143881,
+        "to": 149656,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
+      }
+    ]
+  }
+}

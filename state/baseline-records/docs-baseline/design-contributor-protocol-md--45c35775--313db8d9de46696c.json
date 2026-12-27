@@ -1,0 +1,40 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/contributor-protocol.md"
+  },
+  "after": [
+    "0772d46e801a9f815e2751d2a3e6046614625bba2e9b765f9eb150f8dd1b2981"
+  ],
+  "entry": {
+    "path": "design/contributor-protocol.md",
+    "bytes": 30371,
+    "raises": [
+      {
+        "from": 28639,
+        "to": 28812,
+        "reason": "the pin ruling's last standing prescriptions come off design/contributor-protocol.md (issue #2294): the entry path and the appendix now name the coupled GameRight route instead of 'the version this repo pins', which grows the doc by 173 bytes over its recorded size",
+        "issue": "#2294"
+      },
+      {
+        "from": 28812,
+        "to": 29129,
+        "reason": "the claim key re-derived under the address: the claim convention restated in design/issue-organization.md and the claim form restated in design/contributor-protocol.md (issue #2472)",
+        "issue": "#2472"
+      },
+      {
+        "from": 29129,
+        "to": 30209,
+        "reason": "the gather packet prescription in design/contributor-protocol.md \u00a78 step 4 restated to the address form (plan step 36, denominated on issue #431): resolution through the map first, the packet as the map's own assembly for the resolved address \u2014 the job's doc, the door's read_when, and the code-map row of every system the door declares",
+        "issue": "#431"
+      },
+      {
+        "from": 30209,
+        "to": 30371,
+        "reason": "DD #2712: the front doors state the standing forms whole and name the standing routes; the protocol's desk names corrected to the repos' names",
+        "issue": "#2712"
+      }
+    ]
+  }
+}

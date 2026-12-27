@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/comfy/client.py"
+  },
+  "after": [
+    "c49883a5d374c1abb1d8aa6c54e0d95de631e5fec6b7c03a2aedc54170cc542a"
+  ],
+  "entry": {
+    "path": "depthdriver/comfy/client.py",
+    "bytes": 34768,
+    "raises": [
+      {
+        "from": 28750,
+        "to": 29460,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      },
+      {
+        "from": 29460,
+        "to": 34768,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      }
+    ]
+  }
+}

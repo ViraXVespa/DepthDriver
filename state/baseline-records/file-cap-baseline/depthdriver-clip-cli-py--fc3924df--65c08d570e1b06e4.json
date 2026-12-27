@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/clip/cli.py"
+  },
+  "after": [
+    "027f22247b6b8dce22da85c4cfda9837e7a8bbbbe35bf9d25a886ecadda17b47"
+  ],
+  "entry": {
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 18340,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      }
+    ]
+  }
+}

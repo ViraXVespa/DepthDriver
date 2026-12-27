@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/meshset/construct.py"
+  },
+  "after": [
+    "bf67b51ab87233fc878d846fc44efaf9e5259a237846dd0b6dcec3bb60d17e3c"
+  ],
+  "entry": {
+    "path": "tools/meshset/construct.py",
+    "bytes": 11387,
+    "raises": [
+      {
+        "from": 10045,
+        "to": 11387,
+        "reason": "DD #945: the meshset variant recreation form \u2014 recreate.py crosses the file cap newly, setlib.py and construct.py grow on their baselined debt",
+        "issue": "#945"
+      }
+    ]
+  }
+}

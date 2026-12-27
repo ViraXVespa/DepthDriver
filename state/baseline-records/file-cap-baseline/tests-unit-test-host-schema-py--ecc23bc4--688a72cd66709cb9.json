@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_host_schema.py"
+  },
+  "after": [
+    "a0d6c5daea9b8cc1639fb71130fc60718953be317f717fe4d36c97c20cde48e9"
+  ],
+  "entry": {
+    "path": "tests/unit/test_host_schema.py",
+    "bytes": 13668,
+    "raises": [
+      {
+        "from": null,
+        "to": 10065,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 10065,
+        "to": 12484,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 12484,
+        "to": 13101,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 13101,
+        "to": 13668,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
+        "issue": "#2916"
+      }
+    ]
+  }
+}

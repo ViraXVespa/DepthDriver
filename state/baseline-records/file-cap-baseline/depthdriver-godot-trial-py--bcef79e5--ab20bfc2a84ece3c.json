@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/godot/trial.py"
+  },
+  "after": [
+    "2d91b08a7452c973ed5784ac1ab040001f2fee86d36113ba09ce3cac7fb48df7"
+  ],
+  "entry": {
+    "path": "depthdriver/godot/trial.py",
+    "bytes": 18226,
+    "raises": [
+      {
+        "from": 17797,
+        "to": 18226,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      }
+    ]
+  }
+}

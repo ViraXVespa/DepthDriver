@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":58962,"issue":"#2894","path":"depthdriver/style/panels.py","reason":"the composition gains form_entry (issue #2894): the form's pool selection read in the composition, so the composite flow reaches the pool through it instead of reaching the store direct (the layer guard's named cure)","to":59669}]
