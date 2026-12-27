@@ -1,1 +1,1 @@
-[{"baseline":"design/file-cap-baseline.json","from":31686,"issue":"#2925","path":"tools/affected_tests.py","reason":"the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector (issue #2925)","to":31908}]
+[{"baseline":"design/file-cap-baseline.json","from":31686,"issue":"#2925","path":"tools/affected_tests.py","reason":"the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector (issue #2925)","to":31916}]

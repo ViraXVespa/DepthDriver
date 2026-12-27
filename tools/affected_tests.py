@@ -249,10 +249,10 @@ ALWAYS_RUN = frozenset(_DECL.get("always_run", ()))
 
 # The no-tests classes: words and generated surfaces, which no unit
 # suite judges — the classes the coupled judge exempts from its
-# whole-suite default. select_tests carries its own finer branches
-# for part of the same ground (its design and docs mappings select
-# the tests that read them); this set stands as the module's read
-# of the declaration's classes.
+# whole-suite default. The module selection carries its own
+# finer branches for part of the same ground (its design and
+# docs mappings select the tests that read them); this set
+# stands as the module's read of the declaration's classes.
 NO_TESTS = tuple(_DECL.get("no_tests", ()))
 
 # The e2e patterns: the change classes that put the e2e suites on

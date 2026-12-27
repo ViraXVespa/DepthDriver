@@ -5924,7 +5924,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 31908,
+    "bytes": 31916,
     "raises": [
       {
         "from": 25726,
@@ -5989,6 +5989,12 @@
       {
         "from": 31686,
         "to": 32008,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 31908,
+        "to": 31916,
         "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
         "issue": "#2925"
       }
