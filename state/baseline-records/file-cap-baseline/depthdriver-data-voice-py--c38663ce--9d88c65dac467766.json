@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/data/voice.py"
+  },
+  "after": [
+    "c0b266dcf0aca3c955429b29a6c7cb04e2d409547a4845911bb8c75039481801"
+  ],
+  "entry": {
+    "path": "depthdriver/data/voice.py",
+    "bytes": 32115
+  }
+}

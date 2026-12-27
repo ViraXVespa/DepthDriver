@@ -1,0 +1,34 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/code-map-rows.md"
+  },
+  "after": [
+    "4cdcc4b321d69e67b68c2701f9f6660f26713d59cdcd4cc0ed046348e65d92c7"
+  ],
+  "entry": {
+    "path": "design/code-map-rows.md",
+    "bytes": 20654,
+    "raises": [
+      {
+        "from": null,
+        "to": 19950,
+        "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
+        "issue": "#2937"
+      },
+      {
+        "from": 19950,
+        "to": 20090,
+        "reason": "the merge-up carries DD #1794's Studio-row entry (voice.py) into the code map's authored rows (issue #2937)",
+        "issue": "#2937"
+      },
+      {
+        "from": 20090,
+        "to": 20654,
+        "reason": "DD #1794 Stage A on the merged tree: the layer guard carries this change's foundation classes beside main's code-map render machinery; the code map carries the foundation row; test_smoke.py carries the foundation move's three pin attributes",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

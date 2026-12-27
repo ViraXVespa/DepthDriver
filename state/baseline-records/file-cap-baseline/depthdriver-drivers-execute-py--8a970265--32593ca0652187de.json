@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/drivers/execute.py"
+  },
+  "after": [
+    "f36fff71e3013d45bf4da68be5938864fc1cf85a4ebbf1505e4aa945a11061f0"
+  ],
+  "entry": {
+    "path": "depthdriver/drivers/execute.py",
+    "bytes": 10086,
+    "raises": [
+      {
+        "from": null,
+        "to": 10089,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      }
+    ]
+  }
+}

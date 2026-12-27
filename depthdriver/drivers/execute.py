@@ -90,7 +90,7 @@ def register_back(game, store, subject: str, plan, *, route: str,
     the run's outputs still stand in its folder, and the job record
     says where."""
     from depthdriver.core import pictures as picreg
-    from depthdriver.core.store import now
+    from depthdriver.grammar import now
 
     if not subject or not plan.saved or not store.exists(subject):
         return []

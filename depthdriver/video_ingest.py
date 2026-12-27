@@ -40,7 +40,6 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -48,15 +47,13 @@ from pathlib import Path
 from PIL import Image
 
 from depthdriver.clip import ClipError, edit as _clip_edit
-from depthdriver.core.store import now, slug
+from depthdriver.grammar import citation, format_time, now, parse_citation, parse_time, slug
 
 SCHEMA = "dd.video/1"
 
 DEFAULT_INTERVAL = 5.0        # seconds; a frame at least this often
 DEFAULT_DIFF = 0.15           # 0..1 mean picture change since the last kept frame
 DEFAULT_SAMPLE_STEP = 1.0     # seconds between candidate frames the controls judge
-
-_CITE = re.compile(r"^(?P<id>[a-z0-9][a-z0-9_-]*)@(?P<at>.+)$")
 
 
 # ---- where videos live ---------------------------------------------------------
@@ -75,57 +72,9 @@ def record_path(game, video_id: str) -> Path:
 
 
 # ---- times and citations ---------------------------------------------------------
-
-def parse_time(text) -> float:
-    """Seconds from a number, or from `MM:SS` / `H:MM:SS` words (a fraction
-    may ride the seconds). Plain-words ValueError on anything else."""
-    if isinstance(text, (int, float)) and not isinstance(text, bool):
-        return float(text)
-    words = str(text).strip()
-    try:
-        return float(words)
-    except ValueError:
-        pass
-    parts = words.split(":")
-    if len(parts) not in (2, 3) or any(p == "" for p in parts):
-        raise ValueError(f"{text!r} is not a time — give seconds, or MM:SS, or H:MM:SS")
-    try:
-        nums = [float(p) for p in parts]
-    except ValueError:
-        raise ValueError(f"{text!r} is not a time — give seconds, or MM:SS, or H:MM:SS") from None
-    total = 0.0
-    for n in nums:
-        total = total * 60 + n
-    return total
-
-
-def format_time(sec: float) -> str:
-    """A timestamp the way a citation writes it: `01:23.5`, `1:02:03.5` past an hour.
-
-    Rounded to a tenth of a second, and a fraction of 0.95 or more carries
-    into the next second (issue #1255)."""
-    from decimal import Decimal, ROUND_HALF_UP
-
-    sec = max(0.0, float(sec))
-    tenths = int((Decimal(str(sec)) * 10).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    whole, frac_digit = divmod(tenths, 10)
-    h, rem = divmod(whole, 3600)
-    m, s = divmod(rem, 60)
-    tail = f"{s:02d}" + (f".{frac_digit}" if frac_digit else "")
-    return f"{h}:{m:02d}:{tail}" if h else f"{m:02d}:{tail}"
-
-
-def citation(video_id: str, sec: float) -> str:
-    """The citable name of one frame of one video: `the-id@01:23.5`."""
-    return f"{video_id}@{format_time(sec)}"
-
-
-def parse_citation(text: str) -> tuple[str, float]:
-    """(video id, seconds) from a citation written as `the-id@01:23`."""
-    m = _CITE.match(str(text).strip())
-    if not m:
-        raise ValueError(f"{text!r} is not a video citation — the shape is video-id@MM:SS")
-    return m.group("id"), parse_time(m.group("at"))
+# The moment and citation words are the record grammar's, imported above
+# from depthdriver.grammar (issue #1794's foundation row); this module's
+# own names stand for every standing importer.
 
 
 # ---- frame extraction ---------------------------------------------------------
@@ -513,8 +462,8 @@ def _cmd_frame(args) -> int:
     if game is None:
         return 1
     try:
-        video_id, at = (parse_citation(args.citation) if "@" in args.citation
-                        else (args.citation, None))
+        video_id, at, _end = (parse_citation(args.citation) if "@" in args.citation
+                              else (args.citation, None, None))
         if at is None:
             raise ValueError(f"{args.citation!r} is not a video citation — the shape is video-id@MM:SS")
         row = frame_at(game, video_id, at)
