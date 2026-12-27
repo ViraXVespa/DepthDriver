@@ -251,6 +251,7 @@ line.
 | test_tune | Drivers | `tests/unit/test_tune.py` |
 | test_tuningcorpus | Smoke | `tests/unit/test_tuningcorpus.py` |
 | test_tween | Imaging | `tests/unit/test_tween.py` |
+| test_typedrift | Core store & flow | `tests/unit/test_typedrift.py` |
 | test_typeset | Style + MCP server | `tests/unit/test_typeset.py` |
 | test_uses | Config & host | `tests/unit/test_uses.py` |
 | test_verb_registration | Repo tooling | `tests/unit/test_verb_registration.py` |

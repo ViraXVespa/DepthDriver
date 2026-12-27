@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, profiles, studio, build-list, skills, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
+"""The `dd` command: init, check, doctor, migrate, types-drift, profiles, studio, build-list, skills, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
 from __future__ import annotations
 
 import argparse
@@ -1385,6 +1385,40 @@ def cmd_status(args) -> int:
     return 0
 
 
+def _show_type_drift(report: dict) -> None:
+    """The type-drift report in words: each shipped type's standing,
+    with a drifted copy's missing declarations named one by one."""
+    print(f"{report['game']}: type copies measured against the shipped starter template")
+    for row in report["rows"]:
+        if row.get("own"):
+            print(f"  {row['type']}: the game's own type — no shipped template to measure against")
+        elif not row["carried"]:
+            print(f"  {row['type']}: no copy stands in this game (not carried)")
+        elif row["drift"]:
+            print(f"  {row['type']}: DRIFTED")
+            for word in row["drift"]:
+                print(f"    - {word}")
+        else:
+            print(f"  {row['type']}: holds")
+    print(report["message"])
+
+
+def cmd_types_drift(args) -> int:
+    """Measure the game's type copies against the shipped starter
+    template (#2893): every template declaration a copy does not
+    carry, named. A read only — bringing a copy forward is a file
+    act on the game; exits 1 when a carried copy has drifted."""
+    from depthdriver.core.typedrift import type_drift
+
+    game, _how = _game(args)
+    report = type_drift(game)
+    if args.json:
+        print(json.dumps(report, indent=1))
+    else:
+        _show_type_drift(report)
+    return 1 if report["fail"] else 0
+
+
 def cmd_migrate(args) -> int:
     """Upgrade the project's versioned documents through the migration
     registry (#1948: computed whole before anything is written, backed
@@ -1797,6 +1831,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dry-run", action="store_true",
                    help="list the schema upgrades the project needs and change nothing")
     s.set_defaults(fn=cmd_migrate)
+    s = sub.add_parser("types-drift", help="measure the game's type copies against the shipped starter template: every template declaration a copy does not carry, named; exits 1 when a carried copy has drifted (read only)")
+    s.add_argument("--project", "--game", dest="game")
+    s.add_argument("--json", action="store_true", help="print the report as JSON")
+    s.set_defaults(fn=cmd_types_drift)
     s = sub.add_parser("profiles", help="list the hardware profiles and what each one runs")
     s.add_argument("--check", action="store_true", help="validate every profile file and exit")
     s.set_defaults(fn=cmd_profiles)

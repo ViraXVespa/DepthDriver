@@ -22,6 +22,7 @@ loads the installed package anyway (issue #1867). The same goes for a
 | `dd check` | validate the project's config, types, recipes and lists (offline) |
 | `dd doctor` | check this machine and the project; runs nothing |
 | `dd migrate` | upgrade the project's versioned documents through the migration registry (list them first with --dry-run), move pre-unification marks into the store, move old marks to their new homes, remove mirrored link copies and rewrite map-shaped lists as key arrays |
+| `dd types-drift` | measure the game's type copies against the shipped starter template: every template declaration a copy does not carry, named; exits 1 when a carried copy has drifted (read only) |
 | `dd profiles` | list the hardware profiles and what each one runs |
 | `dd studio` | start the phone studio |
 | `dd build-list` | write the project's depthdriver/BUILD.md |
