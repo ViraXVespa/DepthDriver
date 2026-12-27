@@ -445,6 +445,147 @@ class WaitCancel(unittest.TestCase):
         self.assertEqual(self._posts(calls, "/queue"), [])
 
 
+class _FakeClock:
+    """The client's clock, driven by the test: `sleep` advances it, so a
+    wait's whole life — past the old cap, to the ceiling — runs in no
+    wall time at all, and the server reads it to know when its run
+    completes."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class _WaitServer:
+    """A fake ComfyUI for the wait's liveness reads: the prompt stands in
+    the queue (running or pending) until the clock reaches the test's
+    completion moment, when it lands in history; a test may also leave
+    it standing forever, or name it nowhere at all."""
+
+    def __init__(self, clock: _FakeClock, *, running=("p1",), pending=(),
+                 complete_at: float | None = None):
+        self.clock = clock
+        self.running = list(running)
+        self.pending = list(pending)
+        self.complete_at = complete_at
+        self.history: dict = {}
+        self.posts: list = []
+
+    @staticmethod
+    def _row(prompt_id: str) -> list:
+        return [0, prompt_id, {}, {}, []]
+
+    def _finish(self, prompt_id: str) -> None:
+        self.running = [p for p in self.running if p != prompt_id]
+        self.pending = [p for p in self.pending if p != prompt_id]
+        self.history[prompt_id] = {"status": {"completed": True}, "outputs": {}}
+
+    def opener(self, req, timeout=0):
+        url = req if isinstance(req, str) else req.full_url
+        payload = json.loads(req.data) if getattr(req, "data", None) else None
+        if url.endswith("/queue"):
+            if payload is None:  # the read: who is running, who is waiting
+                body = {"queue_running": [self._row(p) for p in self.running],
+                        "queue_pending": [self._row(p) for p in self.pending]}
+                return FakeResp(json.dumps(body).encode())
+            self.posts.append((url, payload))
+            return FakeResp(b"{}")
+        if "/history/" in url:
+            pid = url.rsplit("/", 1)[-1]
+            if (self.complete_at is not None and pid not in self.history
+                    and self.clock.now >= self.complete_at):
+                self._finish(pid)
+            body = {pid: self.history[pid]} if pid in self.history else {}
+            return FakeResp(json.dumps(body).encode())
+        if url.endswith("/interrupt") or url.endswith("/free"):
+            self.posts.append((url, payload))
+            return FakeResp(b"{}")
+        raise AssertionError(url)
+
+    def posts_to(self, suffix: str) -> list:
+        return [payload for url, payload in self.posts if url.endswith(suffix)]
+
+
+class WaitFollowsServer(unittest.TestCase):
+    """Issue #2928: the wait follows the server's word. The specimen in
+    miniature, on the fake clock with the record's own numbers: a run
+    the server completes at 1,861.6 s — past the old 1,800 s cap — is
+    returned with its true verdict; a run standing in the queue at the
+    3,600 s ceiling is cancelled there and raised as a timeout; a run
+    gone from queue and history fails fast on the server's own word."""
+
+    def _wait(self, server: _WaitServer, clock: _FakeClock, **kw):
+        c = C.Client("http://stub", opener=server.opener)
+        real = C.time
+        C.time = clock
+        try:
+            return c.wait("p1", poll=5, **kw)
+        finally:
+            C.time = real
+
+    def test_a_run_completed_past_the_old_cap_records_its_true_verdict(self):
+        clock = _FakeClock()
+        server = _WaitServer(clock, complete_at=1861.6)
+        item = self._wait(server, clock, timeout=C.RUN_CEILING)
+        self.assertTrue(item["status"]["completed"])
+        self.assertGreater(clock.now, 1800)  # the old cap would have cut it
+        self.assertEqual(server.posts, [])   # nothing cancelled, nothing freed
+
+    def test_a_run_standing_in_the_queue_at_the_ceiling_is_cancelled_as_a_timeout(self):
+        clock = _FakeClock()
+        server = _WaitServer(clock)  # never completes
+        with self.assertRaises(C.ComfyTimeout) as caught:
+            self._wait(server, clock, timeout=C.RUN_CEILING)
+        self.assertIn("3600 s ceiling", str(caught.exception))
+        self.assertLessEqual(clock.now, C.RUN_CEILING + 5)
+        # The abandoned prompt is stopped, by id, and the card freed:
+        # no orphan holds the server against the next run.
+        self.assertEqual(server.posts_to("/interrupt"), [{"prompt_id": "p1"}])
+        self.assertEqual(len(server.posts_to("/free")), 1)
+        self.assertEqual(server.posts_to("/queue"), [])
+
+    def test_a_pending_run_at_the_ceiling_is_deleted_not_interrupted(self):
+        clock = _FakeClock()
+        server = _WaitServer(clock, running=(), pending=("p1",))
+        with self.assertRaises(C.ComfyTimeout):
+            self._wait(server, clock, timeout=C.RUN_CEILING)
+        self.assertEqual(server.posts_to("/queue"), [{"delete": ["p1"]}])
+        self.assertEqual(server.posts_to("/interrupt"), [])
+
+    def test_a_vanished_run_fails_fast_on_the_servers_own_word(self):
+        clock = _FakeClock()
+        server = _WaitServer(clock, running=(), pending=())  # named nowhere
+        with self.assertRaises(C.ComfyError) as caught:
+            self._wait(server, clock, timeout=C.RUN_CEILING)
+        # A failure, stated as what it is — and not the timeout error:
+        # the run is gone, not slow.
+        self.assertIs(type(caught.exception), C.ComfyError)
+        self.assertIn("gone", str(caught.exception))
+        self.assertLess(clock.now, 100)  # far under the ceiling
+        self.assertEqual(server.posts, [])
+
+    def test_the_ceiling_is_the_one_bound_the_machinery_carries(self):
+        """The derived bound stands at every default that carries it —
+        the client's wait and run, the run driver's, the studio
+        route's — as the one number, so no path keeps a smaller cap of
+        its own (the specimen's 1,800 stood at two of these)."""
+        import inspect
+
+        from depthdriver.drivers import execute as execute_mod
+        from depthdriver.drivers import run as run_mod
+
+        self.assertEqual(C.RUN_CEILING, 3600)
+        for fn in (C.Client.wait, C.Client.run, run_mod.run, execute_mod.start_run):
+            self.assertEqual(
+                inspect.signature(fn).parameters["timeout"].default,
+                C.RUN_CEILING, fn)
+
+
 class NodePacks(unittest.TestCase):
     """Issue #1747: the packs a workflow needs are declared in the
     catalog with pinned sources, the check guard holds every saved
