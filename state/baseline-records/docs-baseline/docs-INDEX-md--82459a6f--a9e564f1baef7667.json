@@ -1,0 +1,8 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "docs/INDEX.md"
+  },
+  "entry": null
+}

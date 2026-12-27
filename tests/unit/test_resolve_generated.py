@@ -46,7 +46,6 @@ class Registry(unittest.TestCase):
                      "ROADMAP.md",
                      "docs/CLI.md",
                      "design/mcp-server.md",
-                     "workflows/api/x.json",
                      "design/roadmap.yaml",
                      "depthdriver/core/buildlist.py",
                      "workflows/edit/some-workflow.json",
@@ -85,6 +84,15 @@ class Registry(unittest.TestCase):
                     "depthdriver/studio/app/dist/assets/index-abc123.js",
                     "depthdriver/studio/server.py"]
         self.assertEqual(resolve_generated.blocked_by(entry, unmerged), [])
+
+
+    def test_an_entry_is_not_blocked_by_its_own_outputs(self):
+        entry = resolve_generated.entry_for("workflows/api/x.json")
+        unmerged = ["workflows/api/x.json", "workflows/api/y.json"]
+        self.assertEqual(resolve_generated.blocked_by(entry, unmerged), [])
+        unmerged.append("workflows/edit/a-workflow.json")
+        self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
+                         ["workflows/edit/a-workflow.json"])
 
 
 class DeletedByOneSide(unittest.TestCase):

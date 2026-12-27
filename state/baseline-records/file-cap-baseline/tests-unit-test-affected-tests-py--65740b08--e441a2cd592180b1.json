@@ -1,0 +1,43 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_affected_tests.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_affected_tests.py",
+    "bytes": 29654,
+    "raises": [
+      {
+        "from": null,
+        "to": 24773,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 24773,
+        "to": 24938,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 24938,
+        "to": 28228,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration, composed at landing with DD #1795's layers guard pins (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 28228,
+        "to": 29656,
+        "reason": "the agreement pin: the selector's tests now also pin the literal guard table against the declaration (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 29656,
+        "to": 29690,
+        "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
+        "issue": "#2946"
+      }
+    ]
+  }
+}

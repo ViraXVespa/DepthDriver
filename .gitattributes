@@ -7,3 +7,4 @@
 tests/fixtures/minigame/depthdriver/BUILD.md merge=generated
 demo/** merge=generated
 depthdriver/studio/app/dist/** merge=generated
+workflows/api/** merge=generated

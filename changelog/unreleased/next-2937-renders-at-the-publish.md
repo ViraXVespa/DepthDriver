@@ -14,6 +14,9 @@ source and the map renders at the publish. The MCP inventory and the CLI
 command table render at the publish spliced into their documents, whose
 committed forms carry a pointer where the table stands; docs/INDEX.md
 stands as its published page's pointer whole; the showcase page renders
-at the publish. The committed workflow API variant cache retires — no
-reader stood — and the publish workflow (triage.yml) gains the render
-act that produces all of it.
+at the publish, and the publish workflow (triage.yml) gains the render
+act that produces all of it. The workflow API variants stand as they
+were: the census found no reader, but `dd check` itself judges every
+variant present and fresh (depthdriver/comfy/variants.py) — a product
+surface whose form the publish does not reach, priced on the card as
+the adoption's remainder beside the Studio bundle.

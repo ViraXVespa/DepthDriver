@@ -1,0 +1,142 @@
+{
+ "1": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "v1-5-pruned-emaonly.safetensors"
+  }
+ },
+ "10": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "dd/sd15-edit",
+   "images": [
+    "9",
+    0
+   ]
+  }
+ },
+ "11": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "12": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "11",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  }
+ },
+ "20": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "21": {
+  "class_type": "IPAdapterModelLoader",
+  "inputs": {
+   "ipadapter_file": "ip-adapter-plus_sd15.safetensors"
+  }
+ },
+ "22": {
+  "class_type": "IPAdapterAdvanced",
+  "inputs": {
+   "clip_vision": [
+    "23",
+    0
+   ],
+   "combine_embeds": "concat",
+   "embeds_scaling": "V only",
+   "end_at": 1.0,
+   "image": [
+    "20",
+    0
+   ],
+   "ipadapter": [
+    "21",
+    0
+   ],
+   "model": [
+    "1",
+    0
+   ],
+   "start_at": 0.0,
+   "weight": 0.8,
+   "weight_type": "linear"
+  }
+ },
+ "23": {
+  "class_type": "CLIPVisionLoader",
+  "inputs": {
+   "clip_name": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+  }
+ },
+ "6": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "text": ""
+  }
+ },
+ "7": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "text": ""
+  }
+ },
+ "8": {
+  "class_type": "KSampler",
+  "inputs": {
+   "cfg": 7.0,
+   "denoise": 0.75,
+   "latent_image": [
+    "12",
+    0
+   ],
+   "model": [
+    "22",
+    0
+   ],
+   "negative": [
+    "7",
+    0
+   ],
+   "positive": [
+    "6",
+    0
+   ],
+   "sampler_name": "euler",
+   "scheduler": "normal",
+   "seed": 1,
+   "steps": 20
+  }
+ },
+ "9": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "8",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  }
+ }
+}

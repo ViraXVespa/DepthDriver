@@ -69,6 +69,15 @@ GENERATED = [
         "stage": ["tests/fixtures/minigame/depthdriver/BUILD.md"],
     },
     {
+        "name": "the workflow API variants (workflows/api/)",
+        "patterns": ["workflows/api/"],
+        "command": ["-m", "depthdriver.comfy.variants"],
+        "display": "python -m depthdriver.comfy.variants",
+        "sources": ["workflows/", "depthdriver/comfy/"],
+        "kind": "whole",
+        "stage": ["workflows/api"],
+    },
+    {
         "name": "the studio app bundle (depthdriver/studio/app/dist/)",
         "patterns": ["depthdriver/studio/app/dist/"],
         "command": ["tools/build_app.py"],

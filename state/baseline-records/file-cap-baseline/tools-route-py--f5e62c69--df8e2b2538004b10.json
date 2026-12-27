@@ -1,0 +1,43 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/route.py"
+  },
+  "entry": {
+    "path": "tools/route.py",
+    "bytes": 25856,
+    "raises": [
+      {
+        "from": null,
+        "to": 15605,
+        "reason": "the board's routing command: selection on the organization's axes, derivation from each issue's record, and the routing act in the claims grammar's form",
+        "issue": "#2116"
+      },
+      {
+        "from": 15605,
+        "to": 18045,
+        "reason": "route derivation reads the board-finish denomination comment between the body birth field and the cache label, and the GitHub client reads an issue's comments as part of its record",
+        "issue": "#2118"
+      },
+      {
+        "from": 18045,
+        "to": 19097,
+        "reason": "the state-label consolidation: route.py gains derive_state and the sorter stops writing state labels",
+        "issue": "#2242"
+      },
+      {
+        "from": 19052,
+        "to": 25399,
+        "reason": "the organization layer restated on the restored address (issue #2471), re-banked on the merged tree after merging current main up: route.py gains the filled map's jobs parser, the address derivation and door-first selection; the sorter's suggestion headlines the address; the organization doc's taxonomy, birth field and triage rule are restated from the settlement",
+        "issue": "#2471"
+      },
+      {
+        "from": 25399,
+        "to": 25856,
+        "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
+        "issue": "#2937"
+      }
+    ]
+  }
+}

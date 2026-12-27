@@ -1,0 +1,141 @@
+{
+ "1": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+   "device": "cpu",
+   "type": "qwen_image"
+  }
+ },
+ "10": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "11": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "12": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "2": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "3": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+  }
+ },
+ "4": {
+  "class_type": "TextEncodeQwenImage21",
+  "inputs": {
+   "clip": [
+    "1",
+    0
+   ],
+   "images.image_1": [
+    "8",
+    0
+   ],
+   "images.image_2": [
+    "10",
+    0
+   ],
+   "images.image_3": [
+    "11",
+    0
+   ],
+   "images.image_4": [
+    "12",
+    0
+   ],
+   "negative_prompt": "",
+   "prompt": "",
+   "resolution": 0,
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "KSampler",
+  "inputs": {
+   "cfg": 1.5,
+   "denoise": 1.0,
+   "latent_image": [
+    "4",
+    2
+   ],
+   "model": [
+    "2",
+    0
+   ],
+   "negative": [
+    "9",
+    0
+   ],
+   "positive": [
+    "4",
+    0
+   ],
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "seed": 1,
+   "steps": 12
+  }
+ },
+ "6": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "5",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "7": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "dd/qwen-int8-edit",
+   "images": [
+    "6",
+    0
+   ]
+  }
+ },
+ "8": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "9": {
+  "class_type": "TextEncodeQwenImage21",
+  "inputs": {
+   "clip": [
+    "1",
+    0
+   ],
+   "negative_prompt": "",
+   "prompt": "",
+   "resolution": 0
+  }
+ }
+}
