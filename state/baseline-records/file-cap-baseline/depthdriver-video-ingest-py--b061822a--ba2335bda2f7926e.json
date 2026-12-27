@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/video_ingest.py"
+  },
+  "entry": {
+    "path": "depthdriver/video_ingest.py",
+    "bytes": 29594,
+    "raises": [
+      {
+        "from": 31131,
+        "to": 31363,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}
