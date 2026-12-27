@@ -40,7 +40,7 @@ judged against that record when the reference is seated.
 """
 from __future__ import annotations
 
-from depthdriver import audio_ingest, voice_embed
+from depthdriver import audio_ingest
 from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.core import catalog
@@ -109,8 +109,8 @@ def citation_of(entry: dict) -> str:
     """One voice reference's citation, at the audio family's precision."""
     span = entry.get("span") or {}
     return audio_ingest.citation(str(entry.get("audio") or ""),
-                                 float(span.get("start") or 0.0),
-                                 float(span.get("end") or 0.0))
+                          float(span.get("start") or 0.0),
+                          float(span.get("end") or 0.0))
 
 
 def current_refs(doc: dict) -> list[dict]:
@@ -213,7 +213,7 @@ def note_voice_design_change(doc: dict, what: str, detail: str,
 # ---- the verbs: seating references --------------------------------------------------
 
 def seat_voice_ref(store: Store, type_id: str, subject_id: str, citation: str,
-                   family: str | None = None, slot: str | None = None,
+                   span: dict, family: str | None = None, slot: str | None = None,
                    source_kind: str = "provided", provenance: str | None = None,
                    by: str | None = None) -> dict:
     """Seat one voice reference on a subject: a span of ingested audio,
@@ -223,7 +223,11 @@ def seat_voice_ref(store: Store, type_id: str, subject_id: str, citation: str,
     The citation is judged against the audio's record when seated —
     the record must be in the store and the span inside it, refused in
     plain words otherwise — and the span is stored at the record's own
-    precision. Seating into an occupied slot takes the slot over
+    precision. The judged span is handed in by the caller (`span` is
+    the audio family's resolution of the citation against its record,
+    `audio_ingest.span_at`'s result): the store records what it is
+    handed and reaches into no machinery to fetch it (issue #1794).
+    Seating into an occupied slot takes the slot over
     (#1100): the previous current entry is marked superseded, and when
     the slot is an enrolment one, the seating is a voice design change
     (every other current reference is stamped as predating it, and a
@@ -245,7 +249,6 @@ def seat_voice_ref(store: Store, type_id: str, subject_id: str, citation: str,
     if end is None:
         raise ValueError(f"{citation!r} names a moment, not a stretch — a voice "
                          "reference cites a span (audio-id@MM:SS-MM:SS)")
-    span = audio_ingest.span_at(store.game, audio_id, start, end)
     voice = _voice_of(doc)
     entry = next((e for e in voice["refs"]
                   if e.get("audio") == audio_id
@@ -321,36 +324,21 @@ def profile_view(profile: dict | None) -> dict | None:
     return out
 
 
-def build_subject_profile(store: Store, type_id: str, subject_id: str, *,
-                          embedder=None, by: str | None = None,
-                          reason: str | None = None) -> dict:
-    """Build the subject's voice profile from its current enrolment
-    references and store it, `proposed`.
+def record_subject_profile(store: Store, type_id: str, subject_id: str,
+                           built: dict, *, by: str | None = None,
+                           reason: str | None = None) -> dict:
+    """Record a built voice profile on the subject, `proposed`.
 
-    Every current enrolment reference's span is embedded through the
-    embedding step's provider boundary (the host file's [embedder]
-    command, or the provider handed in), and the profile is the
-    embedding step's own build — centroid, scatter, citations — so the
-    refusals are its too: fewer than two enrolment spans, a span with
-    too little speech, and enrolment spans embedded by different
-    embedders are each refused by name, because embeddings from
-    different models live in different spaces and are never compared.
-    A profile already standing is superseded into the block's history
-    with its stamp; the new profile names the supersession. Nothing is
-    written on a refusal.
+    `built` is the embedding step's own build (its `build_profile`
+    result: centroid, scatter, the citations it was built from, the
+    embedder's identity), handed in by the caller — the framework
+    calls the embedding, the store only records the result (issue
+    #1794). A profile already standing is superseded into the block's
+    history with its stamp; the new profile names the supersession.
+    Nothing is written on a refusal.
     """
     doc = _doc(store, type_id, subject_id)
     voice = _voice_of(doc)
-    enrolment = [e for e in voice["refs"]
-                 if e.get("family") == BASIS_FAMILY and is_current(e)]
-    rows = []
-    for entry in enrolment:
-        try:
-            rows.append(voice_embed.embed_span(store.game, citation_of(entry),
-                                               embedder=embedder))
-        except voice_embed.EmbeddingError as exc:
-            raise ValueError(str(exc)) from None
-    built = voice_embed.build_profile(rows, by=_by_name(by))
     profile = _stored_profile(built)
     old = voice.get("profile")
     if old is not None:

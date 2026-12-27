@@ -750,6 +750,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         # never quietly keep, or quietly lose, the pool's contribution.
         suppressed = solo or recipe.get("lock") is False
         if store is not None and subject and not suppressed:
+            from depthdriver import video_ingest
             from depthdriver.data.refs import assemble_refs, associations_for_run
 
             try:
@@ -760,7 +761,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                                          situation={"step": step, "kind": w["kind"],
                                                     "workflow": w["id"]},
                                          associations=associations_for_run(
-                                             game, type_id, step, w))
+                                             game, type_id, step, w),
+                                         extract_frames=video_ingest.extract_frames,
+                                         format_time=video_ingest.format_time)
             except ValueError as exc:
                 raise RunError(str(exc)) from None
             pictures += [entry["file"] for entry in assembly["fed"]]

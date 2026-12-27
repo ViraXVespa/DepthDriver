@@ -62,9 +62,10 @@ from depthdriver.data.sheetcheck import (  # noqa: F401  (the pool-sheet pattern
 )
 from depthdriver.data.voice import (  # noqa: F401  (the data layer's voice surface)
     BASIS_FAMILY, FAMILIES as VOICE_FAMILIES, SOURCES as VOICE_SOURCES,
-    add_voice_ref_rule, build_subject_profile, citation_of,
+    add_voice_ref_rule, citation_of,
     confirm_subject_profile, current_refs, find_voice_ref,
     note_voice_design_change, profile_view, recast_subject_voice,
+    record_subject_profile,
     remove_voice_ref_rule, rule_matches as voice_rule_matches, seat_voice_ref,
     set_voice_ref_rules, subject_voice_rules, validate_voice_rule, voice_feed,
     voice_rule_feed, voice_rule_words, voice_use_words, voice_view,

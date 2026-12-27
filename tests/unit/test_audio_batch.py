@@ -21,12 +21,28 @@ import numpy as np
 from depthdriver import clip
 from depthdriver.audio_batch import run_audio_batch, run_backfill
 from depthdriver.audio_diarize import FixtureDiarizer
+from depthdriver import audio_ingest
 from depthdriver.audio_ingest import (audio_root, citation, ingest_audio,
                                        load_audio)
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (build_subject_profile, confirm_subject_profile,
-                              seat_voice_ref)
+from depthdriver.data import confirm_subject_profile, seat_voice_ref
+
+
+def seat(store, type_id, subject_id, citation, **kw):
+    """Seat a voice reference the way the Studio's voice surface does:
+    the citation is resolved against the audio record here, and the
+    judged span is handed to the store's seat (issue #1794)."""
+    audio_id, start, end = audio_ingest.parse_citation(citation)
+    span = audio_ingest.span_at(store.game, audio_id, start, end)
+    return seat_voice_ref(store, type_id, subject_id, citation, span, **kw)
+
+
+def build_profile(store, type_id, subject_id, **kw):
+    """Build a subject's voice profile through the Studio's voice
+    surface — the conductor the profile split names (issue #1794)."""
+    from depthdriver.studio.backend import Backend
+    return Backend(store.game).build_subject_profile(type_id, subject_id, **kw)
 from depthdriver.video_ingest import ingest_video, load_video
 from depthdriver.video_transcribe import FixtureTranscriber
 from depthdriver.voice_embed import FixtureEmbedder
@@ -181,10 +197,10 @@ class AttributeAndOffer(GameCase):
             ingest_audio(self.game, self.root / f"{audio_id}.wav", audio_id=audio_id)
         self.store.create("hero", "Voice A", "voice-a-sub")
         for src, slot in (("voice-a", "anchor"), ("voice-a2", "second")):
-            seat_voice_ref(self.store, "hero", "voice-a-sub",
+            seat(self.store, "hero", "voice-a-sub",
                            citation(src, 0, 3), family="enrolment",
                            slot=slot, source_kind="provided", by="test")
-        build_subject_profile(self.store, "hero", "voice-a-sub",
+        build_profile(self.store, "hero", "voice-a-sub",
                               embedder=FixtureEmbedder(), by="test")
         confirm_subject_profile(self.store, "hero", "voice-a-sub", by="Vira")
 

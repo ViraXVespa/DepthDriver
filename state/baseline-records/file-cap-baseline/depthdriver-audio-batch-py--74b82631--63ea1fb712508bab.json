@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/audio_batch.py"
+  },
+  "after": [
+    "0053e30c47c72c3e0257f7dc364b1c0bc68628a59b91620487563e09346a4aae"
+  ],
+  "entry": {
+    "path": "depthdriver/audio_batch.py",
+    "bytes": 18447,
+    "raises": [
+      {
+        "from": 18128,
+        "to": 18447,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

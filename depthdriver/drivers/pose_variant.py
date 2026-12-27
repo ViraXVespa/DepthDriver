@@ -35,6 +35,7 @@ from typing import Callable
 
 from PIL import Image
 
+from depthdriver import video_ingest
 from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.data import refs as data_refs
 from depthdriver.drivers import ref_fill
@@ -67,12 +68,17 @@ def face_reference(game, store, type_id: str, subject_id: str,
     face zone cropped from the identity front; else from the master
     key itself. A crop is a *reference* — it steers the drawing and
     is never pasted into a result."""
-    for entry in data_refs.run_pool(store, type_id, subject_id):
+    for entry in data_refs.run_pool(store, type_id, subject_id,
+                                    extract_frames=video_ingest.extract_frames,
+                                    format_time=video_ingest.format_time):
         if (entry["family"] == FACE_FAMILY and entry["slot"] == FACE_SLOT
                 and entry["exists"]):
             return {"path": entry["file"],
                     "origin": "the subject's filled detail/face ref"}
-    for entry in data_refs.identity_entries(store, type_id, subject_id):
+    for entry in data_refs.identity_entries(
+            store, type_id, subject_id,
+            extract_frames=video_ingest.extract_frames,
+            format_time=video_ingest.format_time):
         if entry["slot"] == "front" and entry["exists"]:
             crop = facereg.face_crop(imgio.load(entry["file"]))
             if crop is not None:
