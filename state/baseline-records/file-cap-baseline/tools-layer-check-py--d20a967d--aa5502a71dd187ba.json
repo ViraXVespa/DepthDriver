@@ -1,0 +1,25 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/layer_check.py"
+  },
+  "entry": {
+    "path": "tools/layer_check.py",
+    "bytes": 10674,
+    "raises": [
+      {
+        "from": null,
+        "to": 10127,
+        "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
+        "issue": "#1794"
+      },
+      {
+        "from": 10127,
+        "to": 10674,
+        "reason": "DD #1794 Stage A on the merged tree: the layer guard carries this change's foundation classes beside main's code-map render machinery; the code map carries the foundation row; test_smoke.py carries the foundation move's three pin attributes",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

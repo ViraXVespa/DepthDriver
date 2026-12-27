@@ -433,6 +433,10 @@ doors:
 # - Repo tooling: the repo's own PR checks, claims and doc
 #   generators; governed by protocol/ and the checks' own
 #   contracts, not by a design doc.
+# - Foundation: the record grammar (issue #1794's foundation
+#   row); its contract is the formats themselves, carried in
+#   the grammar module and fenced by the layer guard — no
+#   design doc governs it as a system.
 doorless_systems:
   - Golden live runs
   - Sizes
@@ -440,3 +444,4 @@ doorless_systems:
   - Clip
   - Blender scripts
   - Repo tooling
+  - Foundation
