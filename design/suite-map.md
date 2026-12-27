@@ -138,6 +138,7 @@ line.
 | test_keycal | Imaging | `tests/unit/test_keycal.py` |
 | test_keyreg | Imaging | `tests/unit/test_keyreg.py` |
 | test_keyset | Drivers | `tests/unit/test_keyset.py` |
+| test_layer_check | Repo tooling | `tests/unit/test_layer_check.py` |
 | test_link_index | Core store & flow | `tests/unit/test_link_index.py` |
 | test_lipsync | Style + Drivers | `tests/unit/test_lipsync.py` |
 | test_look | Imaging | `tests/unit/test_look.py` |
@@ -146,6 +147,7 @@ line.
 | test_markergate | Imaging | `tests/unit/test_markergate.py` |
 | test_marks | Core store & flow | `tests/unit/test_marks.py` |
 | test_material_maps | Imaging | `tests/unit/test_material_maps.py` |
+| test_material_maps_functions | Imaging | `tests/unit/test_material_maps_functions.py` |
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
@@ -281,6 +283,7 @@ line.
 | front_door | Repo tooling | `tools/front_door_check.py` |
 | game_list | Core store & flow | `depthdriver/core/buildlist.py` |
 | index_doc | Repo tooling | `tools/index_doc.py` |
+| layers | Repo tooling | `tools/layer_check.py` |
 | mcp_doc | Repo tooling | `tools/mcp_doc.py` |
 | meshset | Repo tooling | `tools/meshset_check.py` |
 | profiles | Core store & flow | `depthdriver/core/profiles.py` |

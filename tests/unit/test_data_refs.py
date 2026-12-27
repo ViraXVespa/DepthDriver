@@ -21,7 +21,8 @@ from depthdriver.data import (add_ref, add_ref_rule, add_signature, all_associat
                               brick_ref_declaration, facet_ref_note, families_with_origin,
                               fill_picture_path, fill_targets, game_families,
                               identity_entries, image_field_problems, ingest_cell_catalog,
-                              lift_facet_refs, load_families, place_ref, read_cell_catalog,
+                              lift_facet_refs, load_families, place_ref, plate_entries,
+                              plate_ref, plates_for_form, read_cell_catalog,
                               record_fill,
                               ref_pool_notes, ref_primary_notes,
                               ref_sets, ref_pool_problems, ref_tree, remove_family,
@@ -401,6 +402,111 @@ class VideoPool(RefsBase):
     def test_a_file_that_is_no_reference_is_still_refused(self):
         with self.assertRaisesRegex(ValueError, "pictures or videos"):
             add_ref(self.store, "hero", "hero", self.pic("notes.txt"))
+
+
+class Plates(RefsBase):
+    """Issue #2896: cast material stood as generation references, with no
+    plate form — a full-figure picture on a flat, keyable ground, the
+    material a scene's layers composite from. A plate now files with
+    kind: plate on its entry, its form riding its tags, or a standing
+    entry is marked with plate_ref. On the video precedent a plate
+    fills no slot and supersedes nothing; unlike a video it IS a
+    picture, so the run read carries it as itself, tags and all."""
+
+    def slot(self, tree, family, slot):
+        fam = next(f for f in tree["families"] if f["id"] == family)
+        return next(s for s in fam["slots"] if s["id"] == slot)
+
+    def test_a_plate_files_with_its_kind_and_its_form_tags(self):
+        doc = add_ref(self.store, "hero", "hero", self.pic("plate.png"),
+                      tags=["adult"], plate=True)
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual(entry["kind"], "plate")
+        self.assertEqual(entry["tags"], ["adult"])
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(tree["counts"]["plates"], 1)
+        self.assertEqual(tree["plates"], [{"path": entry["path"], "tags": ["adult"],
+                                           "exists": True}])
+
+    def test_a_plate_in_an_empty_core_slot_fills_nothing(self):
+        before = ref_tree(self.store, "hero", "hero")
+        add_ref(self.store, "hero", "hero", self.pic("plate.png"),
+                "identity", "front", plate=True)
+        after = ref_tree(self.store, "hero", "hero")
+        front = self.slot(after, "identity", "front")
+        self.assertEqual([e.get("kind") for e in front["entries"]], ["plate"])
+        self.assertEqual(front["state"], "gap")
+        self.assertEqual(after["counts"]["gaps"], before["counts"]["gaps"])
+        self.assertEqual(after["counts"]["filled"], before["counts"]["filled"])
+
+    def test_a_plate_seated_over_identity_pictures_supersedes_nothing(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        doc = add_ref(self.store, "hero", "hero", self.pic("plate.png"),
+                      "identity", "front", plate=True)
+        pool = {e["path"].rsplit("/", 1)[-1]: e for e in doc["refs"]["pool"]}
+        self.assertNotIn("superseded", pool["front.png"])
+        self.assertNotIn("superseded", pool["plate.png"])
+        self.assertEqual(doc["refs"]["design_changes"], [])
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual(self.slot(tree, "identity", "front")["state"], "filled")
+
+    def test_a_plate_beside_a_picture_is_not_a_doubled_slot_problem(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("plate.png"),
+                "identity", "front", plate=True)
+        problems = ref_pool_problems(self.store)
+        self.assertFalse(any("more than one current" in p for p in problems),
+                         problems)
+
+    def test_a_video_refuses_the_plate_mark_both_ways(self):
+        with self.assertRaisesRegex(ValueError, "a plate is a picture"):
+            add_ref(self.store, "hero", "hero", self.pic("idle.mp4"), plate=True)
+        add_ref(self.store, "hero", "hero", self.pic("idle.mp4"))
+        with self.assertRaisesRegex(ValueError, "motion reference"):
+            plate_ref(self.store, "hero", "hero", "idle.mp4")
+
+    def test_a_standing_entry_is_marked_and_unmarked(self):
+        add_ref(self.store, "hero", "hero", self.pic("sprite.png"))
+        self.assertEqual(plate_entries(self.store, "hero", "hero"), [])
+        doc = plate_ref(self.store, "hero", "hero", "sprite.png")
+        self.assertEqual(doc["refs"]["pool"][-1]["kind"], "plate")
+        self.assertEqual([e["path"] for e in plate_entries(self.store, "hero", "hero")],
+                         [doc["refs"]["pool"][-1]["path"]])
+        doc = plate_ref(self.store, "hero", "hero", "sprite.png", plate=False)
+        self.assertNotIn("kind", doc["refs"]["pool"][-1])
+        self.assertEqual(plate_entries(self.store, "hero", "hero"), [])
+
+    def test_plates_for_form_reads_the_form_tag(self):
+        add_ref(self.store, "hero", "hero", self.pic("chibi.png"),
+                tags=["chibi"], plate=True)
+        add_ref(self.store, "hero", "hero", self.pic("general.png"), plate=True)
+        formed = plates_for_form(self.store, "hero", "hero", "chibi")
+        self.assertEqual([e["path"].rsplit("/", 1)[-1] for e in formed], ["chibi.png"])
+        self.assertEqual(len(plates_for_form(self.store, "hero", "hero")), 2)
+        # The untagged plate is the general plate: it answers no form.
+        self.assertEqual(plates_for_form(self.store, "hero", "hero", "adult"), [])
+
+    def test_a_plate_is_fed_as_itself_in_the_run_read(self):
+        add_ref(self.store, "hero", "hero", self.pic("plate.png"),
+                tags=["adult"], plate=True)
+        fed = run_pool(self.store, "hero", "hero")
+        self.assertEqual([e["name"] for e in fed], ["plate.png"])
+        self.assertEqual(fed[0]["tags"], ["adult"])
+
+    def test_cast_types_follow_the_cast_families_in_force(self):
+        from depthdriver.data import cast_types
+        # The shipped cast families plan for the starter cast types;
+        # hero is none of them.
+        self.assertIn("character", cast_types(self.game))
+        self.assertNotIn("hero", cast_types(self.game))
+        # A game family planning a cast family for hero makes hero cast.
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: expressions\n  label: Expressions\n  types: [hero]\n"
+            "  slots:\n  - {id: grin, label: Grin, words: 'grinning'}\n",
+            encoding="utf-8")
+        self.assertIn("hero", cast_types(load_game(self.root)))
 
 
 class VideoConsumption(RefsBase):
@@ -826,7 +932,7 @@ class Tree(RefsBase):
         self.assertEqual([e["path"] for e in tree["loose"]],
                          ["subjects/hero/hero/pool/loose.png"])
         self.assertEqual(tree["counts"], {"pool": 2, "filled": 1, "gaps": 1, "proposed": 7,
-                                          "awaiting": 0, "stale": 0})
+                                          "awaiting": 0, "stale": 0, "plates": 0})
 
     def test_an_entry_says_whether_its_file_is_there(self):
         add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")

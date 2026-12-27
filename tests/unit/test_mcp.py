@@ -568,6 +568,55 @@ class McpCase(GameCase):
         self.assertTrue(front["stale"][0]["since"])
         self.assertEqual(needs["counts"]["ref_slots_stale"], 1)
 
+    def test_art_needs_names_a_plate_gap_for_a_cast_subject(self):
+        """Issue #2896: a cast subject holding no plate reads a plate
+        gap in the needs map's own grammar — state gap, needs_kind
+        plate, no packet — and filing a plate closes it. Hero is cast
+        here because the game's own families file plans the cast
+        families for it."""
+        self.game.content.mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: expressions\n  label: Expressions\n  types: [hero]\n"
+            "  slots:\n  - {id: grin, label: Grin, words: 'grinning'}\n",
+            encoding="utf-8")
+        needs = self.call("art_needs", {"type": "hero", "id": "hero"})
+        self.assertEqual(needs["refs"]["plates"],
+                         {"state": "gap", "needs_kind": "plate", "entries": []})
+        self.assertEqual(needs["counts"]["ref_plates_gap"], 1)
+        self.call("refs_add", {"type": "hero", "id": "hero", "file": str(self.pic),
+                               "plate": True, "tags": ["adult"]}, write=True)
+        needs = self.call("art_needs", {"type": "hero", "id": "hero"})
+        plates = needs["refs"]["plates"]
+        self.assertEqual(plates["state"], "filled")
+        self.assertIsNone(plates["needs_kind"])
+        self.assertEqual(len(plates["entries"]), 1)
+        self.assertTrue(plates["entries"][0].endswith("pool/red.png"), plates)
+        self.assertEqual(needs["counts"]["ref_plates_gap"], 0)
+
+    def test_art_needs_plate_need_is_only_proposed_for_a_non_cast_type(self):
+        """Hero under the shipped families is no cast type: the plate
+        need reads proposed — the plan offers it, nothing is owed."""
+        needs = self.call("art_needs", {"type": "hero", "id": "hero"})
+        self.assertEqual(needs["refs"]["plates"],
+                         {"state": "proposed", "needs_kind": None, "entries": []})
+        self.assertEqual(needs["counts"]["ref_plates_gap"], 0)
+
+    def test_refs_plate_marks_and_unmarks_a_standing_entry(self):
+        self.call("refs_add", {"type": "hero", "id": "hero", "file": str(self.pic)},
+                  write=True)
+        doc = self.call("refs_plate", {"type": "hero", "id": "hero",
+                                       "name": "red.png"}, write=True)
+        self.assertEqual(doc["refs"]["pool"][-1]["kind"], "plate")
+        tree = self.call("refs", {"type": "hero", "id": "hero"})
+        self.assertEqual(tree["counts"]["plates"], 1)
+        self.assertEqual(tree["plates"][0]["path"], doc["refs"]["pool"][-1]["path"])
+        doc = self.call("refs_plate", {"type": "hero", "id": "hero",
+                                       "name": "red.png", "plate": False}, write=True)
+        self.assertNotIn("kind", doc["refs"]["pool"][-1])
+        tree = self.call("refs", {"type": "hero", "id": "hero"})
+        self.assertEqual(tree["plates"], [])
+
     def test_art_needs_unknown_subject_is_a_plain_error(self):
         got = self.call("art_needs", {"type": "hero", "id": "nobody"})
         self.assertTrue(got.get("isError"))
