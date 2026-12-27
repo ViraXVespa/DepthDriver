@@ -1121,7 +1121,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19713,
+    "bytes": 19784,
     "raises": [
       {
         "from": null,
@@ -1276,6 +1276,12 @@
       {
         "from": 19662,
         "to": 19713,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 19713,
+        "to": 19784,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
       }

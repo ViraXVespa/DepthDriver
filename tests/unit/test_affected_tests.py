@@ -141,7 +141,8 @@ class Selector(unittest.TestCase):
             "roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase", "docs",
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
             "verb_registration", "floor", "front_door", "baseline_pawl", "baselines_gr", "app_bundle",
-            "wheel", "code_map", "load_graph", "file_cap", "contracts", "fingerprint_records"})
+            "wheel", "code_map", "load_graph", "file_cap", "contracts", "fingerprint_records",
+            "layers"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
 
     def test_release_guard_always_runs(self):
@@ -157,7 +158,8 @@ class Selector(unittest.TestCase):
                       "profiles", "game_list", "dd_check", "meshset",
                       "fresh_init", "verb_registration", "floor", "front_door",
                       "baseline_pawl", "baselines_gr", "app_bundle", "wheel", "code_map",
-                      "load_graph", "file_cap", "contracts", "fingerprint_records"):
+                      "load_graph", "file_cap", "contracts", "fingerprint_records",
+                      "layers"):
             self.assertNotIn(guard, needed, guard)
 
     def test_each_surface_runs_on_its_own_inputs(self):
@@ -196,6 +198,8 @@ class Selector(unittest.TestCase):
             (["design/baseline-growth.d/2241-x.json"], "baselines_gr"),
             (["tools/baseline_gr_check.py"], "baselines_gr"),
             (["tests/unit/smoke_fingerprints/next-9001.json"], "fingerprint_records"),
+            (["design/layer-baseline.json"], "layers"),
+            (["depthdriver/core/store.py"], "layers"),
             (["tools/fingerprint_records.py"], "fingerprint_records"),
         ]
         for files, guard in cases:
