@@ -89,6 +89,16 @@ class _Run:
         self.light = light
         self.language = language
         self.by = by
+        self._backend = None
+
+    def backend(self, game):
+        """The run's Studio backend, built on first use and held for
+        the run: the surface the voice legs read and seat through —
+        the batch reaches into no store itself (issue #1794)."""
+        if self._backend is None:
+            from depthdriver.studio.backend import Backend
+            self._backend = Backend(game)
+        return self._backend
 
 
 def _check_legs(legs) -> tuple[str, ...]:
@@ -161,7 +171,8 @@ def _leg_attribute(game, audio_id: str, run: _Run) -> tuple[str, str]:
     if rec["turns"].get("provider") is None:
         return "skipped", "speaker turns have not been read for this source — " \
                           "the diarize leg's outcome governs"
-    rec = attribute_turns(game, audio_id, run.cast, embedder=run.embedder, by=run.by)
+    rec = attribute_turns(game, audio_id, run.cast, embedder=run.embedder,
+                          by=run.by, backend=run.backend(game))
     a = rec["attribution"]
     if a.get("provider") is not None:
         landed: dict[str, int] = {}
@@ -174,8 +185,6 @@ def _leg_attribute(game, audio_id: str, run: _Run) -> tuple[str, str]:
 
 
 def _leg_offer(game, audio_id: str, run: _Run) -> tuple[str, str]:
-    from depthdriver.core.store import Layout, Store
-    from depthdriver.data.voice import citation_of, seat_voice_ref
     from depthdriver.voice_embed import MIN_EMBED_SPAN_SEC
 
     rec = audio_ingest.load_audio(game, audio_id)
@@ -191,22 +200,22 @@ def _leg_offer(game, audio_id: str, run: _Run) -> tuple[str, str]:
     if not spans:
         return "skipped", "the record holds no stretch of speech long enough " \
                           "to offer as a voice reference"
-    store = Store(game, Layout.real(game))
-    if not store.exists(subject_id):
+    backend = run.backend(game)
+    got = backend.voice_ref_citations(subject_id)
+    if got is None:
         return "skipped", f"the record names subject {subject_id}, which the " \
                           "store does not hold"
-    doc = store.load(subject_id)
-    type_id = doc["type"]
-    seated = {citation_of(e) for e in (doc.get("voice") or {}).get("refs", [])}
+    type_id, seated = got
+    seated = set(seated)
     offered = 0
     for span in spans:
         cite = audio_ingest.citation(audio_id, span["start"], span["end"])
         if cite in seated:
             continue
-        seat_voice_ref(store, type_id, subject_id, cite,
-                       source_kind="external",
-                       provenance="the voice batch (audio_batch)",
-                       by=run.by or None)
+        backend.seat_voice_ref(type_id, subject_id, cite,
+                               source_kind="external",
+                               provenance="the voice batch (audio_batch)",
+                               by=run.by or None)
         seated.add(cite)
         offered += 1
     if offered:

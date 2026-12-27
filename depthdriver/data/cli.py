@@ -985,6 +985,7 @@ def _show_rule(store, type_id: str, rule: dict, feed: dict) -> None:
 
 
 def cmd_refs_rules(args) -> int:
+    from depthdriver import video_ingest
     try:
         type_id, subject_id = _split(args.subject)
         store = _store(args)
@@ -1000,13 +1001,19 @@ def cmd_refs_rules(args) -> int:
     if own:
         for i, rule in enumerate(own, 1):
             print(f"  {i}.")
-            _show_rule(store, type_id, rule, rule_feed(store, type_id, subject_id, rule))
+            _show_rule(store, type_id, rule, rule_feed(
+                store, type_id, subject_id, rule,
+                extract_frames=video_ingest.extract_frames,
+                format_time=video_ingest.format_time))
     else:
         print("  none of its own")
     if typed:
         print(f"  From the {type_id} type — every {type_id} follows these:")
         for rule in typed:
-            _show_rule(store, type_id, rule, rule_feed(store, type_id, subject_id, rule))
+            _show_rule(store, type_id, rule, rule_feed(
+                store, type_id, subject_id, rule,
+                extract_frames=video_ingest.extract_frames,
+                format_time=video_ingest.format_time))
     return 0
 
 
@@ -1073,6 +1080,7 @@ def _show_association(store, type_id, subject_id, assoc, feed) -> None:
 
 
 def cmd_refs_associations(args) -> int:
+    from depthdriver import video_ingest
     try:
         store = _store(args)
         game = store.game
@@ -1116,7 +1124,9 @@ def cmd_refs_associations(args) -> int:
             if refusal:
                 row["refusal"] = refusal
             if subject and not refusal:
-                feed = association_feed(store, subject[0], subject[1], assoc)
+                feed = association_feed(store, subject[0], subject[1], assoc,
+                                        extract_frames=video_ingest.extract_frames,
+                                        format_time=video_ingest.format_time)
                 row["would_feed"] = [e["name"] for e in feed["fed"]]
                 row["empty"] = feed["empty"]
                 row["missing"] = feed["missing"]
@@ -1132,7 +1142,9 @@ def cmd_refs_associations(args) -> int:
         if refusal:
             print(f"  {assoc['name']}: {refusal}")
             continue
-        feed = (association_feed(store, subject[0], subject[1], assoc)
+        feed = (association_feed(store, subject[0], subject[1], assoc,
+                                 extract_frames=video_ingest.extract_frames,
+                                 format_time=video_ingest.format_time)
                 if subject else None)
         _show_association(store, subject[0] if subject else "",
                           subject[1] if subject else "", assoc, feed)

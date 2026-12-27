@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/backend.py"
+  },
+  "after": [
+    "e75ef9f1816df21f2b54f1bd93e96400c94d584068eee30276b0ba6de17fd55b"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/backend.py",
+    "bytes": 11509,
+    "raises": [
+      {
+        "from": null,
+        "to": 11440,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      },
+      {
+        "from": 11440,
+        "to": 11449,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      },
+      {
+        "from": 11449,
+        "to": 11509,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

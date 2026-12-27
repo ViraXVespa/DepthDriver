@@ -47,6 +47,7 @@ import zlib
 from pathlib import Path
 from typing import Callable
 
+from depthdriver import video_ingest
 from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.data import refs as data_refs
 from depthdriver.data.refs import (approve_fill, auto_accept_families,
@@ -122,7 +123,10 @@ def _source_for(store, doc: dict, family: str) -> tuple[Path | None, str | None]
     filled identity front when there is one, else the sample — a fill
     is always a picture of the subject, made from the subject."""
     if family != "identity":
-        for entry in data_refs.identity_entries(store, doc["type"], doc["id"]):
+        for entry in data_refs.identity_entries(
+                store, doc["type"], doc["id"],
+                extract_frames=video_ingest.extract_frames,
+                format_time=video_ingest.format_time):
             if entry["slot"] == "front" and entry["exists"]:
                 return entry["file"], entry["path"]
     sample = (doc.get("refs") or {}).get("sample")
