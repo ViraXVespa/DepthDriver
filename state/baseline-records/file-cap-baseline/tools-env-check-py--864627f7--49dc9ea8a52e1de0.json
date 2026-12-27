@@ -1,0 +1,25 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/env_check.py"
+  },
+  "entry": {
+    "path": "tools/env_check.py",
+    "bytes": 15297,
+    "raises": [
+      {
+        "from": 16667,
+        "to": 17039,
+        "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
+        "issue": "#1741"
+      },
+      {
+        "from": 15238,
+        "to": 15297,
+        "reason": "DD #3009, #3010, #3011: the macOS setup fixes \u2014 the studio's background hostname lookup, the macOS Playwright cache root, and their tests",
+        "issue": "#3009"
+      }
+    ]
+  }
+}
