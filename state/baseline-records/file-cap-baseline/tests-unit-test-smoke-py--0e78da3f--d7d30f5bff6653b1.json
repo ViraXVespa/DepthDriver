@@ -4,9 +4,12 @@
   "key": {
     "path": "tests/unit/test_smoke.py"
   },
+  "after": [
+    "4d3407176a11b3165e7a2e15670f06dfed66c30dae342e5ef543b8c466804c92"
+  ],
   "entry": {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 786223,
+    "bytes": 786300,
     "raises": [
       {
         "from": null,
@@ -89,6 +92,12 @@
       {
         "from": 784409,
         "to": 786223,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
+      },
+      {
+        "from": 786223,
+        "to": 786300,
         "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
         "issue": "#2928"
       }

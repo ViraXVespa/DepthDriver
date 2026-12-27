@@ -479,7 +479,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 34880,
+    "bytes": 37715,
     "raises": [
       {
         "from": 28750,
@@ -498,6 +498,12 @@
         "to": 34880,
         "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
         "issue": "#2916"
+      },
+      {
+        "from": 34880,
+        "to": 37715,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
       }
     ]
   },
@@ -1787,13 +1793,19 @@
   },
   {
     "path": "depthdriver/drivers/execute.py",
-    "bytes": 10089,
+    "bytes": 10346,
     "raises": [
       {
         "from": null,
         "to": 10089,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
         "issue": "#2916"
+      },
+      {
+        "from": 10089,
+        "to": 10346,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
       }
     ]
   },
@@ -1899,7 +1911,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 59215,
+    "bytes": 59651,
     "raises": [
       {
         "from": 34375,
@@ -1996,6 +2008,12 @@
         "to": 59215,
         "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
         "issue": "#1794"
+      },
+      {
+        "from": 59215,
+        "to": 59651,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
       }
     ]
   },
@@ -3166,7 +3184,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 93941,
+    "bytes": 94644,
     "raises": [
       {
         "from": 85088,
@@ -3239,6 +3257,12 @@
         "to": 93941,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 93941,
+        "to": 94644,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
       }
     ]
   },
@@ -4780,7 +4804,7 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 67087,
+    "bytes": 73453,
     "raises": [
       {
         "from": null,
@@ -4811,6 +4835,12 @@
         "to": 67087,
         "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
         "issue": "#1794"
+      },
+      {
+        "from": 67087,
+        "to": 73453,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
       }
     ]
   },
@@ -5986,7 +6016,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 784409,
+    "bytes": 786300,
     "raises": [
       {
         "from": null,
@@ -6065,6 +6095,18 @@
         "to": 784409,
         "reason": "DD #1794 M2: test_smoke.py gains the move's one pin attribute line (PRE_1794_ACTION_FINGERPRINTS) beside the standing attributes",
         "issue": "#1794"
+      },
+      {
+        "from": 784409,
+        "to": 786223,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
+      },
+      {
+        "from": 786223,
+        "to": 786300,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
       }
     ]
   },
