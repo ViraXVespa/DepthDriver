@@ -259,6 +259,39 @@ class PanelsMixin:
                                                 **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
+    def _composite(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Composite the named panel's picture from its declared layers
+        and the art that already stands (issue #2894): the flow
+        (drivers/composite.py) reads the panel's environment,
+        placements and forms, lays the standing art through the
+        imaging suite, and the result is registered as the panel's
+        picture, pending review like a generated one. A declaration
+        whose art does not stand refuses the job in plain words,
+        naming every gap — the flow's own refusal, carried through."""
+        from depthdriver.studio.backend import ApiError
+        from depthdriver.drivers import composite as composite_flow
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        panel = str(args.get("panel") or "").strip() or None
+        if panel is None:
+            raise ApiError(400, "Pick a panel first — this step makes one picture per panel row.")
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        dest = folder / f"{panel}-composite-{job.id[:6]}.png"
+        job.emit("stage", f"Compositing panel {panel} from its layers", 20)
+        try:
+            made = composite_flow.composite_panel(self.store, self.game.root,
+                                                  fields, panel, dest)
+        except panel_comp.PanelError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.check_cancel()
+        job.emit("log", f"composite: saved the composite of panel {panel} to {self.rel(dest)}")
+        return {"ok": True, "outs": [self.rel(dest)],
+                "added": self.register(subject_id, [dest], job,
+                                       extra={"panel": panel}),
+                "laid": made["laid"]}
+
     def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
                                start: Path, text: str, folder: Path) -> tuple[Path, dict] | None:
         """A variant whose words ask for one pure colour change, on a run

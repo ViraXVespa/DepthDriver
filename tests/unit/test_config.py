@@ -1094,7 +1094,7 @@ class Catalogs(unittest.TestCase):
                           "turnaround", "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "none"),
-                         ["export", "frame", "ingest", "keyframes", "lone-cleanup", "majority-vote", "material-maps", "mesh", "normal-map", "outline",
+                         ["composite", "export", "frame", "ingest", "keyframes", "lone-cleanup", "majority-vote", "material-maps", "mesh", "normal-map", "outline",
                           "palette-snap", "pixel", "proportion", "rig", "shade-steps", "sheet", "unfake"])
         # Roadmap items (design/roadmap.yaml, the spec's replacement —
         # issue #588): `needs` is optional in the new model, and in
