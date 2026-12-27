@@ -1,0 +1,15 @@
+{
+  "issues": [
+    "#2954",
+    "#2955"
+  ],
+  "note": "The two flagged cases' cures (issues #2954, #2955): each case's judge is new \u2014 judge_cutout reads the rig against the parts the case declared and the source it cut, judge_overlay reads all four facings against the seats the case declares \u2014 so both cases' fingerprints move by design (issue #717's machinery: a judge-code change stales its cases). The action view records the cutout case's move; its old value is the flagged run's own fingerprint, the run that stood pass on judge_picture's sanity checks while its back arm was missing. Entries recorded under the old values are owed a re-run under the new judges; that re-run is the live sweep's, and no verdict recorded under the old fingerprint certifies anything under the new one.",
+  "pin": "PRE_2954_2955_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:cutout": "96b58c863108b9be"
+  },
+  "values": {
+    "action:cutout": "0acef4882fa108d9"
+  }
+}
