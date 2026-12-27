@@ -1357,7 +1357,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 122399,
+    "bytes": 124066,
     "raises": [
       {
         "from": 103812,
@@ -1454,6 +1454,12 @@
         "to": 122399,
         "reason": "DD #2873: the CLI's Api carries its jobs registry path",
         "issue": "#2873"
+      },
+      {
+        "from": 122399,
+        "to": 124066,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -2217,7 +2223,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 229075,
+    "bytes": 230803,
     "raises": [
       {
         "from": 177543,
@@ -2422,6 +2428,12 @@
         "to": 229120,
         "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
         "issue": "#2873"
+      },
+      {
+        "from": 229075,
+        "to": 230803,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -6800,7 +6812,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 32308,
+    "bytes": 32864,
     "raises": [
       {
         "from": 30432,
@@ -6837,6 +6849,12 @@
         "to": 32308,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 32308,
+        "to": 32864,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },

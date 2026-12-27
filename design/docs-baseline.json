@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14884,
+    "bytes": 14919,
     "raises": [
       {
         "from": 12272,
@@ -578,6 +578,18 @@
         "to": 14884,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 main's landings and this change's raises (the INDEX and suite-map records) standing together",
         "issue": "#2893"
+      },
+      {
+        "from": 14868,
+        "to": 14903,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 14903,
+        "to": 14919,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
+        "issue": "#2893"
       }
     ]
   },
@@ -739,7 +751,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 134138,
+    "bytes": 135503,
     "raises": [
       {
         "from": 99404,
@@ -944,6 +956,12 @@
         "to": 134138,
         "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 134138,
+        "to": 135503,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -1133,7 +1151,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19734,
+    "bytes": 19803,
     "raises": [
       {
         "from": null,
@@ -1289,6 +1307,18 @@
         "from": 19662,
         "to": 19734,
         "reason": "DD #2893: the suite record gains the test_typedrift row \u2014 the new unit module the SuiteMapAgreement pin requires the record to name",
+        "issue": "#2893"
+      },
+      {
+        "from": 19662,
+        "to": 19731,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 19734,
+        "to": 19803,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
         "issue": "#2893"
       }
     ]
@@ -1491,7 +1521,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63176,
+    "bytes": 63668,
     "raises": [
       {
         "from": 44717,
@@ -1683,6 +1713,18 @@
         "from": 62975,
         "to": 63176,
         "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
+        "issue": "#2893"
+      },
+      {
+        "from": 62975,
+        "to": 63467,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 63467,
+        "to": 63668,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
         "issue": "#2893"
       }
     ]
