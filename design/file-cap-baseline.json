@@ -1,11 +1,27 @@
 [
   {
     "path": "depthdriver/audio_batch.py",
-    "bytes": 18128
+    "bytes": 18447,
+    "raises": [
+      {
+        "from": 18128,
+        "to": 18447,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      }
+    ]
   },
   {
     "path": "depthdriver/audio_diarize.py",
-    "bytes": 38706
+    "bytes": 39002,
+    "raises": [
+      {
+        "from": 38706,
+        "to": 39002,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      }
+    ]
   },
   {
     "path": "depthdriver/audio_ingest.py",
@@ -1165,7 +1181,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 280851,
+    "bytes": 280856,
     "raises": [
       {
         "from": 161972,
@@ -1388,12 +1404,18 @@
         "to": 280851,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
         "issue": "#2897"
+      },
+      {
+        "from": 280851,
+        "to": 280856,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 127797,
+    "bytes": 128451,
     "raises": [
       {
         "from": 103812,
@@ -1508,6 +1530,12 @@
         "to": 127797,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
         "issue": "#2897"
+      },
+      {
+        "from": 127797,
+        "to": 128451,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -1549,7 +1577,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 149656,
+    "bytes": 152457,
     "raises": [
       {
         "from": 139316,
@@ -1562,6 +1590,12 @@
         "to": 149656,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
         "issue": "#2896"
+      },
+      {
+        "from": 149656,
+        "to": 152457,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -1637,7 +1671,7 @@
   },
   {
     "path": "depthdriver/data/voice.py",
-    "bytes": 32724
+    "bytes": 32121
   },
   {
     "path": "depthdriver/dialog.py",
@@ -1811,13 +1845,19 @@
   },
   {
     "path": "depthdriver/drivers/ref_fill.py",
-    "bytes": 16967,
+    "bytes": 17135,
     "raises": [
       {
         "from": 16329,
         "to": 16977,
         "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
         "issue": "#2149"
+      },
+      {
+        "from": 16967,
+        "to": 17135,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -1853,7 +1893,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 59002,
+    "bytes": 59215,
     "raises": [
       {
         "from": 34375,
@@ -1944,6 +1984,12 @@
         "to": 59002,
         "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
         "issue": "#2840"
+      },
+      {
+        "from": 59002,
+        "to": 59215,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -2319,7 +2365,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 235924,
+    "bytes": 236293,
     "raises": [
       {
         "from": 177543,
@@ -2542,6 +2588,12 @@
         "to": 235924,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
         "issue": "#2897"
+      },
+      {
+        "from": 235924,
+        "to": 236293,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -3244,7 +3296,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 41053,
+    "bytes": 40764,
     "raises": [
       {
         "from": 23790,
@@ -3298,7 +3350,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 11449,
+    "bytes": 11509,
     "raises": [
       {
         "from": null,
@@ -3311,6 +3363,12 @@
         "to": 11449,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 11449,
+        "to": 11509,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -3980,7 +4038,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 62919,
+    "bytes": 63281,
     "raises": [
       {
         "from": null,
@@ -4089,6 +4147,12 @@
         "to": 62919,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
         "issue": "#2897"
+      },
+      {
+        "from": 62919,
+        "to": 63281,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -4134,7 +4198,15 @@
   },
   {
     "path": "depthdriver/voice_embed.py",
-    "bytes": 25544
+    "bytes": 25880,
+    "raises": [
+      {
+        "from": 25544,
+        "to": 25880,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      }
+    ]
   },
   {
     "path": "depthdriver/voicecal.py",
@@ -4304,25 +4376,37 @@
   },
   {
     "path": "tests/unit/test_audio_batch.py",
-    "bytes": 14473,
+    "bytes": 15227,
     "raises": [
       {
         "from": null,
         "to": 14473,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 14473,
+        "to": 15227,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tests/unit/test_audio_diarize.py",
-    "bytes": 16807,
+    "bytes": 17551,
     "raises": [
       {
         "from": null,
         "to": 16807,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 16807,
+        "to": 17551,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -4736,7 +4820,7 @@
   },
   {
     "path": "tests/unit/test_data_refs.py",
-    "bytes": 120457,
+    "bytes": 121674,
     "raises": [
       {
         "from": null,
@@ -4749,6 +4833,12 @@
         "to": 120457,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
         "issue": "#2896"
+      },
+      {
+        "from": 120457,
+        "to": 121674,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
@@ -6242,13 +6332,19 @@
   },
   {
     "path": "tests/unit/test_voice_block.py",
-    "bytes": 14215,
+    "bytes": 14796,
     "raises": [
       {
         "from": null,
         "to": 14215,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 14215,
+        "to": 14796,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
       }
     ]
   },
