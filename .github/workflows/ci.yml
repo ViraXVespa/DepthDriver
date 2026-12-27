@@ -254,6 +254,20 @@ jobs:
         extra: ${{ fromJSON(needs.extras-sets.outputs.sets) }}
     steps:
       - uses: actions/checkout@v4
+      # The suites this job runs are the test job's suites, and they
+      # take the test job's system programs with them: the same two
+      # steps, in the test job's form (#1047's refresh, then the
+      # pinned cached packages). Without ffmpeg the sound suites'
+      # records carry no measured length and their tests error —
+      # the leg judged the environment, not the set (issue #2946's
+      # first board run).
+      - name: Refresh the package lists (the cache step reads them)
+        run: sudo apt-get update
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.15"
