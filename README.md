@@ -38,7 +38,7 @@ what it is and why it is; then <a href="docs/how-it-works.md">How does DepthDriv
   <a href="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue.svg"></a>
-  <a href="ROADMAP.md"><img alt="Roadmap" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json"></a>
+  <a href="https://viraxvespa.github.io/DepthDriver/ROADMAP.md"><img alt="Roadmap" src="https://img.shields.io/endpoint?url=https://viraxvespa.github.io/DepthDriver/roadmap-badge.json"></a>
   <a href="CONTRIBUTING.md"><img alt="Contributions welcome" src="https://img.shields.io/badge/contributions-welcome-4fbf7a.svg"></a>
 </p>
 
@@ -270,48 +270,18 @@ is [docs/INDEX.md](docs/INDEX.md).
 ## Roadmap
 
 The plan lives in [`design/roadmap.yaml`](design/roadmap.yaml), the single source of truth
-(GameRight's roadmap system); the block below and [ROADMAP.md](ROADMAP.md) are generated from it by
-`gameright doc roadmap render`, so they cannot drift from the plan. The roadmap is modelled at chunk
+(GameRight's roadmap system); the roadmap renders from it at the publish —
+[the published roadmap](https://viraxvespa.github.io/DepthDriver/ROADMAP.md) — so it cannot drift
+from the plan. The roadmap is modelled at chunk
 level: the work chunks are the items, grouped by the piece of work they break down. The initial
 roadmap is complete: **129 of 129** pieces of work done (2026-12-08) — its frozen archive is
 [docs/ROADMAP-0.2.0.md](docs/ROADMAP-0.2.0.md). Work that needs hardware beyond the 16 GB baseline is
 kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardware can do it.
 
-![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
+![roadmap](https://img.shields.io/endpoint?url=https://viraxvespa.github.io/DepthDriver/roadmap-badge.json)
 
-<!-- roadmap:begin -->
-**207 of 296 pieces done (70%), and 2 in the holding pen (5 done).**
-
-███████░░░ 70%
-
-- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 34 of 40 done (In Progress)
-- M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 3 of 17 done (In Progress)
-- M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
-- M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
-- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 15 of 15 done (Done)
-- M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 4 of 4 done (Done)
-- M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 32 of 38 done (In Progress)
-- M18 — The contest findings: the agent-surface and data-model gaps the contest stress test surfaced, closed: 8 of 12 done (In Progress)
-- M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 7 of 8 done (In Progress)
-- M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 3 of 4 done (In Progress)
-- M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 2 of 5 done (In Progress)
-- M22 — The MT test set: the game's own characters in the game's art style, generated through DD and standing in the game: 0 of 3 done (Audited)
-- M23 — The VL tuning line: every judging surface tuned against known-verdict material and passing its stated bar before its verdicts count: 7 of 9 done (In Progress)
-- M24 — Mesh judging: the mesh surface’s corpus and bar, and the verdicts held on them re-earned: 4 of 8 done (In Progress)
-- M25 — The door/job organization: the ground-up reassessment’s DepthDriver carries — the address restored, the blocked set disposed: 15 of 18 done (In Progress)
-- M26 — House tooling and CI: the tree’s own machinery, checks and records kept true: 13 of 21 done (In Progress)
-- M27 — Queue and watcher machinery: the laptop queue, the self-feeding feeder and the smoke watcher’s standing machinery: 5 of 6 done (In Progress)
-- M28 — Drivers, imaging and generation wiring: the generation routes and image machinery the studio drives: 18 of 27 done (In Progress)
-- M29 — The core store, game data and export: the subject store and what a game takes out of it: 5 of 11 done (In Progress)
-- M30 — Project use and de-gaming: DepthDriver worked on real projects, its game-shaped assumptions named and lifted: 11 of 13 done (In Progress)
-- M31 — Clip, film and media workflows: the assembled-media surfaces — clips, film and the contest-era production line: 3 of 11 done (In Progress)
-- M32 — The B17 marketing sets: the front door and the marketing surfaces the rework named: 0 of 7 done (Audited)
-- M33 — The banned-word scrub: the house’s accounting word family out of the tree, in her replacement vocabulary: 2 of 2 done (Done)
-- M34 — The agentic loop: whole games built by an outside agent against DepthDriver, friction filed in the act: 0 of 1 done (Audited)
-- Holding pen — 2 open (5 done), not yet assigned to a milestone
-
-Full roadmap: [ROADMAP.md](ROADMAP.md)
-<!-- roadmap:end -->
+The current roadmap — every milestone, its pieces, and where each stands — renders at the
+publish from the source above: [the published roadmap](https://viraxvespa.github.io/DepthDriver/ROADMAP.md).
 
 ## Hardware notes
 
@@ -356,7 +326,7 @@ you sit back down. Every milestone gets closer, and **every contributor makes it
   small, real tasks straight from the roadmap.
 - 🖥️ **Have a GPU?** Your VRAM numbers turn the 8, 12 and 24 GB community setups into tested ones.
 - 🎨 **Have a style or a workflow that works?** Share it and every game can use it.
-- 🗺️ **Want the big picture?** The [roadmap](ROADMAP.md) shows the current line's state, chunk by
+- 🗺️ **Want the big picture?** The [roadmap](https://viraxvespa.github.io/DepthDriver/ROADMAP.md) shows the current line's state, chunk by
   chunk; [future work](docs/FUTURE-WORK.md) lists what is waiting on hardware or a design.
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md).

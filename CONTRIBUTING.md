@@ -7,7 +7,7 @@ worked through an MCP server and the `dd` command line, reviewed and approved by
 proved by Smoke's recorded verdicts, and exported into game projects. It builds toward producing an entire
 game's media. Start with the concepts: [What is DepthDriver?](docs/what-is-depthdriver.md) — what it is and
 why it is; then [How does DepthDriver work?](docs/how-it-works.md) — its systems at a glance. The standing
-work stands in [ROADMAP.md](ROADMAP.md); there is plenty to do, and some of the most useful help needs no code.
+work stands in [the published roadmap](https://viraxvespa.github.io/DepthDriver/ROADMAP.md); there is plenty to do, and some of the most useful help needs no code.
 
 **What you can add.** DepthDriver grows by combining contributed features into routes for what a project needs:
 subject types, reusable step **bricks**, ComfyUI workflows, nodes (ComfyUI custom nodes and
@@ -184,9 +184,12 @@ PR plus a red nightly means the breakage came from a cross-cutting change
 outside even the always-run set — the guards and the nightly exist for
 exactly that case.
 
-- **Generated files.** The root `ROADMAP.md` (from `design/roadmap.yaml`, by the GameRight tooling:
-  `gameright doc roadmap render`) and `tests/fixtures/minigame/depthdriver/BUILD.md` are generated. If a
-  check says one is stale, re-render it with its generator or run
+- **Generated files.** Some generated surfaces render at the publish and are never committed: the
+  roadmap (from `design/roadmap.yaml`, by the GameRight tooling) and the other publish-rendered
+  surfaces `python tools/resolve_generated.py --list` no longer names — their sources are what a
+  change edits, and the publish renders them from the landed tree. The rest are generated and
+  committed: `tests/fixtures/minigame/depthdriver/BUILD.md` among them. If a check says a committed
+  one is stale, re-render it with its generator or run
   `python dd.py build-list --game tests/fixtures/minigame`, and commit the result. Never edit them by hand.
   `python tools/resolve_generated.py --list` prints every generated path and its generator.
 - **Merge conflicts in generated files** resolve by regeneration, never by hand-merging generated text: a
@@ -441,7 +444,7 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 
 - Work from the top of a game's `BUILD.md`: Broken first, then Untested, then what is missing.
 - An item is done by the build-list rule in [docs/BUILD-SESSIONS.md](docs/BUILD-SESSIONS.md).
-- DepthDriver's own roadmap (the rendered `ROADMAP.md` at the repo root; its source is
+- DepthDriver's own roadmap (the published roadmap, rendered at the publish from its source,
   `design/roadmap.yaml`) lists the work still to come. Good first issues come from that list.
 - Practice mode keeps its own marks in `depthdriver/wip/_sim/`; they never reach the real list.
 

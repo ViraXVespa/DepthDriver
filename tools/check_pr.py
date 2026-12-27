@@ -751,7 +751,7 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
         ("mcp_doc", "MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None),
         ("cli_doc", "CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None),
         ("index_doc", "what-it-does index matches its sources", [VENV, "tools/index_doc.py"], None),
-        ("showcase", "showcase page is current", [VENV, "tools/build_showcase.py"], None),
+        ("showcase", "showcase page renders", [VENV, "tools/build_showcase.py"], None),
         ("docs", "docs copies agree with their sources", [VENV, "tools/docs_check.py"], None),
         ("profiles", "hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None),
         ("game_list", "generated game list is current",

@@ -16,7 +16,7 @@ board-finish derivation comment (the comment whose head line is the
 `Board finish` marker, which records the exceptions the board finish
 stamped — issue #2118), and only then from the `row:` label, which
 caches the derivation's system and is used only when it names a system
-design/code-map.md defines; a label that disagrees with the derivation
+the code map's rows define; a label that disagrees with the derivation
 is named as a stale cache, with the derivation winning. Issues whose
 record carries an exception instead of an address (`programme`, or no
 derivable address at all) are excluded from a door selection and
@@ -49,7 +49,13 @@ from pathlib import Path
 from typing import NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CODE_MAP_PATH = REPO_ROOT / "design" / "code-map.md"
+# The code map's authored rows are the committed source since the
+# publish form split the map (issue #2937); the map itself is the
+# render, standing unversioned where a materialization stands. A
+# tree carrying no rows file reads its map as it always has.
+CODE_MAP_ROWS_PATH = REPO_ROOT / "design" / "code-map-rows.md"
+CODE_MAP_PATH = (CODE_MAP_ROWS_PATH if CODE_MAP_ROWS_PATH.is_file()
+                 else REPO_ROOT / "design" / "code-map.md")
 ROUTES_PATH = REPO_ROOT / "design" / "routes.yaml"
 MARK = "dd-route"
 MARKER = re.compile(r"<!--\s*" + MARK + r":(\w+)((?:\s+\w+=\S+)*)\s*-->")
@@ -91,7 +97,8 @@ def slugify(system: str) -> str:
 
 
 def code_map_rows(path: Path = CODE_MAP_PATH) -> dict[str, str]:
-    """{row slug: system name} parsed from design/code-map.md's table."""
+    """{row slug: system name} parsed from the code map's table
+    (its authored rows, design/code-map-rows.md, where they stand)."""
     rows = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         m = re.match(r"\| ([^|]+) \|", line)
