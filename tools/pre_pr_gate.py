@@ -64,6 +64,12 @@ brought in — instead of the whole set from the top. The
 discipline is adopted from GameRight's re-gate (GR #1480):
 the marker advances only on green, an unreadable marker is
 named and answered with a full run, never silently reset.
+One check stands outside the union range: the changelog
+entry, which the entry law judges against the run's
+governing base — the change's own diff — since files the
+base brought in stand on both sides of the change and a
+union range reads them as the change's carriage
+(issue #2971); declaration_for carries the split.
 What the scoping changes is the question's width, never its
 standard: the range-scoped checks keep their own selection,
 and the one whole-tree reader in the set (code-map) still
@@ -428,16 +434,57 @@ def landing_argv(gr: str, config: Path) -> list[str]:
             "--config", str(config)]
 
 
-def declaration_for(base_ref: str, tmp_path: Path) -> Path:
+_CHECK_ENTRY = re.compile(r"^  ([a-z][\w-]*):$")
+
+
+def _substitute_declaration(text: str, range_ref: str,
+                            entry_ref: str) -> str:
+    """The declaration copy's text: origin/main replaced by the
+    range ref throughout — except inside the changelog entry,
+    whose lines take the entry ref. Entry headers are the
+    two-space names under checks:; the section ends at the next
+    column-0 line."""
+    out: list[str] = []
+    in_checks = False
+    entry: str | None = None
+    for line in text.splitlines(keepends=True):
+        if line.strip() == "checks:":
+            in_checks = True
+        elif in_checks and line and not line[0].isspace():
+            in_checks = False
+            entry = None
+        if in_checks:
+            m = _CHECK_ENTRY.match(line.rstrip("\n"))
+            if m:
+                entry = m.group(1)
+        ref = entry_ref if entry == "changelog" else range_ref
+        out.append(line.replace("origin/main", ref))
+    return "".join(out)
+
+
+def declaration_for(range_ref: str, tmp_path: Path,
+                    entry_ref: str) -> Path:
     """The declaration landing-check runs: the committed file when
-    the base is the default origin/main; a copy with the base
-    substituted when --base names another, so the declared ranges
-    measure the same change set the gate's other checks measure."""
-    if base_ref == "origin/main":
+    both refs are the default origin/main; otherwise a copy with
+    the refs substituted, so the declared ranges measure the same
+    change set the gate's other checks measure. The two refs
+    differ on a delta re-gate (issue #2602): the range ref is the
+    last green verdict's head, and the range-scoped checks judge
+    the union range since it — the branch's advance plus
+    everything the base brought in. The changelog entry is judged
+    against the entry ref, the run's governing base: the entry
+    law judges what the change itself carries, and files the
+    base brought in stand on both sides of that change, so a
+    union range handed to the changelog check reads the base's
+    landed assignment entries as the change's carriage
+    (issue #2971). The board's changelog check, handed the base
+    diff, is the reading this keeps the gate's identical to."""
+    if range_ref == "origin/main" and entry_ref == "origin/main":
         return DECLARATION
     text = DECLARATION.read_text(encoding="utf-8")
     tmp = tmp_path / "landing.yaml"
-    tmp.write_text(text.replace("origin/main", base_ref), encoding="utf-8")
+    tmp.write_text(_substitute_declaration(text, range_ref, entry_ref),
+                   encoding="utf-8")
     return tmp
 
 
@@ -490,7 +537,7 @@ def parse_landing(out: str) -> dict[str, Result]:
 
 
 def check_declared(gr: str | None, gr_version: str | None, base_ref: str,
-                   tmp_path: Path) -> dict[str, Result]:
+                   tmp_path: Path, entry_ref: str) -> dict[str, Result]:
     """The declaration-covered checks (DECLARED), run once through
     `status landing-check`. Every covered check comes back with a
     verdict: no install, an install that cannot answer the command,
@@ -503,7 +550,7 @@ def check_declared(gr: str | None, gr_version: str | None, base_ref: str,
         return {name: Result(name, NOT_RUN, 0.0,
                              ["no GameRight install found"])
                 for name in DECLARED}
-    config = declaration_for(base_ref, tmp_path)
+    config = declaration_for(base_ref, tmp_path, entry_ref)
     env = {"PATH": str(Path(gr).parent) + os.pathsep
            + os.environ.get("PATH", "")}
     rc, out, secs = _run(landing_argv(gr, config), env,
@@ -616,7 +663,8 @@ def main(argv: list[str] | None = None) -> int:
     if plan.mode == "carried":
         return _run_carried(plan, branch, head, tree, base_sha, args)
     with GateSlot.acquire():
-        rc = _run_gate(plan.base, files, branch, args, plan)
+        rc = _run_gate(plan.base, files, branch, args, plan,
+                       entry_ref=base_ref)
     if args.base is not None:
         return rc
     if rc == 0:
@@ -666,7 +714,8 @@ def _run_carried(plan: Plan, branch: str, head: str, tree: str,
 
 
 def _run_gate(base_ref: str, files: list[str], branch: str,
-              args: argparse.Namespace, plan: Plan | None = None) -> int:
+              args: argparse.Namespace, plan: Plan | None = None,
+              entry_ref: str = "origin/main") -> int:
     gr = roadmap_check.find_gameright()
     version = roadmap_check.tooling_version(gr) if gr else None
     issue = args.issue or issue_from_branch(branch)
@@ -694,7 +743,8 @@ def _run_gate(base_ref: str, files: list[str], branch: str,
     collect(check_messages(base_ref))
     with tempfile.TemporaryDirectory(prefix="dd-pre-pr-gate-") as tmp:
         tmp_path = Path(tmp)
-        declared = check_declared(gr, version, base_ref, tmp_path)
+        declared = check_declared(gr, version, base_ref, tmp_path,
+                                  entry_ref)
         collect(declared["prove"])
         collect(declared["code-map"])
         # Direct steps: the scoped guards are computed from this
