@@ -4,12 +4,9 @@
   "key": {
     "path": "tests/unit/test_smoke.py"
   },
-  "after": [
-    "9881b54aa42d7edd31425672dcb269680961c770e2f94e5c4ac05074507051e4"
-  ],
   "entry": {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 784730,
+    "bytes": 786621,
     "raises": [
       {
         "from": null,
@@ -91,8 +88,20 @@
       },
       {
         "from": 784409,
-        "to": 784730,
-        "reason": "DD #1794 Stage A on the merged tree: the layer guard carries this change's foundation classes beside main's code-map render machinery; the code map carries the foundation row; test_smoke.py carries the foundation move's three pin attributes",
+        "to": 786223,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
+      },
+      {
+        "from": 786223,
+        "to": 786300,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
+      },
+      {
+        "from": 786300,
+        "to": 786621,
+        "reason": "DD #1794 Stage A: the foundation fingerprint move's pin attributes in the territory tests",
         "issue": "#1794"
       }
     ]
