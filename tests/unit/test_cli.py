@@ -410,7 +410,7 @@ class Cli(unittest.TestCase):
         # it on a fresh machine, before any game exists (issue #1361).
         # Machine lines only, no game section, and its fixes carry the
         # exit code.
-        from depthdriver.cli.main import doctor_machine
+        from depthdriver.setup.doctor import doctor_machine
         env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
         out = io.StringIO()
         with mock.patch.dict("os.environ", env):

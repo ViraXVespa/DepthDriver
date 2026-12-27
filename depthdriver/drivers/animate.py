@@ -183,7 +183,7 @@ def clip_spec(out: Path, *, clip: str, stance: str, dirs: int, frames: int, size
 
 
 def blender_bin(host: dict | None = None) -> Path:
-    from depthdriver.cli.main import _blender
+    from depthdriver.setup.discovery import _blender
     from depthdriver.config.host import load_host
 
     host = host if host is not None else load_host()

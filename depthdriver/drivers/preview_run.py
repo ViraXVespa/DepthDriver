@@ -36,7 +36,7 @@ ffmpeg); without ffmpeg the run refuses in the clip tools' own
 words.
 
 Godot is found from the host file ``[godot] path``, then PATH and
-the usual install folders (cli.main._godot), the way Blender is.
+the usual install folders (setup.discovery._godot), the way Blender is.
 """
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ class PreviewRunError(ValueError):
 
 
 def godot_bin(host: dict | None = None) -> Path:
-    from depthdriver.cli.main import _godot
+    from depthdriver.setup.discovery import _godot
     from depthdriver.config.host import load_host
 
     host = host if host is not None else load_host()
