@@ -19,6 +19,7 @@ from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog, chain
 from depthdriver.core.migrations import pending_upgrades
+from depthdriver.core.typedrift import type_drift
 from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
@@ -390,6 +391,17 @@ def run_check(game, how: str = "") -> dict:
                  f"(dd migrate --dry-run lists the steps) — dd check never applies upgrades")
         for r in refusals:
             problem(r)
+        # Type-copy drift (#2893): a game's copies are its own, so a
+        # copy fallen behind the shipped starter template is a note,
+        # never a problem — but it is named, because a check that
+        # judges a game against its own copies alone leaves the
+        # staleness silent. Check offers, never rewrites.
+        for row in type_drift(game)["rows"]:
+            if row["drift"]:
+                note(f"type drift: types/{row['type']}.yaml has fallen behind the shipped "
+                     f"starter template — {len(row['drift'])} declaration(s) it does not "
+                     f"carry, the first: {row['drift'][0]} (dd types-drift names them all) "
+                     f"— dd check never rewrites a type copy")
     except ValueError as exc:
         problem(exc)
     status = Status(game, Store(game, Layout.real(game)))
