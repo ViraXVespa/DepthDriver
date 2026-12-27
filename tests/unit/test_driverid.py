@@ -150,7 +150,7 @@ class CarrierSetTests(unittest.TestCase):
                     cls.carriers[leg].add(case.id)
 
     def test_every_driver_case_carries_the_core(self):
-        self.assertEqual(len(self.carriers["core"]), 96)
+        self.assertEqual(len(self.carriers["core"]), 97)
 
     def test_the_review_leg_rides_the_review_kind_alone(self):
         self.assertEqual(self.carriers["review"],
@@ -165,10 +165,13 @@ class CarrierSetTests(unittest.TestCase):
         the film case beside it: the panels step executing video
         plans through the same composition, so the film case's
         runs exercise the panels leg too, and a panels-words
-        change owes it the same re-run."""
+        change owes it the same re-run. The composite case
+        (#2894) joins it the same way: its runs name a panel on
+        the panels step and read the composition's declarations,
+        so a panels-words change owes it the same re-run."""
         self.assertEqual(self.carriers["panels"],
                          {"action:generate@story-scene/panels",
-                          "action:film"})
+                          "action:film", "action:composite"})
 
     def test_no_case_carries_the_subject_record_leg(self):
         """Moves 104 and 105's specimen, standing: the floor and the

@@ -78,7 +78,7 @@ class TemplateShape(RootCase):
             self.assertEqual(step["actions"], [], f"step {step['id']} must not generate")
         panels_step = next(s for s in spec["steps"] if s["id"] == "panels")
         self.assertEqual(panels_step["actions"],
-                         ["generate", "variant", "tune", "review", "film", "sound"])
+                         ["generate", "composite", "variant", "tune", "review", "film", "sound"])
         self.assertEqual(panels_step["needs"], ["panels"])
 
         def field(step_id, key):

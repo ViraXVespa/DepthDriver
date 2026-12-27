@@ -775,23 +775,31 @@ actions:
         - {id: threshold, description: "The gatehouse doorway from inside, lamplight spilling out onto the step.", cast: [], player: absent, framing: "A medium shot."}
     setup:
       - {run: generate, args: {panel: arrival, count: 1}, approve: true}
-  # The composite action's own case (issue #2894), declared with a
-  # skip: the one action whose inputs are other subjects' standing
-  # art — the environment's art subject's approved picture, the
-  # placed subject's pool entry — and a case declaration stages only
-  # its own subject's step, so the art a composite is made from
-  # cannot be staged by declaration. The flow's proof stands in its
-  # unit tests and in the live specimen composited from the drive's
-  # store art; the skip retires when the declaration vocabulary can
-  # stage a second subject's art.
+  # The composite action's own case (issue #2894): the one action
+  # whose inputs are other subjects' standing art — the
+  # environment's art subject's approved picture, the placed
+  # subject's art — and a case stages only its own subject, so the
+  # declarations name the scene itself (smoke-composite, the case
+  # subject's id) as both the environment's art and the placed
+  # subject: the setup's approved panel picture is the only standing
+  # art a one-subject staging can offer, and the case proves the
+  # flow reads the declarations and assembles from what they name.
+  # The layering across distinct subjects — a cast member's own
+  # plate laid into a set's own plate — stands proved in the flow's
+  # unit tests and in the live specimen on the drive's store art.
   - action: composite
     type: story-scene
     step: panels
     args: {panel: arrival}
     data:
       panels:
-        - {id: arrival, description: "A stone gatehouse at dawn, the road empty, mist lying on the fields.", cast: [], player: absent, framing: "A wide establishing shot."}
-    skip: "a composite is made from other subjects' standing art — the environment's art and the placed subject's pool — and a case declaration stages only its own subject's step, so the art it needs cannot be staged by declaration"
+        - {id: arrival, description: "A stone gatehouse at dawn, the road empty, mist lying on the fields.", cast: [smoke-composite], environment: gatehouse, player: absent, framing: "A wide establishing shot."}
+      environments:
+        - {id: gatehouse, art: smoke-composite, depth_scale: 0.5}
+      placements:
+        - {panel: arrival, subject: smoke-composite, x: 0.5, depth: midground, height: 0.4}
+    setup:
+      - {run: generate, args: {panel: arrival, count: 1}, approve: true}
   # Territory cases, second wave (gap audit 2, issues #450–#454): the
   # five starter types no case touched. A type with no case never runs
   # its own recipes, prompt layers or step fields live — the actions
