@@ -4,8 +4,14 @@
 The layering the Author ruled on 2026-12-26 (issue #1786): the
 store is just a database; the Studio is the product layer; every
 consumer reaches the store only through the Studio; the machinery
-is what the Studio drives. The layer table stands in
-design/code-map.md's Layers section — each system mapped to a
+is what the Studio drives. The layer table stands in the code
+map's Layers section — in the map's authored source,
+design/code-map-rows.md, since the publish form split the map
+(issue #2937): the rows are the committed source and the map
+itself (design/code-map.md) is the render, standing unversioned
+where a materialization stands. This check reads the source;
+a tree carrying no rows file reads its map as it always has.
+The Layers section maps each system to a
 layer, the two straddling systems placed module by module in
 its named-assignment list, the handler modules named. This
 check walks every import in depthdriver/ (module- and
@@ -46,6 +52,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 BASELINE = "design/layer-baseline.json"
 CODE_MAP = "design/code-map.md"
+CODE_MAP_ROWS = "design/code-map-rows.md"
 CLASSES = {("consumer", "store"): "consumer->store",
            ("machinery", "store"): "machinery->store",
            ("store", "studio"): "store->studio",
@@ -65,11 +72,15 @@ def module_name(root: Path, path: Path) -> str:
 
 def read_tables(root: Path):
     """(file->system, system->layer, module->layer, handlers,
-    named systems) from design/code-map.md."""
+    named systems) from the code map's authored rows
+    (design/code-map-rows.md where it stands, else the map)."""
     systems, sys_layer, named = {}, {}, {}
     handlers, named_systems = set(), set()
     section = table = None
-    for line in (root / CODE_MAP).read_text("utf-8").splitlines():
+    source = root / CODE_MAP_ROWS
+    if not source.is_file():
+        source = root / CODE_MAP
+    for line in source.read_text("utf-8").splitlines():
         if line.startswith("## "):
             section, table = line[3:].strip(), None
             continue

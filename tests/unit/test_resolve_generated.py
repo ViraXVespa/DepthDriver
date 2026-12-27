@@ -4,8 +4,11 @@ per-clone wiring (tools/setup_merge_drivers.py).
 
 Generated files resolve merge conflicts by regeneration, never by
 hand-merging generated text. These tests hold the resolver's judgement:
-which paths are generated, when a conflicted source refuses a file, and
-when a part-generated file's conflict is confined to its table.
+which paths are generated, and when a conflicted source refuses a file.
+The two part-generated files (the tables in docs/CLI.md and
+design/mcp-server.md) left the registry with the publish form (issue
+#2937) — their tables render at the publish and the files are prose
+whole — and the table-splice tests retired with them.
 """
 import importlib.util
 import subprocess
@@ -25,7 +28,6 @@ def load_tool(name: str):
 
 
 resolve_generated = load_tool("resolve_generated")
-cli_doc = load_tool("cli_doc")
 
 
 class Registry(unittest.TestCase):
@@ -42,6 +44,8 @@ class Registry(unittest.TestCase):
                      "demo/demo-data.json",
                      "demo/js/views_smoke.js",
                      "ROADMAP.md",
+                     "docs/CLI.md",
+                     "design/mcp-server.md",
                      "design/roadmap.yaml",
                      "depthdriver/core/buildlist.py",
                      "workflows/edit/some-workflow.json",
@@ -58,12 +62,9 @@ class Registry(unittest.TestCase):
                     self.assertTrue((REPO / pattern).is_dir(), pattern)
                 elif "*" not in pattern:
                     self.assertTrue((REPO / pattern).is_file(), pattern)
-            if entry["kind"] == "whole":
-                for arg in entry["command"]:
-                    if arg.endswith(".py"):
-                        self.assertTrue((REPO / arg).is_file(), arg)
-            else:
-                self.assertTrue((REPO / "tools" / f"{entry['tool']}.py").is_file())
+            for arg in entry["command"]:
+                if arg.endswith(".py"):
+                    self.assertTrue((REPO / arg).is_file(), arg)
 
     def test_a_conflicted_source_refuses_its_generated_file(self):
         entry = resolve_generated.entry_for("tests/fixtures/minigame/depthdriver/BUILD.md")
@@ -83,6 +84,7 @@ class Registry(unittest.TestCase):
                     "depthdriver/studio/app/dist/assets/index-abc123.js",
                     "depthdriver/studio/server.py"]
         self.assertEqual(resolve_generated.blocked_by(entry, unmerged), [])
+
 
     def test_an_entry_is_not_blocked_by_its_own_outputs(self):
         entry = resolve_generated.entry_for("workflows/api/x.json")
@@ -110,42 +112,6 @@ class DeletedByOneSide(unittest.TestCase):
         # Plain both-sides-changed and add/add were never refusals.
         self.assertFalse(resolve_generated.deleted_by_one_side({1, 2, 3}))
         self.assertFalse(resolve_generated.deleted_by_one_side({2, 3}))
-
-
-class TableSplice(unittest.TestCase):
-    def conflicted(self, table_hunk=True):
-        lines = ["# The dd commands", "", "Prose before the table."]
-        lines += cli_doc.render_table()[:4]
-        if table_hunk:
-            lines += ["<<<<<<< HEAD", "| `dd ours` | ours words |",
-                      "=======", "| `dd theirs` | theirs words |",
-                      ">>>>>>> other-branch"]
-        lines += cli_doc.render_table()[4:]
-        lines += ["", "Prose after the table."]
-        if not table_hunk:
-            lines += ["<<<<<<< HEAD", "ours prose", "=======", "theirs prose",
-                      ">>>>>>> other-branch"]
-        return lines
-
-    def test_a_hunk_inside_the_table_splices_fresh(self):
-        result = resolve_generated.splice_table(self.conflicted(), cli_doc)
-        self.assertIsInstance(result, list)
-        self.assertFalse(any(line.startswith("<<<<<<<") for line in result))
-        block = cli_doc.table_block("\n".join(result))
-        self.assertEqual(result[block[0]:block[1]], cli_doc.render_table())
-        self.assertEqual(result[0], "# The dd commands")
-        self.assertEqual(result[-1], "Prose after the table.")
-
-    def test_a_hunk_in_the_prose_is_refused(self):
-        result = resolve_generated.splice_table(self.conflicted(table_hunk=False),
-                                                cli_doc)
-        self.assertIsInstance(result, str)
-        self.assertIn("prose", result)
-
-    def test_no_table_header_is_refused(self):
-        lines = ["no table here", "<<<<<<< HEAD", "a", "=======", "b",
-                 ">>>>>>> other"]
-        self.assertIsInstance(resolve_generated.splice_table(lines, cli_doc), str)
 
 
 class MergeDriver(unittest.TestCase):

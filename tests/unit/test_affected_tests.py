@@ -82,7 +82,6 @@ class Selector(unittest.TestCase):
         # the guards' and the always-run set's business), and a
         # fingerprint record selects the suite that folds it.
         self.assertEqual(at.select_tests(["changelog/unreleased/0.9.99-x.md"]), set())
-        self.assertEqual(at.select_tests(["showcase/index.html"]), set())
         self.assertEqual(at.select_tests([".gitignore"]), set())
         self.assertEqual(at.select_tests(["tests/unit/smoke_fingerprints/050-x.json"]),
                          {"tests.unit.test_smoke"})
@@ -165,7 +164,6 @@ class Selector(unittest.TestCase):
     def test_each_surface_runs_on_its_own_inputs(self):
         cases = [
             (["design/roadmap.yaml"], "roadmap"),
-            (["ROADMAP.md"], "roadmap"),
             (["workflows/catalog.yaml"], "vram"),
             (["profiles/16gb.toml"], "profiles"),
             (["depthdriver/mcp/server.py"], "mcp_doc"),
@@ -180,7 +178,7 @@ class Selector(unittest.TestCase):
             (["depthdriver/mesh/corroborate.py"], "meshset"),
             (["depthdriver/studio/app/src/main.tsx"], "app_bundle"),
             (["pyproject.toml"], "wheel"),
-            (["design/code-map.md"], "code_map"),
+            (["design/code-map-rows.md"], "code_map"),
             (["design/routes.yaml"], "load_graph"),
             (["depthdriver/core/store.py"], "file_cap"),
             ([".github/workflows/gameright.yml"], "contracts"),

@@ -313,7 +313,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # staleness is caught by the full run on main; scoping it in would put
     # the roadmap guard on every README-currency change for no verdict the
     # PR path can act on.
-    "roadmap": ("design/roadmap.yaml", "ROADMAP.md", "roadmap-badge.json",
+    "roadmap": ("design/roadmap.yaml",
                 "tools/roadmap_check.py", "tools/coupling.py",
                 "coupling.toml", ".githooks/"),
     # VRAM figures restated in the profiles and docs/VRAM.md, against
@@ -337,7 +337,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # The showcase page, from FEATURES.md, README's failure-honesty words,
     # the style packs, the example pictures, and the CLI/MCP counts.
     "showcase": ("docs/FEATURES.md", "README.md", "styles/", "docs/media/",
-                 "showcase/", "tools/build_showcase.py",
+                 "tools/build_showcase.py",
                  "tools/cli_doc.py", "tools/mcp_doc.py", "tools/mcp_prose.py",
                  "tools/mcp_registry.py",
                  "depthdriver/cli/", "depthdriver/mcp/",
@@ -383,7 +383,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # declarations) and the workflow files and catalog a case is
     # derived from: a change that moves the case count can stale the
     # numbers the front door states.
-    "front_door": ("README.md", "docs/FEATURES.md", "showcase/",
+    "front_door": ("README.md", "docs/FEATURES.md",
                    "design/front-door-claims.yaml",
                    "tools/front_door_check.py",
                    "depthdriver/smoke/", "workflows/"),
@@ -408,7 +408,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # #1795): its subject is the package's whole import graph, the
     # layer table in the code map, and its shrink-only baseline —
     # any package change can move an edge.
-    "layers": ("depthdriver/", "design/code-map.md",
+    "layers": ("depthdriver/", "design/code-map-rows.md",
                "design/layer-baseline.json", "tools/layer_check.py"),
     # The declared-deps completeness guard (tools/declared_extras.py,
     # issue #2946): its subject is the declaration in pyproject.toml
@@ -461,7 +461,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
               "workflows/", "profiles/"),
     # The GameRight workflow's own surfaces (gated per job there):
     # the code map over the code roots declared in design/routes.yaml;
-    "code_map": ("depthdriver/", "tools/", "design/code-map.md",
+    "code_map": ("depthdriver/", "tools/", "design/code-map-rows.md",
                  "design/routes.yaml"),
     # the routing doors and the docs they name;
     "load_graph": ("design/", "docs/field-notes/"),

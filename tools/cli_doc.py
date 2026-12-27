@@ -6,17 +6,25 @@ The table in docs/CLI.md is generated from
 the help string its parser carries. The doc once claimed to list every
 `dd` command while omitting 7 of the 18 (including `data`, `mcp` and
 `run`) because the table was a second, hand-kept copy of the parser. Now
-the parser is the only copy that is kept by hand nowhere:
+the parser is the only copy that is kept by hand nowhere.
 
-- `python tools/cli_doc.py` checks the table in docs/CLI.md AND the
-  command list in cli/main.py's own module docstring against the parser
-  and fails when either differs (issue #1289: the docstring had drifted
+Since the publish form (issue #2937) the table is not committed: the
+committed docs/CLI.md carries a marker-delimited pointer where the
+table stands, and the table renders at the publish.
+
+- `python tools/cli_doc.py` checks the committed file — the pointer
+  stands, no command table stands committed, the table renders from
+  the parser — AND the command list in cli/main.py's own module
+  docstring against the parser (issue #1289: the docstring had drifted
   to 10 of 28 commands, a surviving second copy this check did not
   cover).
-- `python tools/cli_doc.py --write` rewrites both in place.
+- `python tools/cli_doc.py --write` rewrites the docstring list in
+  place (the table has no in-place form any more).
+- `python tools/cli_doc.py --render PATH` writes CLI.md with the table
+  spliced at the pointer — the publish's copy.
 
 Only the table is generated; the prose around it in CLI.md is hand-written.
-Run by tools/check_pr.py (the check; never the write).
+Run by tools/check_pr.py (the check; never the write or the render).
 """
 from __future__ import annotations
 
@@ -30,6 +38,8 @@ sys.path.insert(0, str(REPO))
 CLI_MD = REPO / "docs" / "CLI.md"
 MAIN_PY = REPO / "depthdriver" / "cli" / "main.py"
 HEADER = "| Command | What it does |"
+MARK_BEGIN = "<!-- generated-table:begin -->"
+MARK_END = "<!-- generated-table:end -->"
 
 
 def commands() -> list[tuple[str, str]]:
@@ -113,6 +123,27 @@ def write_docstring() -> int:
     return 0
 
 
+def marker_block(text: str) -> tuple[int, int] | None:
+    """(start, end) line indexes spanning the pointer's markers, or None."""
+    lines = text.splitlines()
+    begin = next((i for i, line in enumerate(lines) if line.strip() == MARK_BEGIN), None)
+    if begin is None:
+        return None
+    end = next((i for i in range(begin + 1, len(lines)) if lines[i].strip() == MARK_END), None)
+    return (begin, end + 1) if end is not None else None
+
+
+def render_document(text: str) -> str | None:
+    """CLI.md with the command table spliced at the pointer, or None
+    when the pointer does not stand."""
+    block = marker_block(text)
+    if block is None:
+        return None
+    start, end = block
+    lines = text.splitlines()
+    return "\n".join(lines[:start] + render_table() + lines[end:]) + "\n"
+
+
 def check() -> int:
     table_rc = check_table()
     docstring_rc = check_docstring()
@@ -121,46 +152,42 @@ def check() -> int:
 
 def check_table() -> int:
     text = CLI_MD.read_text(encoding="utf-8")
-    block = table_block(text)
-    if block is None:
-        print(f"cli_doc: no command table (a line reading {HEADER!r}) in docs/CLI.md")
+    if table_block(text) is not None:
+        print("cli_doc: docs/CLI.md carries the command table committed; it renders "
+              "at the publish — replace it with the pointer")
         return 1
-    start, end = block
-    current = text.splitlines()[start:end]
+    if marker_block(text) is None:
+        print(f"cli_doc: no generated-table pointer ({MARK_BEGIN} … {MARK_END}) in docs/CLI.md")
+        return 1
     wanted = render_table()
-    if current == wanted:
-        print(f"cli_doc: docs/CLI.md lists all {len(wanted) - 2} dd commands, as the parser defines them")
-        return 0
-    current_names = {line.split("|")[1].strip() for line in current[2:]}
-    wanted_names = {line.split("|")[1].strip() for line in wanted[2:]}
-    for name in sorted(wanted_names - current_names):
-        print(f"cli_doc: {name} is a dd command but has no row in docs/CLI.md")
-    for name in sorted(current_names - wanted_names):
-        print(f"cli_doc: docs/CLI.md lists {name}, which is not a dd command")
-    if current_names == wanted_names:
-        print("cli_doc: the rows are all there but a line differs from the parser's help text")
-    print("cli_doc: run `python tools/cli_doc.py --write` to regenerate the table")
-    return 1
+    print(f"cli_doc: the command table renders from the parser — all {len(wanted) - 2} "
+          "dd commands, as the parser defines them — at the publish pointer")
+    return 0
 
 
 def write() -> int:
-    text = CLI_MD.read_text(encoding="utf-8")
-    block = table_block(text)
-    if block is None:
-        print(f"cli_doc: no command table (a line reading {HEADER!r}) in docs/CLI.md; not writing")
-        return 1
-    start, end = block
-    lines = text.splitlines()
-    lines[start:end] = render_table()
-    CLI_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"cli_doc: docs/CLI.md's table regenerated from the parser ({len(lines)} lines total)")
     return write_docstring()
 
 
+def render(out: Path) -> int:
+    text = CLI_MD.read_text(encoding="utf-8")
+    rendered = render_document(text)
+    if rendered is None:
+        print("cli_doc: no generated-table pointer in docs/CLI.md; not rendering")
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(rendered, encoding="utf-8")
+    print(f"cli_doc: docs/CLI.md rendered with its command table to {out}")
+    return 0
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Check (or --write) the generated command table in docs/CLI.md and the command list in cli/main.py's docstring.")
-    ap.add_argument("--write", action="store_true", help="rewrite the table from the parser instead of checking it")
+    ap = argparse.ArgumentParser(description="Check docs/CLI.md's publish pointer and cli/main.py's docstring list, --write the docstring list, or --render CLI.md with its table spliced in.")
+    ap.add_argument("--write", action="store_true", help="rewrite cli/main.py's docstring command list from the parser instead of checking it")
+    ap.add_argument("--render", type=Path, metavar="PATH", help="write CLI.md with the command table spliced at the pointer to PATH (the publish's copy)")
     args = ap.parse_args()
+    if args.render:
+        return render(args.render)
     return write() if args.write else check()
 
 

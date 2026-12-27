@@ -1,18 +1,27 @@
-# Code map
+# Code map — the authored rows
 
-Status: record
+Status: index
+Read when: authoring a system's placement — the rows are decisions
 
-One row per system, naming its files. The checked inventory
-of DepthDriver's own code: `gameright doc code-map check` diffs this table
-against the live code files (`.py` and `.gd`) under the code roots
-declared in design/routes.yaml (`depthdriver` and `tools`) — a file no
-row covers is UNMAPPED, a listed file that does not exist is MISSING, a
-file in two rows is a DUPLICATE.
+This file is the code map's **source**: the authored placement
+table, one row per system, standing committed. The map itself
+(`design/code-map.md`) is its render against the live tree,
+produced by `gameright doc code-map sync` at the Pages publish
+and on demand; the render stands unversioned, is never edited
+by hand, and is published at
+https://viraxvespa.github.io/DepthDriver/design/code-map.md.
+Author rows here — `gameright doc code-map patch` writes this
+file — and let the render reconcile the rest.
 
-Upkeep is one command per change, never a hand edit of the rows:
-`gameright doc code-map patch --system <System> --add <path>` (or
-`--remove`, `--rename old=new`). A new system gets a row by hand;
-everything else goes through patch.
+The check reads these rows against the live code files (`.py`
+and `.gd`) under the code roots declared in design/routes.yaml
+(`depthdriver` and `tools`): a file no row covers is UNMAPPED,
+a listed file that does not exist is MISSING, a file in two
+rows is a DUPLICATE. Upkeep is one command per change, never a
+hand edit of the rows: `gameright doc code-map patch --system
+<System> --add <path>` (or `--remove`, `--rename old=new`). A
+new system gets a row by hand; everything else goes through
+patch.
 
 Two recorded calls (issue #590):
 
@@ -54,7 +63,7 @@ Two recorded calls (issue #590):
 | Blender scripts | `depthdriver/blender/__init__.py` + `capture.py`, `pose.py`, `stand_in.py`, `rig_math.py`, `rig_mesh.py`, `rig_judge.py`, `rig_judge_measure.py`, `rig_judge_pieces.py` — scripts that run inside Blender (capture, pose, stand-in, rig); never imported, except rig_math.py, the rig script's pure maths, which the unit tests import |
 | Godot delivery | `depthdriver/godot/__init__.py` + `cli.py`, `deliver.py`, `sample_art.py`, `trial.py`, `trial_art.py`; `depthdriver/godot/testbed/dd_export_loader.gd` + `dd_paperdoll.gd`, `dd_preview_stage.gd`, `dd_self_check.gd`, `dd_subject_stage.gd`, `dd_testbed.gd`; `depthdriver/godot/trial/dd_trial.gd` + `dd_trial_check.gd` — delivering art into a Godot project, and the GDScript testbed and trial scenes that prove it |
 | Export | `depthdriver/export/__init__.py`; `depthdriver/export/godot/__init__.py` + `tileset.py` — engine export: the Godot tileset writer; `depthdriver/export/targets.py` — the delivery targets one send dispatches on (the Godot subject export, plain files) and their checks |
-| Repo tooling | `tools/affected_tests.py` + `baseline_pawl.py`, `baseline_growth.py`, `baseline_gr_check.py`, `build_demo.py`, `check_pr.py`, `ci_shard_verdict.py`, `pre_pr_gate.py`, `message_scan.py`, `claims.py`, `cli_doc.py`, `docs_check.py`, `env_check.py`, `field_notes.py`, `find_flagged.py`, `fingerprint_records.py`, `floor_check.py`, `mcp_doc.py`, `mcp_prose.py`, `mcp_registry.py`, `merge_driver_generated.py`, `readme_shots.py`, `release_check.py`, `resolve_generated.py`, `setup_merge_drivers.py`, `trigger_evals.py`, `vram_check.py`, `venv_paths.py`, `roadmap_check.py`, `build_showcase.py`, `build_app.py`, `meshset_check.py`, `index_doc.py`, `verb_registration.py`, `front_door_check.py`, `build_triage_page.py`, `gpu_feeder.py`, `run_batching.py`, `route.py`, `coupling.py`, `check_pr_timing.py`, `app_bundle_check.py`, `docs_gen.py`, `probes.py`, `smoke_signals.py`, `gameright_locate.py`, `gpu_board_list.py`, `layer_check.py` — PR checks, claims, doc generators, releases (unshipped); `tools/meshset/__init__.py` + `setlib.py`, `construct.py`, `harvest.py`, `run.py`, `recreate.py`, `protocol.py`; `tools/rigset/__init__.py` + `setlib.py`, `verify.py`, `measure_blend.py`, `manufacture.py`, `blender_common.py` — the known-verdict rig set's corpus tooling (DD #2708) |
+| Repo tooling | `tools/affected_tests.py` + `baseline_pawl.py`, `baseline_growth.py`, `baseline_gr_check.py`, `build_demo.py`, `check_pr.py`, `ci_shard_verdict.py`, `pre_pr_gate.py`, `message_scan.py`, `claims.py`, `cli_doc.py`, `docs_check.py`, `env_check.py`, `field_notes.py`, `find_flagged.py`, `fingerprint_records.py`, `floor_check.py`, `mcp_doc.py`, `mcp_prose.py`, `mcp_registry.py`, `merge_driver_generated.py`, `readme_shots.py`, `release_check.py`, `resolve_generated.py`, `setup_merge_drivers.py`, `trigger_evals.py`, `vram_check.py`, `venv_paths.py`, `roadmap_check.py`, `build_showcase.py`, `build_app.py`, `meshset_check.py`, `index_doc.py`, `verb_registration.py`, `front_door_check.py`, `build_triage_page.py`, `gpu_feeder.py`, `run_batching.py`, `route.py`, `coupling.py`, `check_pr_timing.py`, `app_bundle_check.py`, `docs_gen.py`, `probes.py`, `smoke_signals.py`, `gameright_locate.py`, `gpu_board_list.py`, `layer_check.py`, `declared_extras.py`, `declared_loads.py` — PR checks, claims, doc generators, releases (unshipped); `tools/meshset/__init__.py` + `setlib.py`, `construct.py`, `harvest.py`, `run.py`, `recreate.py`, `protocol.py`; `tools/rigset/__init__.py` + `setlib.py`, `verify.py`, `measure_blend.py`, `manufacture.py`, `blender_common.py` — the known-verdict rig set's corpus tooling (DD #2708) |
 
 ## Layers
 

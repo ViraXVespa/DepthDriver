@@ -21,3 +21,11 @@ _logs/
 # carries a project.godot for the warnscan sweep, issue #1622): the
 # editor's import cache, recreated by every scan, never committed
 .godot/
+
+# Publish-rendered surfaces (DD #2937): materializations stand unversioned,
+# never committed \u2014 the publish renders them from their sources.
+design/code-map.md
+ROADMAP.md
+roadmap-badge.json
+showcase/index.html
+workflows/api/
