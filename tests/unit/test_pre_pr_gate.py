@@ -165,21 +165,43 @@ class LandingConsumption(unittest.TestCase):
 
     def test_declaration_for_the_default_base_is_the_committed_file(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(pg.declaration_for("origin/main", Path(tmp)),
+            self.assertEqual(pg.declaration_for("origin/main", Path(tmp),
+                                                "origin/main"),
                              pg.DECLARATION)
 
     def test_declaration_for_another_base_substitutes_it(self):
         with tempfile.TemporaryDirectory() as tmp:
-            made = pg.declaration_for("origin/some-base", Path(tmp))
+            made = pg.declaration_for("origin/some-base", Path(tmp),
+                                      "origin/some-base")
             text = made.read_text(encoding="utf-8")
             self.assertIn("origin/some-base...HEAD", text)
             self.assertNotIn("origin/main", text)
             self.assertIn("origin/main",
                           pg.DECLARATION.read_text(encoding="utf-8"))
 
+    def test_declaration_for_a_delta_range_keeps_the_changelog_entry(self):
+        """Issue #2971: on a delta re-gate the range ref is the
+        last green head and the range-scoped checks take it, but
+        the changelog entry keeps the governing base — the union
+        range would hand the entry law the base's landed
+        assignment entries as the change's carriage."""
+        with tempfile.TemporaryDirectory() as tmp:
+            made = pg.declaration_for("0123456789ab", Path(tmp),
+                                      "origin/main")
+            text = made.read_text(encoding="utf-8")
+        changelog = next(ln for ln in text.splitlines()
+                         if "doc changelog check" in ln)
+        prove = next(ln for ln in text.splitlines()
+                     if "prove prove" in ln)
+        self.assertIn("--range 0123456789ab...HEAD", prove)
+        self.assertIn("--range origin/main...HEAD", changelog)
+        self.assertIn("--base-ref origin/main", changelog)
+        self.assertNotIn("0123456789ab", changelog)
+
     def test_check_declared_without_an_install_is_not_run(self):
         with tempfile.TemporaryDirectory() as tmp:
-            results = pg.check_declared(None, None, "origin/main", Path(tmp))
+            results = pg.check_declared(None, None, "origin/main",
+                                        Path(tmp), "origin/main")
         for name in pg.DECLARED:
             self.assertEqual(results[name].verdict, pg.NOT_RUN)
             self.assertIn("no GameRight install", results[name].detail[0])
@@ -190,7 +212,8 @@ class LandingConsumption(unittest.TestCase):
                 Path(tmp),
                 "import sys; print('error: invalid choice: status', "
                 "file=sys.stderr); raise SystemExit(2)")
-            results = pg.check_declared(gr, "0.1.6", "origin/main", Path(tmp))
+            results = pg.check_declared(gr, "0.1.6", "origin/main",
+                                        Path(tmp), "origin/main")
         for name in pg.DECLARED:
             self.assertEqual(results[name].verdict, pg.NOT_RUN)
             self.assertIn("0.1.6", results[name].detail[0])
@@ -201,7 +224,8 @@ class LandingConsumption(unittest.TestCase):
                 "raise SystemExit(1)\n")
         with tempfile.TemporaryDirectory() as tmp:
             gr = stub_gameright(Path(tmp), body)
-            results = pg.check_declared(gr, "0.3.1", "origin/main", Path(tmp))
+            results = pg.check_declared(gr, "0.3.1", "origin/main",
+                                        Path(tmp), "origin/main")
         self.assertEqual(results["prove"].verdict, pg.PASS)
         self.assertEqual(results["changelog"].verdict, pg.MISS)
         self.assertIn("changelog/unreleased/", results["changelog"].fix)
