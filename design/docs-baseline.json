@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14903,
+    "bytes": 18974,
     "raises": [
       {
         "from": 12272,
@@ -566,6 +566,12 @@
         "to": 14903,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 14903,
+        "to": 18974,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -727,7 +733,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 135503,
+    "bytes": 137133,
     "raises": [
       {
         "from": 99404,
@@ -938,6 +944,12 @@
         "to": 135503,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 135503,
+        "to": 137133,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
@@ -1127,7 +1139,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19821,
+    "bytes": 19943,
     "raises": [
       {
         "from": null,
@@ -1281,20 +1293,20 @@
       },
       {
         "from": 19662,
-        "to": 19752,
-        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023)",
-        "issue": "#2023"
-      },
-      {
-        "from": 19662,
         "to": 19731,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
       },
       {
-        "from": 19752,
-        "to": 19821,
-        "reason": "the merged suite record carries both landings' rows: DD #2895's typesetting row (its rise recorded under #2895 in this chain) and this cut's test_material_maps_functions row (DD #2023)",
+        "from": 19731,
+        "to": 19853,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 19853,
+        "to": 19943,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023), restated at the merge-ups over DD #2895's, DD #1795's and DD #2896's landings: the merged record carries every row",
         "issue": "#2023"
       }
     ]
@@ -1497,7 +1509,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63467,
+    "bytes": 63962,
     "raises": [
       {
         "from": 44717,
@@ -1690,6 +1702,12 @@
         "to": 63467,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 63467,
+        "to": 63962,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
