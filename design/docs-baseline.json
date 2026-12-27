@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14919,
+    "bytes": 18990,
     "raises": [
       {
         "from": 12272,
@@ -568,6 +568,12 @@
         "issue": "#2023"
       },
       {
+        "from": 14868,
+        "to": 14903,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
         "from": 14852,
         "to": 14868,
         "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
@@ -580,15 +586,21 @@
         "issue": "#2893"
       },
       {
-        "from": 14868,
-        "to": 14903,
-        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
-        "issue": "#2895"
-      },
-      {
         "from": 14903,
         "to": 14919,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 14903,
+        "to": 18974,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 18974,
+        "to": 18990,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #1795's layer-guard landing (PR #2924) and this change's raises standing together",
         "issue": "#2893"
       }
     ]
@@ -1151,7 +1163,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19803,
+    "bytes": 19925,
     "raises": [
       {
         "from": null,
@@ -1305,20 +1317,32 @@
       },
       {
         "from": 19662,
-        "to": 19734,
-        "reason": "DD #2893: the suite record gains the test_typedrift row \u2014 the new unit module the SuiteMapAgreement pin requires the record to name",
-        "issue": "#2893"
-      },
-      {
-        "from": 19662,
         "to": 19731,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
       },
       {
+        "from": 19662,
+        "to": 19734,
+        "reason": "DD #2893: the suite record gains the test_typedrift row \u2014 the new unit module the SuiteMapAgreement pin requires the record to name",
+        "issue": "#2893"
+      },
+      {
         "from": 19734,
         "to": 19803,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 19731,
+        "to": 19853,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 19853,
+        "to": 19925,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #1795's layer-guard landing (PR #2924) and this change's raises standing together",
         "issue": "#2893"
       }
     ]
@@ -1711,15 +1735,15 @@
       },
       {
         "from": 62975,
-        "to": 63176,
-        "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
-        "issue": "#2893"
-      },
-      {
-        "from": 62975,
         "to": 63467,
         "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
         "issue": "#2895"
+      },
+      {
+        "from": 62975,
+        "to": 63176,
+        "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
+        "issue": "#2893"
       },
       {
         "from": 63467,
