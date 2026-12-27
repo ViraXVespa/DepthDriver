@@ -408,7 +408,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # #1795): its subject is the package's whole import graph, the
     # layer table in the code map, and its shrink-only baseline —
     # any package change can move an edge.
-    "layers": ("depthdriver/", "design/code-map.md",
+    "layers": ("depthdriver/", "design/code-map-rows.md",
                "design/layer-baseline.json", "tools/layer_check.py"),
     # The declared-deps completeness guard (tools/declared_extras.py,
     # issue #2946): its subject is the declaration in pyproject.toml
@@ -461,7 +461,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
               "workflows/", "profiles/"),
     # The GameRight workflow's own surfaces (gated per job there):
     # the code map over the code roots declared in design/routes.yaml;
-    "code_map": ("depthdriver/", "tools/", "design/code-map.md",
+    "code_map": ("depthdriver/", "tools/", "design/code-map-rows.md",
                  "design/routes.yaml"),
     # the routing doors and the docs they name;
     "load_graph": ("design/", "docs/field-notes/"),
