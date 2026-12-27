@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 18939,
+    "bytes": 18974,
     "raises": [
       {
         "from": 12272,
@@ -563,7 +563,13 @@
       },
       {
         "from": 14868,
-        "to": 18939,
+        "to": 14903,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 14903,
+        "to": 18974,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
       }
@@ -727,7 +733,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 134138,
+    "bytes": 135503,
     "raises": [
       {
         "from": 99404,
@@ -932,6 +938,12 @@
         "to": 134138,
         "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 134138,
+        "to": 135503,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -1121,7 +1133,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19784,
+    "bytes": 19853,
     "raises": [
       {
         "from": null,
@@ -1275,13 +1287,13 @@
       },
       {
         "from": 19662,
-        "to": 19713,
-        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
-        "issue": "#1795"
+        "to": 19731,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       },
       {
-        "from": 19713,
-        "to": 19784,
+        "from": 19731,
+        "to": 19853,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
       }
@@ -1485,7 +1497,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62975,
+    "bytes": 63467,
     "raises": [
       {
         "from": 44717,
@@ -1672,6 +1684,12 @@
         "to": 62975,
         "reason": "the docs index regenerated over the MCP inventory's project-terms pass (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 62975,
+        "to": 63467,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
