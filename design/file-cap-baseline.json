@@ -5041,18 +5041,6 @@
     ]
   },
   {
-    "path": "tests/unit/test_material_maps.py",
-    "bytes": 10549,
-    "raises": [
-      {
-        "from": null,
-        "to": 10549,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
-      }
-    ]
-  },
-  {
     "path": "tests/unit/test_mcp.py",
     "bytes": 105078,
     "raises": [
