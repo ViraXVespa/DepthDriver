@@ -4010,13 +4010,19 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 24773,
+    "bytes": 24938,
     "raises": [
       {
         "from": null,
         "to": 24773,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 24773,
+        "to": 24938,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -5930,7 +5936,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 31686,
+    "bytes": 32049,
     "raises": [
       {
         "from": 25726,
@@ -5991,6 +5997,12 @@
         "to": 31686,
         "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
         "issue": "#2317"
+      },
+      {
+        "from": 31686,
+        "to": 32049,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -6078,7 +6090,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 51248,
+    "bytes": 51628,
     "raises": [
       {
         "from": 29729,
@@ -6151,6 +6163,12 @@
         "to": 51248,
         "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 51248,
+        "to": 51628,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },

@@ -735,7 +735,10 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     The fingerprint-records check (tools/fingerprint_records.py,
     issue #2212) is a diff read over the records directory — the
     sub-second class — and sits with the baseline pawl, its
-    subject's neighbour."""
+    subject's neighbour. The layer guard (tools/layer_check.py,
+    issue #1795) parses the same whole package as the floor scan
+    and judges its imports against the layer table the code map
+    carries, so it sits with the slow end too."""
     tagged: list[tuple[str, str, list[str], dict[str, str] | None]] = [
         ("roadmap", "roadmap is current (GameRight check on design/roadmap.yaml)",
          [VENV, "tools/roadmap_check.py"], None),
@@ -778,6 +781,9 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",
                    [VENV, "tools/floor_check.py"], None))
+    tagged.append(("layers",
+                   "import layers face the right way (shrink-only baseline)",
+                   [VENV, "tools/layer_check.py"], None))
     tagged.append(("front_door",
                    "front-door claims match their registered proof status",
                    [VENV, "tools/front_door_check.py"], None))
