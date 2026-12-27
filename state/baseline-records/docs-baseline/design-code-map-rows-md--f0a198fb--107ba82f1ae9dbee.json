@@ -1,31 +1,28 @@
 {
-  "baseline": "design/file-cap-baseline.json",
+  "baseline": "design/docs-baseline.json",
   "kind": "raise",
   "key": {
-    "path": "tools/layer_check.py"
+    "path": "design/code-map-rows.md"
   },
-  "after": [
-    "15bbf3743299971210eaeb2d4b2eb0c76b7ac8568f07d4fb02efb182946330cc"
-  ],
   "entry": {
-    "path": "tools/layer_check.py",
-    "bytes": 10674,
+    "path": "design/code-map-rows.md",
+    "bytes": 20654,
     "raises": [
       {
         "from": null,
-        "to": 10098,
+        "to": 19950,
         "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
         "issue": "#2937"
       },
       {
-        "from": null,
-        "to": 10127,
-        "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
-        "issue": "#1794"
+        "from": 19950,
+        "to": 20090,
+        "reason": "the merge-up carries DD #1794's Studio-row entry (voice.py) into the code map's authored rows (issue #2937)",
+        "issue": "#2937"
       },
       {
-        "from": 10127,
-        "to": 10674,
+        "from": 20090,
+        "to": 20654,
         "reason": "DD #1794 Stage A on the merged tree: the layer guard carries this change's foundation classes beside main's code-map render machinery; the code map carries the foundation row; test_smoke.py carries the foundation move's three pin attributes",
         "issue": "#1794"
       }

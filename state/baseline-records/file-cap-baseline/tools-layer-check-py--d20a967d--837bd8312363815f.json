@@ -4,9 +4,6 @@
   "key": {
     "path": "tools/layer_check.py"
   },
-  "after": [
-    "a3000b51198dc048521204e5b8fb2ac0f6791eba279a652b2d2e473170a345f8"
-  ],
   "entry": {
     "path": "tools/layer_check.py",
     "bytes": 10674,
@@ -20,7 +17,7 @@
       {
         "from": 10098,
         "to": 10674,
-        "reason": "DD #1794 Stage A: the layer guard gains the foundation row's classes and fence test, standing beside main's code-map render machinery in the same file",
+        "reason": "DD #1794 Stage A: the layer guard gains the foundation row's classes and the fence's statement in its docstring, standing beside main's code-map render machinery in the same file",
         "issue": "#1794"
       }
     ]
