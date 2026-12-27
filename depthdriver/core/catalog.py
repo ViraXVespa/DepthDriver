@@ -51,6 +51,17 @@ def workflows() -> list[dict]:
 
 
 @lru_cache(maxsize=None)
+def candidates() -> list[dict]:
+    """The standing evaluation-candidate models (issue #2930): model files
+    in the store that no workflow loads, declared in the catalog's
+    `candidates:` section so a store census reads them as accounted. Each
+    entry names the file, its licence as it stands, the card that decides
+    it, and its state (standing, chosen, or refused)."""
+    doc = yamlio.load(WORKFLOWS_FILE)
+    return list(doc.get("candidates") or [])  # type: ignore[union-attr]
+
+
+@lru_cache(maxsize=None)
 def uses_map() -> dict:
     """The [uses] mapping (issue #1779): which toggle gates each workflow
     kind, and which plain media_for asset kinds each kind serves. The
