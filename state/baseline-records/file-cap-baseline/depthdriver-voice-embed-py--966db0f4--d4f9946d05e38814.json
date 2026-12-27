@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/voice_embed.py"
+  },
+  "entry": {
+    "path": "depthdriver/voice_embed.py",
+    "bytes": 25880,
+    "raises": [
+      {
+        "from": 25544,
+        "to": 25880,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      }
+    ]
+  }
+}
