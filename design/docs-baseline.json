@@ -1340,24 +1340,6 @@
         "issue": "#1795"
       },
       {
-        "from": 19853,
-        "to": 19943,
-        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023), restated at the merge-ups over DD #2895's, DD #1795's and DD #2896's landings: the merged record carries every row",
-        "issue": "#2023"
-      },
-      {
-        "from": 19662,
-        "to": 19742,
-        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
-        "issue": "#2925"
-      },
-      {
-        "from": 19943,
-        "to": 20023,
-        "reason": "the merge composes DD #2925's declaration re-derivation with DD #1795's layers guard pins and rows, landed in the same act (issue #2925)",
-        "issue": "#2925"
-      },
-      {
         "from": 19662,
         "to": 19734,
         "reason": "DD #2893: the suite record gains the test_typedrift row \u2014 the new unit module the SuiteMapAgreement pin requires the record to name",
@@ -1376,10 +1358,28 @@
         "issue": "#2893"
       },
       {
+        "from": 19853,
+        "to": 19943,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023), restated at the merge-ups over DD #2895's, DD #1795's and DD #2896's landings: the merged record carries every row",
+        "issue": "#2023"
+      },
+      {
         "from": 19943,
         "to": 20015,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023's material-maps landing (PR #2927) and this change's raises standing together",
         "issue": "#2893"
+      },
+      {
+        "from": 19662,
+        "to": 19742,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 19943,
+        "to": 20023,
+        "reason": "the merge composes DD #2925's declaration re-derivation with DD #1795's layers guard pins and rows, landed in the same act (issue #2925)",
+        "issue": "#2925"
       },
       {
         "from": 20023,
@@ -2151,7 +2151,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 14038,
+    "bytes": 14338,
     "raises": [
       {
         "from": null,
@@ -2167,8 +2167,14 @@
       },
       {
         "from": 13350,
-        "to": 14038,
-        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "to": 13650,
+        "reason": "protocol/worker-discipline.md restated to the merge-act form (DD #2936); the changelog bullet's replacement text is longer than the branch-step text it retires",
+        "issue": "#2936"
+      },
+      {
+        "from": 13650,
+        "to": 14338,
+        "reason": "DD #2925 merge-up under DD #2936's landing: the discipline file carries the local-prove bullet beside the merge-act changelog bullet; baselines re-derived under the current pair",
         "issue": "#2925"
       }
     ]
