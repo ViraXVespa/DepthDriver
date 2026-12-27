@@ -145,7 +145,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 97360,
+    "bytes": 99117,
     "raises": [
       {
         "from": 51536,
@@ -338,6 +338,12 @@
         "to": 97360,
         "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
         "issue": "#2840"
+      },
+      {
+        "from": 97360,
+        "to": 99117,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
@@ -775,7 +781,7 @@
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 19679,
+    "bytes": 20474,
     "raises": [
       {
         "from": 11150,
@@ -878,6 +884,12 @@
         "to": 19679,
         "reason": "the packet duplication check (issue #2777): compose.py gains the entry-grammar duplication read (duplicated_entries and its repeated-block read) and the duplicated record on the composition result; core/check.py gains packet_duplication_problems, dd check's standing of the same check",
         "issue": "#2777"
+      },
+      {
+        "from": 19679,
+        "to": 20474,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
@@ -3866,7 +3878,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 58962,
+    "bytes": 59669,
     "raises": [
       {
         "from": null,
@@ -3963,6 +3975,12 @@
         "to": 58962,
         "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
         "issue": "#2553"
+      },
+      {
+        "from": 58962,
+        "to": 59669,
+        "reason": "DD #2894: the composite step's build \u2014 the panels family's job body, the practice backend's sim form, and the flow's tests",
+        "issue": "#2894"
       }
     ]
   },
