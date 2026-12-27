@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/cli/main.py"
+  },
+  "after": [
+    "96f1d05662990fbfa2e8f746ccdf897c1624b46c556e07fde5b97119d3039424"
+  ],
+  "entry": {
+    "path": "depthdriver/cli/main.py",
+    "bytes": 57943,
+    "raises": [
+      {
+        "from": 51536,
+        "to": 53262,
+        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+        "issue": "#1869"
+      },
+      {
+        "from": 53262,
+        "to": 57943,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      }
+    ]
+  }
+}

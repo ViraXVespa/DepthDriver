@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/style/treatments.py"
+  },
+  "after": [
+    "6bcbba0c4e0e6262dc801be10f00b3805a67235fc71aacb42ffdf710e96e737e"
+  ],
+  "entry": {
+    "path": "depthdriver/style/treatments.py",
+    "bytes": 12440,
+    "raises": [
+      {
+        "from": null,
+        "to": 11910,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 11910,
+        "to": 12440,
+        "reason": "issue #2546: treatment_words and spoken_treatments take a derivation's treatment frames at the seam \u2014 the kind's frame spoken with the derivation's look and strength words standing in for the neutral ones",
+        "issue": "#2546"
+      }
+    ]
+  }
+}

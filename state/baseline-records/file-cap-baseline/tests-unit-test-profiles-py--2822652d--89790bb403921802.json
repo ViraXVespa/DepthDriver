@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_profiles.py"
+  },
+  "after": [
+    "6027ce36e4c4e9d2b9823e63869ad1484f48e27d4797605f0b8c9da96ef71ed2"
+  ],
+  "entry": {
+    "path": "tests/unit/test_profiles.py",
+    "bytes": 17246,
+    "raises": [
+      {
+        "from": null,
+        "to": 15734,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 15734,
+        "to": 17246,
+        "reason": "PickTiered (issue #1820): the tiers stand in order, a tier naming nothing standing is passed over, and the tail is the profile then the catalog",
+        "issue": "#1820"
+      }
+    ]
+  }
+}

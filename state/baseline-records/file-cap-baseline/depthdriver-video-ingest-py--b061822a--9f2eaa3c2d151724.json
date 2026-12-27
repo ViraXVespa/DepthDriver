@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/video_ingest.py"
+  },
+  "after": [
+    "aec60430601ca13d5a737af3e03f8eba904a203a4f728d85d26ffac0a3202b73"
+  ],
+  "entry": {
+    "path": "depthdriver/video_ingest.py",
+    "bytes": 31363,
+    "raises": [
+      {
+        "from": 31131,
+        "to": 31363,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

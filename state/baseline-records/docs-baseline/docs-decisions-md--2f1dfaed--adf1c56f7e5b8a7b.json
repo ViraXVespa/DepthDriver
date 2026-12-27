@@ -1,0 +1,34 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/decisions.md"
+  },
+  "after": [
+    "c1a5d305be45cd78a45e74c0b6b978ad6c0c2197bdffeba0b780380c53f84e23"
+  ],
+  "entry": {
+    "path": "docs/decisions.md",
+    "bytes": 15222,
+    "raises": [
+      {
+        "from": 15222,
+        "to": 15923,
+        "reason": "the cutover's decision entry stands at the head of the log (#2477): the studio in one form, the legacy tree deleted, the bundle sentence carried forward",
+        "issue": "#2477"
+      },
+      {
+        "from": 13706,
+        "to": 14092,
+        "reason": "the decisions log records that articulation and identity are named checks, decided against the subject's reference pictures, and that they stay off the one-image review",
+        "issue": "#2113"
+      },
+      {
+        "from": 14092,
+        "to": 15222,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      }
+    ]
+  }
+}

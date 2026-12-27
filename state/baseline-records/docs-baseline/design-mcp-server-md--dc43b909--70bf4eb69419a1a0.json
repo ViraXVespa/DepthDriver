@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/mcp-server.md"
+  },
+  "after": [
+    "22175d74b1590fda3832cd5d146ee5472b7f29d2243b7c4af92dfb8f6e0af3c0"
+  ],
+  "entry": {
+    "path": "design/mcp-server.md",
+    "bytes": 99839,
+    "raises": [
+      {
+        "from": 99404,
+        "to": 99839,
+        "reason": "the resident-service section states the service is optional, per-machine setup (the Author's direction on #2033)",
+        "issue": "#2033"
+      }
+    ]
+  }
+}

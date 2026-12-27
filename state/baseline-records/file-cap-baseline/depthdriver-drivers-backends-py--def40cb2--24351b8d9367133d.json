@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/backends.py"
+  },
+  "after": [
+    "e0a166008ae0dba015d59d323d9f744e4eecf34aad85b2f944506c061c41989b"
+  ],
+  "entry": {
+    "path": "depthdriver/drivers/backends.py",
+    "bytes": 22492,
+    "raises": [
+      {
+        "from": null,
+        "to": 22065,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 22059,
+        "to": 22147,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 22147,
+        "to": 22492,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
+      }
+    ]
+  }
+}

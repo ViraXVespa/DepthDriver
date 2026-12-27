@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/studio/fakes.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/studio/fakes.py",
+    "bytes": 16775
+  }
+}

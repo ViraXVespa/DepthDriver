@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/smoke/why.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/smoke/why.py",
+    "bytes": 14460
+  }
+}

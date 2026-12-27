@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/profiles.py"
+  },
+  "after": [
+    "cb5ecd70f39bd60391876ad4055d560d76b5120bd128e1d0b09178c476472cfc"
+  ],
+  "entry": {
+    "path": "depthdriver/core/profiles.py",
+    "bytes": 13372,
+    "raises": [
+      {
+        "from": 11702,
+        "to": 11853,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 11853,
+        "to": 13372,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      }
+    ]
+  }
+}

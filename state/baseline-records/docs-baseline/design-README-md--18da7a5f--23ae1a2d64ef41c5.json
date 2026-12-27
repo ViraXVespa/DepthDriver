@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/README.md"
+  },
+  "after": [
+    "c85344c2ca66ef7a265e987d2723cbc8b66943d60f77912ca2e463389df2785b"
+  ],
+  "entry": {
+    "path": "design/README.md",
+    "bytes": 8427,
+    "raises": [
+      {
+        "from": 8201,
+        "to": 8427,
+        "reason": "brand assets coverage: the code map's Package shell row names brand.py, the design index gains the brand.md row, and the what-it-does index regenerates with the brand command's row",
+        "issue": "#2084"
+      }
+    ]
+  }
+}

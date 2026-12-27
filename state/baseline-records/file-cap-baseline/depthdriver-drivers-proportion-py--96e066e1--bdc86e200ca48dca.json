@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/proportion.py"
+  },
+  "after": [
+    "49656ef3153554a0e6b0fd4ac3d679b2e383d5accedbe5e90edeb8037c0b8d5d"
+  ],
+  "entry": {
+    "path": "depthdriver/drivers/proportion.py",
+    "bytes": 55736,
+    "raises": [
+      {
+        "from": 52498,
+        "to": 55217,
+        "reason": "issue #2092: mesh judging bound \u2014 context reuse, welded raster, hooking piece labels",
+        "issue": "#2092"
+      },
+      {
+        "from": 55217,
+        "to": 55736,
+        "reason": "issue #2321: the panel verdict rides the corroboration context \u2014 _panel_verdict and the bounded progress record in corroborate.py; the progress line and the judged record's claim count in the meshset run",
+        "issue": "#2321"
+      }
+    ]
+  }
+}

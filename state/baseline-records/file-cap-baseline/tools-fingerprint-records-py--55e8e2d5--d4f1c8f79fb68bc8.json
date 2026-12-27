@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/fingerprint_records.py"
+  },
+  "after": [
+    "8c2f692bdf1a5ee5ae730a6f5500965324e98cda1a50f2336144153a02f9e8bc"
+  ],
+  "entry": {
+    "path": "tools/fingerprint_records.py",
+    "bytes": 24160,
+    "raises": [
+      {
+        "from": null,
+        "to": 11868,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      },
+      {
+        "from": 11868,
+        "to": 20874,
+        "reason": "the verify verb (issue #2238): the landed read the fingerprint-records carry runs before and after the numbering \u2014 the fold and structural checks over the records set, in the tool that already carries check and land",
+        "issue": "#2238"
+      },
+      {
+        "from": 20874,
+        "to": 24160,
+        "reason": "the numbering read (issue #2238): check learns the pure numbering diff \u2014 the plan recomputed over the base's standing chain and each added record compared against the record it numbers",
+        "issue": "#2238"
+      }
+    ]
+  }
+}

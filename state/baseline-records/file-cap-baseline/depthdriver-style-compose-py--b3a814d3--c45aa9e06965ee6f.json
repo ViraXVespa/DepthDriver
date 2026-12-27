@@ -1,0 +1,58 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/style/compose.py"
+  },
+  "after": [
+    "7d2a6f0323447965d877e03bf8dfab79b3ba14711fbff8c918848e455c223fa1"
+  ],
+  "entry": {
+    "path": "depthdriver/style/compose.py",
+    "bytes": 24861,
+    "raises": [
+      {
+        "from": null,
+        "to": 14279,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 14279,
+        "to": 14621,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
+      },
+      {
+        "from": 14539,
+        "to": 18345,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
+      },
+      {
+        "from": 18345,
+        "to": 22309,
+        "reason": "the packet duplication check (issue #2777): compose.py gains the entry-grammar duplication read (duplicated_entries and its repeated-block read) and the duplicated record on the composition result; core/check.py gains packet_duplication_problems, dd check's standing of the same check",
+        "issue": "#2777"
+      },
+      {
+        "from": 22309,
+        "to": 24751,
+        "reason": "the recipe-view stand-down (issue #2493) re-banked at the merge-up over #2777's landed raise: the two raises stack on compose.py (18345 -> 22309 by #2777, +2442 by #2493) and the merged file measures 24751",
+        "issue": "#2493"
+      },
+      {
+        "from": 24751,
+        "to": 24840,
+        "reason": "compose's docstring states the stack rule as it now stands \u2014 the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 24840,
+        "to": 24861,
+        "reason": "compose's docstring states the stack rule as it now stands \u2014 the run path fills a workflow's LoRA slots from the composed list in order, and any LoRA beyond the slots is named in the plan's warnings (issue #1820)",
+        "issue": "#1820"
+      }
+    ]
+  }
+}

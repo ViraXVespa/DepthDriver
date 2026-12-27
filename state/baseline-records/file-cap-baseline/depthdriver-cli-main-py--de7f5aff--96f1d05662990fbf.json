@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/cli/main.py"
+  },
+  "after": [
+    "e16081cc208ba1fb857468e97a810a28b49aca13f21ba9f0e3ed5fe7b1b27db9"
+  ],
+  "entry": {
+    "path": "depthdriver/cli/main.py",
+    "bytes": 53262,
+    "raises": [
+      {
+        "from": 51536,
+        "to": 53262,
+        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+        "issue": "#1869"
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/suite-map.md"
+  },
+  "after": [
+    "b717e49813f3d8d9ca0f1a7956fea983ee5b977e60306659b4c8e41fe9625aaa"
+  ],
+  "entry": {
+    "path": "design/suite-map.md",
+    "bytes": 19011,
+    "raises": [
+      {
+        "from": null,
+        "to": 18852,
+        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
+        "issue": "#2367"
+      },
+      {
+        "from": 18728,
+        "to": 18812,
+        "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
+        "issue": "#2542"
+      },
+      {
+        "from": 18812,
+        "to": 18945,
+        "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 18945,
+        "to": 19011,
+        "reason": "the lip-sync path lands (issue #2545): the suite record names the new unit module, recomposed over this merge at its composed size",
+        "issue": "#2545"
+      }
+    ]
+  }
+}

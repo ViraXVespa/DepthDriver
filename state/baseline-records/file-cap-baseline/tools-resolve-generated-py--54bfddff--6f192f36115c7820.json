@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tools/resolve_generated.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tools/resolve_generated.py",
+    "bytes": 13689
+  }
+}

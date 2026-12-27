@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/field-notes/practice/generated-files.md"
+  },
+  "after": [
+    "a068dd2d452bd1edc17370a45ff89342ab7d89662c490769efad930a2335611b"
+  ],
+  "entry": {
+    "path": "docs/field-notes/practice/generated-files.md",
+    "bytes": 8470,
+    "raises": [
+      {
+        "from": 8167,
+        "to": 8470,
+        "reason": "the generated-files note records that main carries the MCP inventory table",
+        "issue": "#2102"
+      }
+    ]
+  }
+}

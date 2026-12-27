@@ -6,10 +6,11 @@ the render's rules — files in name order, records in file
 order, a record standing twice standing once, one canonical
 form — and the check that the committed ledger in this tree is
 that render, so a hand-edited ledger fails here as it does at
-the pawl. Since #2211 the append writes the growth record only
-and leaves the tree's ledger as it stood: a branch carries
-growth records, and the render the checks judge is computed
-from them.
+the pawl. Since #2211 a branch carries growth records only and
+leaves the tree's ledger as it stood; since #2935 the record a
+branch carries is a claim (no "from"), and the landing
+assembly — TheAssembly below — assigns the "from" from the
+entry's value in the landing base's baselines.
 """
 import importlib.util
 import json
@@ -123,136 +124,123 @@ def growth(path="tools/x.py", frm=200, to=250,
             "reason": reason, "issue": issue}
 
 
-def ledger_line(ledger_text, rec):
-    """The line the record stands on in a rendered ledger."""
-    for parsed in json.loads(ledger_text):
-        if parsed == rec:
-            return bg.render_text([parsed]).splitlines()[1]
-    raise AssertionError("the record does not stand in the ledger")
+def claim(path="tools/x.py", to=250,
+          reason="the wiring this change adds", issue="#2935",
+          baseline=FC):
+    return {"baseline": baseline, "path": path, "to": to,
+            "reason": reason, "issue": issue}
 
 
-def _root(tmp, head_bytes=250):
+def _git_root(tmp, entries=None):
+    """A git root whose committed baselines are the assembly's
+    base: the file-cap baseline holding `entries`, an empty
+    docs baseline, an empty growth record directory."""
+    import subprocess
     root = Path(tmp)
     (root / "design").mkdir(parents=True)
-    (root / FC).write_text(json.dumps([{"path": "tools/x.py",
-                                        "bytes": head_bytes}]),
-                           encoding="utf-8")
-    (root / "design/docs-baseline.json").write_text("[]", encoding="utf-8")
-    record_dir = root / bg.GROWTH_RECORD_DIR
-    record_dir.mkdir()
-    (record_dir / "0001-first.json").write_text(
-        json.dumps([{"baseline": FC, "path": "tools/x.py", "from": 100,
-                     "to": 200, "reason": "the first move",
-                     "issue": "#1"}]),
+    entries = entries or {"tools/x.py": 100}
+    (root / FC).write_text(
+        json.dumps([{"path": p, "bytes": b} for p, b in entries.items()]),
         encoding="utf-8")
-    records, problems = bg.collect(root)
-    assert not problems
-    (root / bg.LEDGER).write_text(bg.render_text(records), encoding="utf-8")
+    (root / "design/docs-baseline.json").write_text("[]", encoding="utf-8")
+    (root / bg.GROWTH_RECORD_DIR).mkdir()
+    for cmd in (["init", "-q"], ["add", "-A"],
+                ["-c", "user.email=t@t", "-c", "user.name=t",
+                 "commit", "-qm", "base"]):
+        subprocess.run(["git", "-C", str(root), *cmd], check=True,
+                       capture_output=True)
     return root
 
 
-class Append(unittest.TestCase):
-    def test_append_writes_the_growth_record_and_leaves_the_ledger(self):
-        # Issue #2211: the append writes the growth record only.
-        # The tree's ledger stands byte for byte as it stood;
-        # the computed render of the tree's growth records — the
-        # render the checks judge — gains exactly the record's
-        # line.
+def _write_claim(root, name, rec):
+    (root / bg.GROWTH_RECORD_DIR / name).write_text(
+        json.dumps([rec]), encoding="utf-8")
+
+
+class TheAssembly(unittest.TestCase):
+    """Issue #2935: the branch writes the claim; the landing
+    assembly assigns its from from the entry's value in the
+    base's baselines — the chain as it stands when the record
+    lands, not as it stood when the branch was written."""
+
+    def test_assemble_assigns_from_from_the_base(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = _root(tmp)
-            before = (root / bg.LEDGER).read_text(encoding="utf-8")
-            rec, name = bg.append_record(
-                root, path="tools/x.py", to=250,
-                reason="the wiring this change adds", issue="#2034",
-                slug="wiring", frm=200)
-            self.assertEqual(rec, growth())
-            self.assertEqual(name, "2034-wiring.json")
-            self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
-                             before)
+            root = _git_root(tmp)
+            _write_claim(root, "2935-move.json", claim())
+            assembled = bg.assemble_claims(root, base_ref="HEAD")
+            self.assertEqual(len(assembled), 1)
+            rec, name = assembled[0]
+            self.assertEqual(name, "2935-move.json")
+            self.assertEqual(rec, growth(frm=100, to=250, issue="#2935"))
             written = json.loads((root / bg.GROWTH_RECORD_DIR / name)
-                               .read_text(encoding="utf-8"))
+                                 .read_text(encoding="utf-8"))
             self.assertEqual(written, [rec])
             records, problems = bg.collect(root)
             self.assertEqual(problems, [])
-            rendered = bg.render_text(records)
-            line = ledger_line(rendered, rec)
-            self.assertEqual(rendered.replace(line + ",\n", "", 1)
-                             .replace(",\n" + line, "", 1), before)
+            self.assertIn(rec, records)
 
-    def test_append_against_mains_bytes(self):
-        # The standing tree's growth records, copied, with the
-        # ledger standing as a landed main's does: the render of
-        # the copied growth records, byte for byte. The append
-        # leaves that ledger untouched, and the computed render
-        # gains exactly the record's line.
+    def test_assemble_stages_claims_on_one_entry_in_ascending_to_order(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "design").mkdir(parents=True)
-            import shutil
-            shutil.copytree(REPO / bg.GROWTH_RECORD_DIR, root / bg.GROWTH_RECORD_DIR)
-            for rel in (FC, "design/docs-baseline.json"):
-                shutil.copy(REPO / rel, root / rel)
-            records, problems = bg.collect(root)
-            self.assertEqual(problems, [])
-            (root / bg.LEDGER).write_text(bg.render_text(records),
-                                          encoding="utf-8")
-            before = (root / bg.LEDGER).read_text(encoding="utf-8")
-            entries = bg.parse_entries((root / FC).read_text(
-                encoding="utf-8"), FC)
-            path, head = next(iter(entries.items()))
-            rec, _ = bg.append_record(
-                root, path=path, to=head, reason="the test move",
-                issue="#2034", slug="test-move", frm=head - 5)
-            self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
-                             before)
-            records, problems = bg.collect(root)
-            self.assertEqual(problems, [])
-            rendered = bg.render_text(records)
-            line = ledger_line(rendered, rec)
-            self.assertEqual(rendered.replace(line + ",\n", "", 1)
-                             .replace(",\n" + line, "", 1), before)
+            root = _git_root(tmp)
+            _write_claim(root, "2935-b.json", claim(to=250))
+            _write_claim(root, "2935-a.json", claim(to=200))
+            assembled = bg.assemble_claims(root, base_ref="HEAD")
+            self.assertEqual([(r["from"], r["to"]) for r, _ in assembled],
+                             [(100, 200), (200, 250)])
 
-
-class ChainCheck(unittest.TestCase):
-    def test_the_chain_verifies_byte_exact(self):
-        self.assertEqual(bg.chain_problem(growth(), 200, 250), "")
-
-    def test_a_new_entry_chains_from_null(self):
-        self.assertEqual(bg.chain_problem(growth(frm=None), None, 250), "")
-
-    def test_from_must_be_where_the_baseline_stood(self):
-        found = bg.chain_problem(growth(), 190, 250)
-        self.assertIn("from (200)", found)
-        self.assertIn("at the base (190)", found)
-
-    def test_append_refuses_a_move_the_baseline_did_not_make(self):
+    def test_assemble_a_new_entry_chains_from_null(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = _root(tmp)
-            before = (root / bg.LEDGER).read_text(encoding="utf-8")
+            root = _git_root(tmp)
+            _write_claim(root, "2935-new.json",
+                         claim(path="tools/y.py", to=80))
+            assembled = bg.assemble_claims(root, base_ref="HEAD")
+            self.assertEqual(assembled[0][0]["from"], None)
+            self.assertEqual(assembled[0][0]["to"], 80)
+
+    def test_assemble_refuses_a_claim_naming_no_upward_move(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _git_root(tmp)
+            _write_claim(root, "2935-move.json", claim(to=90))
             with self.assertRaises(bg.Refusal) as caught:
-                bg.append_record(root, path="tools/x.py", to=999,
-                                 reason="the wiring", issue="#2034",
-                                 slug="wiring", frm=200)
-            self.assertIn("chain does not verify", str(caught.exception))
-            self.assertEqual((root / bg.LEDGER).read_text(encoding="utf-8"),
-                             before)
-            self.assertFalse((root / bg.GROWTH_RECORD_DIR / "2034-wiring.json")
-                             .exists())
+                bg.assemble_claims(root, base_ref="HEAD")
+            self.assertIn("no upward move", str(caught.exception))
+            written = json.loads(
+                (root / bg.GROWTH_RECORD_DIR / "2935-move.json")
+                .read_text(encoding="utf-8"))
+            self.assertNotIn("from", written[0])
+
+    def test_assemble_with_no_claims_is_a_no_op(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _git_root(tmp)
+            self.assertEqual(bg.assemble_claims(root, base_ref="HEAD"), [])
+
+    def test_the_claim_form_agrees_with_the_pawls(self):
+        spec2 = importlib.util.spec_from_file_location(
+            "baseline_pawl", REPO / "tools" / "baseline_pawl.py")
+        bp = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(bp)
+        cases = [claim(), claim(issue="2935"), claim(reason=""),
+                 claim(to="250"), claim(baseline="design/other.json"),
+                 claim(path=""), dict(claim(), **{"from": 100})]
+        for rec in cases:
+            self.assertEqual(bg.claim_problem(rec),
+                             bp._growth_claim_problem(rec), rec)
 
 
 class RefusalForm(unittest.TestCase):
-    def test_a_malformed_record_is_refused_with_the_form_named(self):
+    def test_a_malformed_claim_is_refused_with_the_form_named(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = _root(tmp)
+            root = _git_root(tmp)
+            _write_claim(root, "2935-move.json", claim(issue="2935"))
             with self.assertRaises(bg.Refusal) as caught:
-                bg.append_record(root, path="tools/x.py", to=250,
-                                 reason="the wiring", issue="2034",
-                                 slug="wiring", frm=200)
+                bg.assemble_claims(root, base_ref="HEAD")
             message = str(caught.exception)
-            self.assertIn("expected form", message)
+            self.assertIn("cannot stand", message)
             self.assertIn('"issue": "#<number>"', message)
-            self.assertFalse((root / bg.GROWTH_RECORD_DIR / "2034-wiring.json")
-                             .exists())
+            written = json.loads(
+                (root / bg.GROWTH_RECORD_DIR / "2935-move.json")
+                .read_text(encoding="utf-8"))
+            self.assertNotIn("from", written[0])
 
     def test_an_empty_reason_is_refused(self):
         self.assertIn("no reason", bg.record_problem(growth(reason="  ")))

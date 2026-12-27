@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/fastapi_server.py"
+  },
+  "after": [
+    "b4a47717f84262cdcdcb6b6b858d3522b5d543eb1998a3bb0f9084287549db8a"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/fastapi_server.py",
+    "bytes": 43633,
+    "raises": [
+      {
+        "from": 32802,
+        "to": 37785,
+        "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
+        "issue": "#1841"
+      },
+      {
+        "from": 37785,
+        "to": 42822,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
+      },
+      {
+        "from": 42822,
+        "to": 43633,
+        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+        "issue": "#1844"
+      }
+    ]
+  }
+}

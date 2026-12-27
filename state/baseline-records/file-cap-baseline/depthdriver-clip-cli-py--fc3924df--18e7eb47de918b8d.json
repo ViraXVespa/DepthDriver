@@ -1,0 +1,58 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/clip/cli.py"
+  },
+  "after": [
+    "867b6d8123ed8499f1f3636be39518e74af6aadaa089c773ae31f31f937d8cbc"
+  ],
+  "entry": {
+    "path": "depthdriver/clip/cli.py",
+    "bytes": 25616,
+    "raises": [
+      {
+        "from": 16211,
+        "to": 18340,
+        "reason": "docs/TOOLS.md",
+        "issue": "#2077"
+      },
+      {
+        "from": 18340,
+        "to": 19816,
+        "reason": "the loudness master (issue #2073): edit.py gains edit.master and its measured account, cli.py gains the master tool's argument shape and registry entry, TOOLS.md gains the master row and example",
+        "issue": "#2073"
+      },
+      {
+        "from": 19816,
+        "to": 21876,
+        "reason": "the title-animation landing, refreshed over the #2073 master landing: edit.py, cli.py and docs/TOOLS.md grow by the dd clip title tool on the merged tree, denominated per file in design/baseline-growth.d/2078-clip-edit.json, 2078-clip-cli.json and 2078-docs-tools.json (re-drafted on the merged tree)",
+        "issue": "#2078"
+      },
+      {
+        "from": 21876,
+        "to": 22827,
+        "reason": "cli.py gains the colourmatch tool: its runner, its --ref and --strength flags, and its TOOLS registry entry Re-denominated at the third landing refresh onto 4d3125e26: #2078's and #2393's landed raises had moved the bases (cli 21876, edit 114882, TOOLS 31336); this change's growth composes additively on the merged tree (the TOOLS list line now also carries #2078's `title`).",
+        "issue": "#2076"
+      },
+      {
+        "from": 22827,
+        "to": 23288,
+        "reason": "issue #2074: clip moves take a named easing curve \u2014 edit.py gains the curve machinery (the generalised _ease and _curve_expr, _blend_boundary, join's curve validation and manifest field, verify_join's containment reading for curved boundaries) and cli.py gains the --curve flags and the curve in both tools' results",
+        "issue": "#2074"
+      },
+      {
+        "from": 23288,
+        "to": 24433,
+        "reason": "clip caption exports its cue list as .srt/.vtt sidecars (issue #2075)",
+        "issue": "#2075"
+      },
+      {
+        "from": 24433,
+        "to": 25616,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
+      }
+    ]
+  }
+}

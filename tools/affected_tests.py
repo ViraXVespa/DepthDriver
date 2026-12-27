@@ -411,11 +411,14 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     "layers": ("depthdriver/", "design/code-map.md",
                "design/layer-baseline.json", "tools/layer_check.py"),
     # The baseline pawl (tools/baseline_pawl.py, issues
-    # #1730/#2179): the moves it judges are written in exactly
-    # these files — the two size baselines, the growth ledger,
-    # its growth records, and the guard and its renderer.
+    # #1730/#2179/#2935): the moves it judges are written in
+    # exactly these files — the two size baselines, their
+    # records under state/baseline-records/, the growth
+    # ledger, its growth records, and the guard and its
+    # renderer.
     "baseline_pawl": ("design/file-cap-baseline.json",
                       "design/docs-baseline.json",
+                      "state/baseline-records/",
                       "design/baseline-growth.json",
                       "design/baseline-growth.d/",
                       "tools/baseline_pawl.py",
@@ -428,6 +431,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # demands for the pawl's retirement stands across live landings.
     "baselines_gr": ("design/file-cap-baseline.json",
                      "design/docs-baseline.json",
+                     "state/baseline-records/",
                      "design/baseline-growth.json",
                      "design/baseline-growth.d/",
                      "tools/baseline_pawl.py",

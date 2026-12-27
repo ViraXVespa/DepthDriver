@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/verb_registration.py"
+  },
+  "after": [
+    "49303165f0a3878e53403e9e00502f9d64c8684edf7910b1600aa989436ae7fa"
+  ],
+  "entry": {
+    "path": "tools/verb_registration.py",
+    "bytes": 30941,
+    "raises": [
+      {
+        "from": 30432,
+        "to": 30472,
+        "reason": "remove_subject joins FUNCTION_VERBS for the studio /data route",
+        "issue": "#1954"
+      },
+      {
+        "from": 30472,
+        "to": 30941,
+        "reason": "piece B (issue #1013): train.py's cap moves to its final size after the release-check allow comment joined the queue-client line; design/mcp-server.md's growth is the train_lora inventory and group row \u2014 the per-file records stand in design/baseline-growth.d/1013-piece-b-train-lora.json",
+        "issue": "#1013"
+      }
+    ]
+  }
+}

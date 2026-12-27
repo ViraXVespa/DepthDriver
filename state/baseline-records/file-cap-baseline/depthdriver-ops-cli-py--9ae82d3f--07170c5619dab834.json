@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/ops/cli.py"
+  },
+  "after": [
+    "d71f763456f22a9320562518efae0ea679618289e0d13d2e08834df378493696"
+  ],
+  "entry": {
+    "path": "depthdriver/ops/cli.py",
+    "bytes": 16535,
+    "raises": [
+      {
+        "from": 15690,
+        "to": 16535,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      }
+    ]
+  }
+}

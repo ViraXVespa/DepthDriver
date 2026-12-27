@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/steps.py"
+  },
+  "after": [
+    "41c4d6de82dd172db98119513d43fd54751e571d956ff9bcfaa7bc5642ba24be"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/steps.py",
+    "bytes": 22770,
+    "raises": [
+      {
+        "from": 21244,
+        "to": 21816,
+        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+        "issue": "#1928"
+      },
+      {
+        "from": 21816,
+        "to": 22519,
+        "reason": "Approvals record who made them: the actor stamps on step finish/reopen and picture judging, and the step rows that carry them",
+        "issue": "#1946"
+      },
+      {
+        "from": 22519,
+        "to": 22770,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      }
+    ]
+  }
+}

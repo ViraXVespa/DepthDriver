@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/release_check.py"
+  },
+  "after": [
+    "4f376842b63e3c6ac39589bd6219a408cda18c12dc4568720573c31eccf61e16"
+  ],
+  "entry": {
+    "path": "tools/release_check.py",
+    "bytes": 23945,
+    "raises": [
+      {
+        "from": 23516,
+        "to": 23945,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      }
+    ]
+  }
+}

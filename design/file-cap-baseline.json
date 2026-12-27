@@ -2911,7 +2911,19 @@
     "path": "depthdriver/smoke/ledger.py",
     "bytes": 10645
   },
-  {"path": "depthdriver/smoke/media.py", "bytes": 19558, "note": "release-check: allow", "raises": [{"from": 17885, "to": 19558, "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module", "issue": "#2008"}]},
+  {
+    "path": "depthdriver/smoke/media.py",
+    "bytes": 19558,
+    "note": "release-check: allow",
+    "raises": [
+      {
+        "from": 17885,
+        "to": 19558,
+        "reason": "the mesh prompt floors (issues #2008-#2012): the part-inventory charge in review.py, the occupancy-leg decoupling in corroborate.py, the shared clay frame and right view in the smoke media module",
+        "issue": "#2008"
+      }
+    ]
+  },
   {
     "path": "depthdriver/smoke/notes.py",
     "bytes": 17115
@@ -4286,7 +4298,7 @@
   },
   {
     "path": "tests/unit/test_baseline_growth.py",
-    "bytes": 13253,
+    "bytes": 12452,
     "raises": [
       {
         "from": null,
@@ -4298,13 +4310,19 @@
   },
   {
     "path": "tests/unit/test_baseline_pawl.py",
-    "bytes": 21879,
+    "bytes": 32399,
     "raises": [
       {
         "from": null,
         "to": 21879,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 21879,
+        "to": 32399,
+        "reason": "the pawl's tests restated to the claims form: branch claims, the landing act judged whole, the migration shape, the landed read's claims",
+        "issue": "#2935"
       }
     ]
   },
@@ -5498,7 +5516,7 @@
   },
   {
     "path": "tests/unit/test_release_check.py",
-    "bytes": 16702,
+    "bytes": 21291,
     "raises": [
       {
         "from": null,
@@ -5511,6 +5529,12 @@
         "to": 16702,
         "reason": "DD #1835: the stale-packages fixture carries the package-dir mapping its listed names stand by (tests/unit/test_release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 16702,
+        "to": 21291,
+        "reason": "the release check's tests gain the baseline-note allow: the noted-paths read and the end-to-end planted form",
+        "issue": "#2935"
       }
     ]
   },
@@ -6164,7 +6188,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 42014,
+    "bytes": 42174,
     "raises": [
       {
         "from": 25726,
@@ -6237,12 +6261,18 @@
         "to": 42014,
         "reason": "the guard table stands in the module in literal form again \u2014 the workflow generator reads the tree's guards from this file's text \u2014 with the declaration as the coupled judge's home and the two surfaces' agreement pinned by the selector's tests (issue #2925)",
         "issue": "#2925"
+      },
+      {
+        "from": 42014,
+        "to": 42174,
+        "issue": "#2935",
+        "reason": "this change's records-dir guard inputs (+160 over DD #2925's landed size), recorded at the merge-up"
       }
     ]
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 16325,
+    "bytes": 16690,
     "raises": [
       {
         "from": null,
@@ -6267,12 +6297,18 @@
         "to": 16325,
         "reason": "issue #2401 (the banned-word scrub 1/5): the baseline machinery's accounting word is renamed to growth records throughout both tools \u2014 the longer plain noun grows the files past their caps; the growth stands as recorded debt",
         "issue": "#2401"
+      },
+      {
+        "from": 16325,
+        "to": 16690,
+        "reason": "the hand-chained --append retires; the landing assembly (--assemble) assigns each growth claim its from from the landing base's chain",
+        "issue": "#2935"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 24284,
+    "bytes": 55953,
     "raises": [
       {
         "from": null,
@@ -6303,6 +6339,12 @@
         "to": 24284,
         "reason": "issue #2401 (the banned-word scrub 1/5): the baseline machinery's accounting word is renamed to growth records throughout both tools \u2014 the longer plain noun grows the files past their caps; the growth stands as recorded debt",
         "issue": "#2401"
+      },
+      {
+        "from": 24284,
+        "to": 55953,
+        "reason": "the pawl restated to the claims form: the records grammar, digest and fold, the branch and landing change shapes, and the landed read's claims judgements",
+        "issue": "#2935"
       }
     ]
   },
@@ -6940,7 +6982,7 @@
   },
   {
     "path": "tools/release_check.py",
-    "bytes": 21387,
+    "bytes": 23404,
     "raises": [
       {
         "from": 23516,
@@ -6959,6 +7001,12 @@
         "to": 21387,
         "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 21387,
+        "to": 23404,
+        "reason": "the release check honours a baseline entry's allow note in the records form: the entry stands expanded in the fold and its record files, so its path lines cannot carry the marker",
+        "issue": "#2935"
       }
     ]
   },

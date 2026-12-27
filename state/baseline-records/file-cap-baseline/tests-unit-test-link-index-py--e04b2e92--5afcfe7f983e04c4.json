@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_link_index.py"
+  },
+  "after": [
+    "966140012dae3071949a2dfae23d21b00abc3ad1d1b4228843ae529624f0ec67"
+  ],
+  "entry": {
+    "path": "tests/unit/test_link_index.py",
+    "bytes": 11945,
+    "raises": [
+      {
+        "from": null,
+        "to": 11852,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 11852,
+        "to": 11945,
+        "reason": "DD #2872: re-banked under the current pair at the second merge-up",
+        "issue": "#2872"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/EXPORT.md"
+  },
+  "after": [
+    "baa3b99690acbdf5ca63b9cd8d32b5e708197b22d4f57e0e83f0b5f705842218"
+  ],
+  "entry": {
+    "path": "docs/EXPORT.md",
+    "bytes": 20220,
+    "raises": [
+      {
+        "from": 19554,
+        "to": 20220,
+        "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
+        "issue": "#1952"
+      }
+    ]
+  }
+}

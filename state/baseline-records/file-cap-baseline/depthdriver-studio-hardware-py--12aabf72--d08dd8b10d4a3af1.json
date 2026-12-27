@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/hardware.py"
+  },
+  "after": [
+    "e2e1ac985929e300f45de11b68597c466fd4bd7bf8f7f2aeded073b3da6db2fd"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/hardware.py",
+    "bytes": 15103,
+    "raises": [
+      {
+        "from": 14976,
+        "to": 15103,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      }
+    ]
+  }
+}

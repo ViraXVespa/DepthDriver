@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/arbitrate.py"
+  },
+  "after": [
+    "221bd9a2d1f4cd344e24f836ab233362898442932e4fedf10c242a4954feeca5"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/arbitrate.py",
+    "bytes": 38013,
+    "raises": [
+      {
+        "from": 15980,
+        "to": 21027,
+        "reason": "the arbitration settler's fixes: the centroid line, the colour waiver, the token-grain vocabulary, the blank line",
+        "issue": "#2136"
+      },
+      {
+        "from": 21027,
+        "to": 34470,
+        "reason": "the measurement-first replacement (issue #2357, slice 1): arbitrate.py gains the replacement denomination, two settlers, measured_verdicts and claim_disposed; review.py gains the measured standing in run_reviews \u2014 both denominated per-change in design/baseline-growth.d/2357-measurement-first-slice1.json",
+        "issue": "#2357"
+      },
+      {
+        "from": 34470,
+        "to": 35059,
+        "reason": "the composition landing (issue #2356 under the Author's ruling of 2026-12-17): issue #2357's measurement replacement, landed first, composed with issue #2356's gate \u2014 review.py carries the composed verdict path and arbitrate.py's docstring carries the residue sentence as the ruling reversed it",
+        "issue": "#2356"
+      },
+      {
+        "from": 35059,
+        "to": 38013,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
+        "issue": "#2357"
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "design/game-data.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "design/game-data.md",
+    "bytes": 73842
+  }
+}

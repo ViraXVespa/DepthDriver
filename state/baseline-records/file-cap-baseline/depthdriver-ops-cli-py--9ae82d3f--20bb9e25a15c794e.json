@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/ops/cli.py"
+  },
+  "after": [
+    "07170c5619dab834da4e95d089827b84f31eaaf8da1f36900a97e834c499c869"
+  ],
+  "entry": {
+    "path": "depthdriver/ops/cli.py",
+    "bytes": 16790,
+    "raises": [
+      {
+        "from": 15690,
+        "to": 16535,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 16535,
+        "to": 16790,
+        "reason": "dd ops presets names an unreadable style/filters.yaml and still lists the shipped presets (issue #1856)",
+        "issue": "#1856"
+      }
+    ]
+  }
+}

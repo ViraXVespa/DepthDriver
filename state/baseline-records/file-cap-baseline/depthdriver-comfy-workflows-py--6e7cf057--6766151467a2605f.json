@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/comfy/workflows.py"
+  },
+  "after": [
+    "b93bf7d350658461fcfdf1f75700a67ceb162d0fe69559ea65099a849bb1c600"
+  ],
+  "entry": {
+    "path": "depthdriver/comfy/workflows.py",
+    "bytes": 39611,
+    "raises": [
+      {
+        "from": 38374,
+        "to": 39611,
+        "reason": "splicing a subject's steps refuses a middle step that hands on a 3D model, a clip, a sound, or no picture",
+        "issue": "#1928"
+      }
+    ]
+  }
+}

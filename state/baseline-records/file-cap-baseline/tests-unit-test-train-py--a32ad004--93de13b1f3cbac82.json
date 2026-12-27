@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_train.py"
+  },
+  "after": [
+    "5db01ce1db771bb827178e55c9d5174537d609fdbc58cce7057733e0ba41331b"
+  ],
+  "entry": {
+    "path": "tests/unit/test_train.py",
+    "bytes": 24476,
+    "raises": [
+      {
+        "from": null,
+        "to": 19920,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 19920,
+        "to": 24476,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      }
+    ]
+  }
+}

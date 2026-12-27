@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tools/verb_registration.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tools/verb_registration.py",
+    "bytes": 30432
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/propset.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/propset.py",
+    "bytes": 17889
+  }
+}

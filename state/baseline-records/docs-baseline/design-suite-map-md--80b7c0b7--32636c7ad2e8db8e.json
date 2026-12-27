@@ -1,0 +1,20 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "design/suite-map.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "design/suite-map.md",
+    "bytes": 18852,
+    "raises": [
+      {
+        "from": null,
+        "to": 18852,
+        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
+        "issue": "#2367"
+      }
+    ]
+  }
+}

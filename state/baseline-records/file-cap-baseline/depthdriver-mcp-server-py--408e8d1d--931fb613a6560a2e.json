@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/mcp/server.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/mcp/server.py",
+    "bytes": 177543
+  }
+}

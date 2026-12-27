@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/catalog/bricks.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/catalog/bricks.py",
+    "bytes": 16631,
+    "raises": [
+      {
+        "from": null,
+        "to": 16631,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      }
+    ]
+  }
+}

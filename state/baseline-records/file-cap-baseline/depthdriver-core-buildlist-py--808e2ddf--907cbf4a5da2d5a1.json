@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/buildlist.py"
+  },
+  "after": [
+    "718ad3e818ae119036f32718564289ba5e8203c8596a3d26c063b1fb8bc3a088"
+  ],
+  "entry": {
+    "path": "depthdriver/core/buildlist.py",
+    "bytes": 18325,
+    "raises": [
+      {
+        "from": 17208,
+        "to": 18301,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 18301,
+        "to": 18325,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/comfy/variants.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/comfy/variants.py",
+    "bytes": 13535,
+    "raises": [
+      {
+        "from": null,
+        "to": 13535,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      }
+    ]
+  }
+}

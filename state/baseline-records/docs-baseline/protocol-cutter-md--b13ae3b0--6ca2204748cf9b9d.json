@@ -1,0 +1,20 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "protocol/cutter.md"
+  },
+  "after": [],
+  "entry": {
+    "path": "protocol/cutter.md",
+    "bytes": 15527,
+    "raises": [
+      {
+        "from": null,
+        "to": 15527,
+        "reason": "protocol/smoke-watcher.md and protocol/worker-discipline.md stand over the default doc limit with no baseline entry recorded; the new entries record their standing sizes as baselined debt, surfaced by the docs-size judge at GameRight bb63655a in the DD #2807 regeneration course",
+        "issue": "#2807"
+      }
+    ]
+  }
+}

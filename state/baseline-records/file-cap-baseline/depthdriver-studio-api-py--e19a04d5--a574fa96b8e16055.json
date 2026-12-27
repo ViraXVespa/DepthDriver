@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/api.py"
+  },
+  "after": [
+    "aedad2c281ca190b5af9ac9497e3cfdb91730237b4f3fddb03eac0ecaa409f04"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/api.py",
+    "bytes": 24121,
+    "raises": [
+      {
+        "from": 23790,
+        "to": 24121,
+        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+        "issue": "#1847"
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/style/treatments.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/style/treatments.py",
+    "bytes": 11910,
+    "raises": [
+      {
+        "from": null,
+        "to": 11910,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/notproven.py"
+  },
+  "after": [
+    "fa8cb7e96534f333cab6be369dc0b8cb49950734afa4414ee986fff6aa1e8b55"
+  ],
+  "entry": {
+    "path": "depthdriver/core/notproven.py",
+    "bytes": 23233,
+    "raises": [
+      {
+        "from": 21162,
+        "to": 23233,
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
+        "issue": "#1698"
+      }
+    ]
+  }
+}

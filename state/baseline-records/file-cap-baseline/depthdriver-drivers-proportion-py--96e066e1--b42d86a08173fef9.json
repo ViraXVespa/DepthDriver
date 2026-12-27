@@ -1,0 +1,12 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/drivers/proportion.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/drivers/proportion.py",
+    "bytes": 52498
+  }
+}

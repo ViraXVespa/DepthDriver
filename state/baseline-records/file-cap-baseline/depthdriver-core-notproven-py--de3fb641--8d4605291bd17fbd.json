@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/notproven.py"
+  },
+  "after": [
+    "2f5556903ed6952ac2a71d46e949c9cffb563b46a8f910def1b5df29f624867e"
+  ],
+  "entry": {
+    "path": "depthdriver/core/notproven.py",
+    "bytes": 23448,
+    "raises": [
+      {
+        "from": 21162,
+        "to": 23233,
+        "reason": "the #1698 composition entry: compose_keyset beside generate_keyset, the loop's conditioning step become a seam the two entries enter at different heights (registration for a guide render, the drawing as its own conditioned guide for a composition), the checkpoint identity's entry key, and the composition not-proven list",
+        "issue": "#1698"
+      },
+      {
+        "from": 23233,
+        "to": 23448,
+        "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
+        "issue": "#2403"
+      }
+    ]
+  }
+}
