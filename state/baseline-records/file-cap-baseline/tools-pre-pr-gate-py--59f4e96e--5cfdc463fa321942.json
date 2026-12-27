@@ -4,6 +4,9 @@
   "key": {
     "path": "tools/pre_pr_gate.py"
   },
+  "after": [
+    "6cbcaea3c49e09f1f0f6625e84bc85a005e4ad289ccd225808880750502c2d22"
+  ],
   "entry": {
     "path": "tools/pre_pr_gate.py",
     "bytes": 33846,
