@@ -204,9 +204,21 @@
         "issue": "#2893"
       },
       {
-        "from": 20015,
+        "from": 19662,
+        "to": 19742,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 19943,
+        "to": 20023,
+        "reason": "the merge composes DD #2925's declaration re-derivation with DD #1795's layers guard pins and rows, landed in the same act (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 20023,
         "to": 20095,
-        "reason": "the guards section's registry line re-states for the declaration home (DD #2925); recorded at this merge-up, its growth record standing in design/baseline-growth.d/",
+        "reason": "the merge composes DD #2925's declaration work with the main-side doc growth landed since (issue #2925)",
         "issue": "#2925"
       }
     ]

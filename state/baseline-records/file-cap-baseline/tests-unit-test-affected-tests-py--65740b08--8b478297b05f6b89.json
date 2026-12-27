@@ -25,8 +25,14 @@
       },
       {
         "from": 24938,
+        "to": 28228,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration, composed at landing with DD #1795's layers guard pins (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 28228,
         "to": 29656,
-        "reason": "the selector's tests re-derive on the declaration (DD #2925); recorded at this merge-up, its growth record standing in design/baseline-growth.d/",
+        "reason": "the agreement pin: the selector's tests now also pin the literal guard table against the declaration (issue #2925)",
         "issue": "#2925"
       }
     ]

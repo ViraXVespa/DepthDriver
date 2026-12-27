@@ -25,15 +25,21 @@
       },
       {
         "from": 13350,
-        "to": 14848,
-        "reason": "the protocol's baselines sequence restated: branches write claims, the landing act chains, assembles and renders in order",
-        "issue": "#2935"
+        "to": 13650,
+        "reason": "protocol/worker-discipline.md restated to the merge-act form (DD #2936); the changelog bullet's replacement text is longer than the branch-step text it retires",
+        "issue": "#2936"
       },
       {
-        "from": 14848,
+        "from": 13650,
+        "to": 14338,
+        "reason": "DD #2925 merge-up under DD #2936's landing: the discipline file carries the local-prove bullet beside the merge-act changelog bullet; baselines re-derived under the current pair",
+        "issue": "#2925"
+      },
+      {
+        "from": 14338,
         "to": 15836,
-        "reason": "merged up over DD #2936's and #2925's landings: the changelog merge-act bullet (+300) and the local-prove discipline (+688) compose with this change's baselines sequence (+1498) in one file; the composed size is recorded at this merge",
-        "issue": "#2936"
+        "issue": "#2935",
+        "reason": "this change's baselines sequence (+1498 over the merged landings' size), recorded at the merge-up"
       }
     ]
   }
