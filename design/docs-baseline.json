@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14868,
+    "bytes": 14903,
     "raises": [
       {
         "from": 12272,
@@ -560,6 +560,12 @@
         "to": 14868,
         "reason": "the code-map render names the sibling this cut creates, depthdriver/comfy/pairgraph.py, in the ComfyUI client row (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 14868,
+        "to": 14903,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -721,7 +727,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 135768,
+    "bytes": 136260,
     "raises": [
       {
         "from": 99404,
@@ -938,6 +944,18 @@
         "to": 135768,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
         "issue": "#2896"
+      },
+      {
+        "from": 134138,
+        "to": 135503,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 135768,
+        "to": 136260,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
@@ -1127,7 +1145,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19662,
+    "bytes": 19731,
     "raises": [
       {
         "from": null,
@@ -1278,6 +1296,12 @@
         "to": 19662,
         "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_pictures_registry_legacy.py, beside test_pictures_registry (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 19662,
+        "to": 19731,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -1479,7 +1503,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 63470,
+    "bytes": 63962,
     "raises": [
       {
         "from": 44717,
@@ -1671,6 +1695,18 @@
         "from": 62975,
         "to": 63470,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
+      },
+      {
+        "from": 62975,
+        "to": 63467,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 63470,
+        "to": 63962,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
       }
     ]

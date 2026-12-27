@@ -138,6 +138,15 @@ EXEMPTIONS: dict[tuple[str, str], str] = {
                             "analysis over the pool's picture files; the "
                             "studio's /data routes serve record reads "
                             "and writes, not batch analyses",
+    # Studio-absent: the typesetting leg (issue #2895) renders a
+    # panel's declared lettering and detail objects onto its
+    # picture — a batch image operation over the panel's picture
+    # file, the same shape as the sheet compose; no studio page
+    # typesets a panel.
+    ("typeset", "studio"): "a typeset is a batch image operation over "
+                            "the panel's picture file; the studio's "
+                            "/data routes serve record reads and "
+                            "writes, not batch image operations",
     # Studio-absent: reference sheets (#1015) are composed and audited
     # over the subject's picture files — the same batch-file shape as
     # the drift check; the sheet's registry row is read and written

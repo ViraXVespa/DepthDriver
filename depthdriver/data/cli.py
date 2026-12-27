@@ -1552,6 +1552,28 @@ def cmd_sheet_compose(args) -> int:
     return 0
 
 
+def cmd_typeset(args) -> int:
+    from depthdriver.style import typeset as typeset_mod
+    try:
+        type_id, subject_id = _split(args.subject)
+        store = _store(args)
+        doc = store.load(subject_id)
+        account = typeset_mod.typeset_panel(store.game, store, doc,
+                                            args.step, args.panel,
+                                            out=args.out)
+    except (ValueError, typeset_mod.TypesetError) as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(account, indent=1))
+    else:
+        print(f"typeset {account['subject']} panel {account['panel']}: "
+              f"{account['output']} "
+              f"({len(account['lettering'])} lettering rows, "
+              f"{len(account['details'])} detail objects read)")
+    return 0
+
+
 def cmd_sheet_lock(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
@@ -2385,6 +2407,14 @@ def add_parser(sub) -> None:
     shc.add_argument("--by", help="who composed it (default: [me] name in the host file)")
     shc.add_argument("--json", action="store_true", help="print the sheet's registry row")
     shc.set_defaults(fn=cmd_sheet_compose)
+    ts = d.add_parser("typeset", help="typeset one story-scene panel: render its declared lettering rows and standing detail objects onto its approved picture, deterministically, and write the typeset still beside the picture (issue #2895)")
+    ts.add_argument("subject", help="the subject, as type/id")
+    ts.add_argument("--step", default="panels", help="the panels step (default: panels)")
+    ts.add_argument("--panel", required=True, help="the panel row to typeset")
+    ts.add_argument("--out", help="write the typeset still here, under the game root (default: beside the panel's picture, as <name>.typeset.png)")
+    ts.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
+    ts.add_argument("--json", action="store_true", help="print the render's account")
+    ts.set_defaults(fn=cmd_typeset)
     shl = d.add_parser("sheet-lock", help="lock a subject's reference sheet: frozen against silent change until deliberately unlocked")
     shl.add_argument("subject", help="the subject, as type/id")
     shl.add_argument("--version", type=int, help="which sheet version (default: the latest)")
