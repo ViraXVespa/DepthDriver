@@ -26,7 +26,7 @@ showcase = load_tool("build_showcase")
 
 
 class ShowcaseIsCurrent(unittest.TestCase):
-    def test_committed_page_matches_its_sources(self):
+    def test_page_renders_from_its_sources(self):
         self.assertEqual(showcase.check(), 0)
 
 

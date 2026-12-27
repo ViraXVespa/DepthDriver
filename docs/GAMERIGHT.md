@@ -58,9 +58,12 @@ hooks run.
   it locates the coupled tooling, names its version and the coupled
   tree's HEAD, and runs
   `gameright doc roadmap check`,
-  which validates the source and fails when the renders (root
-  `ROADMAP.md`, the README progress block, `roadmap-badge.json`) are
-  stale. It replaced the retired `dd build-list --roadmap --check`
+  which validates the source and judges it alone: since the publish
+  form (issue #2937) the renders (the published ROADMAP.md and
+  roadmap-badge.json) render at the Pages publish from the landed
+  tree and stand unversioned — a missing render in a tree is the
+  publish's input, not a change's defect. It replaced the retired
+  `dd build-list --roadmap --check`
   gate in issue #588.
 - **Reading inside `dd`** is `depthdriver/core/roadmap.py`: the MCP
   `roadmap` / `roadmap_item` tools and the studio's Verify plan list

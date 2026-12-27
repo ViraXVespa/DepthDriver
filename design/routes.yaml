@@ -181,8 +181,8 @@ doors:
       articulation: design/checklist-coverage.md
       identity: design/checklist-coverage.md
   code-map:
-    file: design/code-map.md
-    read_when: "which system owns which files: the checked inventory of the depthdriver package and the repo tools"
+    file: design/code-map-rows.md
+    read_when: "which system owns which files: the authored rows of the checked inventory of the depthdriver package and the repo tools (the map itself renders at the publish)"
     # jobs: none — one checked inventory, taken whole — its rows are the systems, and they stand under their own doors.
     jobs: {}
   contributor-protocol:

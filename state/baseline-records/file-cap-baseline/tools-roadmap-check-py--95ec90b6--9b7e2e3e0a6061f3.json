@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tools/roadmap_check.py"
+  },
+  "after": [
+    "2cb981ee290101d9f7425a7c2d4abd706e0e811bbed61916d471e9572fcd03cf"
+  ],
+  "entry": null
+}

@@ -1,0 +1,40 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/GAMERIGHT.md"
+  },
+  "after": [
+    "6145e4aefa791c60ab6a9dc5a833b61315fe8189aa697cbf5ddc50c03a654ebf"
+  ],
+  "entry": {
+    "path": "docs/GAMERIGHT.md",
+    "bytes": 35726,
+    "raises": [
+      {
+        "from": 29126,
+        "to": 29366,
+        "reason": "the roadmap re-render for the current board, the GAMERIGHT.md install block rewritten for both platforms, and the code-map row naming tools/venv_paths.py (issues #1741, #1838, #1851)",
+        "issue": "#1851"
+      },
+      {
+        "from": 29321,
+        "to": 35539,
+        "reason": "the public-surface sweep adoption record (issue #2232): the dated section records the verdict-equivalence proof and the denomination that gameright sweep is the standing tool for GitHub-surface sweeps while the local guards stand",
+        "issue": "#2232"
+      },
+      {
+        "from": 35539,
+        "to": 35561,
+        "reason": "docs/GAMERIGHT.md grows by the coupling cure itself: gameright-signal joins the consumed-toolsets list and the count is corrected to seven (issue #2375)",
+        "issue": "#2375"
+      },
+      {
+        "from": 35558,
+        "to": 35726,
+        "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
+        "issue": "#2937"
+      }
+    ]
+  }
+}

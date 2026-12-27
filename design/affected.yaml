@@ -129,8 +129,6 @@ guards:
   # no verdict the PR path can act on.
   roadmap:
     - design/roadmap.yaml
-    - ROADMAP.md
-    - roadmap-badge.json
     - tools/roadmap_check.py
     - tools/coupling.py
     - coupling.toml
@@ -180,7 +178,6 @@ guards:
     - README.md
     - styles/
     - docs/media/
-    - showcase/
     - tools/build_showcase.py
     - tools/cli_doc.py
     - tools/mcp_doc.py
@@ -264,7 +261,6 @@ guards:
   front_door:
     - README.md
     - docs/FEATURES.md
-    - showcase/
     - design/front-door-claims.yaml
     - tools/front_door_check.py
     - depthdriver/smoke/
@@ -303,7 +299,7 @@ guards:
   # baseline — any package change can move an edge.
   layers:
     - depthdriver/
-    - design/code-map.md
+    - design/code-map-rows.md
     - design/layer-baseline.json
     - tools/layer_check.py
   declared_deps:
@@ -371,7 +367,7 @@ guards:
   code_map:
     - depthdriver/
     - tools/
-    - design/code-map.md
+    - design/code-map-rows.md
     - design/routes.yaml
   # the routing doors and the docs they name;
   load_graph:

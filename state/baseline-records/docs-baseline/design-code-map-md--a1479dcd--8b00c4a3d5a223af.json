@@ -1,0 +1,11 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "design/code-map.md"
+  },
+  "after": [
+    "48d13175c4bbda4ef8273c09bd84871e7740510246eb12a447ac55fd3dfe723c"
+  ],
+  "entry": null
+}
