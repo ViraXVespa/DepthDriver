@@ -31,7 +31,6 @@ step has run, never as an empty result. The studio, the CLI
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -39,14 +38,12 @@ from pathlib import Path
 from depthdriver import audio_measures
 from depthdriver.clip import ClipError
 from depthdriver.config.schema import validate as _validate_schema
-from depthdriver.core.store import now, slug
-from depthdriver.video_ingest import _game_or_none, format_time, parse_time
+from depthdriver.grammar import citation, format_time, now, parse_citation, parse_time, slug
+from depthdriver.video_ingest import _game_or_none
 
 SCHEMA = "dd.audio/1"
 
 KINDS = ("take", "reference", "dialog-line", "field", "other")
-
-_CITE = re.compile(r"^(?P<id>[a-z0-9][a-z0-9_-]*)@(?P<at>.+)$")
 
 
 # ---- where audio lives ---------------------------------------------------------
@@ -65,30 +62,9 @@ def record_path(game, audio_id: str) -> Path:
 
 
 # ---- citations ---------------------------------------------------------
-
-def citation(audio_id: str, start: float, end: float | None = None) -> str:
-    """The citable name of a moment (`the-id@01:23.5`) or a span of one
-    audio source (`the-id@01:23.5-01:40`)."""
-    if end is None:
-        return f"{audio_id}@{format_time(start)}"
-    return f"{audio_id}@{format_time(start)}-{format_time(end)}"
-
-
-def parse_citation(text: str) -> tuple[str, float, float | None]:
-    """(audio id, start, end-or-None) from `the-id@MM:SS` or a span
-    citation `the-id@MM:SS-MM:SS`."""
-    m = _CITE.match(str(text).strip())
-    if not m:
-        raise ValueError(f"{text!r} is not an audio citation — the shape is "
-                         "audio-id@MM:SS, or audio-id@MM:SS-MM:SS for a span")
-    at = m.group("at")
-    if "-" in at:
-        start_s, end_s = at.split("-", 1)
-        start, end = parse_time(start_s), parse_time(end_s)
-        if end < start:
-            raise ValueError(f"{text!r} names a span that ends before it starts")
-        return m.group("id"), start, end
-    return m.group("id"), parse_time(at), None
+# The citation words are the record grammar's, imported above from
+# depthdriver.grammar (issue #1794's foundation row); this module's
+# own names stand for every standing importer.
 
 
 def span_at(game, audio_id: str, at, end=None) -> dict:

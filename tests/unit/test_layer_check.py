@@ -4,12 +4,14 @@ The layering stands ruled on #1786 — the store is just a database,
 the Studio is the product layer, consumers reach the store only
 through the Studio — and #1795 makes it a check instead of a
 convention. These tests pin the guard's verdicts on synthetic
-trees: the five judged classes, the from-import resolution rule
-(an import edges to the submodules it names, not the bare package
-it came from), the named-assignment gap, and the baseline's
-shrink-only law — a standing pair outside the baseline fails, a
-stale entry fails, and an entry gained against the base fails,
-which is what keeps the store->studio direction at zero.
+trees: the five judged classes, the foundation row's fence (any
+layer may import it; it imports no layered module), the
+from-import resolution rule (an import edges to the submodules
+it names, not the bare package it came from), the
+named-assignment gap, and the baseline's shrink-only law — a
+standing pair outside the baseline fails, a stale entry fails,
+and an entry gained against the base fails, which is what keeps
+the store->studio direction at zero.
 """
 import importlib.util
 import io
@@ -100,6 +102,50 @@ class LayerVerdicts(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertIn(("depthdriver.mach", "depthdriver.cli",
                        "machinery->handler"), edges)
+
+
+FOUND_MAP = MAP.replace(
+    "| Mach sys | `depthdriver/mach.py` |",
+    "| Mach sys | `depthdriver/mach.py` |\n"
+    "| Found sys | `depthdriver/grammar.py` |").replace(
+    "- System: Mach sys — Layer: machinery",
+    "- System: Mach sys — Layer: machinery\n"
+    "- System: Found sys — Layer: foundation")
+
+
+class FoundationRow(unittest.TestCase):
+    """The foundation row (issue #1794): any layer may import it;
+    it imports no layered module."""
+
+    def test_any_layer_may_import_the_foundation(self):
+        td, root = tree(
+            {"depthdriver/grammar.py": "",
+             "depthdriver/st.py": "from depthdriver import grammar\n",
+             "depthdriver/mach.py": "from depthdriver import grammar\n"},
+            map_text=FOUND_MAP)
+        edges, problems = lc.scan(root)
+        self.assertEqual(problems, [])
+        self.assertEqual(edges, set())
+        code, _ = run(root)
+        self.assertEqual(code, 0)
+
+    def test_the_foundation_importing_the_store_fails(self):
+        td, root = tree(
+            {"depthdriver/grammar.py": "from depthdriver import st\n"},
+            map_text=FOUND_MAP)
+        code, out = run(root)
+        self.assertEqual(code, 1)
+        self.assertIn("foundation->store: depthdriver.grammar -> "
+                      "depthdriver.st", out)
+
+    def test_the_foundation_importing_the_machinery_fails(self):
+        td, root = tree(
+            {"depthdriver/grammar.py": "import depthdriver.mach\n"},
+            map_text=FOUND_MAP)
+        edges, problems = lc.scan(root)
+        self.assertEqual(problems, [])
+        self.assertIn(("depthdriver.grammar", "depthdriver.mach",
+                       "foundation->machinery"), edges)
 
 
 class ResolutionRule(unittest.TestCase):

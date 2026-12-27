@@ -29,7 +29,8 @@ from __future__ import annotations
 
 from depthdriver.config.host import who
 from depthdriver.core import bodyroute
-from depthdriver.core.store import Store, now
+from depthdriver.core.store import Store
+from depthdriver.grammar import now
 from depthdriver.drivers import proportion
 
 # The pixel widths a ratio's provenance carries: the widths the value

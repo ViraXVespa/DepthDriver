@@ -19,6 +19,7 @@ from depthdriver import audio_ingest, voice_embed
 from depthdriver.config.host import who
 from depthdriver.data import voice as data_voice
 from depthdriver.data.refs import is_current
+from depthdriver.grammar import parse_citation
 
 
 class VoiceMixin:
@@ -56,7 +57,7 @@ class VoiceMixin:
         the citation is resolved against the audio record it names
         here, and the judged span is handed to the store's seat,
         which records it under its own rules."""
-        audio_id, start, end = audio_ingest.parse_citation(citation)
+        audio_id, start, end = parse_citation(citation)
         if end is None:
             raise ValueError(f"{citation!r} names a moment, not a stretch — a voice "
                              "reference cites a span (audio-id@MM:SS-MM:SS)")

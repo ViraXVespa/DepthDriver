@@ -23,7 +23,8 @@ from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles, roadmap
 from depthdriver.core.backends import db_path_for
 from depthdriver.core.status import Status, now_minute
-from depthdriver.core.store import Layout, Store, now
+from depthdriver.core.store import Layout, Store
+from depthdriver.grammar import now
 from depthdriver.studio import hardware as studio_hardware
 from depthdriver.studio.benchmarks import BenchmarksMixin
 from depthdriver.studio.feedback import FeedbackMixin

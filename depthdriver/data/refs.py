@@ -100,7 +100,8 @@ from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core import catalog
-from depthdriver.core.store import Store, now
+from depthdriver.core.store import Store
+from depthdriver.grammar import now
 
 FAMILIES_SCHEMA = "dd.ref-families/1"
 FAMILIES_FILE = "ref-families.yaml"

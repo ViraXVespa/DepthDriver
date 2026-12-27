@@ -40,11 +40,11 @@ judged against that record when the reference is seated.
 """
 from __future__ import annotations
 
-from depthdriver import audio_ingest
 from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.core import catalog
-from depthdriver.core.store import Store, empty_voice, now
+from depthdriver.core.store import Store, empty_voice
+from depthdriver.grammar import citation, now, parse_citation
 
 FAMILIES = ("enrolment", "performance", "reference")
 SOURCES = ("provided", "generated", "kept", "external")
@@ -108,7 +108,7 @@ def is_current(entry: dict) -> bool:
 def citation_of(entry: dict) -> str:
     """One voice reference's citation, at the audio family's precision."""
     span = entry.get("span") or {}
-    return audio_ingest.citation(str(entry.get("audio") or ""),
+    return citation(str(entry.get("audio") or ""),
                           float(span.get("start") or 0.0),
                           float(span.get("end") or 0.0))
 
@@ -245,7 +245,7 @@ def seat_voice_ref(store: Store, type_id: str, subject_id: str, citation: str,
     if family is not None and family not in FAMILIES:
         raise ValueError(f"no voice family {family!r} — the families are: "
                          f"{', '.join(FAMILIES)}")
-    audio_id, start, end = audio_ingest.parse_citation(citation)
+    audio_id, start, end = parse_citation(citation)
     if end is None:
         raise ValueError(f"{citation!r} names a moment, not a stretch — a voice "
                          "reference cites a span (audio-id@MM:SS-MM:SS)")

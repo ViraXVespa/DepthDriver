@@ -3,7 +3,8 @@ from unittest import mock
 
 from depthdriver.config.load import load_game
 from depthdriver.core import flow
-from depthdriver.core.store import Layout, Store, slug
+from depthdriver.core.store import Layout, Store
+from depthdriver.grammar import slug
 from depthdriver.data import add_link
 from tests.helpers import GameCase
 

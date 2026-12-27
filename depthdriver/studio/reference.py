@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
-from depthdriver.core.store import now
+from depthdriver.grammar import now
 
 POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 

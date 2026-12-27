@@ -160,7 +160,8 @@ def _trim_relations(game_dir: Path, types: list[str]) -> None:
 def _build_game(game_dir: Path) -> list[str]:
     """Create the trial game and its cast; returns the subject ids."""
     from depthdriver.config.load import load_game
-    from depthdriver.core.store import Layout, Store, now
+    from depthdriver.core.store import Layout, Store
+    from depthdriver.grammar import now
     from depthdriver.data import write_data_export
     from depthdriver.godot import trial_art
 

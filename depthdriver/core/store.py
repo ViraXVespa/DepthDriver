@@ -17,10 +17,8 @@ import hashlib
 import json
 import re
 import shutil
-import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 from depthdriver.config.host import who
@@ -28,6 +26,7 @@ from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.backends import (INDEX_SCHEMA, RevisionConflict, _marks_rows, _read,
                                        _rev_of, _write, make_backend)
+from depthdriver.grammar import now, slug
 
 SCHEMA = "dd.subject/1"
 EXPORT_SCHEMA = "dd.export/1"
@@ -57,28 +56,6 @@ class Layout:
         root = game.wip / "_sim"
         return cls(root / "subjects", root / "wip", root / "export", root / "wip" / "_studio" / "lock.json",
                    root / "status.json", root / "BUILD.md", root / "SKILLS.md")
-
-
-def now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-
-
-def slug(name: str) -> str:
-    """An id from a name. Accents fold to ASCII (NFKD, combining marks
-    dropped) and anything outside a-z and 0-9 becomes a dash.
-
-    A name that still has letters or digits, but none that fold to
-    ASCII, cannot build an id — pass one. A name with no letter or
-    digit at all is refused as empty."""
-    folded = unicodedata.normalize("NFKD", name.strip())
-    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
-    text = re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
-    if text:
-        return text[:64]
-    if any(unicodedata.category(ch).startswith(("L", "N")) for ch in name):
-        raise ValueError("name has no ASCII letters or digits to build an id from. "
-                         "Pass --id to choose one.")
-    raise ValueError("name must contain a letter or number")
 
 
 def _json_copy(value):

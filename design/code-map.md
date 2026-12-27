@@ -31,6 +31,7 @@ Two recorded calls (issue #590):
 | System | Live files |
 | --- | --- |
 | Package shell | `depthdriver/__init__.py` + `__main__.py`, `glyphs.py`, `ingest.py`, `telemetry.py`, `video_ingest.py`, `video_batch.py`, `video_text.py`, `video_transcribe.py`, `yamlio.py`, `audio_ingest.py`, `audio_measures.py`, `audio_transcribe.py`, `audio_diarize.py`, `audio_batch.py`, `dialog.py`, `voice_embed.py`, `voicecal.py`, `brand.py`, `sound_classes.py`, `sound_finish.py` — the package root: version and entry point, plus the loose shared modules (glyph art, sheet ingest, video ingest as citable source material, telemetry client, YAML in/out) |
+| Foundation | `depthdriver/grammar.py` — the record grammar: ids from names, the record timestamp, the moment and citation words. Pure functions, no state, no I/O; every layer may import it, and it imports no layered module |
 | Core store & flow | `depthdriver/core/__init__.py` + `backends.py`, `buildlist.py`, `catalog.py`, `chain.py`, `check.py`, `flow.py`, `jobs.py`, `notproven.py`, `profiles.py`, `status.py`, `store.py`, `subjectschema.py`, `roadmap.py`, `compat.py`, `migrations.py`, `bodyroute.py`, `pictures.py`, `skills.py`, `typedrift.py` — subjects, links, flags and export in the store; the store-owned picture registry every surface writes and the export reads; each record swept against the published subject schema; step gates; the job registry; the action/workflow catalog; Working/Broken marks; the Build list; hardware profiles |
 | Config & host | `depthdriver/config/__init__.py` + `find.py`, `host.py`, `load.py`, `schema.py`, `uses.py` — which game, this machine, the loaded Game, the config validator |
 | Catalog | `depthdriver/catalog/__init__.py` + `bricks.py`, `scenarios.py` — the catalog data files' Python side: bricks naming and scenario routing |
@@ -69,11 +70,16 @@ take them for system rows), walks the package's imports, and
 fails on an edge that faces the wrong way, against the
 shrink-only baseline in design/layer-baseline.json. Repo tooling
 stands outside the package's layers — it is the checkers' own
-side.
+side. The foundation row (issue #1794) stands outside the four
+layers' directions: it is the record grammar the store and the
+machinery both speak, so any layer may import a foundation
+module, and a foundation module importing a layered module is
+a violation in the guard's own foundation classes.
 
 System layers:
 
 - System: Package shell — Layer: machinery
+- System: Foundation — Layer: foundation
 - System: Core store & flow — Layer: store (by named assignment)
 - System: Config & host — Layer: machinery
 - System: Catalog — Layer: machinery

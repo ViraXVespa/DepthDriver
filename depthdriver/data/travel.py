@@ -36,7 +36,8 @@ import json
 import shutil
 from pathlib import Path
 
-from depthdriver.core.store import SCHEMA, Store, _write, now
+from depthdriver.core.store import SCHEMA, Store, _write
+from depthdriver.grammar import now
 
 BUNDLE_SCHEMA = "dd.subject-bundle/1"
 BUNDLE_FILE = "bundle.json"

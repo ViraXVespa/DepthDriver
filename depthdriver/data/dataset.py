@@ -45,7 +45,8 @@ from pathlib import Path
 from PIL import Image
 
 from depthdriver.config.schema import validate as validate_schema
-from depthdriver.core.store import Store, _write, slug
+from depthdriver.core.store import Store, _write
+from depthdriver.grammar import slug
 from depthdriver.data.refs import is_current, is_video
 
 DATASET_SCHEMA = "dd.dataset/1"

@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 from unittest import mock
 
 from depthdriver.config.load import load_game
-from depthdriver.core.store import Layout, Store, now
+from depthdriver.core.store import Layout, Store
+from depthdriver.grammar import now
 from depthdriver.godot import trial as tr
 
 
