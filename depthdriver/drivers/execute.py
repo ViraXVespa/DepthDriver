@@ -65,6 +65,11 @@ def step_record(game, plan, *, route: str, job_id: str) -> dict:
         record["refs"] = [dict(r) for r in plan.refs_used]
     if plan.provenance.get("cost") not in (None, ""):
         record["cost"] = plan.provenance["cost"]
+    if plan.provenance.get("outputs") is not None:
+        # The run's clearing account (issue #2916): what its close
+        # cleared from the server's output folder, or the residue it
+        # named — the record carries the discipline's own evidence.
+        record["outputs"] = plan.provenance["outputs"]
     if plan.streams_excluded:
         record["streams_excluded"] = list(plan.streams_excluded)
     if plan.composed.get("scoped"):

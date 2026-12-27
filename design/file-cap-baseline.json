@@ -469,13 +469,25 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 29460,
+    "bytes": 34880,
     "raises": [
       {
         "from": 28750,
         "to": 29460,
         "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
         "issue": "#2828"
+      },
+      {
+        "from": 29460,
+        "to": 34768,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 34768,
+        "to": 34880,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
+        "issue": "#2916"
       }
     ]
   },
@@ -511,7 +523,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 18876,
+    "bytes": 20393,
     "raises": [
       {
         "from": 12180,
@@ -548,6 +560,18 @@
         "to": 18876,
         "reason": "the host file's [setup] section (downloads, license_links \u2014 both 'ask' by default) and its template comments (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 18876,
+        "to": 19655,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 19655,
+        "to": 20393,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
+        "issue": "#2916"
       }
     ]
   },
@@ -1597,7 +1621,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 32014,
+    "bytes": 33132,
     "raises": [
       {
         "from": null,
@@ -1646,6 +1670,12 @@
         "to": 32014,
         "reason": "the look lock (issue #1816): the step request carries the look record",
         "issue": "#1816"
+      },
+      {
+        "from": 32014,
+        "to": 33132,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
       }
     ]
   },
@@ -1664,6 +1694,18 @@
         "to": 17413,
         "reason": "a part whose slug is rest or stack takes the duplicate-layer refusal, so the rig never writes over its own rest.png and stack.png",
         "issue": "#1877"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/drivers/execute.py",
+    "bytes": 10089,
+    "raises": [
+      {
+        "from": null,
+        "to": 10089,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
       }
     ]
   },
@@ -1733,7 +1775,7 @@
   },
   {
     "path": "depthdriver/drivers/review.py",
-    "bytes": 34348,
+    "bytes": 35593,
     "raises": [
       {
         "from": 30753,
@@ -1746,6 +1788,18 @@
         "to": 34348,
         "reason": "prompt repair matches a whole tag or whole words instead of a raw substring, so a fix inside a longer word or tag is still added",
         "issue": "#1884"
+      },
+      {
+        "from": 34348,
+        "to": 34728,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 34728,
+        "to": 35593,
+        "reason": "issue #2916: review.py grows by the ask's clearing helper (a seam without the act never fails a landed ask); test_smoke.py by the fingerprint move's three PRE_2916 pin lines",
+        "issue": "#2916"
       }
     ]
   },
@@ -4118,7 +4172,7 @@
   },
   {
     "path": "tests/unit/test_backends.py",
-    "bytes": 34996,
+    "bytes": 38340,
     "raises": [
       {
         "from": null,
@@ -4137,6 +4191,12 @@
         "to": 34996,
         "reason": "the look lock (issue #1816): the step request's look record test",
         "issue": "#1816"
+      },
+      {
+        "from": 34996,
+        "to": 38340,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
       }
     ]
   },
@@ -4382,7 +4442,7 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 62117,
+    "bytes": 67083,
     "raises": [
       {
         "from": null,
@@ -4401,6 +4461,12 @@
         "to": 62117,
         "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
         "issue": "#2828"
+      },
+      {
+        "from": 62117,
+        "to": 67083,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
       }
     ]
   },
@@ -4802,7 +4868,7 @@
   },
   {
     "path": "tests/unit/test_host_schema.py",
-    "bytes": 12484,
+    "bytes": 13668,
     "raises": [
       {
         "from": null,
@@ -4815,6 +4881,18 @@
         "to": 12484,
         "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
         "issue": "#2738"
+      },
+      {
+        "from": 12484,
+        "to": 13101,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 13101,
+        "to": 13668,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
+        "issue": "#2916"
       }
     ]
   },
@@ -5318,13 +5396,19 @@
   },
   {
     "path": "tests/unit/test_review.py",
-    "bytes": 26275,
+    "bytes": 26614,
     "raises": [
       {
         "from": null,
         "to": 26275,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 26275,
+        "to": 26614,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
       }
     ]
   },
@@ -5498,7 +5582,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 783298,
+    "bytes": 783553,
     "raises": [
       {
         "from": null,
@@ -5547,6 +5631,12 @@
         "to": 783298,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 783298,
+        "to": 783553,
+        "reason": "issue #2916: review.py grows by the ask's clearing helper (a seam without the act never fails a landed ask); test_smoke.py by the fingerprint move's three PRE_2916 pin lines",
+        "issue": "#2916"
       }
     ]
   },
