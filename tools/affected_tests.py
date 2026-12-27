@@ -35,13 +35,13 @@ the coupled loader's own rule — never a silent default.
 
 The module's surfaces divide by consumer:
 
-- The import surface (tools/check_pr.py, tools/pre_pr_gate.py)
-  reads the declaration in process: ALWAYS_RUN, GUARD_INPUTS,
-  FULL_TRIGGERS as data, and guard_needed / needed_guards /
-  e2e_needed under the coupled grammar's own rules (a full
-  trigger stales every declared guard; patterns match in the
-  grammar's shapes — a directory prefix ending in "/", a glob,
-  an exact path).
+- The import surface (the PR runner and the pre-PR gate)
+  reads the declaration in process — the always-run set, the
+  guard registry, the full triggers as data — and answers
+  the guard and e2e questions under the coupled grammar's
+  own rules (a full trigger stales every declared guard;
+  patterns match in the grammar's shapes — a directory
+  prefix ending in "/", a glob, an exact path).
 - The script surface's --guard / --guards / --e2e-needed
   answers are the coupled command's own, delegated to
   `gameright prove affected-tests` against the same
@@ -51,7 +51,7 @@ The module's surfaces divide by consumer:
   carry: the release guard always runs (its scope is the PR's
   own files), so the script answers it here and unions it
   into --guards.
-- The module selection (select_tests) stays this tree's own
+- The module selection stays this tree's own
   derivation. Its hand mappings are DepthDriver's data-edge
   knowledge — the tests that read the roadmap source, the
   catalog data, the profiles, a tool's own test — edges the
@@ -59,13 +59,13 @@ The module's surfaces divide by consumer:
   only through its enclosing package, and a tool module its
   tests import by sys.path not at all; measured on DD #2853,
   comment 8106500255: those classes widen 7–29 modules to
-  the whole suite under the graph alone). Its trigger and
-  words classes are the declaration's, read from the same
-  home, and its default is the coupled derivation's: a
-  change nothing mapped and no test reaches, standing
-  outside the declaration's no-tests classes, selects the
-  whole suite — the safe default, reached the same way the
-  judge reaches it.
+  the whole suite under the graph alone). Its trigger class
+  is the declaration's, read from the same home, and its
+  default is the coupled derivation's: a change nothing
+  mapped and no test reaches, standing outside the
+  declaration's no-tests classes, selects the whole suite —
+  the safe default, reached the same way the judge reaches
+  it.
 
 A change to CI, to this selector, to the entry point that runs
 it, to the package list, or to shared test support selects the
@@ -98,7 +98,7 @@ for other branches' changes, so the PR path runs each guard exactly
 when the change touches its inputs. One change class runs every
 guard, in the coupled grammar's form: a full trigger (the
 declaration's list — a change to what runs the selection proves
-whole, guards included), where the hand-kept GUARD_MACHINERY table
+whole, guards included), where the hand-kept machinery table
 used to stand. The workflows stood in that table until issue
 #2925, and stand out of it now: a workflow change runs the guards
 whose inputs it touches (contracts names gameright.yml), which
@@ -240,8 +240,8 @@ FULL_TRIGGERS = tuple(_DECL.get("full_triggers", ()))
 # tree itself (test_affected_tests). A change the diff-based selection maps
 # elsewhere — or nowhere — can flip any of them: a test file gaining an
 # import staled the selector's expectations in PR #378 and no PR ran the
-# selector's tests, so the failure surfaced only in the full suite on
-# the next PR. Membership is deliberate and small on purpose (the set runs on
+# selector's tests, so the failure surfaced only in the full suite on the
+# next PR. Membership is deliberate and small on purpose (the set runs on
 # every PR): a module joins when its assertions range over the whole tree
 # AND the selection cannot be trusted to pick it when it matters. The set
 # is pinned by tests/unit/test_affected_tests.py.
@@ -272,23 +272,23 @@ def pr_modules(files: list[str]) -> set[str]:
 
 
 # ---------------------------------------------------------------------------
-# Guard scoping (issue #894): the registry stands in the declaration's
-# guards section — every cross-cutting guard, and the files that can
-# stale what it guards: the surface's inputs (the sources its verdict
-# is computed from), its generated outputs (editing one by hand is
-# exactly what the guard exists to catch), and the guard's own
-# implementation. Patterns are repo-relative paths in the declaration
-# grammar's shapes: an exact path, a directory prefix ending in "/",
-# or a glob ("*" crosses "/").
+# Guard scoping (issue #894)
+#
+# Every cross-cutting guard, and the files that can stale what it guards:
+# the surface's inputs (the sources its verdict is computed from), its
+# generated outputs (editing one by hand is exactly what the guard exists
+# to catch), and the guard's own implementation. Patterns are repo-relative
+# paths in the resolve_generated.py shapes: an exact path, a directory
+# prefix ending in "/", or a glob ("*" crosses "/").
 #
 # Two guards are deliberately not in the registry:
-# - "release" (tools/release_check.py, run by check_pr) scans the PR's
-#   own files for secrets, machine paths, game words and oversize files —
-#   any file a PR touches is in its scope by construction, so it always
-#   runs. Its generated-surface sub-checks (the fixture BUILD.md, the Pages
-#   demo) read the same inputs as the game_list guard and the Pages workflow.
+# - "release" (tools/release_check.py, run by check_pr) scans the PR's own
+#   files for secrets, machine paths, game words and oversize files — any
+#   file a PR touches is in its scope by construction, so it always runs.
+#   Its generated-surface sub-checks (the fixture BUILD.md, the Pages demo)
+#   read the same inputs as the game_list guard and the Pages workflow.
 # - The trigger evals are a unit test (tests/unit/test_trigger_evals.py),
-#   selected by the module mapping below when the MCP package changes;
+#   selected by the module mapping above when the MCP package changes;
 #   the index they score against is their subject, not a freshness guard.
 #
 # The registry's agreement with the suite record (design/suite-map.md,
@@ -317,8 +317,7 @@ def _full_trigger_touched(files: list[str]) -> bool:
 
 
 def guard_needed(guard: str, files: list[str]) -> bool:
-    """True when a change can stale what `guard` guards (see the
-    declaration's guards registry).
+    """True when a change can stale what `guard` guards (see GUARD_INPUTS).
 
     The release check always runs (its scope is the PR's own files).
     Any other guard runs when the change touches its inputs — or a
@@ -512,9 +511,9 @@ def is_ancestor(ancestor: str, descendant: str) -> bool:
 # e2e answers are `gameright prove affected-tests`' own, run against
 # this tree's declaration, so the surface the generated workflow's
 # jobs consume is judged by the judge, not by a reading of it. The
-# executable is located the house way (tools/roadmap_check.py's
-# finder): $GAMERIGHT_BIN, then gameright on PATH, then the
-# prescribed per-user venv. No executable standing, or a judge that
+# executable is located the house way — the same finder the
+# roadmap check uses: $GAMERIGHT_BIN, then gameright on PATH,
+# then the prescribed per-user venv. No executable standing, or a judge that
 # fails, refuses in plain words — the answers never fall back to a
 # local reading, which is the two-generations defect the adoption
 # exists to close. The release guard is the one exception: the

@@ -3998,7 +3998,7 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 28128,
+    "bytes": 28063,
     "raises": [
       {
         "from": null,
@@ -5924,7 +5924,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 32008,
+    "bytes": 31908,
     "raises": [
       {
         "from": 25726,

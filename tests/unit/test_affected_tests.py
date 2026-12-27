@@ -420,9 +420,8 @@ class SuiteMapAgreement(unittest.TestCase):
     """The suite record and the selection tables agree (issue #2368).
 
     design/suite-map.md is the suite record (issue #2367);
-    the selection tables — ALWAYS_RUN, GUARD_INPUTS, FULL_TRIGGERS —
-    are tools/affected_tests.py's read of design/affected.yaml,
-    the registry's home since issue #2925.
+    the selection tables are the module's read of
+    design/affected.yaml, the registry's home since issue #2925.
     These pins convert the drift between them from silent to loud: a
     suite added without its record line, a guard renamed on one side
     only, a table entry naming a path that does not stand — each

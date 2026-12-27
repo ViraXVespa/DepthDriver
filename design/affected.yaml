@@ -102,9 +102,8 @@ e2e:
 # guards: every cross-cutting guard, and the files that can
 # stale what it guards — the surface's inputs, its generated
 # outputs, and the guard's own implementation, translated
-# pattern-for-pattern from the placeholder's GUARD_INPUTS,
-# whose per-guard comments are the registry's standing
-# justifications and stand in git history at the move. Two
+# pattern-for-pattern from the placeholder's registry, whose
+# per-guard comments stand above each guard below. Two
 # guards are deliberately not declared, as they were not in
 # the registry: "release" scans the PR's own files, so any
 # file a PR touches is in its scope by construction and it
@@ -112,6 +111,13 @@ e2e:
 # the trigger evals are a unit test, selected by the module
 # mapping when the MCP package changes.
 guards:
+  # design/roadmap.yaml and its renders (ROADMAP.md,
+  # roadmap-badge.json), judged by the GameRight tooling.
+  # README.md is not an input: its progress block is one
+  # render among three, and the block's own staleness is
+  # caught by the full run on main; scoping it in would put
+  # the roadmap guard on every README-currency change for
+  # no verdict the PR path can act on.
   roadmap:
     - design/roadmap.yaml
     - ROADMAP.md
@@ -120,12 +126,17 @@ guards:
     - tools/coupling.py
     - coupling.toml
     - .githooks/
+  # VRAM figures restated in the profiles and docs/VRAM.md,
+  # against workflows/catalog.yaml.
   vram:
     - workflows/catalog.yaml
     - profiles/
     - docs/VRAM.md
     - tools/vram_check.py
     - depthdriver/yamlio.py
+  # The MCP tool inventory in design/mcp-server.md, from
+  # the registry (the server's tool groups plus the dd img
+  # tool list).
   mcp_doc:
     - depthdriver/mcp/
     - depthdriver/imaging/cli.py
@@ -133,10 +144,13 @@ guards:
     - tools/mcp_doc.py
     - tools/mcp_prose.py
     - tools/mcp_registry.py
+  # The CLI command table in docs/CLI.md, from the parser.
   cli_doc:
     - depthdriver/cli/
     - docs/CLI.md
     - tools/cli_doc.py
+  # The what-it-does index (docs/INDEX.md), from the parser,
+  # the feature tour, and the MCP registry (issue #562).
   index_doc:
     - docs/INDEX.md
     - docs/FEATURES.md
@@ -149,6 +163,9 @@ guards:
     - depthdriver/cli/
     - depthdriver/mcp/
     - depthdriver/imaging/cli.py
+  # The showcase page, from FEATURES.md, README's
+  # failure-honesty words, the style packs, the example
+  # pictures, and the CLI/MCP counts.
   showcase:
     - docs/FEATURES.md
     - README.md
@@ -163,6 +180,10 @@ guards:
     - depthdriver/cli/
     - depthdriver/mcp/
     - depthdriver/imaging/cli.py
+  # The docs copies: workflow notes and the catalog's
+  # families/titles, the starter-type counts in the docs,
+  # the field-notes routes, and the telemetry kinds the
+  # code sends.
   docs:
     - workflows/
     - docs/
@@ -172,7 +193,11 @@ guards:
     - depthdriver/
     - tools/docs_check.py
     - tools/docs_gen.py
+    # The minigame fixture's checks.yaml is a byte copy of
+    # the shipped checklist (issue #976). The rest of that
+    # fixture is not a docs-guard input.
     - tests/fixtures/minigame/depthdriver/style/checks.yaml
+  # The hardware profiles' validity against the catalog.
   profiles:
     - profiles/
     - workflows/catalog.yaml
@@ -181,6 +206,9 @@ guards:
     - depthdriver/core/catalog.py
     - depthdriver/cli/
     - dd.py
+  # The fixture game's BUILD.md (dd build-list --check):
+  # the fixture, the catalog, and the loaders the list is
+  # built through.
   game_list:
     - tests/fixtures/minigame/
     - workflows/catalog.yaml
@@ -190,6 +218,9 @@ guards:
     - depthdriver/core/store.py
     - depthdriver/config/
     - dd.py
+  # dd check on the fixture game validates the game
+  # against the whole data ecosystem; its inputs are broad
+  # by nature.
   dd_check:
     - depthdriver/
     - tests/fixtures/minigame/
@@ -200,11 +231,27 @@ guards:
     - styles/
     - glyphs/
     - dd.py
+  # The mesh set's manifest contract: the committed
+  # manifest itself, the library that judges it, and the
+  # corroborate module the judgement reads its claim
+  # classes and parts from. (The set home the entries
+  # enrol — the GLBs and their measurements — is not in
+  # the repo and no PR can stale it; the entry
+  # verification stays a laptop-side check.)
   meshset:
     - tools/meshset/manifest.yaml
     - tools/meshset/setlib.py
     - tools/meshset_check.py
     - depthdriver/mesh/corroborate.py
+  # The front-door claims guard (issue #1207): the claims
+  # registry and the surfaces it judges (README.md, the
+  # feature tour; the showcase renders the tour). The
+  # smoke figures in the copy derive from the case
+  # derivation, so the derivation's own inputs are inputs
+  # too — the smoke package (the declarations) and the
+  # workflow files and catalog a case is derived from: a
+  # change that moves the case count can stale the numbers
+  # the front door states.
   front_door:
     - README.md
     - docs/FEATURES.md
@@ -213,6 +260,13 @@ guards:
     - tools/front_door_check.py
     - depthdriver/smoke/
     - workflows/
+  # The verb-registration guard (issue #922): the three
+  # registrations it diffs (the data CLI tree, the MCP
+  # data-tools list, the studio /data routes), the parser
+  # that mounts the data tree, the backend two /data
+  # routes delegate through, the data layer the studio
+  # decode reads its function names from, and the fixture
+  # game the live Api is built over.
   verb_registration:
     - depthdriver/data/
     - depthdriver/cli/main.py
@@ -221,10 +275,19 @@ guards:
     - depthdriver/studio/backend.py
     - tools/verb_registration.py
     - tests/fixtures/minigame/
+  # The Python-floor scan (issue #1687): its subject is
+  # every .py file in the tree (each is parsed against
+  # the floor's grammar and the gated-call table), and
+  # the floor it judges against is declared in
+  # pyproject.toml.
   floor:
     - "*.py"
     - pyproject.toml
     - tools/floor_check.py
+  # The baseline pawl (issues #1730/#2179): the moves it
+  # judges are written in exactly these files — the two
+  # size baselines, the growth ledger, its growth
+  # records, and the guard and its renderer.
   baseline_pawl:
     - design/file-cap-baseline.json
     - design/docs-baseline.json
@@ -232,6 +295,13 @@ guards:
     - design/baseline-growth.d/
     - tools/baseline_pawl.py
     - tools/baseline_growth.py
+  # GameRight's baseline adjudication (issues
+  # #1939/#2241): it judges the same moves the pawl
+  # judges, in GameRight's record form — the raise record
+  # standing on the entry — so it is scoped to exactly
+  # the pawl's inputs, plus its own tool. The pair run
+  # together until the equivalence #1939 demands for the
+  # pawl's retirement stands across live landings.
   baselines_gr:
     - design/file-cap-baseline.json
     - design/docs-baseline.json
@@ -240,17 +310,27 @@ guards:
     - tools/baseline_pawl.py
     - tools/baseline_growth.py
     - tools/baseline_gr_check.py
+  # The fingerprint-records check (issue #2212): the
+  # change it judges is written in exactly these files —
+  # the records themselves, and the check that names a
+  # standing number carried in flight.
   fingerprint_records:
     - tests/unit/smoke_fingerprints/
     - tools/fingerprint_records.py
+  # A fresh dd init, checked and build-listed: the
+  # templates and the code that stamps, checks and lists
+  # a new game.
   fresh_init:
     - depthdriver/
     - schemas/
     - workflows/catalog.yaml
     - dd.py
+  # The committed SPA bundle, from the app source.
   app_bundle:
     - depthdriver/studio/app/
     - tools/build_app.py
+  # The wheel build + install smoke: the package and its
+  # data files.
   wheel:
     - depthdriver/
     - pyproject.toml
@@ -258,17 +338,28 @@ guards:
     - schemas/
     - workflows/
     - profiles/
+  # The GameRight workflow's own surfaces (gated per job
+  # there): the code map over the code roots declared in
+  # design/routes.yaml;
   code_map:
     - depthdriver/
     - tools/
     - design/code-map.md
     - design/routes.yaml
+  # the routing doors and the docs they name;
   load_graph:
     - design/
     - docs/field-notes/
+  # the file caps, which cap .py/.gd files under the code
+  # roots at the limits design/routes.yaml declares — only
+  # a change to a capped file (or to the limits) can newly
+  # break them;
   file_cap:
     - "*.py"
     - "*.gd"
     - design/routes.yaml
+  # and the contracts proof, whose subject is the
+  # installed GameRight registry itself — the only repo
+  # input is the wiring that installs it.
   contracts:
     - .github/workflows/gameright.yml
