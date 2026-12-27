@@ -1,0 +1,8 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "depthdriver/blender/rig_judge_measure.py"
+  },
+  "entry": null
+}
