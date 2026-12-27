@@ -3996,6 +3996,7 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1794_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_ACTION_FINGERPRINTS"]
     PRE_2954_2955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2954_2955_ACTION_FINGERPRINTS"]
     PRE_2954_2955_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2954_2955_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_2928_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2928_ACTION_FINGERPRINTS"]
 
     def setUp(self):
         self.cases = derived_cases()
@@ -6623,6 +6624,41 @@ class TimeoutCancelTests(TempDirCase):
         self.assertEqual(entry["verdict"], "timeout")
         self.assertIn("did not finish in 1800 s", entry["problems"][0])
         state = coverage_mod.case_state(self.cases["action:generate"],
+                                        ledger_mod.load(self.ledger_file))
+        self.assertEqual(state, "timeout")
+        self.assertIn("timeout", coverage_mod.AWAITING_RUN)
+
+    def test_a_workflow_case_past_the_ceiling_records_timeout_not_fail(self):
+        """Issue #2928: the same discipline on the workflow path, where
+        the old cap's plain error used to fall through to `fail`.
+        Planted at the workflow runner in the wait's own exception
+        shape: the ledger entry and the result carry the `timeout`
+        verdict, the problem names the ceiling, and coverage reads the
+        case as timed out — owed again, never failed."""
+        from depthdriver.comfy.client import ComfyTimeout
+
+        real = runner_mod._run_workflow_case
+
+        def timed_out(case, game, client, fixture_paths, out_root, cancelled=None):
+            raise ComfyTimeout(
+                "ComfyUI run p1 timed out at the 3600 s ceiling: the server "
+                "still held it in its queue, and the wait cancelled it there")
+
+        runner_mod._run_workflow_case = timed_out
+        try:
+            outcome = runner_mod.run_cases(
+                [self.cases["workflow:qwen-int8"]],
+                client=SetupFakeComfy(self.made["mesh"]),
+                ledger_file=self.ledger_file, wait_s=0,
+                progress=lambda s: None, scratch_base=self.base / "run")
+        finally:
+            runner_mod._run_workflow_case = real
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "timeout", row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertEqual(entry["verdict"], "timeout")
+        self.assertIn("3600 s ceiling", entry["problems"][0])
+        state = coverage_mod.case_state(self.cases["workflow:qwen-int8"],
                                         ledger_mod.load(self.ledger_file))
         self.assertEqual(state, "timeout")
         self.assertIn("timeout", coverage_mod.AWAITING_RUN)

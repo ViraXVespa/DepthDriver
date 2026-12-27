@@ -32,6 +32,14 @@ _WEIGHT_KEYS = ("unet_name", "ckpt_name", "clip_name", "model")
 # An idle ComfyUI holds about 1 GiB of VRAM; a loaded weight sits above 2 GiB.
 _OCCUPIED = 2 * 1024 * 1024 * 1024
 
+# The wait's absolute ceiling, in seconds (issue #2928): twice the longest
+# sound completion on record through this client — 1,861.6 s, DD #2763's
+# Qwen run — rounded to the hour. The wait follows the server's word below
+# it (a prompt standing in the queue is alive, however long it takes); the
+# ceiling is what catches the one thing liveness cannot tell from slow: a
+# deadlocked node, standing in the queue forever.
+RUN_CEILING = 3600
+
 
 class ComfyError(ValueError):
     """ComfyUI refused, failed or is not answering. The message is plain words for the studio."""
@@ -40,6 +48,14 @@ class ComfyError(ValueError):
 class ComfyCancelled(ComfyError):
     """A run's `cancelled` callback said stop: `wait` already removed the
     queued prompt, or interrupted that prompt alone, before raising this."""
+
+
+class ComfyTimeout(ComfyError):
+    """A run that still stood in the server's queue at the wait's ceiling:
+    `wait` cancelled the prompt it abandoned before raising this, so no
+    orphan holds the server against the next run. Nothing about the run
+    was judged — this is a timeout, not a failure, and callers record it
+    as one (issue #2928)."""
 
 
 # ---- prompt rejections -----------------------------------------------------------------------------
@@ -488,10 +504,26 @@ class Client:
             self.notes.write(family, self.notes.read()[1])
         return prompt_id
 
-    def wait(self, prompt_id: str, timeout: float = 1200, poll: float = 5,
+    def wait(self, prompt_id: str, timeout: float = RUN_CEILING, poll: float = 5,
              cancelled: Callable[[], bool] | None = None) -> dict:
+        """Wait for one prompt, following the server's word (issue #2928).
+
+        `timeout` is a ceiling, not a judgement on a slow run: while the
+        prompt stands in the server's queue — running or pending, read
+        through `queue_ids()` — the run is alive and the wait continues,
+        and the verdict, when the server completes, is the run's own. A
+        prompt that vanishes from the queue while its history holds no
+        finished run is dead on the server's own word, and the wait ends
+        there, far under the ceiling. The ceiling (RUN_CEILING at the
+        default) catches what liveness cannot: a deadlocked node stands
+        in the queue forever — at the ceiling the wait cancels the prompt
+        it abandons and raises ComfyTimeout, a timeout and not a failure.
+        A queue the server does not answer with is no word either way:
+        the wait keeps to the history poll, whose own read fails fast on
+        a server that has stopped answering."""
         deadline = time.time() + timeout
-        while time.time() < deadline:
+        absent = 0
+        while True:
             if cancelled and cancelled():
                 self.cancel(prompt_id)
                 raise ComfyCancelled("Cancelled")
@@ -507,10 +539,31 @@ class Client:
                         self.cancel(prompt_id)
                         raise ComfyCancelled("Cancelled")
                     return item
+            if time.time() >= deadline:
+                self.cancel(prompt_id)
+                raise ComfyTimeout(
+                    f"ComfyUI run {prompt_id} timed out at the {int(timeout)} s ceiling: "
+                    "the server still held it in its queue, and the wait cancelled it there")
+            state = self.queue_ids()
+            if state is None:
+                absent = 0
+            else:
+                running, pending = state
+                if prompt_id in running or prompt_id in pending:
+                    absent = 0
+                else:
+                    # Absent from the queue and (this poll) from history.
+                    # One read could catch the server mid-move between the
+                    # two; two in a row are the server's word that the run
+                    # is gone.
+                    absent += 1
+                    if absent >= 2:
+                        raise ComfyError(
+                            f"ComfyUI run {prompt_id} is gone: the server's queue no "
+                            "longer names it and its history holds no finished run")
             time.sleep(poll)
-        raise ComfyError(f"ComfyUI run {prompt_id} did not finish in {int(timeout)} s")
 
-    def run(self, graph: dict, dest: Path, timeout: float = 1200,
+    def run(self, graph: dict, dest: Path, timeout: float = RUN_CEILING,
             cancelled: Callable[[], bool] | None = None) -> Path:
         """Queue, wait, save the first output (picture, audio or 3D) to dest."""
         return self.save_first(self.wait(self.queue(graph), timeout, cancelled=cancelled), dest)
