@@ -271,6 +271,12 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # the floor's grammar and the gated-call table), and the floor it
     # judges against is declared in pyproject.toml.
     "floor": ("*.py", "pyproject.toml", "tools/floor_check.py"),
+    # The import-direction guard (tools/layer_check.py, issue
+    # #1795): its subject is the package's whole import graph, the
+    # layer table in the code map, and its shrink-only baseline —
+    # any package change can move an edge.
+    "layers": ("depthdriver/", "design/code-map.md",
+               "design/layer-baseline.json", "tools/layer_check.py"),
     # The baseline pawl (tools/baseline_pawl.py, issues
     # #1730/#2179): the moves it judges are written in exactly
     # these files — the two size baselines, the growth ledger,
