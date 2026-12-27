@@ -149,7 +149,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 67339,
+    "bytes": 68087,
     "raises": [
       {
         "from": 51536,
@@ -348,6 +348,12 @@
         "to": 99117,
         "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
         "issue": "#2893"
+      },
+      {
+        "from": 67339,
+        "to": 68087,
+        "reason": "DD #2993: the divergence record stands in the measure's own module (typedrift) with its tests; the CLI gains the grounded/refusal lines; the what-it-does index regenerated over them",
+        "issue": "#2993"
       }
     ]
   },
@@ -1176,6 +1182,18 @@
         "to": 92423,
         "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
         "issue": "#1802"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/core/typedrift.py",
+    "bytes": 20732,
+    "raises": [
+      {
+        "from": null,
+        "to": 20732,
+        "reason": "DD #2993: the divergence record stands in the measure's own module (typedrift) with its tests; the CLI gains the grounded/refusal lines; the what-it-does index regenerated over them",
+        "issue": "#2993"
       }
     ]
   },
@@ -6365,6 +6383,18 @@
         "to": 14445,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_typedrift.py",
+    "bytes": 16189,
+    "raises": [
+      {
+        "from": null,
+        "to": 16189,
+        "reason": "DD #2993: the divergence record stands in the measure's own module (typedrift) with its tests; the CLI gains the grounded/refusal lines; the what-it-does index regenerated over them",
+        "issue": "#2993"
       }
     ]
   },
