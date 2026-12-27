@@ -131,6 +131,20 @@ class StepsMixin:
             raise ApiError(409, f"{row['label']} is approved. Reopen it to change it.", gate="locked", step=step)
         return row
 
+    def require_unlocked(self, doc: dict, step: str) -> dict:
+        """The set gate (DD #2873): a step's fields may be set unless the
+        step is switched off or already approved. The availability half
+        of `require_open` is the walk's law, not the writer's — a field
+        set may land ahead of the walk (the agent surface's standing
+        use), an approved step's may not."""
+        from depthdriver.studio.backend import ApiError
+        row = self._step_row(doc, step)
+        if row.get("bypassed"):
+            raise ApiError(409, f"{row['label']} is switched off on this subject.", gate="bypassed", step=step)
+        if row["status"] == "done":
+            raise ApiError(409, f"{row['label']} is approved. Reopen it to change it.", gate="locked", step=step)
+        return row
+
     def set_step(self, subject_id: str, step: str, body: dict) -> dict:
         from depthdriver.studio.backend import ApiError, who
         doc = self._load(subject_id)

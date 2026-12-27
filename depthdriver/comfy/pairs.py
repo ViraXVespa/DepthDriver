@@ -42,21 +42,10 @@ from collections import Counter
 from pathlib import Path
 
 from depthdriver.comfy import workflows as W
+from depthdriver.comfy.pairgraph import _model_files, _recipe, _recipe_text
 from depthdriver.comfy.variants import build_variant, workflows_dir
 
 EDIT_SUFFIX = "-edit"
-MODEL_FILE_SUFFIXES = (".safetensors", ".ckpt", ".pt", ".pth", ".gguf")
-
-# The sampling recipe: the settings that make a run the run it is, read off the
-# nodes that carry them. Links, seeds and denoise are not recipe (see docstring).
-RECIPE_SETTINGS: dict[str, tuple[str, ...]] = {
-    "KSampler": ("steps", "cfg", "sampler_name", "scheduler"),
-    "KSamplerSelect": ("sampler_name",),
-    "BasicScheduler": ("scheduler", "steps"),
-    "Flux2Scheduler": ("steps",),
-    "CFGGuider": ("cfg",),
-}
-
 # (still workflow id, model file) -> why that file stands in one twin only. Every
 # measured one-sided file must appear here, and every entry must name one:
 # workflow_pair_problems fails on either direction of mismatch.
@@ -112,35 +101,6 @@ RECIPE_EXEMPTIONS: dict[str, str] = {
         "model's own, and parity between them would break one twin or the "
         "other",
 }
-
-
-def _model_files(api: dict) -> Counter:
-    """The model files a graph loads, counted, by loader-node file name."""
-    out: Counter = Counter()
-    for node in api.values():
-        for value in (node.get("inputs") or {}).values():
-            if isinstance(value, str) and value.endswith(MODEL_FILE_SUFFIXES):
-                out[value] += 1
-    return out
-
-
-def _recipe(api: dict) -> Counter:
-    """The graph's sampling recipe, counted: (node class, its recipe settings)."""
-    out: Counter = Counter()
-    for node in api.values():
-        settings = RECIPE_SETTINGS.get(node.get("class_type") or "")
-        if settings is None:
-            continue
-        inputs = node.get("inputs") or {}
-        entry = tuple((name, inputs.get(name)) for name in settings
-                      if isinstance(inputs.get(name), (str, int, float, bool)))
-        out[(node["class_type"], entry)] += 1
-    return out
-
-
-def _recipe_text(entry: tuple) -> str:
-    cls, settings = entry
-    return f"{cls} ({', '.join(f'{k}={v!r}' for k, v in settings)})"
 
 
 def pair_problems(still_id: str, still: dict, edit_id: str, edit: dict,

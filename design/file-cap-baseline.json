@@ -480,18 +480,6 @@
     ]
   },
   {
-    "path": "depthdriver/comfy/pairs.py",
-    "bytes": 10483,
-    "raises": [
-      {
-        "from": null,
-        "to": 10483,
-        "reason": "the pair guard's exemption table gains the zimage pair's recorded difference, with its reason (DD #870)",
-        "issue": "#870"
-      }
-    ]
-  },
-  {
     "path": "depthdriver/comfy/variants.py",
     "bytes": 13535,
     "raises": [
@@ -1141,7 +1129,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 271657,
+    "bytes": 272122,
     "raises": [
       {
         "from": 161972,
@@ -1346,12 +1334,18 @@
         "to": 271657,
         "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
+      },
+      {
+        "from": 271657,
+        "to": 272122,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 121205,
+    "bytes": 124066,
     "raises": [
       {
         "from": 103812,
@@ -1436,6 +1430,24 @@
         "to": 121205,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 121205,
+        "to": 122333,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
+      },
+      {
+        "from": 122333,
+        "to": 122399,
+        "reason": "DD #2873: the CLI's Api carries its jobs registry path",
+        "issue": "#2873"
+      },
+      {
+        "from": 122399,
+        "to": 124066,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -2199,7 +2211,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 227657,
+    "bytes": 230803,
     "raises": [
       {
         "from": 177543,
@@ -2398,6 +2410,18 @@
         "to": 227657,
         "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
         "issue": "#2840"
+      },
+      {
+        "from": 227657,
+        "to": 229120,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
+      },
+      {
+        "from": 229075,
+        "to": 230803,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },
@@ -2896,7 +2920,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 92730,
+    "bytes": 93214,
     "raises": [
       {
         "from": 85088,
@@ -2951,6 +2975,18 @@
         "to": 92730,
         "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
         "issue": "#2828"
+      },
+      {
+        "from": 92730,
+        "to": 93012,
+        "reason": "DD #2874: the smoke runner's op cases plant through the Studio's section save",
+        "issue": "#2874"
+      },
+      {
+        "from": 93012,
+        "to": 93214,
+        "reason": "DD #2874: the op-case plant's exception stated in place",
+        "issue": "#2874"
       }
     ]
   },
@@ -3058,7 +3094,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 25312,
+    "bytes": 40661,
     "raises": [
       {
         "from": 23790,
@@ -3095,6 +3131,12 @@
         "to": 25312,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 25312,
+        "to": 40661,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
@@ -3219,18 +3261,6 @@
         "to": 17124,
         "reason": "the download's running flag is claimed under its own lock before planning, and given back if the start is refused",
         "issue": "#1862"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/studio/marks.py",
-    "bytes": 10194,
-    "raises": [
-      {
-        "from": 10188,
-        "to": 10194,
-        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
-        "issue": "#1785"
       }
     ]
   },
@@ -3392,7 +3422,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 26257,
+    "bytes": 27063,
     "raises": [
       {
         "from": 21244,
@@ -3447,6 +3477,12 @@
         "to": 26257,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 26257,
+        "to": 27063,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
@@ -3974,13 +4010,19 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 24773,
+    "bytes": 24938,
     "raises": [
       {
         "from": null,
         "to": 24773,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 24773,
+        "to": 24938,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -4549,18 +4591,6 @@
     ]
   },
   {
-    "path": "tests/unit/test_env_check.py",
-    "bytes": 10354,
-    "raises": [
-      {
-        "from": null,
-        "to": 10354,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
-      }
-    ]
-  },
-  {
     "path": "tests/unit/test_export_contract.py",
     "bytes": 20617,
     "raises": [
@@ -4755,18 +4785,6 @@
         "to": 61662,
         "reason": "DD #2864: the board list's tests \u2014 the blocked hold, the stale and unreadable lists, the waiting-external hold, the normalisation reads; the raise is denominated in design/baseline-growth.d/2864-test-gpu-feeder-board-list.json",
         "issue": "#2864"
-      }
-    ]
-  },
-  {
-    "path": "tests/unit/test_guidecheck.py",
-    "bytes": 10533,
-    "raises": [
-      {
-        "from": null,
-        "to": 10533,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
       }
     ]
   },
@@ -5149,24 +5167,6 @@
     ]
   },
   {
-    "path": "tests/unit/test_pictures_registry.py",
-    "bytes": 10252,
-    "raises": [
-      {
-        "from": null,
-        "to": 10249,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
-      },
-      {
-        "from": 10249,
-        "to": 10252,
-        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
-        "issue": "#1785"
-      }
-    ]
-  },
-  {
     "path": "tests/unit/test_posevar.py",
     "bytes": 16475,
     "raises": [
@@ -5359,18 +5359,6 @@
       {
         "from": null,
         "to": 83579,
-        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
-        "issue": "#2810"
-      }
-    ]
-  },
-  {
-    "path": "tests/unit/test_rigset.py",
-    "bytes": 10362,
-    "raises": [
-      {
-        "from": null,
-        "to": 10362,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
       }
@@ -5684,7 +5672,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 463822,
+    "bytes": 470297,
     "raises": [
       {
         "from": null,
@@ -5709,6 +5697,12 @@
         "to": 463822,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 463822,
+        "to": 470297,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
       }
     ]
   },
@@ -5942,7 +5936,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 31686,
+    "bytes": 32049,
     "raises": [
       {
         "from": 25726,
@@ -6003,6 +5997,12 @@
         "to": 31686,
         "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
         "issue": "#2317"
+      },
+      {
+        "from": 31686,
+        "to": 32049,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -6090,7 +6090,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 51248,
+    "bytes": 51628,
     "raises": [
       {
         "from": 29729,
@@ -6163,6 +6163,12 @@
         "to": 51248,
         "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 51248,
+        "to": 51628,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -6812,7 +6818,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 32308,
+    "bytes": 32864,
     "raises": [
       {
         "from": 30432,
@@ -6849,6 +6855,12 @@
         "to": 32308,
         "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
         "issue": "#2561"
+      },
+      {
+        "from": 32308,
+        "to": 32864,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
       }
     ]
   },

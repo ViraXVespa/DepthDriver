@@ -25,31 +25,18 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, add_pair_record, add_ref, add_ref_rule,
-                              add_signature, all_associations, approve_fill,
-                              association_feed,
-                              association_words, brick_ref_declaration, create_subject,
-                              families_with_origin, find, find_links, find_pair_records,
-                              get, graph, ingest_cell_catalog, lift_facet_refs, linked_flags,
-                              place_ref,
-                              read_cell_catalog, ref_drift, ref_tree, reject_fill, remove_family,
-                              remove_pair_record,
-                              remove_ref, remove_ref_rule, remove_signature, remove_subject, rule_feed,
-                              rule_words,
-                              seed_ref, set_family, set_field, set_fields,
-                              set_many, subject_fills, subject_ref_rules, tag_pool,
-                              tag_ref,
-                              type_ref_rules, update_link, upload_lore,
-                              workflow_ref_declaration, write_data_export)
-from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
-from depthdriver.data.voice import (add_voice_ref_rule, build_subject_profile,
-                                    confirm_subject_profile, profile_view,
-                                    recast_subject_voice, remove_voice_ref_rule,
-                                    seat_voice_ref, subject_voice_rules,
+from depthdriver.data import (all_associations, association_feed,
+                              association_words, brick_ref_declaration,
+                              families_with_origin, find, find_links,
+                              find_pair_records, get, graph, linked_flags,
+                              read_cell_catalog, ref_drift, ref_tree, rule_feed,
+                              rule_words, subject_fills, subject_ref_rules,
+                              tag_pool, type_ref_rules,
+                              workflow_ref_declaration)
+from depthdriver.data.bodyroute import sprite_read_view
+from depthdriver.data.voice import (profile_view, subject_voice_rules,
                                     voice_rule_feed, voice_rule_words, voice_view)
 from depthdriver.data.progression import load_progression
-from depthdriver.data.sheet import (compose_sheet, lock_sheet, unlock_sheet,
-                                    verify_sheet)
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -563,6 +550,12 @@ def _data_tools() -> list[_Tool]:
         _Tool("sheet_verify", "Audit a subject's reference sheets against their provenance: the sheet file's own hash and every source picture's. Read-only. Returns ok and the problems found — a locked sheet with any drift is the silent change the lock exists to catch.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               _h_sheet_verify),
+        _Tool("typeset", "Typeset one story-scene panel (issue #2895): render the panel's declared lettering rows and its standing detail objects onto its approved picture, deterministically — the same declarations over the same picture render the same picture, byte for byte — and write the typeset still beside the picture (or at out, under the game root), returning the render's account: what was typeset under what direction, and what stood unperformed. Text is typeset by the tooling, never generated into art; the still is not registered as approved. Refuses in plain words when the panel holds no approved picture or declares nothing the typesetter performs. Needs --write. Not for composing a panel from its layers, use the composite step; not for a reference sheet, use sheet_compose.",
+              _args("type", "id", "panel", type=_str("the subject type"), id=_str("the subject id"),
+                    panel=_str("the panel row to typeset"),
+                    step=_opt(_str("the panels step (default: panels)")),
+                    out=_opt(_str("write the typeset still here, under the game root (default: beside the panel's picture, as <name>.typeset.png)"))),
+              _h_typeset),
         _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it declares its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. For a step that makes one picture per panel row (a story scene's panels step), name the panel: the packet is that row's own — its description as the prompt's core under the type's lock, its framing, and its cast subjects' lent approved pictures as references with their role records — and a panels step asked without a panel refuses and names its panels. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
@@ -978,21 +971,22 @@ def _h_pair(server: "Server", args: dict) -> dict:
     for field in ("about_rel", "scope", "note", "source"):
         if args.get(field) is not None:
             record[field] = args[field]
-    return add_pair_record(server.backend.store, args["type"], args["id"], record,
-                           by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_pair_add(args["type"], args["id"], record,
+                                                by=args.get("by") or server.by))
 
 
 def _h_pair_remove(server: "Server", args: dict) -> dict:
     server._need_write()
-    return remove_pair_record(server.backend.store, args["type"], args["id"], args["target"],
-                              claim=args.get("claim"), about_rel=args.get("about_rel"),
-                              by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_pair_remove(args["type"], args["id"], args["target"],
+                                                   claim=args.get("claim"),
+                                                   about_rel=args.get("about_rel"),
+                                                   by=args.get("by") or server.by))
 
 
 def _h_remove_subject(server: "Server", args: dict) -> dict:
     server._need_write()
-    return remove_subject(server.backend.store, args["type"], args["id"],
-                          by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_remove_subject(args["type"], args["id"],
+                                                      by=args.get("by") or server.by))
 
 
 def _h_pairs(server: "Server", args: dict) -> dict:
@@ -1005,9 +999,20 @@ def _h_pairs(server: "Server", args: dict) -> dict:
 
 def _h_create(server: "Server", args: dict) -> dict:
     server._need_write()
-    return create_subject(server.backend.store, args["type"], args["name"],
-                          subject_id=args.get("id"), template=args.get("template"),
-                          by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_create(args["type"], args["name"],
+                                              subject_id=args.get("id"),
+                                              template=args.get("template"),
+                                              by=args.get("by") or server.by))
+
+
+def _op(call):
+    """A Studio data operation (DD #2873): its refusal in the tool
+    error's form — the operation's own words, carried as the value
+    error every handler's refusal already travels as."""
+    try:
+        return call()
+    except ApiError as exc:
+        raise ValueError(exc.message) from None
 
 
 def _signer(server: "Server", args: dict) -> str | None:
@@ -1033,18 +1038,16 @@ def _flagged_rows(store, subject_ids, by: str | None) -> list[dict]:
 
 def _h_set(server: "Server", args: dict) -> dict:
     server._need_write()
-    store = server.backend.store
-    doc = set_field(store, args["type"], args["id"], args["path"], args["value"],
-                    by=args.get("by") or server.by)
-    return {"subject": doc,
-            "flagged": _flagged_rows(store, [args["id"]], _signer(server, args))}
+    return server.api.data_set(args["type"], args["id"],
+                               {"path": args["path"], "value": args["value"],
+                                "by": args.get("by") or server.by})
 
 
 def _h_set_fields(server: "Server", args: dict) -> dict:
     server._need_write()
     store = server.backend.store
-    report = set_fields(store, args["type"], args["id"], args["items"],
-                        by=args.get("by") or server.by)
+    report = _op(lambda: server.api.data_set_fields(args["type"], args["id"], args["items"],
+                                                    by=args.get("by") or server.by))
     if report["refused"] is None:
         report["flagged"] = _flagged_rows(store, [args["id"]], _signer(server, args))
     return report
@@ -1053,8 +1056,9 @@ def _h_set_fields(server: "Server", args: dict) -> dict:
 def _h_set_many(server: "Server", args: dict) -> dict:
     server._need_write()
     store = server.backend.store
-    report = set_many(store, args.get("type"), args.get("tag"), args.get("name"),
-                      args["path"], args["value"], by=args.get("by") or server.by)
+    report = _op(lambda: server.api.data_set_many(args.get("type"), args.get("tag"),
+                                                  args.get("name"), args["path"], args["value"],
+                                                  by=args.get("by") or server.by))
     report["flagged"] = _flagged_rows(store, [row["id"] for row in report["applied"]],
                                        _signer(server, args))
     return report
@@ -1062,24 +1066,31 @@ def _h_set_many(server: "Server", args: dict) -> dict:
 
 def _h_link(server: "Server", args: dict) -> dict:
     server._need_write()
-    return add_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
-                    props=args.get("props") or {}, by=args.get("by") or server.by,
-                    about=args.get("about"), phase=args.get("phase"),
-                    from_kind=args.get("from_kind"), to_kind=args.get("to_kind"),
-                    participation=args.get("participation"))
+    return _op(lambda: server.api.data_add_link(args["type"], args["id"], args["rel"],
+                                                args["target"],
+                                                props=args.get("props") or {},
+                                                by=args.get("by") or server.by,
+                                                about=args.get("about"), phase=args.get("phase"),
+                                                from_kind=args.get("from_kind"),
+                                                to_kind=args.get("to_kind"),
+                                                participation=args.get("participation")))
 
 
 def _h_update_link(server: "Server", args: dict) -> dict:
     server._need_write()
-    return update_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
-                       props=args.get("props") or {}, by=args.get("by") or server.by,
-                       about=args.get("about"), phase=args.get("phase"))
+    return _op(lambda: server.api.data_update_link(args["type"], args["id"], args["rel"],
+                                                   args["target"],
+                                                   props=args.get("props") or {},
+                                                   by=args.get("by") or server.by,
+                                                   about=args.get("about"),
+                                                   phase=args.get("phase")))
 
 
 def _h_upload_lore(server: "Server", args: dict) -> dict:
     server._need_write()
-    return upload_lore(server.backend.store, args["filename"], args["text"],
-                       name=args.get("name"), by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_upload_lore(args["filename"], args["text"],
+                                                   name=args.get("name"),
+                                                   by=args.get("by") or server.by))
 
 
 def _h_sheet_compose(server: "Server", args: dict) -> dict:
@@ -1088,90 +1099,108 @@ def _h_sheet_compose(server: "Server", args: dict) -> dict:
              if args.get(view)}
     spec = {"views": views, "details": args.get("details") or [],
             "lines": args.get("lines") or [], "height": args.get("height")}
-    return compose_sheet(server.backend.store, args["type"], args["id"], spec,
-                         by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_sheet_compose(args["type"], args["id"], spec,
+                                                     by=args.get("by") or server.by))
+
+
+def _h_typeset(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from depthdriver.style import typeset as typeset_mod
+    store = server.backend.store
+    doc = store.load(args["id"])
+    try:
+        return typeset_mod.typeset_panel(store.game, store, doc,
+                                         args.get("step") or "panels",
+                                         args["panel"], out=args.get("out"))
+    except typeset_mod.TypesetError as exc:
+        raise ValueError(str(exc)) from None
 
 
 def _h_sheet_lock(server: "Server", args: dict) -> dict:
     server._need_write()
-    return lock_sheet(server.backend.store, args["type"], args["id"],
-                      by=args.get("by") or server.by, version=args.get("version"))
+    return _op(lambda: server.api.data_sheet_lock(args["type"], args["id"],
+                                                  by=args.get("by") or server.by,
+                                                  version=args.get("version")))
 
 
 def _h_sheet_unlock(server: "Server", args: dict) -> dict:
     server._need_write()
-    return unlock_sheet(server.backend.store, args["type"], args["id"],
-                        version=args.get("version"))
+    return _op(lambda: server.api.data_sheet_unlock(args["type"], args["id"],
+                                                    version=args.get("version")))
 
 
 def _h_sheet_verify(server: "Server", args: dict) -> dict:
-    problems = verify_sheet(server.backend.store, args["type"], args["id"])
+    problems = _op(lambda: server.api.data_sheet_verify(args["type"], args["id"]))
     return {"ok": not problems, "problems": problems}
 
 
 def _h_refs_add(server: "Server", args: dict) -> dict:
     server._need_write()
-    return add_ref(server.backend.store, args["type"], args["id"], args["file"],
-                   family=args.get("family"), slot=args.get("slot"),
-                   source_kind=args.get("source") or "provided",
-                   by=args.get("by") or server.by,
-                   replace=bool(args.get("replace")),
-                   tags=args.get("tags"))
+    return _op(lambda: server.api.data_refs_add(args["type"], args["id"], args["file"],
+                                                family=args.get("family"), slot=args.get("slot"),
+                                                source_kind=args.get("source") or "provided",
+                                                by=args.get("by") or server.by,
+                                                replace=bool(args.get("replace")),
+                                                tags=args.get("tags")))
 
 
 def _h_refs_tag(server: "Server", args: dict) -> dict:
     server._need_write()
-    return tag_ref(server.backend.store, args["type"], args["id"], args["name"],
-                   add=args.get("add"), remove=args.get("remove"),
-                   set=args.get("set"), by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_tag(args["type"], args["id"], args["name"],
+                                                add=args.get("add"), remove=args.get("remove"),
+                                                set=args.get("set"),
+                                                by=args.get("by") or server.by))
 
 
 def _h_refs_place(server: "Server", args: dict) -> dict:
     server._need_write()
-    return place_ref(server.backend.store, args["type"], args["id"], args["name"],
-                     family=args.get("family"), slot=args.get("slot"),
-                     by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_place(args["type"], args["id"], args["name"],
+                                                  family=args.get("family"), slot=args.get("slot"),
+                                                  by=args.get("by") or server.by))
 
 
 def _h_refs_remove(server: "Server", args: dict) -> dict:
     server._need_write()
-    return remove_ref(server.backend.store, args["type"], args["id"], args["name"],
-                      by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_remove(args["type"], args["id"], args["name"],
+                                                   by=args.get("by") or server.by))
 
 
 def _h_refs_seed(server: "Server", args: dict) -> dict:
     server._need_write()
-    return seed_ref(server.backend.store, args["type"], args["id"], args["name"],
-                    slot=args.get("slot") or "front", by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_seed(args["type"], args["id"], args["name"],
+                                                 slot=args.get("slot") or "front",
+                                                 by=args.get("by") or server.by))
 
 
 def _h_refs_signature_add(server: "Server", args: dict) -> dict:
     server._need_write()
-    return add_signature(server.backend.store, args["type"], args["id"], args["name"],
-                         label=args.get("label"), words=args.get("words"),
-                         by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_signature_add(args["type"], args["id"], args["name"],
+                                                          label=args.get("label"),
+                                                          words=args.get("words"),
+                                                          by=args.get("by") or server.by))
 
 
 def _h_refs_signature_remove(server: "Server", args: dict) -> dict:
     server._need_write()
-    return remove_signature(server.backend.store, args["type"], args["id"], args["name"],
-                            by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_signature_remove(args["type"], args["id"],
+                                                             args["name"],
+                                                             by=args.get("by") or server.by))
 
 
 def _h_refs_family_set(server: "Server", args: dict) -> dict:
     server._need_write()
-    return set_family(server.backend.store.game, args["family"])
+    return _op(lambda: server.api.data_refs_family_set(args["family"]))
 
 
 def _h_refs_family_remove(server: "Server", args: dict) -> dict:
     server._need_write()
-    return remove_family(server.backend.store.game, args["family"])
+    return _op(lambda: server.api.data_refs_family_remove(args["family"]))
 
 
 def _h_refs_lift_facet(server: "Server", args: dict) -> dict:
     server._need_write()
-    return lift_facet_refs(server.backend.store, args["type"], args["id"],
-                           by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_lift_facet(args["type"], args["id"],
+                                                       by=args.get("by") or server.by))
 
 
 def _h_refs_ingest(server: "Server", args: dict) -> dict:
@@ -1180,8 +1209,8 @@ def _h_refs_ingest(server: "Server", args: dict) -> dict:
 
     catalog = Path(args["catalog"])
     rows = read_cell_catalog(catalog)
-    return ingest_cell_catalog(server.backend.store, args["type"], rows,
-                               catalog.parent, by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_ingest(args["type"], rows, catalog.parent,
+                                                   by=args.get("by") or server.by))
 
 
 def _h_refs_families(server: "Server", args: dict) -> dict:
@@ -1214,15 +1243,15 @@ def _h_refs_rules(server: "Server", args: dict) -> dict:
 
 def _h_refs_rule_add(server: "Server", args: dict) -> dict:
     server._need_write()
-    return add_ref_rule(server.backend.store, args["type"], args["id"],
-                        {"when": args["when"], "use": args["use"]},
-                        by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_rule_add(args["type"], args["id"],
+                                                     {"when": args["when"], "use": args["use"]},
+                                                     by=args.get("by") or server.by))
 
 
 def _h_refs_rule_remove(server: "Server", args: dict) -> dict:
     server._need_write()
-    return remove_ref_rule(server.backend.store, args["type"], args["id"], args["number"],
-                           by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_rule_remove(args["type"], args["id"], args["number"],
+                                                        by=args.get("by") or server.by))
 
 
 def _h_refs_associations(server: "Server", args: dict) -> dict:
@@ -1300,14 +1329,15 @@ def _h_refs_fill(server: "Server", args: dict) -> dict:
 
 def _h_refs_fill_approve(server: "Server", args: dict) -> dict:
     server._need_write()
-    return approve_fill(server.backend.store, args["type"], args["id"], args["name"],
-                        by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_fill_approve(args["type"], args["id"], args["name"],
+                                                         by=args.get("by") or server.by))
 
 
 def _h_refs_fill_reject(server: "Server", args: dict) -> dict:
     server._need_write()
-    return reject_fill(server.backend.store, args["type"], args["id"], args["name"],
-                       args["reason"], by=args.get("by") or server.by)
+    return _op(lambda: server.api.data_refs_fill_reject(args["type"], args["id"], args["name"],
+                                                        args["reason"],
+                                                        by=args.get("by") or server.by))
 
 
 def _voice_out(doc: dict) -> dict:
@@ -1322,41 +1352,42 @@ def _voice_out(doc: dict) -> dict:
 
 def _h_voice_add(server: "Server", args: dict) -> dict:
     server._need_write()
-    doc = seat_voice_ref(server.backend.store, args["type"], args["id"],
-                         args["citation"], family=args.get("family"),
-                         slot=args.get("slot"),
-                         source_kind=args.get("source") or "provided",
-                         provenance=args.get("provenance"),
-                         by=args.get("by") or server.by)
+    doc = _op(lambda: server.api.data_voice_add(args["type"], args["id"],
+                                                args["citation"], family=args.get("family"),
+                                                slot=args.get("slot"),
+                                                source_kind=args.get("source") or "provided",
+                                                provenance=args.get("provenance"),
+                                                by=args.get("by") or server.by))
     return _voice_out(doc)
 
 
 def _h_voice_profile(server: "Server", args: dict) -> dict:
     server._need_write()
-    doc = build_subject_profile(server.backend.store, args["type"], args["id"],
-                                by=args.get("by") or server.by)
+    doc = _op(lambda: server.api.data_voice_profile(args["type"], args["id"],
+                                                    by=args.get("by") or server.by))
     return _voice_out(doc)
 
 
 def _h_body_read(server: "Server", args: dict) -> dict:
     server._need_write()
     step = args.get("step") or "body"
-    build_sprite_read(server.backend.store, args["type"], args["id"], step,
-                      by=args.get("by") or server.by)
+    _op(lambda: server.api.data_body_read(args["type"], args["id"], step,
+                                          by=args.get("by") or server.by))
     return sprite_read_view(server.backend.store, args["type"], args["id"], step)
 
 
 def _h_voice_confirm(server: "Server", args: dict) -> dict:
     server._need_write()
-    doc = confirm_subject_profile(server.backend.store, args["type"], args["id"],
-                                  by=args.get("by") or server.by)
+    doc = _op(lambda: server.api.data_voice_confirm(args["type"], args["id"],
+                                                    by=args.get("by") or server.by))
     return _voice_out(doc)
 
 
 def _h_voice_recast(server: "Server", args: dict) -> dict:
     server._need_write()
-    doc = recast_subject_voice(server.backend.store, args["type"], args["id"],
-                               args["detail"], by=args.get("by") or server.by)
+    doc = _op(lambda: server.api.data_voice_recast(args["type"], args["id"],
+                                                   args["detail"],
+                                                   by=args.get("by") or server.by))
     return _voice_out(doc)
 
 
@@ -1380,22 +1411,23 @@ def _h_voice_rules(server: "Server", args: dict) -> dict:
 
 def _h_voice_rule_add(server: "Server", args: dict) -> dict:
     server._need_write()
-    doc = add_voice_ref_rule(server.backend.store, args["type"], args["id"],
-                             {"when": args["when"], "use": args["use"]},
-                             by=args.get("by") or server.by)
+    doc = _op(lambda: server.api.data_voice_rule_add(args["type"], args["id"],
+                                                     {"when": args["when"], "use": args["use"]},
+                                                     by=args.get("by") or server.by))
     return _voice_out(doc)
 
 
 def _h_voice_rule_remove(server: "Server", args: dict) -> dict:
     server._need_write()
-    doc = remove_voice_ref_rule(server.backend.store, args["type"], args["id"],
-                                args["number"], by=args.get("by") or server.by)
+    doc = _op(lambda: server.api.data_voice_rule_remove(args["type"], args["id"],
+                                                        args["number"],
+                                                        by=args.get("by") or server.by))
     return _voice_out(doc)
 
 
 def _h_export_data(server: "Server", args: dict) -> dict:
     server._need_write()
-    path, doc = write_data_export(server.backend.store)
+    path, doc = _op(lambda: server.api.data_write_export())
     return {"path": str(path), "subjects": len(doc["subjects"])}
 
 
@@ -1403,12 +1435,11 @@ def _h_export_dataset(server: "Server", args: dict) -> dict:
     server._need_write()
     from pathlib import Path
 
-    from depthdriver.data.dataset import write_dataset
-    folder, doc = write_dataset(server.backend.store,
-                                Path(args["out"]) if args.get("out") else None,
-                                name=args.get("name"), resolution=args.get("resolution") or 1024,
-                                trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")),
-                                kohya=bool(args.get("kohya")), repeats=args.get("repeats"))
+    folder, doc = _op(lambda: server.api.data_write_dataset(
+        out=args.get("out"), name=args.get("name"),
+        resolution=args.get("resolution") or 1024,
+        trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")),
+        kohya=bool(args.get("kohya")), repeats=args.get("repeats")))
     return {"path": str(folder), "pictures": len(doc["entries"]), "left_out": len(doc["excluded"]),
             "trigger": doc["trigger"], "kohya": doc.get("kohya")}
 
@@ -1450,18 +1481,17 @@ def _h_register_lora(server: "Server", args: dict) -> dict:
     server._need_write()
     from pathlib import Path
 
-    from depthdriver.data.lora import register_lora
-    return register_lora(server.backend.store, args["type"], args["id"],
-                         Path(args["run"]), strength=args.get("strength"))
+    return _op(lambda: server.api.data_register_lora(args["type"], args["id"],
+                                                     args["run"],
+                                                     strength=args.get("strength")))
 
 
 def _h_export_subject(server: "Server", args: dict) -> dict:
     server._need_write()
     from pathlib import Path
 
-    from depthdriver.data.travel import export_subject
-    _folder, report = export_subject(server.backend.store, args["type"], args["id"],
-                                     Path(args["out"]) if args.get("out") else None)
+    _folder, report = _op(lambda: server.api.data_export_subject(
+        args["type"], args["id"], out=args.get("out")))
     return report
 
 
@@ -1469,8 +1499,7 @@ def _h_import_subject(server: "Server", args: dict) -> dict:
     server._need_write()
     from pathlib import Path
 
-    from depthdriver.data.travel import import_subject
-    return import_subject(server.backend.store, Path(args["bundle"]))
+    return _op(lambda: server.api.data_import_subject(args["bundle"]))
 
 
 def _panel_clip_packet(server: "Server", type_id: str, subject_id: str, step: str,
@@ -2111,8 +2140,8 @@ def _h_apply_scenario(server: "Server", args: dict) -> dict:
         return scenarios_mod.plan_apply(server.backend.game, scenario, args["name"],
                                         keep_mine=bool(args.get("keep_mine")))
     server._need_write()
-    return scenarios_mod.apply_scenario(server.backend.game, server.backend.store, scenario, args["name"],
-                                        keep_mine=bool(args.get("keep_mine")))
+    return _op(lambda: server.backend.apply_scenario(
+        args["id"], {"name": args["name"], "keep_mine": bool(args.get("keep_mine"))}))
 
 
 def _h_pack(server: "Server", args: dict) -> dict:

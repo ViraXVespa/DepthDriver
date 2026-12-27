@@ -138,6 +138,7 @@ line.
 | test_keycal | Imaging | `tests/unit/test_keycal.py` |
 | test_keyreg | Imaging | `tests/unit/test_keyreg.py` |
 | test_keyset | Drivers | `tests/unit/test_keyset.py` |
+| test_layer_check | Repo tooling | `tests/unit/test_layer_check.py` |
 | test_link_index | Core store & flow | `tests/unit/test_link_index.py` |
 | test_lipsync | Style + Drivers | `tests/unit/test_lipsync.py` |
 | test_look | Imaging | `tests/unit/test_look.py` |
@@ -168,6 +169,7 @@ line.
 | test_panel_film | Style + Studio + MCP server | `tests/unit/test_panel_film.py` |
 | test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
+| test_pictures_registry_legacy | Core store & flow | `tests/unit/test_pictures_registry_legacy.py` |
 | test_post_ops | Ops + Clip | `tests/unit/test_post_ops.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
 | test_posevar | Imaging | `tests/unit/test_posevar.py` |
@@ -248,6 +250,7 @@ line.
 | test_tune | Drivers | `tests/unit/test_tune.py` |
 | test_tuningcorpus | Smoke | `tests/unit/test_tuningcorpus.py` |
 | test_tween | Imaging | `tests/unit/test_tween.py` |
+| test_typeset | Style + MCP server | `tests/unit/test_typeset.py` |
 | test_uses | Config & host | `tests/unit/test_uses.py` |
 | test_verb_registration | Repo tooling | `tests/unit/test_verb_registration.py` |
 | test_video_batch | Package shell | `tests/unit/test_video_batch.py` |
@@ -278,6 +281,7 @@ line.
 | front_door | Repo tooling | `tools/front_door_check.py` |
 | game_list | Core store & flow | `depthdriver/core/buildlist.py` |
 | index_doc | Repo tooling | `tools/index_doc.py` |
+| layers | Repo tooling | `tools/layer_check.py` |
 | mcp_doc | Repo tooling | `tools/mcp_doc.py` |
 | meshset | Repo tooling | `tools/meshset_check.py` |
 | profiles | Core store & flow | `depthdriver/core/profiles.py` |
