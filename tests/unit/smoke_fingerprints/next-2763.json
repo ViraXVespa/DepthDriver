@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#2763"
+  ],
+  "note": "The fingerprint the variant action carried until the edit row it derives from was adopted onto Qwen-Image-Edit-2511 (issue #2763): the row's graph, model files and recipe changed whole \u2014 the Omni encoders and the Turbo checkpoint gave way to the Qwen encoders, the reference-latent method and the picture's own VAE-encoded latent. Entries recorded under the old value read stale and are owed one re-run under the adopted row.",
+  "pin": "PRE_2763_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:variant": "6321612d8e94524d"
+  },
+  "values": {
+    "action:variant": "f10cbd211d6358bb"
+  }
+}

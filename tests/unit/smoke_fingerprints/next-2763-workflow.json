@@ -1,0 +1,13 @@
+{
+  "issues": [
+    "#2763"
+  ],
+  "note": "The fingerprint the zimage-turbo-edit workflow case carried until the row was adopted onto Qwen-Image-Edit-2511 (issue #2763): the graph was rewritten in the publisher template's wiring \u2014 Qwen image-edit encoders taking the scaled picture as reference and latent both, in place of the Z-Image Turbo checkpoint run through the Omni mechanism \u2014 and the catalog row's model files and recipe changed with it. Entries recorded under the old value read stale and are owed one re-run under the adopted graph.",
+  "pin": "PRE_2763_WORKFLOW_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "workflow:zimage-turbo-edit": "98a03cc5f3d69cf2"
+  },
+  "values": {},
+  "values_unrecorded": true
+}
