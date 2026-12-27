@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 19064,
+    "bytes": 19099,
     "raises": [
       {
         "from": 12272,
@@ -614,6 +614,12 @@
         "to": 19064,
         "reason": "the code map gains the Drivers row for depthdriver/drivers/composite.py (issue #2894): the composite flow's module mapped on the row of the system that owns it",
         "issue": "#2894"
+      },
+      {
+        "from": 19064,
+        "to": 19099,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -775,7 +781,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 137133,
+    "bytes": 138855,
     "raises": [
       {
         "from": 99404,
@@ -992,6 +998,18 @@
         "to": 137133,
         "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
+      },
+      {
+        "from": 137133,
+        "to": 137734,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      },
+      {
+        "from": 137734,
+        "to": 138855,
+        "reason": "the effects layer class (issue #2897): the gate's in-course cures \u2014 the MCP doc's effects prose and the layer reroute \u2014 restated at their landed sizes",
+        "issue": "#2897"
       }
     ]
   },
@@ -1181,7 +1199,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20186,
+    "bytes": 20255,
     "raises": [
       {
         "from": null,
@@ -1398,6 +1416,12 @@
         "to": 20186,
         "reason": "the suite record gains the test_panel_composite row (issue #2894): the composite flow's unit module named in the Unit section, as the suite-map agreement pins require",
         "issue": "#2894"
+      },
+      {
+        "from": 20186,
+        "to": 20255,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -1599,7 +1623,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 64163,
+    "bytes": 64764,
     "raises": [
       {
         "from": 44717,
@@ -1816,6 +1840,12 @@
         "to": 64163,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2896's cast-plates landing (PR #2923) and this change's raises standing together",
         "issue": "#2893"
+      },
+      {
+        "from": 64163,
+        "to": 64764,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },

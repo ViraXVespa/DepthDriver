@@ -1177,7 +1177,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 272191,
+    "bytes": 280851,
     "raises": [
       {
         "from": 161972,
@@ -1394,12 +1394,18 @@
         "to": 272191,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
         "issue": "#2896"
+      },
+      {
+        "from": 272191,
+        "to": 280851,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 125920,
+    "bytes": 127797,
     "raises": [
       {
         "from": 103812,
@@ -1508,6 +1514,12 @@
         "to": 125920,
         "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
+      },
+      {
+        "from": 125920,
+        "to": 127797,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -2307,7 +2319,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 233905,
+    "bytes": 235924,
     "raises": [
       {
         "from": 177543,
@@ -2524,6 +2536,12 @@
         "to": 233905,
         "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
+      },
+      {
+        "from": 233905,
+        "to": 235924,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -3757,8 +3775,20 @@
     ]
   },
   {
+    "path": "depthdriver/style/effects.py",
+    "bytes": 11476,
+    "raises": [
+      {
+        "from": null,
+        "to": 11476,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/style/film.py",
-    "bytes": 41860,
+    "bytes": 42450,
     "raises": [
       {
         "from": null,
@@ -3843,6 +3873,12 @@
         "to": 41860,
         "reason": "grouping 40, the film-sound and clip-honesty set: the cue sheet and packet carriage (DD #2840), verify's honesty and the frame trim (DD #2838, #2839)",
         "issue": "#2840"
+      },
+      {
+        "from": 41860,
+        "to": 42450,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -3920,7 +3956,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 59669,
+    "bytes": 62919,
     "raises": [
       {
         "from": null,
@@ -4023,6 +4059,12 @@
         "to": 59669,
         "reason": "the composition gains form_entry (issue #2894): the form's pool selection read in the composition, so the composite flow reaches the pool through it instead of reaching the store direct (the layer guard's named cure)",
         "issue": "#2894"
+      },
+      {
+        "from": 59669,
+        "to": 62919,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -4785,6 +4827,18 @@
         "to": 86824,
         "reason": "The adoption's test cures grow three standing test files: the fingerprint pins gain the move's two PRE views (test_smoke), the edit-size tests take the adopted graph's form (test_drivers_run), and the wiring test takes the Qwen encoders' form (test_workflow_variants)",
         "issue": "#2763"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_effects.py",
+    "bytes": 13976,
+    "raises": [
+      {
+        "from": null,
+        "to": 13976,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
@@ -7100,7 +7154,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 32878,
+    "bytes": 33425,
     "raises": [
       {
         "from": 30432,
@@ -7149,6 +7203,12 @@
         "to": 32878,
         "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
         "issue": "#2896"
+      },
+      {
+        "from": 32878,
+        "to": 33425,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
       }
     ]
   },
