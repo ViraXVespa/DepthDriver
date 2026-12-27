@@ -37,6 +37,18 @@
     "positive": "CONDITIONING"
    }
   },
+  "CFGNorm": {
+   "optional": {
+    "pre_cfg": "BOOLEAN"
+   },
+   "outputs": [
+    "MODEL"
+   ],
+   "required": {
+    "model": "MODEL",
+    "strength": "FLOAT"
+   }
+  },
   "CFGOverride": {
    "optional": {},
    "outputs": [
@@ -268,6 +280,15 @@
    "required": {
     "conditioning": "CONDITIONING",
     "guidance": "FLOAT"
+   }
+  },
+  "FluxKontextImageScale": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "image": "IMAGE"
    }
   },
   "FluxKontextMultiReferenceLatentMethod": {

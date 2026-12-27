@@ -6,6 +6,7 @@ use**. Summary as of December 2026; the linked page is what counts.
 | Model | Used for | License | Watch out for |
 |---|---|---|---|
 | [Qwen-Image 2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) | pictures, edits | Qwen Research License | **Non-commercial.** Commercial use needs permission from Qwen. Pick another still/edit model in `[models]` for a commercial game. |
+| [Qwen-Image-Edit-2511](https://huggingface.co/Qwen/Qwen-Image-Edit-2511) | edits | Apache-2.0 | The int8 build (Comfy-Org's single-file form) is the one DepthDriver sets up. |
 | [FLUX.2 klein base 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) | pictures, edits (starter default) | Apache-2.0 | |
 | [FLUX 3 Image Klein 5.6B](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) | pictures, edits | FLUX Kommunity License | **Non-commercial weights.** If your revenue (including affiliates) is under US$5M, the pictures it makes may be used commercially, and you must either filter its outputs or review them before they ship; above that line a paid Black Forest Labs license is needed. Gated download: you accept the license on Hugging Face yourself before the files will download. The int8 build is the one DepthDriver sets up. |
 | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | fast pictures | Apache-2.0 | |

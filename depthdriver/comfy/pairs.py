@@ -26,6 +26,13 @@ honest both ways like the verb-registration guard's table (issue #922): an entry
 naming a file the pair now loads alike, or no pair in the catalog, or carrying no
 reason, is itself a problem.
 
+A pair whose twins stop sharing one checkpoint — the edit twin adopting the
+model that performs its mechanism while the still keeps its own — diverges in
+recipe as deliberately as in files: each recipe is its own model's. Those pairs
+live in RECIPE_EXEMPTIONS, keyed by the still's id with the reason, held honest
+the same ways: an entry naming a pair whose recipes now agree, or no pair in
+the catalog, or carrying no reason, is itself a problem.
+
 The guard (`workflow_pair_problems`) is wired into `dd check` beside the variant
 guard. Static comparison only: nothing runs a workflow.
 """
@@ -54,15 +61,56 @@ PAIR_EXEMPTIONS: dict[tuple[str, str], str] = {
         "catalog row says so): a style-lock LoRA the game names replaces it at run "
         "time, and the still loads no LoRA — its references steer through the text "
         "encode",
+    ("zimage-turbo", "z_image_turbo_int8_convrot.safetensors"):
+        "the still loads the Turbo checkpoint; the edit twin loads "
+        "Qwen-Image-Edit-2511 since issue #2763 — the pair stopped sharing one "
+        "checkpoint when the Author ruled the edit row's architecture replaced "
+        "whole",
+    ("zimage-turbo", "qwen_3_4b_fp8_mixed.safetensors"):
+        "the still's Z-Image text encoder; the edit twin's adopted Qwen form "
+        "takes the Qwen2.5-VL encoder instead (issue #2763)",
+    ("zimage-turbo", "ae.safetensors"):
+        "the still's Z-Image VAE; the edit twin's adopted Qwen form takes the "
+        "Qwen Image VAE instead (issue #2763)",
+    ("zimage-turbo", "qwen_image_edit_2511_int8_convrot.safetensors"):
+        "the edit twin's adopted checkpoint (issue #2763): Qwen-Image-Edit-2511 "
+        "in Comfy-Org's int8 single-file form, adopted on the Author's ruling "
+        "after the Turbo checkpoint proved to read the Omni picture tokens as "
+        "a picture to reproduce — the named change never landed on it, and no "
+        "released Z-Image-architecture candidate carries a measured record of "
+        "performing the edit",
+    ("zimage-turbo", "qwen_2.5_vl_7b_fp8_scaled.safetensors"):
+        "the edit twin's text encoder in the adopted Qwen form (issue #2763); "
+        "the still keeps the Z-Image encoder",
+    ("zimage-turbo", "qwen_image_vae.safetensors"):
+        "the edit twin's VAE in the adopted Qwen form (issue #2763); the still "
+        "keeps the Z-Image VAE",
+}
+
+# (still workflow id) -> why that pair's twins deliberately carry different
+# sampling recipes. Every measured recipe divergence must be named here, and
+# every entry must name a pair whose recipes still differ:
+# workflow_pair_problems fails on either direction of mismatch, as with
+# PAIR_EXEMPTIONS above.
+RECIPE_EXEMPTIONS: dict[str, str] = {
+    "zimage-turbo":
+        "the twins load different architectures since the edit row's adoption "
+        "(issue #2763): the distilled Turbo takes 8 steps at cfg 1.0 with "
+        "res_multistep, the Qwen-Image-Edit-2511 int8 form takes its own "
+        "shipped recipe — 40 steps at cfg 3.0 with euler — each recipe is its "
+        "model's own, and parity between them would break one twin or the "
+        "other",
 }
 
 
 def pair_problems(still_id: str, still: dict, edit_id: str, edit: dict,
-                  exemptions: dict[tuple[str, str], str] | None = None) -> list[str]:
+                  exemptions: dict[tuple[str, str], str] | None = None,
+                  recipe_exemptions: dict[str, str] | None = None) -> list[str]:
     """Plain-words problems for one still/edit pair of API graphs: model files or
     sampling recipe the twins do not share (beyond the recorded exemptions), and
     a SaveImage saving under a name that is not its own workflow's."""
     exemptions = PAIR_EXEMPTIONS if exemptions is None else exemptions
+    recipe_exemptions = RECIPE_EXEMPTIONS if recipe_exemptions is None else recipe_exemptions
     pair = f"workflow pair {still_id} / {edit_id}"
     out: list[str] = []
     still_files, edit_files = _model_files(still), _model_files(edit)
@@ -78,13 +126,15 @@ def pair_problems(still_id: str, still: dict, edit_id: str, edit: dict,
                    f"the difference in PAIR_EXEMPTIONS (depthdriver/comfy/pairs.py) "
                    f"with its reason")
     still_recipe, edit_recipe = _recipe(still), _recipe(edit)
-    for entry in sorted(set(still_recipe) | set(edit_recipe), key=_recipe_text):
-        if still_recipe[entry] == edit_recipe[entry]:
-            continue
-        out.append(f"{pair}: the sampling recipe differs — {_recipe_text(entry)} "
-                   f"appears {still_recipe[entry]} time(s) in the still graph and "
-                   f"{edit_recipe[entry]} time(s) in the edit graph; re-sync the "
-                   f"pair, or the twin that changed was changed alone")
+    if still_id not in recipe_exemptions:
+        for entry in sorted(set(still_recipe) | set(edit_recipe), key=_recipe_text):
+            if still_recipe[entry] == edit_recipe[entry]:
+                continue
+            out.append(f"{pair}: the sampling recipe differs — {_recipe_text(entry)} "
+                       f"appears {still_recipe[entry]} time(s) in the still graph and "
+                       f"{edit_recipe[entry]} time(s) in the edit graph; re-sync the "
+                       f"pair, or record the divergence in RECIPE_EXEMPTIONS "
+                       f"(depthdriver/comfy/pairs.py) with its reason")
     for workflow_id, api in ((still_id, still), (edit_id, edit)):
         for node in api.values():
             if node.get("class_type") != "SaveImage":
@@ -119,19 +169,22 @@ def workflow_pairs(rows: list[dict]) -> tuple[list[tuple[dict, dict]], list[str]
 
 
 def workflow_pair_problems(rows: list[dict] | None = None, base: Path | None = None,
-                           exemptions: dict[tuple[str, str], str] | None = None
+                           exemptions: dict[tuple[str, str], str] | None = None,
+                           recipe_exemptions: dict[str, str] | None = None
                            ) -> list[str]:
     """Every problem in the catalog's still/edit workflow pairs: unpaired edits,
     twins whose model files or sampling recipe have diverged, and exemptions that
-    no longer name a real one-sided file. Pairs with a file not yet saved are
-    skipped, as in the variant guard."""
+    no longer name a real one-sided file or a real recipe divergence. Pairs with
+    a file not yet saved are skipped, as in the variant guard."""
     from depthdriver.core import catalog
 
     exemptions = PAIR_EXEMPTIONS if exemptions is None else exemptions
+    recipe_exemptions = RECIPE_EXEMPTIONS if recipe_exemptions is None else recipe_exemptions
     base = base or workflows_dir()
     rows = rows if rows is not None else catalog.workflows()
     pairs, out = workflow_pairs(rows)
     measured: dict[str, tuple[Counter, Counter]] = {}
+    measured_recipes: dict[str, tuple[Counter, Counter]] = {}
     for still_row, edit_row in pairs:
         if not still_row.get("file") or not edit_row.get("file"):
             continue
@@ -142,7 +195,9 @@ def workflow_pair_problems(rows: list[dict] | None = None, base: Path | None = N
             out.append(f"workflow pair {still_row['id']} / {edit_row['id']}: {exc}")
             continue
         measured[still_row["id"]] = (_model_files(still), _model_files(edit))
-        out += pair_problems(still_row["id"], still, edit_row["id"], edit, exemptions)
+        measured_recipes[still_row["id"]] = (_recipe(still), _recipe(edit))
+        out += pair_problems(still_row["id"], still, edit_row["id"], edit,
+                             exemptions, recipe_exemptions)
     for (still_id, name), reason in sorted(exemptions.items()):
         if still_id not in measured:
             out.append(f"pair exemption for workflow {still_id} and model file {name} "
@@ -156,6 +211,21 @@ def workflow_pair_problems(rows: list[dict] | None = None, base: Path | None = N
                            f"the exemption so the agreement is the diff's silence")
         if not reason.strip():
             out.append(f"pair exemption for workflow {still_id} and model file {name} "
+                       f"carries no reason — an exemption without its reason is a "
+                       f"silent allowlist")
+    for still_id, reason in sorted(recipe_exemptions.items()):
+        if still_id not in measured_recipes:
+            out.append(f"recipe exemption for workflow {still_id} "
+                       f"names no measured still/edit pair in the catalog — remove "
+                       f"the exemption, or restore the pair")
+        else:
+            still_recipe, edit_recipe = measured_recipes[still_id]
+            if still_recipe == edit_recipe:
+                out.append(f"recipe exemption for workflow {still_id} is stale: "
+                           f"the twins' recipes now agree — remove the exemption "
+                           f"so the agreement is the diff's silence")
+        if not reason.strip():
+            out.append(f"recipe exemption for workflow {still_id} "
                        f"carries no reason — an exemption without its reason is a "
                        f"silent allowlist")
     return out
