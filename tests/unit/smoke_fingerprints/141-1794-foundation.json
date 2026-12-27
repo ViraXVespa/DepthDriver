@@ -2,9 +2,9 @@
   "issues": [
     "#1794"
   ],
-  "note": "DD #1794's foundation row: the record grammar (the id grammar, the record timestamp, the moment and citation words) stands in depthdriver/grammar.py, and every standing importer re-points at it — among them the derivation read the cases' references are assembled by (data/refs.py, data/bodyroute.py) and the ingest modules the frame and sound cases derive through. The derivation's composition moved, so the cases' fingerprints moved with it; no case's judged content changed. Recorded on the merged tree over move 140 (DD #2928), which landed while this change was in flight. Entries recorded under the old values read stale and are owed one re-run under the new.",
+  "note": "DD #1794's foundation row: the record grammar (the id grammar, the record timestamp, the moment and citation words) stands in depthdriver/grammar.py, and every standing importer re-points at it \u2014 among them the derivation read the cases' references are assembled by (data/refs.py, data/bodyroute.py) and the ingest modules the frame and sound cases derive through. The derivation's composition moved, so the cases' fingerprints moved with it; no case's judged content changed. Recorded on the merged tree over move 140 (DD #2928), which landed while this change was in flight. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_1794_FOUNDATION_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 141,
   "supersedes": {
     "action:body": "468587de0009a564",
     "action:correct": "4ca154617d8f2232",
