@@ -781,25 +781,31 @@ actions:
   # subject's art — and a case stages only its own subject, so the
   # declarations name the scene itself (smoke-composite, the case
   # subject's id) as both the environment's art and the placed
-  # subject: the setup's approved panel picture is the only standing
-  # art a one-subject staging can offer, and the case proves the
-  # flow reads the declarations and assembles from what they name.
-  # The layering across distinct subjects — a cast member's own
-  # plate laid into a set's own plate — stands proved in the flow's
-  # unit tests and in the live specimen on the drive's store art.
+  # subject: the setup makes the threshold panel's picture and
+  # approves it — the scene's one standing picture, and so the
+  # only art a one-subject staging can offer — and the case
+  # proves the flow reads the declarations and assembles from
+  # what they name. (The setup generates the threshold panel,
+  # not the arrival: a generation over the arrival panel would
+  # speak its placement words, and a case's prompts carry no
+  # case words.) The layering across distinct subjects — a cast
+  # member's own plate laid into a set's own plate — stands
+  # proved in the flow's unit tests and in the live specimen on
+  # the drive's store art.
   - action: composite
     type: story-scene
     step: panels
     args: {panel: arrival}
     data:
       panels:
-        - {id: arrival, description: "A stone gatehouse at dawn, the road empty, mist lying on the fields.", cast: [smoke-composite], environment: gatehouse, player: absent, framing: "A wide establishing shot."}
+        - {id: arrival, description: "A stone gatehouse at dawn, the road empty, mist lying on the fields.", cast: [], environment: gatehouse, player: absent, framing: "A wide establishing shot."}
+        - {id: threshold, description: "The gatehouse doorway from inside, lamplight spilling out onto the step.", cast: [], player: absent, framing: "A medium shot."}
       environments:
         - {id: gatehouse, art: smoke-composite, depth_scale: 0.5}
       placements:
         - {panel: arrival, subject: smoke-composite, x: 0.5, depth: midground, height: 0.4}
     setup:
-      - {run: generate, args: {panel: arrival, count: 1}, approve: true}
+      - {run: generate, args: {panel: threshold, count: 1}, approve: true}
   # Territory cases, second wave (gap audit 2, issues #450–#454): the
   # five starter types no case touched. A type with no case never runs
   # its own recipes, prompt layers or step fields live — the actions

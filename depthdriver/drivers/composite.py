@@ -46,7 +46,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from depthdriver.data import refs
 from depthdriver.imaging import compare as compare_mod
 from depthdriver.imaging import crop as crop_mod
 from depthdriver.imaging import imgio
@@ -78,10 +77,7 @@ def _select_art(store, root: Path, panel: str, cid: str, cdoc: dict,
     two standing selections, and no third invented."""
     name = str(cdoc.get("name") or "").strip() or cid
     if form:
-        pool = refs.run_pool(store, str(cdoc.get("type") or ""),
-                             str(cdoc.get("id") or ""))
-        entry = next((e for e in pool
-                      if form in e["tags"] and e["exists"]), None)
+        entry = panel_comp.form_entry(store, cdoc, form)
         if entry is not None:
             return entry["file"], {"via": "form", "form": form,
                                     "path": entry["path"]}
