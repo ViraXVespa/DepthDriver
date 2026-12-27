@@ -3360,7 +3360,7 @@
       }
     ]
   },
-    {
+  {
     "path": "depthdriver/studio/panels.py",
     "bytes": 23970,
     "raises": [
@@ -3438,7 +3438,7 @@
       }
     ]
   },
-    {
+  {
     "path": "depthdriver/studio/sim.py",
     "bytes": 51233,
     "raises": [
@@ -3894,7 +3894,7 @@
       }
     ]
   },
-    {
+  {
     "path": "depthdriver/style/panels.py",
     "bytes": 59669,
     "raises": [
@@ -4530,7 +4530,7 @@
       }
     ]
   },
-    {
+  {
     "path": "tests/unit/test_config.py",
     "bytes": 63158,
     "raises": [
@@ -4692,7 +4692,7 @@
       }
     ]
   },
-    {
+  {
     "path": "tests/unit/test_driverid.py",
     "bytes": 10173,
     "raises": [
@@ -5286,7 +5286,7 @@
       }
     ]
   },
-    {
+  {
     "path": "tests/unit/test_panel_composite.py",
     "bytes": 12264,
     "raises": [
@@ -5820,7 +5820,7 @@
       }
     ]
   },
-    {
+  {
     "path": "tests/unit/test_story_scene.py",
     "bytes": 28070,
     "raises": [
