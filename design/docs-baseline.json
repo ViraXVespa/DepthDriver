@@ -2133,7 +2133,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 13350,
+    "bytes": 13650,
     "raises": [
       {
         "from": null,
@@ -2146,6 +2146,12 @@
         "to": 13350,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 13350,
+        "to": 13650,
+        "reason": "protocol/worker-discipline.md restated to the merge-act form (DD #2936); the changelog bullet's replacement text is longer than the branch-step text it retires",
+        "issue": "#2936"
       }
     ]
   }
