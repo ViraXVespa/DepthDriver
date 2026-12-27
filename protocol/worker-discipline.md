@@ -58,13 +58,29 @@ it up as a side quest.
   landing gate (next section): discipline before opening, not a
   verdict. Never merge without all checks green; if CI shows no
   runs at all, see `ci-diagnosis.md` before anything else.
-- **The changelog label is assigned at landing, never authored**
-  (issue #2180; the labelled mode, GameRight #761): an entry flies
-  under the working name `next-<slug>.md`. When the PR is green
-  and about to merge, run the landing step on the branch's clean
-  checkout — `gameright doc changelog land --base-ref origin/main`
-  — push its mechanical commit, re-read CI green on the new head,
-  and only then merge. Nobody renumbers an entry by hand; a red
+- **Local prove follows the change's reach** (issue #2925, the
+  position stated on issue #2853): a local run runs the selection
+  the change touches — `tools/affected_tests.py`'s selection and
+  `tools/check_pr.py`'s scoped guards, both reading the registry
+  in `design/affected.yaml` — never the whole suite as a habit.
+  A re-gate after a fix is delta-scoped: the gate's marker
+  carries a byte-identical tree's verdict, and an advanced tree
+  is judged over the range since the marker (issue #2602). A
+  head the watcher reads green on the board is not re-proved
+  locally. A full local suite run is a deliberate, named act —
+  diagnosis, declared as such — never a default.
+- **The changelog label is assigned at the merge, never authored**
+  (issue #2180; the weekly mode, GameRight #1994; the merge form,
+  issue #2936): an entry flies under the working name
+  `next-<slug>.md` through its PR and through the merge itself.
+  After the merge, run the merge act on a clean checkout of the
+  merged main — `gameright doc changelog land --merged` — and land
+  its mechanical commit as an assignment-only PR (a pool
+  assignment, judged by recomputation); one assignment can number
+  several landings' entries, and it runs as the landing's closing
+  step, on the merge's day. There is no branch-side assignment
+  under the weekly derivation — the branch step refuses, naming
+  the merge act. Nobody renumbers an entry by hand; a red
   changelog check is never cured by renaming the file.
 - **Baselines land as claims, chained at landing** (issue #2935;
   the growth ledger's rendered-at-landing form, issues

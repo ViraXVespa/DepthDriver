@@ -26,7 +26,8 @@ stated — never silently rowed.
 
 The population, counted from the runners (2026-12-21): the
 unit suite's 197 modules; the guards phase's 22 guards
-(GUARD_INPUTS' registry, minus the three prove checks
+(the registry design/affected.yaml declares — GUARD_INPUTS
+is tools/affected_tests.py's read of it — minus the three prove checks
 that stand addressed by the carried CHECK_SYSTEMS table
 and step 37's join, plus the release check the registry
 deliberately stands outside itself); the three e2e suites;

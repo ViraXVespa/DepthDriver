@@ -12,8 +12,8 @@
 --pr          select what the PR path runs: the affected tests plus the
               always-run cross-cutting set (ALWAYS_RUN below)
 --guard NAME  print true when the change touches guard NAME's inputs
-              (GUARD_INPUTS below; the GameRight workflow gates its jobs
-              on this, one surface per job)
+              (the declaration's guards registry; the GameRight workflow
+              gates its jobs on this, one surface per job)
 --guards      print the guards the PR path runs for this change, one per line
 --landing-head
               print true when the head (--head, default HEAD) already
@@ -22,10 +22,66 @@
               of the selection (issue #2317; the statement below)
 --head REF    the head the landing-head test judges (default: HEAD)
 
-A change to CI, to this selector, to a shared test helper, or to anything
-unmapped selects the whole suite: that is the safe default, and it is also
-what a change with no tests of its own gets (a brand-new module with no test
-yet must not pass by running nothing).
+The registry this module answers from — the full triggers, the
+always-run set, the guard registry, the e2e patterns — lives in
+design/affected.yaml (issue #2925), the coupled declaration
+`gameright prove affected-tests` (GameRight issues #844/#1563)
+judges this tree by. It stood hard-coded in this file until
+that landing; the tables below are read from the declaration,
+so the tree's answers and the coupled judge's cannot drift
+apart on the registry they share. A declaration that cannot
+be read refuses in plain words, like the coupled loader's
+own rule — never a silent default.
+
+One surface exception stands: the guard table below also
+stands in this file, in literal form, because the workflow
+generator reads the tree's guards from this file's text —
+a mapping literal is the only form its reader takes. The
+declaration and the literal are one registry on two
+surfaces; the selector's tests pin their agreement, so a
+drift between them fails on the change that makes it. The
+generator learning to read the declaration retires the
+exception (filed on the GameRight side from this landing).
+
+The module's surfaces divide by consumer:
+
+- The import surface (the PR runner and the pre-PR gate)
+  reads the declaration in process — the always-run set, the
+  guard registry, the full triggers as data — and answers
+  the guard and e2e questions under the coupled grammar's
+  own rules (a full trigger stales every declared guard;
+  patterns match in the grammar's shapes — a directory
+  prefix ending in "/", a glob, an exact path).
+- The script surface's --guard / --guards / --e2e-needed
+  answers are the coupled command's own, delegated to
+  `gameright prove affected-tests` against the same
+  declaration — the answers the generated workflow's jobs
+  consume carry the judge itself, not a reading of it. The
+  one exception is this module's own rule the judge does not
+  carry: the release guard always runs (its scope is the PR's
+  own files), so the script answers it here and unions it
+  into --guards.
+- The module selection stays this tree's own
+  derivation. Its hand mappings are DepthDriver's data-edge
+  knowledge — the tests that read the roadmap source, the
+  catalog data, the profiles, a tool's own test — edges the
+  coupled import graph cannot see (it reaches a data file
+  only through its enclosing package, and a tool module its
+  tests import by sys.path not at all; measured on DD #2853,
+  comment 8106500255: those classes widen 7–29 modules to
+  the whole suite under the graph alone). Its trigger class
+  is the declaration's, read from the same home, and its
+  default is the coupled derivation's: a change nothing
+  mapped and no test reaches, standing outside the
+  declaration's no-tests classes, selects the whole suite —
+  the safe default, reached the same way the judge reaches
+  it.
+
+A change to CI, to this selector, to the entry point that runs
+it, to the package list, or to shared test support selects the
+whole suite: that is the safe default, and it is also what a
+change with no tests of its own gets (a brand-new module with
+no test yet must not pass by running nothing).
 
 The paths every PR carries are mapped, though (issue #859, finding 3,
 measured 2026-12-12 on twelve merged PRs): a changelog entry under
@@ -42,16 +98,21 @@ modules; what still fans out is shared-core changes selecting their
 importers, which is the import graph telling the truth.
 
 The same diff answers a second question for the PR path: which of the
-cross-cutting guards this change can possibly stale (GUARD_INPUTS below,
-issue #894). The guards guard generated or restated surfaces — the roadmap
-renders, the CLI/MCP doc tables, the showcase, the committed SPA bundle,
-the file caps — and each surface's freshness depends only on its inputs.
-Running every guard on every PR made any merge to main stale every open
-branch's copies and reddened branches for other branches' changes, so the
-PR path runs a guard exactly when the change touches that guard's inputs
-(or the guard machinery itself). Pushes to main run them all, unchanged:
-the scoping is a PR-path property, and main stays the place where the
-whole tree is verified as one.
+cross-cutting guards this change can possibly stale (the declaration's
+guards registry, issue #894). The guards guard generated or restated
+surfaces — the roadmap renders, the CLI/MCP doc tables, the showcase, the
+committed SPA bundle, the file caps — and each surface's freshness
+depends only on its inputs. Running every guard on every PR made any
+merge to main stale every open branch's copies and reddened branches
+for other branches' changes, so the PR path runs each guard exactly
+when the change touches its inputs. One change class runs every
+guard, in the coupled grammar's form: a full trigger (the
+declaration's list — a change to what runs the selection proves
+whole, guards included), where the hand-kept machinery table
+used to stand. The workflows stood in that table until issue
+#2925, and stand out of it now: a workflow change runs the guards
+whose inputs it touches (contracts names gameright.yml), which
+is the widening GR #2090 closed on its own tree, applied here.
 
 The diff-based selection follows imports, so it structurally cannot pick a
 test whose verdict depends on the tree as a whole rather than on the modules
@@ -101,23 +162,85 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 UNIT_DIR = REPO / "tests" / "unit"
-
-# Anything here means "run everything": CI itself, this selector, the entry
-# point that runs it, the package list, and shared test support.
-FULL_TRIGGERS = (
-    ".github/workflows/",
-    "tools/affected_tests.py",
-    "tools/check_pr.py",
-    "pyproject.toml",
-    "requirements.txt",
-    "tests/helpers.py",
-    "tests/fixtures/",
-)
+DECLARATION = REPO / "design" / "affected.yaml"
 
 
-def all_test_modules() -> set[str]:
-    return {"tests.unit." + p.stem for p in sorted(UNIT_DIR.glob("test_*.py"))}
+# ---------------------------------------------------------------------------
+# The declaration (design/affected.yaml, issue #2925): the registry's
+# single home. The reader below takes exactly the routes-subset shape
+# the coupled loader reads — top-level keys, "- item" lists, and the
+# guards dict of name -> list — and refuses in plain words on any
+# other shape, never silently defaulting past a file it cannot read.
 
+def _declaration_scalar(raw: str) -> str:
+    raw = raw.strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "\"'":
+        return raw[1:-1]
+    return raw
+
+
+def _load_declaration() -> dict:
+    try:
+        text = DECLARATION.read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        raise RuntimeError(
+            f"affected_tests: design/affected.yaml could not be read ({exc}); "
+            "the prove registry has no other home since issue #2925"
+        ) from exc
+    data: dict = {}
+    section: str | None = None
+    guard: str | None = None
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        body = line.strip()
+        if indent == 0:
+            guard = None
+            if body.startswith("- "):
+                raise RuntimeError(
+                    f"affected_tests: design/affected.yaml line {lineno}: "
+                    "a list item stands outside any key")
+            key, _, rest = body.partition(":")
+            section = key.strip()
+            rest = rest.strip()
+            if rest.startswith("[") and rest.endswith("]"):
+                inner = rest[1:-1].strip()
+                data[section] = ([_declaration_scalar(x) for x in inner.split(",")]
+                                 if inner else [])
+            elif rest:
+                data[section] = _declaration_scalar(rest)
+            else:
+                data[section] = {} if section == "guards" else []
+        elif body.startswith("- "):
+            item = _declaration_scalar(body[2:])
+            if guard is not None:
+                data["guards"][guard].append(item)
+            elif isinstance(data.get(section), list):
+                data[section].append(item)
+            else:
+                raise RuntimeError(
+                    f"affected_tests: design/affected.yaml line {lineno}: "
+                    "a list item stands under no list")
+        elif indent == 2 and section == "guards" and body.endswith(":"):
+            guard = body[:-1].strip()
+            data["guards"][guard] = []
+        else:
+            raise RuntimeError(
+                f"affected_tests: design/affected.yaml line {lineno}: "
+                f"a shape this reader cannot read: {line!r}")
+    return data
+
+
+_DECL = _load_declaration()
+
+# Anything here means "run everything": the selector's own files, the
+# entry point that runs it, the package list, shared test support, and
+# the declaration and the map it keys from. The workflows stood here
+# until issue #2925 (see the header): a CI-only change now runs the
+# guards whose inputs it touches, and its tests select whole by the
+# tail rule below.
+FULL_TRIGGERS = tuple(_DECL.get("full_triggers", ()))
 
 # Tests whose verdict depends on the tree as a whole, not on the modules
 # their own file imports: the roadmap source and the surfaces that read
@@ -132,14 +255,24 @@ def all_test_modules() -> set[str]:
 # every PR): a module joins when its assertions range over the whole tree
 # AND the selection cannot be trusted to pick it when it matters. The set
 # is pinned by tests/unit/test_affected_tests.py.
-ALWAYS_RUN = frozenset({
-    "tests.unit.test_affected_tests",
-    "tests.unit.test_config",
-    "tests.unit.test_demo",
-    "tests.unit.test_golden",
-    "tests.unit.test_marks",
-    "tests.unit.test_mcp",
-})
+ALWAYS_RUN = frozenset(_DECL.get("always_run", ()))
+
+# The no-tests classes: words and generated surfaces, which no unit
+# suite judges — the classes the coupled judge exempts from its
+# whole-suite default. The module selection carries its own
+# finer branches for part of the same ground (its design and
+# docs mappings select the tests that read them); this set
+# stands as the module's read of the declaration's classes.
+NO_TESTS = tuple(_DECL.get("no_tests", ()))
+
+# The e2e patterns: the change classes that put the e2e suites on
+# the run — the studio, the e2e run itself, the templates a fresh
+# game is stamped from, and the entry point.
+E2E_PATTERNS = tuple(_DECL.get("e2e", ()))
+
+
+def all_test_modules() -> set[str]:
+    return {"tests.unit." + p.stem for p in sorted(UNIT_DIR.glob("test_*.py"))}
 
 
 def pr_modules(files: list[str]) -> set[str]:
@@ -271,7 +404,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # the floor's grammar and the gated-call table), and the floor it
     # judges against is declared in pyproject.toml.
     "floor": ("*.py", "pyproject.toml", "tools/floor_check.py"),
-    # The import-direction guard (tools/layer_check.py, issue
+    # The import-direction guard (the layer check, issue
     # #1795): its subject is the package's whole import graph, the
     # layer table in the code map, and its shrink-only baseline —
     # any package change can move an edge.
@@ -334,20 +467,6 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     "contracts": (".github/workflows/gameright.yml",),
 }
 
-# A change to the guard machinery itself — the selector, the PR runner, or
-# the workflows that invoke them — runs every guard: the mapping is part of
-# what such a change has to prove.
-GUARD_MACHINERY = (
-    "tools/affected_tests.py",
-    "tools/check_pr.py",
-    ".github/workflows/ci.yml",
-    ".github/workflows/gameright.yml",
-    # The nightly runs the whole guard set unscoped (check_pr --full),
-    # so a change to its invocation is a change to what runs the guards
-    # exactly as ci.yml's is (issue #1009).
-    ".github/workflows/nightly.yml",
-)
-
 ALL_GUARDS = frozenset(GUARD_INPUTS) | {"release"}
 
 
@@ -359,18 +478,23 @@ def _guard_match(path: str, pattern: str) -> bool:
     return path == pattern
 
 
+def _full_trigger_touched(files: list[str]) -> bool:
+    return any(_guard_match(f, t) or f == t for f in files for t in FULL_TRIGGERS)
+
+
 def guard_needed(guard: str, files: list[str]) -> bool:
     """True when a change can stale what `guard` guards (see GUARD_INPUTS).
 
-    The release check always runs (its scope is the PR's own files). Any
-    other guard runs when the change touches its inputs — or the guard
-    machinery, which runs them all."""
+    The release check always runs (its scope is the PR's own files).
+    Any other guard runs when the change touches its inputs — or a
+    full trigger, which stales every declared guard in the coupled
+    grammar's form."""
     if guard == "release":
         return True
     patterns = GUARD_INPUTS[guard]
-    return any(f in GUARD_MACHINERY or
-               any(_guard_match(f, p) for p in patterns)
-               for f in files)
+    if _full_trigger_touched(files):
+        return True
+    return any(any(_guard_match(f, p) for p in patterns) for f in files)
 
 
 def needed_guards(files: list[str]) -> set[str]:
@@ -418,7 +542,12 @@ def select_tests(files: list[str]) -> set[str]:
     selected: set[str] = set()
     mapped_deletion = False
     for f in files:
-        if any(f == t or f.startswith(t) for t in FULL_TRIGGERS):
+        if any(f == t or f.startswith(t) for t in FULL_TRIGGERS + ("tests/fixtures/",)):
+            # The fixtures prefix rides the local trigger class only:
+            # the declaration's full_triggers carry the coupled
+            # meaning (whole corpus, every guard), and a fixture
+            # change stales only the guards that name it — see
+            # design/affected.yaml's full_triggers comment.
             return all_test_modules()
         if f.startswith("tests/unit/test_") and f.endswith(".py"):
             # A deleted test file stands in the diff but not in the tree:
@@ -483,12 +612,15 @@ def select_tests(files: list[str]) -> set[str]:
                 selected.add(f"tests.unit.test_{Path(f).stem}")
             else:
                 return all_test_modules()
-        elif f.startswith(("docs/", ".github/", "README.md", "CONTRIBUTING.md", "AGENTS.md",
+        elif f.startswith(("docs/", "README.md", "CONTRIBUTING.md", "AGENTS.md",
                             "changelog/", "demo/", "showcase/", ".gitignore")):
             # Words and generated surfaces only; the guards still run.
             # The changelog entries are judged by the changelog check,
             # the demo by the always-run pages-demo test and its guard,
             # the showcase by its guard — no unit test reads them.
+            # Workflow files stood in this tuple until issue #2925;
+            # a workflow change is mapped by no branch now and
+            # answers whole at the chain's end below.
             pass
         else:
             return all_test_modules()
@@ -540,6 +672,68 @@ def is_ancestor(ancestor: str, descendant: str) -> bool:
         f"git merge-base --is-ancestor {ancestor} {descendant} failed: {r.stderr.strip()}")
 
 
+# ---------------------------------------------------------------------------
+# The coupled answers (issue #2925): the script surface's guard and
+# e2e answers are `gameright prove affected-tests`' own, run against
+# this tree's declaration, so the surface the generated workflow's
+# jobs consume is judged by the judge, not by a reading of it. The
+# executable is located the house way — the same finder the
+# roadmap check uses: $GAMERIGHT_BIN, then gameright on PATH,
+# then the prescribed per-user venv. No executable standing, or a judge that
+# fails, refuses in plain words — the answers never fall back to a
+# local reading, which is the two-generations defect the adoption
+# exists to close. The release guard is the one exception: the
+# judge's registry does not carry it (its scope is the PR's own
+# files), so the script answers it here and unions it into --guards.
+
+def _coupled(mode: str, files: list[str], guard: str | None = None) -> str:
+    from roadmap_check import find_gameright
+    exe = find_gameright()
+    if exe is None:
+        print("affected_tests: no gameright executable stands "
+              "($GAMERIGHT_BIN, PATH, ~/.venvs/gameright); the coupled "
+              "prove answers have no other judge since issue #2925",
+              file=sys.stderr)
+        raise SystemExit(2)
+    cmd = [exe, "prove", "affected-tests", "--root", str(REPO),
+           "--files", ",".join(files), mode]
+    if guard is not None:
+        cmd.append(guard)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"affected_tests: the coupled prove judge did not answer ({exc})",
+              file=sys.stderr)
+        raise SystemExit(2) from exc
+    if proc.returncode != 0:
+        print(f"affected_tests: the coupled prove judge refused:\n"
+              f"{proc.stdout}{proc.stderr}", file=sys.stderr)
+        raise SystemExit(2)
+    return proc.stdout
+
+
+def _coupled_verdict(mode: str, files: list[str],
+                     guard: str | None = None) -> bool:
+    out = _coupled(mode, files, guard)
+    for line in out.splitlines():
+        if line.strip() in ("true", "false"):
+            return line.strip() == "true"
+    print("affected_tests: the coupled prove judge's answer carried no "
+          "true/false line", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def _coupled_guards(files: list[str]) -> set[str]:
+    out = _coupled("--guards", files)
+    match = re.search(r"guards=\"?(\[[^\]]*\])\"?", out)
+    if not match:
+        print("affected_tests: the coupled prove judge's answer carried no "
+              "guards list", file=sys.stderr)
+        raise SystemExit(2)
+    import ast
+    return set(ast.literal_eval(match.group(1)))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default=None, help="diff base (default: merge-base with origin/main)")
@@ -585,14 +779,24 @@ def main(argv: list[str] | None = None) -> int:
             print(f"affected_tests: unknown guard {args.guard!r} "
                   f"(known: {', '.join(sorted(ALL_GUARDS))})", file=sys.stderr)
             return 2
-        print("true" if guard_needed(args.guard, files) else "false")
+        if args.guard == "release" or not files:
+            print("true" if guard_needed(args.guard, files) else "false")
+        else:
+            print("true" if _coupled_verdict("--guard", files, args.guard) else "false")
         return 0
     if args.guards:
-        for guard in sorted(needed_guards(files)):
-            print(guard)
+        if not files:
+            for guard in sorted(needed_guards(files)):
+                print(guard)
+        else:
+            for guard in sorted(_coupled_guards(files) | {"release"}):
+                print(guard)
         return 0
     if args.e2e_needed:
-        print("true" if e2e_needed(files) else "false")
+        if not files:
+            print("true" if e2e_needed(files) else "false")
+        else:
+            print("true" if _coupled_verdict("--e2e-needed", files) else "false")
         return 0
     if args.all:
         modules = all_test_modules()

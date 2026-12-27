@@ -4130,7 +4130,7 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 24938,
+    "bytes": 29656,
     "raises": [
       {
         "from": null,
@@ -4143,6 +4143,12 @@
         "to": 24938,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
+      },
+      {
+        "from": 24938,
+        "to": 29656,
+        "reason": "the selector's tests re-derive on the declaration (DD #2925); recorded at this merge-up, its growth record standing in design/baseline-growth.d/",
+        "issue": "#2925"
       }
     ]
   },
@@ -6116,7 +6122,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 32209,
+    "bytes": 42174,
     "raises": [
       {
         "from": 25726,
@@ -6189,6 +6195,12 @@
         "to": 32209,
         "reason": "the baseline guards' inputs gain the baselines' records directory, so a records change runs both guards",
         "issue": "#2935"
+      },
+      {
+        "from": 32209,
+        "to": 42174,
+        "reason": "merged up over DD #2925's landing: its selector rewrite (32049 -> 42014; its growth record stands) and this change's records-dir guard inputs (+160) compose in one file; the composed size is recorded at this merge",
+        "issue": "#2925"
       }
     ]
   },

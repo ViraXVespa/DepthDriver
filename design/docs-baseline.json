@@ -1175,7 +1175,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20015,
+    "bytes": 20095,
     "raises": [
       {
         "from": null,
@@ -1368,6 +1368,12 @@
         "to": 20015,
         "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023's material-maps landing (PR #2927) and this change's raises standing together",
         "issue": "#2893"
+      },
+      {
+        "from": 20015,
+        "to": 20095,
+        "reason": "the guards section's registry line re-states for the declaration home (DD #2925); recorded at this merge-up, its growth record standing in design/baseline-growth.d/",
+        "issue": "#2925"
       }
     ]
   },
@@ -2133,7 +2139,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 14848,
+    "bytes": 15836,
     "raises": [
       {
         "from": null,
@@ -2152,6 +2158,12 @@
         "to": 14848,
         "reason": "the protocol's baselines sequence restated: branches write claims, the landing act chains, assembles and renders in order",
         "issue": "#2935"
+      },
+      {
+        "from": 14848,
+        "to": 15836,
+        "reason": "merged up over DD #2936's and #2925's landings: the changelog merge-act bullet (+300) and the local-prove discipline (+688) compose with this change's baselines sequence (+1498) in one file; the composed size is recorded at this merge",
+        "issue": "#2936"
       }
     ]
   }
