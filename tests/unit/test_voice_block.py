@@ -20,7 +20,7 @@ from depthdriver.audio_ingest import ingest_audio
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_voice_ref_rule, build_subject_profile,
+from depthdriver.data import (add_voice_ref_rule,
                               confirm_subject_profile, recast_subject_voice,
                               seat_voice_ref, set_field, voice_feed,
                               voice_rule_feed, voice_view)
@@ -54,6 +54,22 @@ def make_voice(path: Path, f0: float, decay: float, seconds: float = 8.0,
 
 def cite(audio_id: str, start: float, end: float) -> str:
     return audio_ingest.citation(audio_id, start, end)
+
+
+def seat(store, type_id, subject_id, citation, **kw):
+    """Seat a voice reference the way the Studio's voice surface does:
+    the citation is resolved against the audio record here, and the
+    judged span is handed to the store's seat (issue #1794)."""
+    audio_id, start, end = audio_ingest.parse_citation(citation)
+    span = audio_ingest.span_at(store.game, audio_id, start, end)
+    return seat_voice_ref(store, type_id, subject_id, citation, span, **kw)
+
+
+def build_profile(store, type_id, subject_id, **kw):
+    """Build a subject's voice profile through the Studio's voice
+    surface — the conductor the profile split names (issue #1794)."""
+    from depthdriver.studio.backend import Backend
+    return Backend(store.game).build_subject_profile(type_id, subject_id, **kw)
 
 
 class VoiceBase(GameCase):
@@ -107,17 +123,17 @@ class AudioBase(VoiceBase):
         self.b1 = cite("voice-b", 0, 3)
 
     def seat_enrolment_pair(self):
-        seat_voice_ref(self.store, "hero", "hero", self.a1,
+        seat(self.store, "hero", "hero", self.a1,
                        family="enrolment", slot="anchor", by="Vira")
-        seat_voice_ref(self.store, "hero", "hero", self.a2,
+        seat(self.store, "hero", "hero", self.a2,
                        family="enrolment", slot="take", by="Vira")
 
 
 class Seating(AudioBase):
     def test_seat_supersede_and_the_history_stays_queryable(self):
-        seat_voice_ref(self.store, "hero", "hero", self.a1,
+        seat(self.store, "hero", "hero", self.a1,
                        family="enrolment", slot="anchor", by="Vira")
-        seat_voice_ref(self.store, "hero", "hero", self.a2,
+        seat(self.store, "hero", "hero", self.a2,
                        family="enrolment", slot="anchor", by="Vira")
         doc = self.store.load("hero")
         first = find_voice_ref(doc, self.a1)
@@ -127,15 +143,15 @@ class Seating(AudioBase):
         view = voice_view(self.store, "hero", "hero")
         self.assertEqual(view["counts"]["superseded"], 1)
         self.assertEqual(view["counts"]["current"], 1)
-        seat = next(s for s in view["seats"] if s["slot"] == "anchor")
-        self.assertEqual(seat["entry"]["citation"], self.a2)
+        anchor = next(s for s in view["seats"] if s["slot"] == "anchor")
+        self.assertEqual(anchor["entry"]["citation"], self.a2)
 
     def test_reseating_a_superseded_reference_makes_it_current(self):
-        seat_voice_ref(self.store, "hero", "hero", self.a1,
+        seat(self.store, "hero", "hero", self.a1,
                        family="enrolment", slot="anchor", by="Vira")
-        seat_voice_ref(self.store, "hero", "hero", self.a2,
+        seat(self.store, "hero", "hero", self.a2,
                        family="enrolment", slot="anchor", by="Vira")
-        seat_voice_ref(self.store, "hero", "hero", self.a1,
+        seat(self.store, "hero", "hero", self.a1,
                        family="enrolment", slot="anchor", by="Vira")
         doc = self.store.load("hero")
         self.assertNotIn("superseded", find_voice_ref(doc, self.a1))
@@ -146,13 +162,13 @@ class Seating(AudioBase):
         for citation in ("voice-a@00:01", "voice-a@00:06-00:09",
                          "nope@00:00-00:01"):
             with self.assertRaises(ValueError, msg=citation):
-                seat_voice_ref(self.store, "hero", "hero", citation,
+                seat(self.store, "hero", "hero", citation,
                                family="enrolment", slot="anchor", by="Vira")
         with self.assertRaisesRegex(ValueError, "together"):
-            seat_voice_ref(self.store, "hero", "hero", self.a1,
+            seat(self.store, "hero", "hero", self.a1,
                            family="enrolment", by="Vira")
         with self.assertRaisesRegex(ValueError, "no voice family"):
-            seat_voice_ref(self.store, "hero", "hero", self.a1,
+            seat(self.store, "hero", "hero", self.a1,
                            family="moods", slot="anchor", by="Vira")
         self.assertEqual(self.block()["refs"], [])
 
@@ -160,9 +176,9 @@ class Seating(AudioBase):
 class DesignChanges(AudioBase):
     def test_an_enrolment_supersession_stamps_the_other_current_refs(self):
         self.seat_enrolment_pair()
-        seat_voice_ref(self.store, "hero", "hero", self.b1,
+        seat(self.store, "hero", "hero", self.b1,
                        family="performance", slot="main", by="Vira")
-        seat_voice_ref(self.store, "hero", "hero", self.a3,
+        seat(self.store, "hero", "hero", self.a3,
                        family="enrolment", slot="anchor", by="Vira")
         block = self.block()
         change = block["design_changes"][-1]
@@ -177,7 +193,7 @@ class DesignChanges(AudioBase):
         self.assertEqual(view["counts"]["design_changes"], 1)
 
     def test_a_prose_edit_mirrors_into_the_voice_block(self):
-        seat_voice_ref(self.store, "hero", "hero", self.a1,
+        seat(self.store, "hero", "hero", self.a1,
                        family="enrolment", slot="anchor", by="Vira")
         set_field(self.store, "hero", "hero", "lore.description",
                   "A hero of few words.", by="Vira")
@@ -213,7 +229,7 @@ class AlternatingEmbedder:
 class Profile(AudioBase):
     def test_the_profile_lifecycle(self):
         self.seat_enrolment_pair()
-        build_subject_profile(self.store, "hero", "hero",
+        build_profile(self.store, "hero", "hero",
                               embedder=FixtureEmbedder(), by="Vira")
         block = self.block()
         profile = block["profile"]
@@ -231,7 +247,7 @@ class Profile(AudioBase):
         with self.assertRaisesRegex(ValueError, "already confirmed"):
             confirm_subject_profile(self.store, "hero", "hero", by="Vira")
 
-        build_subject_profile(self.store, "hero", "hero",
+        build_profile(self.store, "hero", "hero",
                               embedder=FixtureEmbedder(), by="Vira")
         block = self.block()
         self.assertEqual(block["profile"]["state"], "proposed")
@@ -242,7 +258,7 @@ class Profile(AudioBase):
 
     def test_a_recast_demotes_a_confirmed_profile(self):
         self.seat_enrolment_pair()
-        build_subject_profile(self.store, "hero", "hero",
+        build_profile(self.store, "hero", "hero",
                               embedder=FixtureEmbedder(), by="Vira")
         confirm_subject_profile(self.store, "hero", "hero", by="Vira")
         recast_subject_voice(self.store, "hero", "hero",
@@ -253,17 +269,17 @@ class Profile(AudioBase):
         self.assertEqual(block["design_changes"][-1]["what"], "recast")
 
     def test_a_profile_refuses_fewer_than_two_enrolment_spans(self):
-        seat_voice_ref(self.store, "hero", "hero", self.a1,
+        seat(self.store, "hero", "hero", self.a1,
                        family="enrolment", slot="anchor", by="Vira")
         with self.assertRaisesRegex(ValueError, "at least 2"):
-            build_subject_profile(self.store, "hero", "hero",
+            build_profile(self.store, "hero", "hero",
                                   embedder=FixtureEmbedder(), by="Vira")
         self.assertIsNone(self.block()["profile"])
 
     def test_mixed_embedders_are_refused_at_the_store_level(self):
         self.seat_enrolment_pair()
         with self.assertRaisesRegex(ValueError, "different embedders"):
-            build_subject_profile(self.store, "hero", "hero",
+            build_profile(self.store, "hero", "hero",
                                   embedder=AlternatingEmbedder(), by="Vira")
         self.assertIsNone(self.block()["profile"])
 
@@ -285,7 +301,7 @@ class Situations(AudioBase):
                            by="Vira")
         feed = voice_feed(self.store, "hero", "hero", {"step": "body"})
         self.assertEqual({f["citation"] for f in feed["fed"]}, {self.a1, self.a2})
-        seat_voice_ref(self.store, "hero", "hero", self.a3,
+        seat(self.store, "hero", "hero", self.a3,
                        family="enrolment", slot="anchor", by="Vira")
         feed = voice_feed(self.store, "hero", "hero", {"step": "body"})
         self.assertEqual({f["citation"] for f in feed["fed"]}, {self.a3, self.a2})

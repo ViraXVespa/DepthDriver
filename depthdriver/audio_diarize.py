@@ -558,7 +558,7 @@ def _split_cast_name(name: str) -> tuple[str, str]:
 
 
 def attribute_turns(game, audio_id: str, cast: list[str], *, embedder=None,
-                    by: str = "") -> dict:
+                    by: str = "", backend=None) -> dict:
     """Attribute one ingested audio source's diarized turns against
     a closed cast, and return its record with the claims written on
     it.
@@ -573,8 +573,15 @@ def attribute_turns(game, audio_id: str, cast: list[str], *, embedder=None,
     or failed (the embedder failed on that turn; the error is
     named and the failure is that turn's alone).
     With no embedding provider, the block states its problem and no
-    claim is written."""
-    from depthdriver.core.store import Layout, Store
+    claim is written.
+
+    The cast's profiles are read through the Studio's voice surface
+    (`backend`, the run's own where a batch hands it in; built here
+    otherwise) — the diarizer reaches into no store itself (issue
+    #1794); its refusal words and its exclusion rule stand its own."""
+    if backend is None:
+        from depthdriver.studio.backend import Backend
+        backend = Backend(game)
 
     if not cast:
         raise ValueError("name the closed cast for this record — at least one "
@@ -595,19 +602,19 @@ def attribute_turns(game, audio_id: str, cast: list[str], *, embedder=None,
         rec["attribution"] = {**empty, "problem": voice_embed.NO_PROVIDER}
         audio_ingest._save(game, rec)
         return rec
-    store = Store(game, Layout.real(game))
     members, excluded = [], []
     for name in cast:
         type_id, subject_id = _split_cast_name(name)
-        if not store.exists(subject_id):
+        got = backend.voice_of(subject_id)
+        if got is None:
             raise ValueError(f"the cast names {name}, but the store holds no "
                              f"subject {subject_id} — the closed cast is made of "
                              "established subjects")
-        doc = store.load(subject_id)
-        if doc["type"] != type_id:
+        doc_type, voice = got
+        if doc_type != type_id:
             raise ValueError(f"the cast names {name}, but {subject_id} is a "
-                             f"{doc['type']}, not a {type_id}")
-        profile = (doc.get("voice") or {}).get("profile")
+                             f"{doc_type}, not a {type_id}")
+        profile = voice.get("profile")
         label = f"{type_id}/{subject_id}"
         if profile is None:
             excluded.append({"subject": label, "state": "none",

@@ -896,13 +896,18 @@ def _frames_cache_dir(store: Store, type_id: str, subject_id: str,
 
 
 def _derive_frames(store: Store, type_id: str, subject_id: str,
-                   entry: dict) -> list[dict]:
+                   entry: dict, extract_frames=None,
+                   format_time=None) -> list[dict]:
     """The run rows one current video entry contributes: its derived
     frames, in the video's pool place (the caller splices them where
     the entry sits).
 
-    Extraction reuses `video_ingest.extract_frames` — the codebase's
-    one frame sampler — called as it stands, and the derived set is
+    Extraction reuses the codebase's one frame sampler
+    (`video_ingest.extract_frames`), handed in by the caller as
+    `extract_frames`, with the family's moment format
+    (`video_ingest.format_time`) handed in beside it as
+    `format_time` — the store reaches into no machinery to fetch
+    either (issue #1794) — and the derived set is
     its kept frames in time order, the first frame first, capped at
     DERIVED_FRAME_CAP per video per run. The frames are cached under
     the pool folder keyed by the video's content stamp, with a small
@@ -924,8 +929,10 @@ def _derive_frames(store: Store, type_id: str, subject_id: str,
     warnings name it the way they name a missing picture. A video
     whose file is there but cannot be read refuses the read in plain
     words naming it — a run must never silently be fed less than the
-    pool promises."""
-    from depthdriver import video_ingest
+    pool promises. A fresh derivation needs the caller's two
+    hand-ins — the sampler and the moment format, which the derived
+    rows carry from then on — and a derivation asked without them
+    refuses in plain words, naming the hand-in it needs."""
     from depthdriver.clip import ClipError
 
     path = str(entry.get("path") or "")
@@ -942,19 +949,33 @@ def _derive_frames(store: Store, type_id: str, subject_id: str,
         try:
             kept = json.loads(manifest.read_text(encoding="utf-8"))["frames"]
             if all((cache / str(r["file"])).is_file() for r in kept):
-                rows = [{"file": str(r["file"]), "t": float(r["t"])} for r in kept]
+                rows = [{"file": str(r["file"]), "t": float(r["t"]),
+                         "at": str(r["at"])} for r in kept]
         except (ValueError, KeyError, TypeError, OSError):
             rows = None  # a cache that cannot be read is no cache: re-derive
     if rows is None:
+        if extract_frames is None:
+            raise ValueError(
+                f"{subject_id}'s video ref {Path(path).name} ({path}) could not be "
+                f"read for the frames a run is fed — the read was handed no "
+                f"frame sampler; frame derivation is the caller's machinery "
+                f"to hand in (issue #1794)")
         if cache.exists():
             shutil.rmtree(cache)
         try:
-            extracted = video_ingest.extract_frames(file, cache)
+            extracted = extract_frames(file, cache)
         except (ValueError, ClipError) as exc:
             raise ValueError(
                 f"{subject_id}'s video ref {Path(path).name} ({path}) could not be "
                 f"read for the frames a run is fed — {exc}") from exc
-        rows = [{"file": str(r["file"]), "t": float(r["t"])} for r in extracted]
+        if format_time is None:
+            raise ValueError(
+                f"{subject_id}'s video ref {Path(path).name} ({path}) could not be "
+                f"read for the frames a run is fed — the read was handed no "
+                f"moment format; the frame family's format is the caller's "
+                f"machinery to hand in beside its sampler (issue #1794)")
+        rows = [{"file": str(r["file"]), "t": float(r["t"]),
+                 "at": format_time(float(r["t"]))} for r in extracted]
         manifest.write_text(json.dumps({"video": path, "frames": rows}, indent=1),
                             encoding="utf-8")
     out = []
@@ -963,11 +984,12 @@ def _derive_frames(store: Store, type_id: str, subject_id: str,
         out.append({"path": _rel(store, frame), "name": frame.name,
                     "file": frame, "exists": frame.is_file(),
                     "derived_from": path,
-                    "at": video_ingest.format_time(row["t"]), **base})
+                    "at": row["at"], **base})
     return out
 
 
-def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
+def run_pool(store: Store, type_id: str, subject_id: str,
+             extract_frames=None, format_time=None) -> list[dict]:
     """The subject's pool as the run assembly reads it: every **current**
     entry with its record path, family/slot/source, its tags (#2561),
     the file on disk (absolute) and whether it is there. Pool order is
@@ -980,14 +1002,20 @@ def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
     the only form a run can take a motion reference in — the video
     itself is never a row here, and a slot the tree reports as a gap
     can still feed a run this way, because derivation is a run read,
-    not a fill."""
+    not a fill. The frame family's two hands are the caller's to
+    hand in — its sampler (`extract_frames`) and its moment format
+    (`format_time`); a pool whose current videos all stand cached
+    or missing reads whole without them, and a fresh derivation
+    without them refuses in plain words (issue #1794)."""
     doc = _doc(store, type_id, subject_id)
     out = []
     for entry in _refs_of(doc)["pool"]:
         if not is_current(entry):
             continue
         if Path(str(entry.get("path") or "")).suffix.lower() in VID_EXTS:
-            out.extend(_derive_frames(store, type_id, subject_id, entry))
+            out.extend(_derive_frames(store, type_id, subject_id, entry,
+                                      extract_frames=extract_frames,
+                                      format_time=format_time))
             continue
         path = str(entry.get("path") or "")
         file = _abs(store, path)
@@ -1010,7 +1038,8 @@ def _family_entries(pool: list[dict], fam: dict, extra: list[dict] | tuple = ())
     return out
 
 
-def identity_entries(store: Store, type_id: str, subject_id: str) -> list[dict]:
+def identity_entries(store: Store, type_id: str, subject_id: str,
+                     extract_frames=None, format_time=None) -> list[dict]:
     """The game default layer: the subject's identity entries in the plan's
     own order — the identity family's slots in declaration order, pool order
     within a slot. Identity leads a run's references because the first
@@ -1020,7 +1049,9 @@ def identity_entries(store: Store, type_id: str, subject_id: str) -> list[dict]:
     fam = family_for(families, "identity")
     if fam is None or fam not in families_for_type(families, type_id):
         return []
-    return _family_entries(run_pool(store, type_id, subject_id), fam)
+    return _family_entries(run_pool(store, type_id, subject_id,
+                                    extract_frames=extract_frames,
+                                    format_time=format_time), fam)
 
 
 def _named(pool: list[dict], name: str) -> dict | None:
@@ -1199,14 +1230,17 @@ def rule_entries(pool: list[dict], families: dict, type_id: str, rule: dict,
     return out, warnings
 
 
-def rule_feed(store: Store, type_id: str, subject_id: str, rule: dict) -> dict:
+def rule_feed(store: Store, type_id: str, subject_id: str, rule: dict,
+              extract_frames=None, format_time=None) -> dict:
     """What one rule would feed from the subject's pool as it stands now:
     the entries (in feeding order, files that are there), the use names
     that hold no picture at all, and the entries whose file is missing.
     This is the editor's preview and the rule list's own reading — what a
     Situation would do for the next run it matches, answered from the pool
     itself, never promised from the rule's shape alone."""
-    pool = run_pool(store, type_id, subject_id)
+    pool = run_pool(store, type_id, subject_id,
+                    extract_frames=extract_frames,
+                    format_time=format_time)
     families = load_families(store.game)
     signatures = subject_signatures(_doc(store, type_id, subject_id))
     fed: list[dict] = []
@@ -1494,7 +1528,8 @@ def associations_for_run(game: Game, type_id: str, step_id: str,
     return out
 
 
-def _resolve_association(store: Store, type_id: str, subject_id: str, assoc: dict):
+def _resolve_association(store: Store, type_id: str, subject_id: str, assoc: dict,
+                         extract_frames=None, format_time=None):
     """One association resolved against the subject's pool and the game's
     shared pictures: (entries, empty, missing, warnings). Families resolve
     the way a Situation's use names do; sets expand to their pictures, then
@@ -1506,7 +1541,9 @@ def _resolve_association(store: Store, type_id: str, subject_id: str, assoc: dic
     game = store.game
     decl = assoc.get("decl") if isinstance(assoc.get("decl"), dict) else {}
     name = assoc.get("name") or "an association"
-    pool = run_pool(store, type_id, subject_id)
+    pool = run_pool(store, type_id, subject_id,
+                    extract_frames=extract_frames,
+                    format_time=format_time)
     families = load_families(game)
     signatures = subject_signatures(_doc(store, type_id, subject_id))
     entries: list[dict] = []
@@ -1554,23 +1591,27 @@ def _resolve_association(store: Store, type_id: str, subject_id: str, assoc: dic
     return entries, empty, missing, warnings
 
 
-def association_entries(store: Store, type_id: str, subject_id: str, assoc: dict):
+def association_entries(store: Store, type_id: str, subject_id: str, assoc: dict,
+                        extract_frames=None, format_time=None):
     """What one association feeds a run, in feeding order: (entries,
     warnings) — the assembly's reading of `_resolve_association`."""
-    entries, _empty, _missing, warnings = _resolve_association(store, type_id,
-                                                               subject_id, assoc)
+    entries, _empty, _missing, warnings = _resolve_association(
+        store, type_id, subject_id, assoc, extract_frames=extract_frames,
+        format_time=format_time)
     return entries, warnings
 
 
-def association_feed(store: Store, type_id: str, subject_id: str, assoc: dict) -> dict:
+def association_feed(store: Store, type_id: str, subject_id: str, assoc: dict,
+                     extract_frames=None, format_time=None) -> dict:
     """What one association would feed from the subject's pool and the
     game's shared pictures as they stand now: the entries (in feeding
     order, each picture once, files that are there), the names that hold
     no picture at all, and the pictures whose file is missing. The read
     surfaces' preview — what the association would do for a run of this
     subject, answered from the pool itself, mirroring `rule_feed`."""
-    entries, empty, missing, _warnings = _resolve_association(store, type_id,
-                                                              subject_id, assoc)
+    entries, empty, missing, _warnings = _resolve_association(
+        store, type_id, subject_id, assoc, extract_frames=extract_frames,
+        format_time=format_time)
     fed: list[dict] = []
     seen: set[Path] = set()
     for entry in entries:
@@ -1638,7 +1679,8 @@ def association_words(game: Game, type_id: str, assoc: dict) -> str:
 def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
                   *, pick=None, drop=None, room: int | None = None,
                   refuse_overflow: bool = False, situation: dict | None = None,
-                  associations: list[dict] | None = None) -> dict:
+                  associations: list[dict] | None = None,
+                  extract_frames=None, format_time=None) -> dict:
     """Assemble the reference pictures one run is fed, in layer order.
 
     The layers, highest first (design §4):
@@ -1716,7 +1758,9 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     entry's per-entry dimension (#2561), so the record shows the words
     a tag pick selected by.
     """
-    pool = run_pool(store, type_id, subject_id)
+    pool = run_pool(store, type_id, subject_id,
+                    extract_frames=extract_frames,
+                    format_time=format_time)
     pick_names = [str(n).strip() for n in pick or [] if str(n).strip()]
     drop_names = [str(n).strip() for n in drop or [] if str(n).strip()]
 
@@ -1796,11 +1840,15 @@ def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
     assoc_fed: list[tuple[dict, str]] = []
     assoc_warnings: list[str] = []
     for assoc in associations or []:
-        entries, warnings = association_entries(store, type_id, subject_id, assoc)
+        entries, warnings = association_entries(store, type_id, subject_id, assoc,
+                                                extract_frames=extract_frames,
+                                                format_time=format_time)
         assoc_warnings += warnings
         assoc_fed += [(entry, str(assoc.get("via") or "")) for entry in entries]
 
-    default = identity_entries(store, type_id, subject_id)
+    default = identity_entries(store, type_id, subject_id,
+                               extract_frames=extract_frames,
+                               format_time=format_time)
 
     def expansion_only(entry: dict) -> bool:
         """A picked entry the caller never named itself: a derived frame

@@ -842,11 +842,14 @@ def form_entry(store, cdoc: dict, form: str) -> dict | None:
     file stands, or None (issues #2568, #2561; the composite flow's
     selection, issue #2894 — the composition reads the pool here so
     the machinery does not reach the store direct)."""
+    from depthdriver import video_ingest
     from depthdriver.data import refs
 
     try:
         pool = refs.run_pool(store, str(cdoc.get("type") or ""),
-                             str(cdoc.get("id") or ""))
+                             str(cdoc.get("id") or ""),
+                             extract_frames=video_ingest.extract_frames,
+                             format_time=video_ingest.format_time)
     except Exception:
         return None
     for entry in pool:
@@ -861,11 +864,14 @@ def _form_resolves(store, cdoc: dict, form: str) -> bool:
     #2561): the subject's reference pool carries at least one
     current entry tagged with the name — the pool's per-entry
     dimension is the selection the panel's naming reads."""
+    from depthdriver import video_ingest
     from depthdriver.data import refs
 
     try:
         pool = refs.run_pool(store, str(cdoc.get("type") or ""),
-                             str(cdoc.get("id") or ""))
+                             str(cdoc.get("id") or ""),
+                             extract_frames=video_ingest.extract_frames,
+                             format_time=video_ingest.format_time)
     except Exception:
         return False
     return any(form in refs.entry_tags(entry) for entry in pool)

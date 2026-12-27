@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from depthdriver import clip
+from depthdriver import clip, video_ingest
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.data.refs import DERIVED_FRAME_CAP, SOURCES
@@ -59,7 +59,9 @@ class RefsBase(GameCase):
         own shape: writes real PNG frames into the output folder and
         returns its rows, recording the files it was called on — so
         derivation (the cache, the cap, the provenance) is judged
-        without ffmpeg in the loop. Returns (patcher, calls)."""
+        without ffmpeg in the loop. Returns (sampler, calls) — the
+        sampler is handed to the pool reads, the form the read takes
+        since issue #1794."""
         from PIL import Image
         calls = []
 
@@ -75,7 +77,7 @@ class RefsBase(GameCase):
                              "why": "first" if i == 0 else "diff", "diff": None})
             return rows
 
-        return mock.patch("depthdriver.video_ingest.extract_frames", extract), calls
+        return extract, calls
 
 
 class RecordShape(RefsBase):
@@ -343,9 +345,8 @@ class VideoPool(RefsBase):
         self.assertNotIn("superseded", pool["idle.mp4"])
         self.assertEqual(doc["refs"]["design_changes"], [])
         self.assertFalse(any("predates_design" in e for e in pool.values()), pool)
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            fed_after = run_pool(self.store, "hero", "hero")
+        sampler, _calls = self.fake_frames()
+        fed_after = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
         # Stage 2: the run now also gains the video's derived frames —
         # the seating's harm is gone, not the video's presence: both
         # pictures are still fed, in their order, the frames added.
@@ -380,10 +381,9 @@ class VideoPool(RefsBase):
         # them like the slot's own pictures.
         add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            fed = run_pool(self.store, "hero", "hero")
-            identity = identity_entries(self.store, "hero", "hero")
+        sampler, _calls = self.fake_frames()
+        fed = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
+        identity = identity_entries(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertFalse(any(e["path"].endswith(".mp4") for e in fed), fed)
         self.assertEqual([e["name"] for e in fed if not e.get("derived_from")],
                          ["sheet.png"])
@@ -533,9 +533,8 @@ class VideoConsumption(RefsBase):
                       "identity", "front", source_kind="kept")
         add_ref(self.store, "hero", "hero", self.pic("side.png"), "identity", "side")
         video_path = doc["refs"]["pool"][1]["path"]
-        patcher, calls = self.fake_frames()
-        with patcher:
-            fed = run_pool(self.store, "hero", "hero")
+        sampler, calls = self.fake_frames()
+        fed = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual(len(calls), 1)
         # Pool order: the loose picture, then the video's frames where
         # the video sits, then the side picture. The video itself is
@@ -561,9 +560,8 @@ class VideoConsumption(RefsBase):
 
     def test_the_derived_set_is_capped(self):
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
-        patcher, _calls = self.fake_frames(count=7)
-        with patcher:
-            fed = run_pool(self.store, "hero", "hero")
+        sampler, _calls = self.fake_frames(count=7)
+        fed = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
         frames = self.frames_of(fed)
         self.assertEqual(len(frames), DERIVED_FRAME_CAP)
         self.assertEqual([f["at"] for f in frames],
@@ -576,9 +574,8 @@ class VideoConsumption(RefsBase):
         doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
                       "identity", "front")
         video_path = doc["refs"]["pool"][-1]["path"]
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [])
+        sampler, _calls = self.fake_frames()
+        packet = assemble_refs(self.store, "hero", "hero", [], extract_frames=sampler, format_time=video_ingest.format_time)
         base_paths = [e["path"] for e in baseline["fed"]]
         fed_paths = [e["path"] for e in packet["fed"]]
         self.assertNotEqual(fed_paths, base_paths)
@@ -595,9 +592,8 @@ class VideoConsumption(RefsBase):
 
     def test_frames_count_against_the_room(self):
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [], room=2)
+        sampler, _calls = self.fake_frames()
+        packet = assemble_refs(self.store, "hero", "hero", [], room=2, extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual([e["name"] for e in packet["fed"]],
                          ["frame-0001.png", "frame-0002.png"])
         self.assertEqual([e["name"] for e in packet["dropped"]], ["frame-0003.png"])
@@ -612,10 +608,9 @@ class VideoConsumption(RefsBase):
         add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
         doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
         video_path = doc["refs"]["pool"][-1]["path"]
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            by_name = assemble_refs(self.store, "hero", "hero", [], pick=["idle.mp4"])
-            by_path = assemble_refs(self.store, "hero", "hero", [], pick=[video_path])
+        sampler, _calls = self.fake_frames()
+        by_name = assemble_refs(self.store, "hero", "hero", [], pick=["idle.mp4"], extract_frames=sampler, format_time=video_ingest.format_time)
+        by_path = assemble_refs(self.store, "hero", "hero", [], pick=[video_path], extract_frames=sampler, format_time=video_ingest.format_time)
         for packet in (by_name, by_path):
             frames = self.frames_of(packet["fed"])
             self.assertEqual(len(frames), 3)
@@ -627,13 +622,12 @@ class VideoConsumption(RefsBase):
 
     def test_a_drop_naming_a_video_drops_its_frames(self):
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"), "identity", "front")
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [], drop=["idle.mp4"])
-            self.assertEqual(packet["fed"], [])
-            with self.assertRaisesRegex(ValueError, "named both"):
-                assemble_refs(self.store, "hero", "hero", [],
-                              pick=["idle.mp4"], drop=["idle.mp4"])
+        sampler, _calls = self.fake_frames()
+        packet = assemble_refs(self.store, "hero", "hero", [], drop=["idle.mp4"], extract_frames=sampler, format_time=video_ingest.format_time)
+        self.assertEqual(packet["fed"], [])
+        with self.assertRaisesRegex(ValueError, "named both"):
+            assemble_refs(self.store, "hero", "hero", [],
+                          pick=["idle.mp4"], drop=["idle.mp4"], extract_frames=sampler, format_time=video_ingest.format_time)
 
     def test_a_picked_video_trims_to_a_one_slot_room(self):
         # Issue #1585, the headline case: the animation step's workflow
@@ -650,10 +644,9 @@ class VideoConsumption(RefsBase):
                 "identity", "side")
         doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
         video_path = doc["refs"]["pool"][-1]["path"]
-        patcher, _calls = self.fake_frames(count=2)
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [],
-                                   pick=["idle.mp4"], room=1, refuse_overflow=True)
+        sampler, _calls = self.fake_frames(count=2)
+        packet = assemble_refs(self.store, "hero", "hero", [],
+                               pick=["idle.mp4"], room=1, refuse_overflow=True, extract_frames=sampler, format_time=video_ingest.format_time)
         fed = packet["fed"]
         self.assertEqual([e["name"] for e in fed], ["frame-0001.png"])
         self.assertEqual(fed[0]["chose"], "pick")
@@ -676,10 +669,9 @@ class VideoConsumption(RefsBase):
         add_ref(self.store, "hero", "hero", self.pic("back.png", b"back"),
                 "identity", "back")
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
-        patcher, _calls = self.fake_frames(count=2)
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [],
-                                   pick=["idle.mp4"], room=3, refuse_overflow=True)
+        sampler, _calls = self.fake_frames(count=2)
+        packet = assemble_refs(self.store, "hero", "hero", [],
+                               pick=["idle.mp4"], room=3, refuse_overflow=True, extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual([e["name"] for e in packet["fed"]],
                          ["frame-0001.png", "frame-0002.png", "front.png"])
         self.assertEqual(sorted(e["name"] for e in packet["dropped"]),
@@ -694,15 +686,14 @@ class VideoConsumption(RefsBase):
         add_ref(self.store, "hero", "hero", self.pic("front.png", b"front"),
                 "identity", "front")
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
-        patcher, _calls = self.fake_frames(count=2)
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [],
-                                   pick=["idle.mp4"], drop=["frame-0002.png"],
-                                   room=3, refuse_overflow=True)
-            both = assemble_refs(self.store, "hero", "hero", [],
-                                 pick=["idle.mp4"],
-                                 drop=["frame-0001.png", "frame-0002.png"],
-                                 room=3, refuse_overflow=True)
+        sampler, _calls = self.fake_frames(count=2)
+        packet = assemble_refs(self.store, "hero", "hero", [],
+                               pick=["idle.mp4"], drop=["frame-0002.png"],
+                               room=3, refuse_overflow=True, extract_frames=sampler, format_time=video_ingest.format_time)
+        both = assemble_refs(self.store, "hero", "hero", [],
+                             pick=["idle.mp4"],
+                             drop=["frame-0001.png", "frame-0002.png"],
+                             room=3, refuse_overflow=True, extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual([e["name"] for e in packet["fed"]],
                          ["frame-0001.png", "front.png"])
         self.assertEqual([e["name"] for e in both["fed"]], ["front.png"])
@@ -715,12 +706,11 @@ class VideoConsumption(RefsBase):
         add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
         add_ref(self.store, "hero", "hero", self.pic("loose.png", b"loose"))
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
-        patcher, _calls = self.fake_frames(count=2)
-        with patcher:
-            with self.assertRaisesRegex(ValueError, "named one by one"):
-                assemble_refs(self.store, "hero", "hero", [],
-                              pick=["idle.mp4", "grin.png", "loose.png"],
-                              room=1, refuse_overflow=True)
+        sampler, _calls = self.fake_frames(count=2)
+        with self.assertRaisesRegex(ValueError, "named one by one"):
+            assemble_refs(self.store, "hero", "hero", [],
+                          pick=["idle.mp4", "grin.png", "loose.png"],
+                          room=1, refuse_overflow=True, extract_frames=sampler, format_time=video_ingest.format_time)
 
     def test_a_named_picture_survives_a_picked_videos_frames(self):
         # Issue #1702: the trim walked the pick layer from the back, so
@@ -734,11 +724,10 @@ class VideoConsumption(RefsBase):
         # names the two dropped frames.
         add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
-        patcher, _calls = self.fake_frames(count=5)
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [],
-                                   pick=["idle.mp4", "grin.png"],
-                                   room=3, refuse_overflow=True)
+        sampler, _calls = self.fake_frames(count=5)
+        packet = assemble_refs(self.store, "hero", "hero", [],
+                               pick=["idle.mp4", "grin.png"],
+                               room=3, refuse_overflow=True, extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual([e["name"] for e in packet["fed"]],
                          ["frame-0001.png", "frame-0002.png", "grin.png"])
         self.assertEqual([e["name"] for e in packet["dropped"]],
@@ -753,11 +742,10 @@ class VideoConsumption(RefsBase):
         # order never decides whether a named picture stands.
         add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
-        patcher, _calls = self.fake_frames(count=5)
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [],
-                                   pick=["grin.png", "idle.mp4"],
-                                   room=3, refuse_overflow=True)
+        sampler, _calls = self.fake_frames(count=5)
+        packet = assemble_refs(self.store, "hero", "hero", [],
+                               pick=["grin.png", "idle.mp4"],
+                               room=3, refuse_overflow=True, extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual([e["name"] for e in packet["fed"]],
                          ["grin.png", "frame-0001.png", "frame-0002.png"])
         self.assertEqual([e["name"] for e in packet["dropped"]],
@@ -771,10 +759,9 @@ class VideoConsumption(RefsBase):
                 "identity", "front")
         add_ref(self.store, "hero", "hero", self.pic("grin.png", b"grin"))
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
-        patcher, _calls = self.fake_frames(count=5)
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [],
-                                   pick=["idle.mp4", "grin.png"], room=3)
+        sampler, _calls = self.fake_frames(count=5)
+        packet = assemble_refs(self.store, "hero", "hero", [],
+                               pick=["idle.mp4", "grin.png"], room=3, extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual([e["name"] for e in packet["fed"]],
                          ["frame-0001.png", "frame-0002.png", "grin.png"])
         self.assertEqual(sorted(e["name"] for e in packet["dropped"]),
@@ -786,9 +773,8 @@ class VideoConsumption(RefsBase):
                       "identity", "front")
         video = next(e for e in doc["refs"]["pool"] if e.get("kind") == "video")
         self.assertIn("superseded", video)
-        patcher, calls = self.fake_frames()
-        with patcher:
-            fed = run_pool(self.store, "hero", "hero")
+        sampler, calls = self.fake_frames()
+        fed = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual(calls, [])
         self.assertEqual([e["name"] for e in fed], ["front.png"])
 
@@ -819,19 +805,18 @@ class VideoConsumption(RefsBase):
         from depthdriver.data import subject_folder
         doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
         video_path = doc["refs"]["pool"][-1]["path"]
-        patcher, calls = self.fake_frames()
-        with patcher:
-            first = run_pool(self.store, "hero", "hero")
-            second = run_pool(self.store, "hero", "hero")
-            self.assertEqual(len(calls), 1)
-            self.assertEqual([e["path"] for e in first], [e["path"] for e in second])
-            # The cached frames are the pool folder's own machinery:
-            # the sweep that names unnamed pool files stays silent.
-            notes = ref_pool_notes(self.store)
-            self.assertFalse(any("frame-" in n for n in notes), notes)
-            pool_copy = self.game.content / video_path
-            pool_copy.write_bytes(b"a different, longer video, honestly")
-            third = run_pool(self.store, "hero", "hero")
+        sampler, calls = self.fake_frames()
+        first = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
+        second = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([e["path"] for e in first], [e["path"] for e in second])
+        # The cached frames are the pool folder's own machinery:
+        # the sweep that names unnamed pool files stays silent.
+        notes = ref_pool_notes(self.store)
+        self.assertFalse(any("frame-" in n for n in notes), notes)
+        pool_copy = self.game.content / video_path
+        pool_copy.write_bytes(b"a different, longer video, honestly")
+        third = run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual(len(calls), 2)
         self.assertNotEqual([e["path"] for e in third], [e["path"] for e in first])
         frames_root = subject_folder(self.store, "hero", "hero") / "pool" / "frames"
@@ -840,9 +825,8 @@ class VideoConsumption(RefsBase):
     def test_removing_a_video_drops_its_frame_cache(self):
         from depthdriver.data import subject_folder
         add_ref(self.store, "hero", "hero", self.vid("idle.mp4"))
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            run_pool(self.store, "hero", "hero")
+        sampler, _calls = self.fake_frames()
+        run_pool(self.store, "hero", "hero", extract_frames=sampler, format_time=video_ingest.format_time)
         frames_root = subject_folder(self.store, "hero", "hero") / "pool" / "frames"
         self.assertTrue(any(d.is_dir() for d in frames_root.iterdir()))
         remove_ref(self.store, "hero", "hero", "idle.mp4")
@@ -868,10 +852,10 @@ class VideoConsumption(RefsBase):
         self.assertEqual(actions["slots"][0]["state"], "gap")
         self.assertEqual(tree["counts"]["gaps"], before["counts"]["gaps"])
         self.assertEqual(tree["counts"]["filled"], before["counts"]["filled"])
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            feed = rule_feed(self.store, "hero", "hero",
-                             {"when": {"step": "portrait"}, "use": ["actions/idle"]})
+        sampler, _calls = self.fake_frames()
+        feed = rule_feed(self.store, "hero", "hero",
+                         {"when": {"step": "portrait"}, "use": ["actions/idle"]},
+                         extract_frames=sampler, format_time=video_ingest.format_time)
         self.assertEqual(feed["empty"], [])
         self.assertEqual(len(feed["fed"]), 3)
         self.assertTrue(all(e.get("derived_from") for e in feed["fed"]), feed)
@@ -897,9 +881,13 @@ class VideoConsumptionRealClip(RefsBase):
 
     def test_a_real_video_derives_real_frames(self):
         from PIL import Image
+
+        from depthdriver import video_ingest
         clip_file = self.make_clip(self.outside / "idle.mp4")
         add_ref(self.store, "hero", "hero", clip_file, "identity", "front")
-        fed = run_pool(self.store, "hero", "hero")
+        fed = run_pool(self.store, "hero", "hero",
+                       extract_frames=video_ingest.extract_frames,
+                       format_time=video_ingest.format_time)
         frames = [e for e in fed if e.get("derived_from")]
         self.assertEqual([f["name"] for f in frames],
                          ["frame-0001.png", "frame-0002.png"])
@@ -2227,10 +2215,9 @@ class PoolTags(RefsBase):
     def test_a_pick_by_tag_feeds_a_tagged_videos_frames(self):
         doc = add_ref(self.store, "hero", "hero", self.vid("idle.mp4"),
                       tags=["film-design"])
-        patcher, _calls = self.fake_frames()
-        with patcher:
-            packet = assemble_refs(self.store, "hero", "hero", [],
-                                    pick=["film-design"])
+        sampler, _calls = self.fake_frames()
+        packet = assemble_refs(self.store, "hero", "hero", [],
+                                pick=["film-design"], extract_frames=sampler, format_time=video_ingest.format_time)
         frames = self.frames_of(packet["fed"])
         self.assertEqual(len(frames), 3)
         self.assertTrue(all(e["chose"] == "pick" for e in frames))

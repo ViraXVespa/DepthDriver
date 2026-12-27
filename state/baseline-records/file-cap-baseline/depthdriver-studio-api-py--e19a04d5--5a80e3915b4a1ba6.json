@@ -1,0 +1,64 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/studio/api.py"
+  },
+  "after": [
+    "1b2d0101d8951f39526dc1ce5fd36e3cb883ae78eafa313eeff8e1cd2af71893"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/api.py",
+    "bytes": 40764,
+    "raises": [
+      {
+        "from": 23790,
+        "to": 24121,
+        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
+        "issue": "#1847"
+      },
+      {
+        "from": 24121,
+        "to": 24156,
+        "reason": "the #1919 mine-marking lands on all four surfaces at once: the CLI answer, the Studio data save and section save, and the MCP set answers with their flagged list",
+        "issue": "#1919"
+      },
+      {
+        "from": 24156,
+        "to": 24420,
+        "reason": "the POST /data/<type>/<id>/remove route delegating to remove_subject",
+        "issue": "#1954"
+      },
+      {
+        "from": 24420,
+        "to": 25228,
+        "reason": "the seen stamp and its route: the jobs record and the studio API grew by the record they now carry",
+        "issue": "#1903"
+      },
+      {
+        "from": 25228,
+        "to": 25306,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
+      },
+      {
+        "from": 25306,
+        "to": 25312,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      },
+      {
+        "from": 25312,
+        "to": 40661,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
+      },
+      {
+        "from": 40661,
+        "to": 41053,
+        "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
+        "issue": "#2896"
+      }
+    ]
+  }
+}

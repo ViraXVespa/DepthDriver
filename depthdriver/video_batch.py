@@ -39,10 +39,10 @@ words — never a batch-shaped variant of one.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from depthdriver.clip import ClipError
-from depthdriver.core.store import now
 from depthdriver.video_ingest import (DEFAULT_DIFF, DEFAULT_INTERVAL,
                                       DEFAULT_SAMPLE_STEP, ingest_video,
                                       record_path)
@@ -50,6 +50,14 @@ from depthdriver.video_ingest import (DEFAULT_DIFF, DEFAULT_INTERVAL,
 _ITEM_KEYS = {"file", "id", "name", "url", "post_id", "date",
               "interval", "diff", "sample_step"}
 
+
+
+def _now() -> str:
+    """The run report's row stamp, read from the clock directly: the
+    store's timestamp expression, carried at the site the way the
+    store layer itself carries it (core/backends) rather than
+    importing the store for a clock (issue #1794)."""
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 def default_state_path(manifest: Path) -> Path:
     """The state file a manifest's runs keep, when none is named."""
@@ -163,12 +171,12 @@ def run_batch(game, manifest_path, *, state_path=None,
         except (ValueError, ClipError, OSError) as exc:
             problem = str(exc)
             _append_state(state_path, {"file": key, "id": item.get("id"),
-                                       "status": "failed", "at": now(),
+                                       "status": "failed", "at": _now(),
                                        "attempts": attempt, "problem": problem})
             report["failed"].append({"file": key, "problem": problem})
             continue
         _append_state(state_path, {"file": key, "id": rec["id"], "status": "done",
-                                   "at": now(), "attempts": attempt,
+                                   "at": _now(), "attempts": attempt,
                                    "frames": len(rec["frames"])})
         report["landed"].append(rec["id"])
     return report
