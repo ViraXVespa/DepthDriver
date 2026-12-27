@@ -213,6 +213,31 @@ class FormPlan(unittest.TestCase):
         self.assertEqual(by["mesh"]["value"], "hunyuan")
 
 
+class CandidateDeclarations(unittest.TestCase):
+    """The catalog's candidates section (issue #2930): model files standing
+    in the store for an undecided evaluation, declared where a store census
+    reads declarations — never as workflow rows, since no workflow loads
+    them."""
+
+    def test_candidates_carry_the_declaration_fields(self):
+        entries = catalog.candidates()
+        self.assertTrue(entries, "the standing candidates stand declared")
+        for entry in entries:
+            for key in ("file", "folder", "size", "license", "source", "card", "state"):
+                self.assertTrue(entry.get(key), f"{entry.get('file')}: missing {key}")
+            self.assertIn(entry["state"], ("standing", "chosen", "refused"), entry["file"])
+            self.assertGreater(entry["size"], 0, entry["file"])
+
+    def test_no_candidate_is_a_workflow_load(self):
+        loaded = {f for w in catalog.workflows() for f in (w.get("models") or {}).get("files") or []}
+        for entry in catalog.candidates():
+            self.assertNotIn(entry["file"], loaded, entry["file"])
+
+    def test_the_workflows_document_validates_with_the_section(self):
+        from depthdriver.config.schema import validate
+        self.assertEqual(validate(catalog.read_catalog("workflows"), "workflows"), [])
+
+
 class KindWords(unittest.TestCase):
     """Every workflow kind in the catalog has its plain word in
     KIND_WORDS. A kind without one falls back to its raw id wherever
