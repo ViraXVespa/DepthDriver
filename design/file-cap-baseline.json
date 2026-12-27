@@ -479,7 +479,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 34880,
+    "bytes": 37715,
     "raises": [
       {
         "from": 28750,
@@ -1817,7 +1817,7 @@
   },
   {
     "path": "depthdriver/drivers/execute.py",
-    "bytes": 10086,
+    "bytes": 10343,
     "raises": [
       {
         "from": null,
@@ -1935,7 +1935,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 59215,
+    "bytes": 59651,
     "raises": [
       {
         "from": 34375,
@@ -3214,7 +3214,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 93941,
+    "bytes": 94644,
     "raises": [
       {
         "from": 85088,
@@ -4846,7 +4846,7 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 67087,
+    "bytes": 73453,
     "raises": [
       {
         "from": null,
@@ -6064,7 +6064,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 784730,
+    "bytes": 786621,
     "raises": [
       {
         "from": null,
@@ -6161,6 +6161,12 @@
         "to": 786300,
         "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
         "issue": "#2928"
+      },
+      {
+        "from": 786300,
+        "to": 786621,
+        "reason": "DD #1794 Stage A: the foundation row's growth, recorded on its entries",
+        "issue": "#1794"
       }
     ]
   },

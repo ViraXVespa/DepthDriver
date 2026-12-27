@@ -958,7 +958,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
 
 
 def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None, dry: bool = False,
-        timeout: float = 1800, cancelled=None, emit=None, session_dir: Path | None = None, **kw) -> Plan:
+        timeout: float = 3600, cancelled=None, emit=None, session_dir: Path | None = None, **kw) -> Plan:
     """Plan, then execute the plan on a backend, saving the outputs under <wip>/gen/.
     Returns the executed plan with `dest` set (and `saved` / `provenance` carrying the
     backend's whole account).
@@ -976,7 +976,13 @@ def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None,
     `cancelled` is a no-arg callable the wait polls (the studio passes the job's cancel flag):
     when it turns true, the wait interrupts the run and raises `ComfyCancelled`, so a
     cancelled run saves nothing here. `emit` and `session_dir` are the agent backend's
-    plumbing (a job's event sink; where its session stands), passed by drivers/execute.py."""
+    plumbing (a job's event sink; where its session stands), passed by drivers/execute.py.
+
+    `timeout` is the wait's absolute ceiling, not a judgement on a slow run (issue #2928):
+    the wait follows the server's word below it — a run standing in the server's queue is
+    alive however long it takes — and 3,600 s is the ceiling stated here, twice the longest
+    sound completion on record through the client (1,861.6 s). At the ceiling the wait
+    cancels the run it abandons and raises the client's timeout error."""
     if dry:
         return plan(game, kind, **kw)
     if backend is not None and client is not None:
