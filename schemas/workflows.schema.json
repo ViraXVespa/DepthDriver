@@ -63,6 +63,76 @@
         }
       }
     },
+    "candidates": {
+      "type": "array",
+      "description": "Model files standing in the store as candidates for an undecided evaluation: no workflow loads them, so they are declared here rather than in a workflow row. Each entry names the file (its folder and size in the store), its licence as it stands, its source, the card that decides it, and its state. At the decision the winner's declaration moves into the adopting workflow's row and its entry here is struck; a refused candidate's file is deleted and its entry turns refused, standing as the deletion's record.",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "folder",
+          "size",
+          "license",
+          "source",
+          "card",
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The model file's name in the store."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The file's folder in the store (the model-paths folder map's names)."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The file's size in bytes, as it stands in the store."
+          },
+          "license": {
+            "type": "string",
+            "description": "The weights' licence, as it stands at the source."
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "repo",
+              "page"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "repo": {
+                "type": "string",
+                "description": "The repository the file came from."
+              },
+              "page": {
+                "type": "string",
+                "description": "The source's page, where the licence stands."
+              }
+            }
+          },
+          "card": {
+            "type": "string",
+            "description": "The card that decides this candidate (its evaluation's home)."
+          },
+          "state": {
+            "enum": [
+              "standing",
+              "chosen",
+              "refused"
+            ],
+            "description": "standing: awaiting the deciding card's decision. chosen: the decision landed for it; its adoption is the deciding course's build, which strikes this entry when the workflow row lands. refused: the decision went against it; the file is deleted and this entry stands as the deletion's record."
+          },
+          "note": {
+            "type": "string",
+            "description": "What the candidate is and where its evaluation stands, in plain words."
+          }
+        }
+      }
+    },
     "workflows": {
       "type": "array",
       "items": {

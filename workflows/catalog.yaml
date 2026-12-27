@@ -40,6 +40,40 @@ inputs:
   seconds: {kind: number, label: "Length in seconds", min: 1}
   max_length: {kind: number, label: "Answer length", min: 1}
   save: {kind: save, label: "Output"}
+# Model files standing in the store as candidates for an undecided evaluation: no workflow loads
+# them, so they stand here, not in a workflow row — a row would claim a load that does not happen.
+# Each entry names the file (its folder and size in the store), its licence as it stands, its
+# source, the card that decides it, and its state: standing (awaiting the decision), chosen (the
+# decision landed for it; its adoption is the deciding course's build), or refused (the decision
+# went against it). The decision act, when the deciding card lands: the winner's declaration
+# moves into the adopting workflow's row above and its entry here is struck; a refused
+# candidate's file is deleted and its entry turns refused, standing as the deletion's record —
+# no candidate outlives its decision unrecorded. A store census reads this section as declared.
+candidates:
+- file: gemma4_12b_int8_convrot.safetensors
+  folder: text_encoders
+  size: 12055234634
+  license: "Apache-2.0"
+  source: {repo: Comfy-Org/gemma-4, page: "https://huggingface.co/Comfy-Org/gemma-4"}
+  card: "DepthDriver #718"
+  state: standing
+  note: "Candidate reviewer for the mesh-judging evaluation (the incumbent is qwen3vl 8B): Comfy-Org's int8 convrot conversion of google/gemma-4-12B-it, loaded as the review graph's encoder file, swapped per model. Its evaluation grid ran on DepthDriver #718's face; no candidate cleared the bar there and the adoption weighing stands open, so the file stands as a candidate."
+- file: qwen3.5_9b_int8_convrot.safetensors
+  folder: text_encoders
+  size: 9748121532
+  license: "Apache-2.0"
+  source: {repo: Comfy-Org/Qwen3.5, page: "https://huggingface.co/Comfy-Org/Qwen3.5"}
+  card: "DepthDriver #718"
+  state: standing
+  note: "The same evaluation's second candidate: Comfy-Org's int8 convrot conversion of Qwen/Qwen3.5-9B, the newer generation in the incumbent's size class. Judged every good mesh correctly in its grid and passed a mesh with its head removed, so it did not clear the bar either; the adoption weighing stands open on DepthDriver #718's face."
+- file: moge_2_vitl_normal_fp16.safetensors
+  folder: geometry_estimation
+  size: 661859924
+  license: "CC BY-NC-SA 4.0 (non-commercial)"
+  source: {repo: microsoft/moge-2-vitl-normal, page: "https://huggingface.co/microsoft/moge-2-vitl-normal"}
+  card: "DepthDriver #1062"
+  state: chosen
+  note: "ComfyUI core's fp16 conversion of Microsoft's MoGe-2 ViT-L (normal), standing in core's own folder. Chosen on DepthDriver #1062 (2026-12-27) as the depth-map workflow's model: the weights are non-commercial, which fits the house's use and redistribution posture (no weights are redistributed; the catalog names files in the user's own store), and the choice reopens the day a priced product is built on these maps. Its adoption is that card's build — the 'make a depth map' workflow row — and this entry is struck when that row lands."
 workflows:
 # ---- pictures --------------------------------------------------------------------------------
 - id: qwen-int8
