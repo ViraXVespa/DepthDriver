@@ -1,1 +1,58 @@
-[{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"depthdriver/setup/doctor.py","reason":"DD #1794 M1: the doctor's whole section (cmd_doctor, doctor_machine and their helpers) moved verbatim out of cli/main.py into its setup-side home; the file stands over the cap by the move, not by growth of the code","to":30621},{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"depthdriver/cli/main.py","reason":"DD #1794 M1: the doctor section, tool discovery and TEMPLATE_DIR left cli/main.py for their setup-side homes; the handler shrinks by the moved code","to":67339},{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"depthdriver/studio/subjects.py","reason":"DD #1794 M1: the subjects surface gains holds_a_body — the doctor's holds-a-body store read, routed through the Studio so the pair retires instead of renaming","to":13906},{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"depthdriver/setup/cli.py","reason":"DD #1794 M1: setup's finishing check imports the doctor from setup.doctor instead of cli.main (a longer module path on the same line)","to":24496},{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"depthdriver/drivers/animate.py","reason":"DD #1794 M1: blender_bin imports discovery from setup.discovery instead of cli.main (a longer module path on the same line)","to":24320},{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"depthdriver/godot/trial.py","reason":"DD #1794 M1: the trial imports TEMPLATE_DIR from setup.paths instead of cli.main (a longer module path on the same line)","to":18278},{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"tests/unit/test_cli.py","reason":"DD #1794 M1: the doctor_machine test imports the doctor from its new home in setup.doctor (a longer module path on the same line)","to":38440},{"baseline":"design/file-cap-baseline.json","issue":"#1794","path":"tests/unit/test_bricks.py","reason":"DD #1794 M1: the bricks/doctor agreement test reads the doctor's _FIX and _doctor_bricks from setup.doctor, their new home","to":30726},{"baseline":"design/docs-baseline.json","issue":"#1794","path":"design/code-map.md","reason":"DD #1794 M1: the Setup row covers the three new modules (discovery.py, doctor.py, paths.py) and says what each carries","to":19358}]
+[
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#1794",
+  "path": "depthdriver/setup/doctor.py",
+  "reason": "DD #1794 M1: the doctor's whole section (cmd_doctor, doctor_machine and their helpers) moved verbatim out of cli/main.py into its setup-side home; the file stands over the cap by the move, not by growth of the code",
+  "to": 30621
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#1794",
+  "path": "depthdriver/studio/subjects.py",
+  "reason": "DD #1794 M1: the subjects surface gains holds_a_body \u2014 the doctor's holds-a-body store read, routed through the Studio so the pair retires instead of renaming",
+  "to": 13906
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#1794",
+  "path": "depthdriver/setup/cli.py",
+  "reason": "DD #1794 M1: setup's finishing check imports the doctor from setup.doctor instead of cli.main (a longer module path on the same line)",
+  "to": 24496
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#1794",
+  "path": "depthdriver/drivers/animate.py",
+  "reason": "DD #1794 M1: blender_bin imports discovery from setup.discovery instead of cli.main (a longer module path on the same line)",
+  "to": 24320
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#1794",
+  "path": "depthdriver/godot/trial.py",
+  "reason": "DD #1794 M1: the trial imports TEMPLATE_DIR from setup.paths instead of cli.main (a longer module path on the same line)",
+  "to": 18278
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#1794",
+  "path": "tests/unit/test_cli.py",
+  "reason": "DD #1794 M1: the doctor_machine test imports the doctor from its new home in setup.doctor (a longer module path on the same line)",
+  "to": 38440
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#1794",
+  "path": "tests/unit/test_bricks.py",
+  "reason": "DD #1794 M1: the bricks/doctor agreement test reads the doctor's _FIX and _doctor_bricks from setup.doctor, their new home",
+  "to": 30726
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "issue": "#1794",
+  "path": "design/code-map.md",
+  "reason": "DD #1794 M1: the Setup row covers the three new modules (discovery.py, doctor.py, paths.py) and says what each carries",
+  "to": 19358
+ }
+]
