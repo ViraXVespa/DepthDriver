@@ -1,0 +1,61 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_studio.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_studio.py",
+    "bytes": 472759,
+    "raises": [
+      {
+        "from": null,
+        "to": 457963,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 457963,
+        "to": 459073,
+        "reason": "DD #1857: the folded table-driven wiring test stands in test_studio.py; the loosened assertions return most of its length, the table carries the rest",
+        "issue": "#1857"
+      },
+      {
+        "from": 459073,
+        "to": 459097,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      },
+      {
+        "from": 459085,
+        "to": 463822,
+        "reason": "DD #2872: re-banked under the current pair at the second merge-up",
+        "issue": "#2872"
+      },
+      {
+        "from": 463822,
+        "to": 470297,
+        "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
+        "issue": "#2873"
+      },
+      {
+        "from": 470297,
+        "to": 470651,
+        "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins, the suite-map row and the test doubles the ask cure re-aimed \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
+        "issue": "#2954"
+      },
+      {
+        "from": 470651,
+        "to": 472107,
+        "reason": "DD #3009, #3010, #3011: the macOS setup fixes \u2014 the studio's background hostname lookup, the macOS Playwright cache root, and their tests",
+        "issue": "#3009"
+      },
+      {
+        "from": 472107,
+        "to": 472759,
+        "reason": "DD #3011: the bounded wait on the studio's hostname lookup and its test",
+        "issue": "#3011"
+      }
+    ]
+  }
+}
