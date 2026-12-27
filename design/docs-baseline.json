@@ -241,7 +241,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 19099,
+    "bytes": 19122,
     "raises": [
       {
         "from": 12272,
@@ -617,8 +617,20 @@
       },
       {
         "from": 19064,
+        "to": 19087,
+        "reason": "DD #2023 course 4: the code-map render names the sibling this cut creates, depthdriver/blender/rig_judge_pieces.py, in the Blender scripts row",
+        "issue": "#2023"
+      },
+      {
+        "from": 19064,
         "to": 19099,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      },
+      {
+        "from": 19099,
+        "to": 19122,
+        "reason": "merge-up union at DD #2897's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023 course 4's code-map and suite-map rows (PR #2966) and this change's rows standing together",
         "issue": "#2897"
       }
     ]
@@ -1199,7 +1211,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20255,
+    "bytes": 20416,
     "raises": [
       {
         "from": null,
@@ -1421,6 +1433,24 @@
         "from": 20186,
         "to": 20255,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      },
+      {
+        "from": 20186,
+        "to": 20274,
+        "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_smoke_signals_primitive.py, beside test_smoke_signals",
+        "issue": "#2023"
+      },
+      {
+        "from": 20274,
+        "to": 20347,
+        "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_hardware_shapes.py, beside test_hardware",
+        "issue": "#2023"
+      },
+      {
+        "from": 20347,
+        "to": 20416,
+        "reason": "merge-up union at DD #2897's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023 course 4's code-map and suite-map rows (PR #2966) and this change's rows standing together",
         "issue": "#2897"
       }
     ]

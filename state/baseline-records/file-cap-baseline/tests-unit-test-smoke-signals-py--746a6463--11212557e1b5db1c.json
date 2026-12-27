@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_smoke_signals.py"
+  },
+  "after": [
+    "caae25ff9390cb2bb8a19b39f8ae2d7ccdeeb0c321b8c912a891e27836c8ce18"
+  ],
+  "entry": null
+}

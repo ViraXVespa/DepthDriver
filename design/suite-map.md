@@ -126,6 +126,7 @@ line.
 | test_grow | Imaging | `tests/unit/test_grow.py` |
 | test_guidecheck | Imaging | `tests/unit/test_guidecheck.py` |
 | test_hardware | Studio | `tests/unit/test_hardware.py` |
+| test_hardware_shapes | Studio | `tests/unit/test_hardware_shapes.py` |
 | test_host_schema | Config & host | `tests/unit/test_host_schema.py` |
 | test_hoststack | Smoke | `tests/unit/test_hoststack.py` |
 | test_imaging | Imaging | `tests/unit/test_imaging.py` |
@@ -223,6 +224,7 @@ line.
 | test_smoke_freshderive | Smoke | `tests/unit/test_smoke_freshderive.py` |
 | test_smoke_keptrun | Smoke | `tests/unit/test_smoke_keptrun.py` |
 | test_smoke_signals | Smoke | `tests/unit/test_smoke_signals.py` |
+| test_smoke_signals_primitive | Smoke | `tests/unit/test_smoke_signals_primitive.py` |
 | test_smoke_use_gating | Smoke | `tests/unit/test_smoke_use_gating.py` |
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
 | test_sound_classes | Package shell | `tests/unit/test_sound_classes.py` |
