@@ -1,0 +1,121 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/style/panels.py"
+  },
+  "entry": {
+    "path": "depthdriver/style/panels.py",
+    "bytes": 62919,
+    "raises": [
+      {
+        "from": null,
+        "to": 11725,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
+      },
+      {
+        "from": 11725,
+        "to": 15705,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      },
+      {
+        "from": 15705,
+        "to": 16393,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 16393,
+        "to": 17457,
+        "reason": "issue #2546: camera_words and panel_words take a derivation's phrasings at their seams \u2014 the terms a derivation names are spoken its way, the rest from the standing maps",
+        "issue": "#2546"
+      },
+      {
+        "from": 17457,
+        "to": 29582,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
+      },
+      {
+        "from": 29582,
+        "to": 29583,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): final sizes after the docstring insertions",
+        "issue": "#2580"
+      },
+      {
+        "from": 29583,
+        "to": 33286,
+        "reason": "the perspective derivation lands (issue #2577): design/story-scenes.md's waiting paragraph gives place to the derivation's own section \u2014 the depth reading, the geometric crossing against the depth scale, the dial the authored scale overrides, and the attributed speaking",
+        "issue": "#2577"
+      },
+      {
+        "from": 33286,
+        "to": 34074,
+        "reason": "DD #2719: cast identity stands under its label in the composed panel words",
+        "issue": "#2719"
+      },
+      {
+        "from": 34074,
+        "to": 35107,
+        "reason": "DD #2544: authored panel transitions \u2014 the transition vocabulary in style/panels.py, its scene check in data/__init__.py, the film compile's plan data in style/film.py, the clip join's per-boundary execution and verify in clip/edit.py and clip/cli.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2544"
+      },
+      {
+        "from": 35107,
+        "to": 40550,
+        "reason": "DD #2566 + DD #2565: cross-panel state \u2014 the effective-row resolution and prop-state read in style/panels.py, the film segment's resolution and props data in style/film.py, the reference and prop judges in data/__init__.py, and the design record's two passages in design/story-scenes.md",
+        "issue": "#2566"
+      },
+      {
+        "from": 40550,
+        "to": 43986,
+        "reason": "DD #2562 + DD #2563: panel parts \u2014 the parts table's rows, sentences and cut data in style/panels.py, the film segment's cut words and parts data in style/film.py, the parts judge in data/__init__.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2562"
+      },
+      {
+        "from": 43986,
+        "to": 48122,
+        "reason": "DD #2568 + DD #2569: the cast's edges \u2014 the form and entity reads and composition in style/panels.py, the form and entity judges in data/__init__.py, and the design record's passage in design/story-scenes.md",
+        "issue": "#2568"
+      },
+      {
+        "from": 48122,
+        "to": 51876,
+        "reason": "Grouping 14 slice 5 re-banked on the merged tree over DD #2543's landing: the animations table, its composition and scene check, and the design record (DD #2579, DD #2567)",
+        "issue": "#2579"
+      },
+      {
+        "from": 51876,
+        "to": 54158,
+        "reason": "Grouping 14 slice 6: the scene details table, its packet data read and scene check, and the design record (DD #2581)",
+        "issue": "#2581"
+      },
+      {
+        "from": 54158,
+        "to": 58961,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 58961,
+        "to": 58962,
+        "reason": "Grouping 23 slice 1 (DD #2553, DD #2584): the lettering and fills tables, their resolution and scene checks, the design record, and their tests grow the files they stand in",
+        "issue": "#2553"
+      },
+      {
+        "from": 58962,
+        "to": 59669,
+        "reason": "the composition gains form_entry (issue #2894): the form's pool selection read in the composition, so the composite flow reaches the pool through it instead of reaching the store direct (the layer guard's named cure)",
+        "issue": "#2894"
+      },
+      {
+        "from": 59669,
+        "to": 62919,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      }
+    ]
+  }
+}
