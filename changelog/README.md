@@ -32,17 +32,21 @@ PR as the change:
   merge week's next count, read from the merged chain itself —
   so the next number is the merge week's next count, never a
   hand-taken minor.
-- **Format:** two header lines, a blank line, then a plain-words
+- **Format:** three header lines, a blank line, then a plain-words
   summary of the change:
 
   ```
   bump: minor
+  kind: changed
   ship: yes
 
   What changed, in plain words.
   ```
 
 - **bump** is `major`, `minor`, or `patch`.
+- **kind** is the entry's Keep-a-Changelog category — `added`,
+  `changed`, `deprecated`, `removed`, `fixed`, or `security` —
+  the group its summary stands under in the assembled file.
 - **reset** (optional, rare) declares a version-line restart: an entry
   carrying `reset: M.m.p` makes its release take exactly that version
   instead of the derived one. It exists for renames and new lineages,
