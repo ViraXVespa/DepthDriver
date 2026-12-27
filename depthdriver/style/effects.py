@@ -69,7 +69,6 @@ from pathlib import Path
 
 from PIL import Image
 
-from depthdriver.data import refs
 from depthdriver.imaging import crop as crop_mod
 from depthdriver.imaging import key as key_mod
 from depthdriver.style import effects_render
@@ -107,10 +106,7 @@ def _source_picture(store, root: Path, panel: str, effect: dict,
                         f"plate source but names no form — the pool "
                         f"entry carrying the form is the plate")
             return None
-        pool = refs.run_pool(store, str(cdoc.get("type") or ""),
-                             str(cdoc.get("id") or ""))
-        entry = next((e for e in pool
-                      if form in e["tags"] and e["exists"]), None)
+        entry = panel_comp.form_entry(store, cdoc, form)
         if entry is None:
             gaps.append(f"effect {key!r} on panel {panel} names the "
                         f"form {form!r} for {name}, but no entry in "

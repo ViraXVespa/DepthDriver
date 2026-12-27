@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/style/effects.py"
+  },
+  "entry": {
+    "path": "depthdriver/style/effects.py",
+    "bytes": 11476,
+    "raises": [
+      {
+        "from": null,
+        "to": 11679,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      }
+    ]
+  }
+}
