@@ -292,7 +292,7 @@ class DoctorScoping(unittest.TestCase):
             env = {"DD_HOST_FILE": str(host), "DD_COMFY_URL": "http://127.0.0.1:9"}
             out = io.StringIO()
             with mock.patch.dict("os.environ", env), \
-                    mock.patch("depthdriver.cli.main._blender", return_value=None), \
+                    mock.patch("depthdriver.setup.doctor._blender", return_value=None), \
                     redirect_stdout(out):
                 code = main(["doctor", "--game", str(game)])
             return code, out.getvalue()

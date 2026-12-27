@@ -465,7 +465,7 @@ class NodePacks(unittest.TestCase):
         import contextlib
         from unittest import mock
 
-        from depthdriver.cli import main as cli_main
+        from depthdriver.setup import doctor as cli_main
 
         info = {cls: {} for cls in catalog.core_object_info()}  # core only: the pack classes are absent
         fake = unittest.mock.Mock()

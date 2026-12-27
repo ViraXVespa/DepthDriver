@@ -1,0 +1,37 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_setup.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_setup.py",
+    "bytes": 45762,
+    "raises": [
+      {
+        "from": null,
+        "to": 41694,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 41694,
+        "to": 45004,
+        "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
+        "issue": "#1820"
+      },
+      {
+        "from": 45004,
+        "to": 45750,
+        "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
+        "issue": "#1820"
+      },
+      {
+        "from": 45750,
+        "to": 45762,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
+      }
+    ]
+  }
+}
