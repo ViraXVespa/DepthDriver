@@ -32,7 +32,7 @@ test_roots:
 # reads a full trigger as staling every declared guard).
 # The set is the placeholder's, with one cure: the workflows
 # stood here until this declaration — any CI-only change
-# paid for the whole suite and all 25 guards, the widening
+# paid for the whole suite and every guard, the widening
 # GR #2090 closed on its own tree. They stand in no trigger
 # now: a workflow change runs the guards whose inputs it
 # touches (contracts names gameright.yml below), and its
@@ -288,6 +288,15 @@ guards:
   # judges are written in exactly these files — the two
   # size baselines, the growth ledger, its growth
   # records, and the guard and its renderer.
+  # The import-direction guard (issue #1795): its
+  # subject is the package's whole import graph, the
+  # layer table in the code map, and its shrink-only
+  # baseline — any package change can move an edge.
+  layers:
+    - depthdriver/
+    - design/code-map.md
+    - design/layer-baseline.json
+    - tools/layer_check.py
   baseline_pawl:
     - design/file-cap-baseline.json
     - design/docs-baseline.json

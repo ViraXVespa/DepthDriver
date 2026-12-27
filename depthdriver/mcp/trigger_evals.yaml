@@ -38,6 +38,8 @@ prompts:
 - {prompt: "Lock this subject's reference sheet so it can never be silently changed or overwritten — freeze it until someone deliberately unlocks it", type: should, expect: [sheet_lock]}
 - {prompt: "Unlock this subject's locked reference sheet so a fresh compose can replace it", type: should, expect: [sheet_unlock]}
 - {prompt: "Audit this subject's reference sheets against their provenance — check the sheet file's hash and every source picture's hash and tell me if anything drifted", type: should, expect: [sheet_verify]}
+- {prompt: "Typeset this story scene's panel: render the lettering rows it declares and its standing detail objects onto the panel's approved picture, deterministically, and give me the render's account", type: should, expect: [typeset]}
+- {prompt: "Put the panel's declared lettering — the date, the timecode and the camera label — onto its picture as typeset text, exactly as the storyboard states it, never generated into the art", type: should, expect: [typeset]}
 - {prompt: "What prompt would DepthDriver itself compose for this subject's portrait step? Give me the composed prompt, the negative, the reference pictures the run would be fed, and the workflow it picks — the dry-run packet, without running anything", type: should, expect: [prompt]}
 - {prompt: "I am generating the art with an external generator — hand me the prompt packet for one subject, step and kind of run, so I can make exactly what the system would ask for and file it back", type: should, expect: [prompt]}
 - {prompt: "Show one subject's reference pool against its planned tree: the families, each slot filled, gap or proposed, the loose pool and the sample source", type: should, expect: [refs]}
@@ -54,6 +56,7 @@ prompts:
 - {prompt: "Move one of the pool's pictures into a different slot — I will name it by its file name", type: should, expect: [refs_place]}
 - {prompt: "Take one picture out of a subject's pool for good, deleting the copy the pool folder holds", type: should, expect: [refs_remove]}
 - {prompt: "Record my sort of this subject's reference pool: mark each picture I name with the form I classified it as, so a later run can be fed just the entries carrying that word", type: should, expect: [refs_tag]}
+- {prompt: "Mark this standing pool picture as the subject's plate — her full-figure picture on a flat, keyable ground that a scene's layers will be composited from", type: should, expect: [refs_plate]}
 - {prompt: "Name this pool picture as the subject's sample source, the picture generated fills are made from", type: should, expect: [refs_seed]}
 - {prompt: "This character has a signature expression the standard expression set cannot name — declare it as her own signature expression so her portraits can be filed under it", type: should, expect: [refs_signature_add]}
 - {prompt: "Take away one of this subject's declared signature expressions — the name is hers no longer", type: should, expect: [refs_signature_remove]}

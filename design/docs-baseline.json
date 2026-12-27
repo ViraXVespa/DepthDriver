@@ -235,7 +235,7 @@
   },
   {
     "path": "design/code-map.md",
-    "bytes": 14868,
+    "bytes": 18974,
     "raises": [
       {
         "from": 12272,
@@ -560,6 +560,18 @@
         "to": 14868,
         "reason": "the code-map render names the sibling this cut creates, depthdriver/comfy/pairgraph.py, in the ComfyUI client row (DD #2023)",
         "issue": "#2023"
+      },
+      {
+        "from": 14868,
+        "to": 14903,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 14903,
+        "to": 18974,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
       }
     ]
   },
@@ -721,7 +733,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 134138,
+    "bytes": 137133,
     "raises": [
       {
         "from": 99404,
@@ -926,6 +938,18 @@
         "to": 134138,
         "reason": "the MCP descriptions pass in project terms grows the registry file and its regenerated inventory doc by the longer word (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 134138,
+        "to": 135503,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 135503,
+        "to": 137133,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
@@ -1115,7 +1139,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19742,
+    "bytes": 20023,
     "raises": [
       {
         "from": null,
@@ -1271,6 +1295,30 @@
         "from": 19662,
         "to": 19742,
         "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 19662,
+        "to": 19731,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 19731,
+        "to": 19853,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 19853,
+        "to": 19943,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023), restated at the merge-ups over DD #2895's, DD #1795's and DD #2896's landings: the merged record carries every row",
+        "issue": "#2023"
+      },
+      {
+        "from": 19943,
+        "to": 20023,
+        "reason": "the merge composes DD #2925's declaration re-derivation with DD #1795's layers guard pins and rows, landed in the same act (issue #2925)",
         "issue": "#2925"
       }
     ]
@@ -1473,7 +1521,7 @@
   },
   {
     "path": "docs/INDEX.md",
-    "bytes": 62975,
+    "bytes": 63962,
     "raises": [
       {
         "from": 44717,
@@ -1660,6 +1708,18 @@
         "to": 62975,
         "reason": "the docs index regenerated over the MCP inventory's project-terms pass (DD #1785 piece 4)",
         "issue": "#1785"
+      },
+      {
+        "from": 62975,
+        "to": 63467,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 63467,
+        "to": 63962,
+        "reason": "DD #2896 landing on the moved main: the plate form's growth re-derived under the current pair after the merge-up over the typesetting and guidecheck landings",
+        "issue": "#2896"
       }
     ]
   },
