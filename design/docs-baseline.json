@@ -1187,7 +1187,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20347,
+    "bytes": 20488,
     "raises": [
       {
         "from": null,
@@ -1416,6 +1416,12 @@
         "to": 20347,
         "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_hardware_shapes.py, beside test_hardware",
         "issue": "#2023"
+      },
+      {
+        "from": 20347,
+        "to": 20488,
+        "reason": "the declared_deps guard's registration (issue #2946): the suite record gains the test_declared_extras row, restated at the merge-up over DD #2023 course 4's landings \u2014 the merged record carries both sides' rows",
+        "issue": "#2946"
       }
     ]
   },

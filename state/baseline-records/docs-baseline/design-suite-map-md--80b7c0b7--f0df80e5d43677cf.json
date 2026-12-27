@@ -4,6 +4,9 @@
   "key": {
     "path": "design/suite-map.md"
   },
+  "after": [
+    "e58eff01e7beec0b89f90802ff5ad864eb371da66b9c1c3dd0e6077cef1e3c4c"
+  ],
   "entry": {
     "path": "design/suite-map.md",
     "bytes": 20488,

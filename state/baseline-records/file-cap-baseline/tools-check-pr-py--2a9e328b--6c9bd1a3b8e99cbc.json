@@ -4,6 +4,9 @@
   "key": {
     "path": "tools/check_pr.py"
   },
+  "after": [
+    "e94ae77ef58dae0f721d57c66cc97571c187d343bbf5106eec2b321bc8f296e5"
+  ],
   "entry": {
     "path": "tools/check_pr.py",
     "bytes": 52146,
