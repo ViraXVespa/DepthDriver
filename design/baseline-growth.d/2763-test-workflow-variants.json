@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":12132,"issue":"#2763","path":"tests/unit/test_workflow_variants.py","reason":"DD #2763: the wiring test takes the adopted graph's form — the picture feeding both Qwen encoders and the VAEEncode the sampler's latent comes from","to":12718}]

@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":783553,"issue":"#2763","path":"tests/unit/test_smoke.py","reason":"DD #2763: the fingerprint move's two PRE_2763 pin lines, one per view the move feeds","to":783711}]
