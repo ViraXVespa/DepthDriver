@@ -310,7 +310,10 @@ class CutoutComfy(FakeComfy):
         if "SAM3_Detect" in classes:
             prompt = next(str((n.get("inputs") or {}).get("text") or "") for n in graph.values()
                           if n.get("class_type") == "CLIPTextEncode")
-            colour = np.array(self.PART_COLOURS[prompt.strip().lower()])
+            # The ask names the part inside a sentence (issue #2954):
+            # the fake segments the part the ask names.
+            named = [name for name in self.PART_COLOURS if name in prompt.lower()]
+            colour = np.array(self.PART_COLOURS[named[0]])
             mask = (np.abs(arr - colour).max(axis=2) <= 30).astype(np.uint8) * 255
             Image.fromarray(mask, "L").save(path)
             return [path]
@@ -4737,7 +4740,11 @@ class CutoutActions(LoadedGameCase):
         self.assertEqual(data["schema"], "dd.cutout/1")
         self.assertEqual([p["name"] for p in data["parts"]], ["head", "torso", "legs"])
         segs = [u for u in res["used"] if u["workflow"] == "sam3-segment"]
-        self.assertEqual([u["prompt"] for u in segs], ["head", "torso", "legs"])
+        from depthdriver.drivers import cutout as cutout_driver
+
+        self.assertEqual([u["prompt"] for u in segs],
+                         [cutout_driver.segment_prompt(p)
+                          for p in ("head", "torso", "legs")])
         self.assertEqual(len(res["used"]), 6)  # three segment runs, three edit runs
         head = next(r for r in res["added"] if r["path"].endswith("head.png"))
         with Image.open(self.root / head["path"]) as im:

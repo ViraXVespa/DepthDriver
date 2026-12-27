@@ -104,6 +104,20 @@ def action_expect(action: str) -> dict:
         # holds the output to by name (its `changed` region).
         return {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
                 "changed": "circle"}
+    if action == "overlay":
+        # The seats the case holds the overlay's four facings to,
+        # declared here — never read off the placement records the run
+        # itself wrote (issue #1073). The case runs the default body
+        # and declares no offsets rows, so every facing takes the
+        # fit's documented seat (imaging/crop.py's fit, anchor
+        # "bottom"): the subject's silhouette box centred on the
+        # canvas horizontally, its bottom resting on the canvas's
+        # bottom edge. Declared as shares of the canvas: the box
+        # centre's x at the middle, the box's bottom at the canvas's
+        # foot (issue #2955).
+        seat = {"centre_x": 0.5, "bottom": 1.0}
+        return {"seats": {facing: dict(seat) for facing in
+                          ("down", "left", "up", "right")}}
     return {}
 
 
