@@ -4,6 +4,9 @@
   "key": {
     "path": "tests/unit/test_release_check.py"
   },
+  "after": [
+    "addf23055d18dfd70ae0fd79d6086bafb5ca434eb3ea65d28fd05b105541ff53"
+  ],
   "entry": {
     "path": "tests/unit/test_release_check.py",
     "bytes": 21317,

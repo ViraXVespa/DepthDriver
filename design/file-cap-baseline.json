@@ -5612,7 +5612,7 @@
   },
   {
     "path": "tests/unit/test_release_check.py",
-    "bytes": 21291,
+    "bytes": 21317,
     "raises": [
       {
         "from": null,
@@ -5631,6 +5631,12 @@
         "to": 21291,
         "reason": "the release check's tests gain the baseline-note allow: the noted-paths read and the end-to-end planted form",
         "issue": "#2935"
+      },
+      {
+        "from": 21291,
+        "to": 21317,
+        "reason": "the release check's studio pin gains starlette, the [studio] extra's new declared package (issue #2946)",
+        "issue": "#2946"
       }
     ]
   },
