@@ -58,6 +58,17 @@ it up as a side quest.
   landing gate (next section): discipline before opening, not a
   verdict. Never merge without all checks green; if CI shows no
   runs at all, see `ci-diagnosis.md` before anything else.
+- **Local prove follows the change's reach** (issue #2925, the
+  position stated on issue #2853): a local run runs the selection
+  the change touches — `tools/affected_tests.py`'s selection and
+  `tools/check_pr.py`'s scoped guards, both reading the registry
+  in `design/affected.yaml` — never the whole suite as a habit.
+  A re-gate after a fix is delta-scoped: the gate's marker
+  carries a byte-identical tree's verdict, and an advanced tree
+  is judged over the range since the marker (issue #2602). A
+  head the watcher reads green on the board is not re-proved
+  locally. A full local suite run is a deliberate, named act —
+  diagnosis, declared as such — never a default.
 - **The changelog label is assigned at the merge, never authored**
   (issue #2180; the weekly mode, GameRight #1994; the merge form,
   issue #2936): an entry flies under the working name

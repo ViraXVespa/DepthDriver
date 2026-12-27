@@ -224,13 +224,24 @@ class Selector(unittest.TestCase):
         self.assertFalse(at.guard_needed(
             "docs", ["tests/fixtures/minigame/depthdriver.toml"]))
 
-    def test_guard_machinery_runs_every_guard(self):
-        for machinery in ("tools/affected_tests.py", "tools/check_pr.py",
-                          ".github/workflows/ci.yml",
-                          ".github/workflows/gameright.yml",
-                          ".github/workflows/nightly.yml"):
-            self.assertEqual(at.needed_guards([machinery]), set(at.ALL_GUARDS),
-                             machinery)
+    def test_a_full_trigger_runs_every_guard(self):
+        for trigger in ("tools/affected_tests.py", "tools/check_pr.py",
+                        "pyproject.toml", "design/affected.yaml"):
+            self.assertEqual(at.needed_guards([trigger]), set(at.ALL_GUARDS),
+                             trigger)
+
+    def test_a_workflow_change_runs_only_the_guards_that_name_it(self):
+        # Issue #2925 — GR #2090's widening cure, applied here: the
+        # workflows stood in the machinery set that ran every guard
+        # on any workflow change. A workflow change now runs the
+        # guards whose inputs it touches — contracts names
+        # gameright.yml — plus release, which always runs.
+        self.assertEqual(at.needed_guards([".github/workflows/ci.yml"]),
+                         {"release"})
+        self.assertEqual(at.needed_guards([".github/workflows/gameright.yml"]),
+                         {"contracts", "release"})
+        self.assertEqual(at.needed_guards([".github/workflows/nightly.yml"]),
+                         {"release"})
 
     def test_e2e_gate(self):
         self.assertTrue(at.e2e_needed(["depthdriver/studio/server.py"]))
@@ -352,17 +363,100 @@ def _guard_problems(record_names: set[str], registry: set[str]) -> list[str]:
                 for name in sorted(expected - record_names)]
     problems += [f"the suite record's guards section names {name}, which "
                  f"is not a guards-phase guard (a prove check is "
-                 f"denominated by the prove ruleset, not this section)"
+                 f"named by the prove ruleset, not this section)"
                  for name in sorted(record_names - expected)]
     return problems
+
+
+class DeclarationForm(unittest.TestCase):
+    """The registry's home is design/affected.yaml (issue #2925): the
+    module's tables are read from it, the workflows stand out of the
+    full triggers, and the coupled judge answers the same registry
+    the same way on the cure's specimens."""
+
+    def test_the_declaration_carries_the_registry(self):
+        self.assertIn("design/affected.yaml", at.FULL_TRIGGERS)
+        self.assertFalse(any(t.startswith(".github/") for t in at.FULL_TRIGGERS),
+                         at.FULL_TRIGGERS)
+        self.assertEqual(len(at.GUARD_INPUTS), 25)
+        self.assertIn(".gitattributes", at.NO_TESTS)
+        self.assertIn("depthdriver/studio/", at.E2E_PATTERNS)
+
+    def test_the_literal_guard_table_agrees_with_the_declaration(self):
+        # The workflow generator reads the tree's guard names from
+        # the module's literal table (a mapping literal is the
+        # only form its reader takes); the declaration is the
+        # coupled judge's home. One registry on two surfaces:
+        # this pin makes a drift between them fail on the change
+        # that makes it.
+        text = (REPO / "design" / "affected.yaml").read_text(encoding="utf-8")
+        declared = {}
+        in_guards = False
+        current = None
+        for line in text.splitlines():
+            if line.startswith("guards:"):
+                in_guards = True
+                continue
+            if not in_guards:
+                continue
+            if line and not line.startswith((" ", "#")):
+                break
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if line.startswith("  ") and not line.startswith("    ") \
+                    and stripped.endswith(":") and not stripped.startswith("- "):
+                current = stripped[:-1]
+                declared[current] = []
+            elif stripped.startswith("- ") and current is not None:
+                declared[current].append(stripped[2:].strip("\"'"))
+        self.assertEqual({k: tuple(v) for k, v in declared.items()},
+                         dict(at.GUARD_INPUTS))
+
+    def test_a_workflow_change_selects_the_whole_suite(self):
+        # The workflows are no longer triggers; a workflow file is
+        # mapped by no branch and stands outside the no-tests
+        # classes, so the selection answers whole — the same answer
+        # the trigger gave, reached the coupled derivation's way.
+        self.assertEqual(at.select_tests([".github/workflows/ci.yml"]),
+                         at.all_test_modules())
+
+    def test_the_coupled_judge_agrees_on_the_workflow_specimens(self):
+        spec_rc = importlib.util.spec_from_file_location(
+            "roadmap_check", REPO / "tools" / "roadmap_check.py")
+        rc = importlib.util.module_from_spec(spec_rc)
+        spec_rc.loader.exec_module(rc)
+        exe = rc.find_gameright()
+        if exe is None:
+            self.skipTest("no gameright executable stands")
+        def coupled(mode, files, guard=None):
+            cmd = [exe, "prove", "affected-tests", "--root", str(REPO),
+                   "--files", ",".join(files), mode]
+            if guard:
+                cmd.append(guard)
+            out = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=300)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            return out.stdout
+        gameright_yml = [".github/workflows/gameright.yml"]
+        self.assertIn("\ntrue\n", "\n" + coupled("--guard", gameright_yml, "contracts"))
+        self.assertIn("\nfalse\n", "\n" + coupled("--guard", gameright_yml, "roadmap"))
+        self.assertTrue(at.guard_needed("contracts", gameright_yml))
+        self.assertFalse(at.guard_needed("roadmap", gameright_yml))
+        out = coupled("--guards", [".github/workflows/ci.yml"])
+        match = re.search(r"guards=\"?(\[[^\]]*\])\"?", out)
+        self.assertIsNotNone(match, out)
+        self.assertEqual(set(eval(match.group(1))), set())
+        self.assertEqual(at.needed_guards([".github/workflows/ci.yml"]),
+                         {"release"})
 
 
 class SuiteMapAgreement(unittest.TestCase):
     """The suite record and the selection tables agree (issue #2368).
 
     design/suite-map.md is the suite record (issue #2367);
-    tools/affected_tests.py's tables — ALWAYS_RUN, GUARD_INPUTS,
-    FULL_TRIGGERS — are the selection machinery's hand-kept parallel.
+    the selection tables are the module's read of
+    design/affected.yaml, the registry's home since issue #2925.
     These pins convert the drift between them from silent to loud: a
     suite added without its record line, a guard renamed on one side
     only, a table entry naming a path that does not stand — each
@@ -427,7 +521,7 @@ class SuiteMapAgreement(unittest.TestCase):
                 return any(fnmatch.fnmatch(name, pattern) for name in files)
             return (REPO / pattern).is_file()
 
-        for pattern in list(at.FULL_TRIGGERS) + list(at.GUARD_MACHINERY):
+        for pattern in list(at.FULL_TRIGGERS):
             self.assertTrue(stands(pattern),
                             f"the tables name {pattern}, which does not stand")
         for guard, patterns in at.GUARD_INPUTS.items():
