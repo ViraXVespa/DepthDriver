@@ -11,7 +11,7 @@
   "issue": "#2954",
   "path": "depthdriver/smoke/result_verdicts.py",
   "reason": "the two flagged cases' judges (issues #2954, #2955): judge_cutout reads the rig against the parts the case declared and the source it cut; judge_overlay reads all four facings against the seats the case declares and against each other \u2014 both judges land in this seam file whole",
-  "to": 27130
+  "to": 27135
  },
  {
   "baseline": "design/file-cap-baseline.json",
@@ -45,8 +45,8 @@
   "baseline": "design/file-cap-baseline.json",
   "issue": "#2955",
   "path": "depthdriver/smoke/arbitrate.py",
-  "reason": "the picture family gains the cutout and overlay keys (issues #2954, #2955): both judges compose the picture checks, so blank and colour claims settle against their entries, and the overlay entries' placement claims keep settling as they did under the picture judge",
-  "to": 41381
+  "reason": "the picture family gains the cutout and overlay keys (issues #2954, #2955): both judges compose the picture checks, so blank and colour claims settle against their entries \u2014 and the placement claim follows the seat read into the overlay judge's entries, where judge_overlay now folds it, in place of the picture key it stood under",
+  "to": 41683
  },
  {
   "baseline": "design/file-cap-baseline.json",
@@ -61,5 +61,19 @@
   "path": "design/suite-map.md",
   "reason": "the suite record gains the test_smoke_flagged_judges row, the specimen-proof module for the two flagged cases' reads (issues #2954, #2955)",
   "to": 20639
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#2954",
+  "path": "tests/unit/test_cutout.py",
+  "reason": "the driver tests' fake runner cured in the course (issue #2954): it segments the part the ask names \u2014 the ask is a sentence now, not the bare part name its lookup keyed on \u2014 and the segment-call assertion pins segment_prompt's form",
+  "to": 15967
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "issue": "#2954",
+  "path": "tests/unit/test_studio.py",
+  "reason": "the studio tests' fake cured in the course (issue #2954): the SAM3 fake segments the part the ask names, and the cutout registration test's prompt assertion pins segment_prompt's form in place of the bare part names",
+  "to": 470651
  }
 ]

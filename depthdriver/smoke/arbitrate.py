@@ -241,7 +241,11 @@ def classify(sentence: str, judge: str) -> list[dict]:
             add("blank picture")
         if _any_word(tokens, _COLOUR_WORDS) or _has(tokens, _COLOUR_PHRASES):
             add("colour")
-    if judge == "picture":
+    if judge in ("picture", "overlay"):
+        # The seat read the claim settles against stood in the overlay
+        # case's entries under the picture judge; it stands there now
+        # under the overlay judge (issue #2955), folded by judge_overlay
+        # the same way — the claim follows the read, not the key's name.
         if _any_word(tokens, _PLACEMENT_WORDS) or _has(tokens, _PLACEMENT_PHRASES):
             add("placement")
     return claims

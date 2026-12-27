@@ -470,7 +470,7 @@ def judge_overlay(first, kept: list, *, placements: list, expect: dict,
                     f"its box bottom is {bottom_gap:.1%} of the diagonal from "
                     f"the declared foot (the line is "
                     f"{guidecheck.MAX_CENTROID_SHIFT:.0%})")
-        seats_seen = {(p.get("x"), p.get("y"), p.get("scale"), p.get("layer"))
+        seats_seen = {(p.get("x"), p.get("y"), p.get("scale"), str(p.get("layer")))
                       for p in placements[:len(_FACINGS)] if isinstance(p, dict)}
         if len(seats_seen) == 1:
             try:

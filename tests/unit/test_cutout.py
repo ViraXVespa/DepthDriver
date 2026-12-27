@@ -53,8 +53,12 @@ class FakeRunner:
         self.calls.append((kind, prompt))
         if kind == "segment":
             im = Image.new("L", (100, 100), 0)
-            if prompt != self.empty:
-                ImageDraw.Draw(im).rectangle(RAW[prompt], fill=255)
+            # The ask names the part inside a sentence (issue #2954):
+            # the fake segments the part the ask names — a part it
+            # cannot draw, or the one named empty, comes back empty.
+            part = next((p for p in [*RAW, self.empty] if p and p in prompt), prompt)
+            if part != self.empty:
+                ImageDraw.Draw(im).rectangle(RAW[part], fill=255)
             out = dest / "mask.png"
             im.save(out)
             return SimpleNamespace(dest=out, used={}, composed={"prompt": prompt}, workflow={"id": "sam3-segment"})
@@ -179,7 +183,7 @@ class BuildRig(unittest.TestCase):
         self.assertEqual(px("back-arm.png", 51, 86), (0, 0, 0, 0))
         # Segmentation ran once per part, in draw order, before any completion.
         self.assertEqual([c for c in fake.calls if c[0] == "segment"],
-                         [("segment", p) for p in PARTS])
+                         [("segment", cutout.segment_prompt(p)) for p in PARTS])
         self.assertEqual(len([c for c in fake.calls if c[0] == "edit"]), 3)
         self.assertEqual(report["parts"][1]["visible_px"], 23 * 51)  # torso fully visible
 
