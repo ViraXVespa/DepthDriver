@@ -1,4 +1,4 @@
-"""tools/smoke_signals.py: the primitive fold — the fold judged
+"""The scripted smoke watches' primitive fold — the fold judged
 against the real primitive where the interpreter carries it, and
 refused where it does not, never stubbed (split out of
 test_smoke_signals.py, DD #2023). The samples stay in

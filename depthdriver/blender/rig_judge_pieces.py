@@ -4,7 +4,7 @@ over the mesh's faces, and the grounding read's feet — the
 vertices nearest a foot bone standing in the largest piece. Pure
 reads over plain data (vertex indices, world points, bone
 segments); rig_judge_measure runs this inside Blender the same
-way it runs rig_judge and rig_math."""
+way it runs its sibling scripts."""
 
 
 def measure_pieces(verts, polygons, points, segments, bone_region, segment_distance):
