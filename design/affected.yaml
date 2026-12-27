@@ -1,0 +1,274 @@
+# DepthDriver's affected-test declaration (issue #2925): the
+# prove registry's single home, in the coupled declaration's
+# grammar — read by `gameright prove affected-tests` (the
+# coupled form, GameRight issues #844/#1563) and by this
+# tree's tools/affected_tests.py, whose hard-coded tables
+# (ALWAYS_RUN, GUARD_INPUTS, FULL_TRIGGERS, the e2e patterns)
+# stood as the registry's second home until this file landed.
+# The derivation's defaults stand where this file is silent,
+# and this file governs where it speaks.
+#
+# No paths:/suites: keying is declared: this tree's one unit
+# suite is doorless in design/routes.yaml (its doors govern
+# design docs and code-map systems, not test roots), so a
+# keying could select nothing narrower than the suite itself.
+# The absence is a decision, stated here: where the import
+# graph is silent on a data file, the safe default answers —
+# until the coupled keying learns to name a data file's
+# reader tests, which DD #2853's start record (comment
+# 8106500255, pile (c)) files as the named gap.
+
+version: 1
+
+# test_roots: the unit suite. The e2e suites stand outside
+# it (tests/e2e holds runners, not unit modules), as the
+# placeholder held them: the e2e gate below names when they
+# run.
+test_roots:
+  - tests/unit
+
+# full_triggers: a change to any of these judges the whole
+# corpus, and every guard with it (the coupled guard rule
+# reads a full trigger as staling every declared guard).
+# The set is the placeholder's, with one cure: the workflows
+# stood here until this declaration — any CI-only change
+# paid for the whole suite and all 25 guards, the widening
+# GR #2090 closed on its own tree. They stand in no trigger
+# now: a workflow change runs the guards whose inputs it
+# touches (contracts names gameright.yml below), and its
+# tests select whole by the derivation's safe default, there
+# being no narrower suite to select. The selector's own
+# files stay: a change to what runs the selection proves
+# whole, as the placeholder held it. The declaration itself
+# and the routes map it keys from join them, in GameRight's
+# own form. tests/fixtures/ stood in the placeholder's
+# trigger list and stands out of this one: this list's
+# coupled meaning is both halves at once (whole corpus,
+# every guard), and a fixture change stales only the guards
+# that name it — the local derivation keeps the fixtures
+# prefix in its own whole-suite trigger class, where the
+# halves separate.
+full_triggers:
+  - tools/affected_tests.py
+  - tools/check_pr.py
+  - pyproject.toml
+  - requirements.txt
+  - tests/helpers.py
+  - design/affected.yaml
+  - design/routes.yaml
+
+# always_run: the tests whose verdict depends on the tree
+# as a whole rather than on the modules they import — the
+# roadmap source and the surfaces that read it, the golden
+# archive, the demo population, this selector's own
+# expectations. Membership is deliberate and small: the set
+# runs on every PR selection. Carried verbatim from the
+# placeholder's ALWAYS_RUN, whose comment is the set's
+# standing justification.
+always_run:
+  - tests.unit.test_affected_tests
+  - tests.unit.test_config
+  - tests.unit.test_demo
+  - tests.unit.test_golden
+  - tests.unit.test_marks
+  - tests.unit.test_mcp
+
+# no_tests: words and generated surfaces — changes no unit
+# suite judges; their freshness is the guards' and the
+# always-run set's business. The git housekeeping pair
+# stands together: .gitattributes is merge-time
+# configuration, and no suite executes against the committed
+# file (GR #2090's cure, applied here at the declaration's
+# birth).
+no_tests:
+  - docs/
+  - "*.md"
+  - changelog/
+  - demo/
+  - showcase/
+  - .gitignore
+  - .gitattributes
+
+# e2e: the change classes that put the e2e suites on the
+# run — the studio, the e2e run itself, the templates a
+# fresh game is stamped from, and the entry point. The
+# placeholder's e2e_needed, carried verbatim.
+e2e:
+  - depthdriver/studio/
+  - depthdriver/templates/
+  - tests/e2e/
+  - dd.py
+
+# guards: every cross-cutting guard, and the files that can
+# stale what it guards — the surface's inputs, its generated
+# outputs, and the guard's own implementation, translated
+# pattern-for-pattern from the placeholder's GUARD_INPUTS,
+# whose per-guard comments are the registry's standing
+# justifications and stand in git history at the move. Two
+# guards are deliberately not declared, as they were not in
+# the registry: "release" scans the PR's own files, so any
+# file a PR touches is in its scope by construction and it
+# always runs (tools/affected_tests.py keeps that rule);
+# the trigger evals are a unit test, selected by the module
+# mapping when the MCP package changes.
+guards:
+  roadmap:
+    - design/roadmap.yaml
+    - ROADMAP.md
+    - roadmap-badge.json
+    - tools/roadmap_check.py
+    - tools/coupling.py
+    - coupling.toml
+    - .githooks/
+  vram:
+    - workflows/catalog.yaml
+    - profiles/
+    - docs/VRAM.md
+    - tools/vram_check.py
+    - depthdriver/yamlio.py
+  mcp_doc:
+    - depthdriver/mcp/
+    - depthdriver/imaging/cli.py
+    - design/mcp-server.md
+    - tools/mcp_doc.py
+    - tools/mcp_prose.py
+    - tools/mcp_registry.py
+  cli_doc:
+    - depthdriver/cli/
+    - docs/CLI.md
+    - tools/cli_doc.py
+  index_doc:
+    - docs/INDEX.md
+    - docs/FEATURES.md
+    - tools/index_doc.py
+    - tools/cli_doc.py
+    - tools/mcp_doc.py
+    - tools/mcp_prose.py
+    - tools/mcp_registry.py
+    - tools/build_showcase.py
+    - depthdriver/cli/
+    - depthdriver/mcp/
+    - depthdriver/imaging/cli.py
+  showcase:
+    - docs/FEATURES.md
+    - README.md
+    - styles/
+    - docs/media/
+    - showcase/
+    - tools/build_showcase.py
+    - tools/cli_doc.py
+    - tools/mcp_doc.py
+    - tools/mcp_prose.py
+    - tools/mcp_registry.py
+    - depthdriver/cli/
+    - depthdriver/mcp/
+    - depthdriver/imaging/cli.py
+  docs:
+    - workflows/
+    - docs/
+    - README.md
+    - CONTRIBUTING.md
+    - depthdriver/templates/
+    - depthdriver/
+    - tools/docs_check.py
+    - tools/docs_gen.py
+    - tests/fixtures/minigame/depthdriver/style/checks.yaml
+  profiles:
+    - profiles/
+    - workflows/catalog.yaml
+    - depthdriver/catalog/
+    - depthdriver/core/profiles.py
+    - depthdriver/core/catalog.py
+    - depthdriver/cli/
+    - dd.py
+  game_list:
+    - tests/fixtures/minigame/
+    - workflows/catalog.yaml
+    - depthdriver/catalog/
+    - depthdriver/core/buildlist.py
+    - depthdriver/core/status.py
+    - depthdriver/core/store.py
+    - depthdriver/config/
+    - dd.py
+  dd_check:
+    - depthdriver/
+    - tests/fixtures/minigame/
+    - workflows/
+    - schemas/
+    - bricks/
+    - profiles/
+    - styles/
+    - glyphs/
+    - dd.py
+  meshset:
+    - tools/meshset/manifest.yaml
+    - tools/meshset/setlib.py
+    - tools/meshset_check.py
+    - depthdriver/mesh/corroborate.py
+  front_door:
+    - README.md
+    - docs/FEATURES.md
+    - showcase/
+    - design/front-door-claims.yaml
+    - tools/front_door_check.py
+    - depthdriver/smoke/
+    - workflows/
+  verb_registration:
+    - depthdriver/data/
+    - depthdriver/cli/main.py
+    - depthdriver/mcp/server.py
+    - depthdriver/studio/api.py
+    - depthdriver/studio/backend.py
+    - tools/verb_registration.py
+    - tests/fixtures/minigame/
+  floor:
+    - "*.py"
+    - pyproject.toml
+    - tools/floor_check.py
+  baseline_pawl:
+    - design/file-cap-baseline.json
+    - design/docs-baseline.json
+    - design/baseline-growth.json
+    - design/baseline-growth.d/
+    - tools/baseline_pawl.py
+    - tools/baseline_growth.py
+  baselines_gr:
+    - design/file-cap-baseline.json
+    - design/docs-baseline.json
+    - design/baseline-growth.json
+    - design/baseline-growth.d/
+    - tools/baseline_pawl.py
+    - tools/baseline_growth.py
+    - tools/baseline_gr_check.py
+  fingerprint_records:
+    - tests/unit/smoke_fingerprints/
+    - tools/fingerprint_records.py
+  fresh_init:
+    - depthdriver/
+    - schemas/
+    - workflows/catalog.yaml
+    - dd.py
+  app_bundle:
+    - depthdriver/studio/app/
+    - tools/build_app.py
+  wheel:
+    - depthdriver/
+    - pyproject.toml
+    - dd.py
+    - schemas/
+    - workflows/
+    - profiles/
+  code_map:
+    - depthdriver/
+    - tools/
+    - design/code-map.md
+    - design/routes.yaml
+  load_graph:
+    - design/
+    - docs/field-notes/
+  file_cap:
+    - "*.py"
+    - "*.gd"
+    - design/routes.yaml
+  contracts:
+    - .github/workflows/gameright.yml

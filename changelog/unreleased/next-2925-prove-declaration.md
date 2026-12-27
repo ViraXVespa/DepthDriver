@@ -1,0 +1,5 @@
+bump: minor
+kind: changed
+ship: yes
+
+- The prove registry has one home (DD #2925): `design/affected.yaml` declares the full triggers, the always-run set, the no-tests classes, the e2e patterns, and the guard registry, in the coupled declaration's grammar. `tools/affected_tests.py` reads the declaration instead of carrying the tables; its script surface's guard and e2e answers are `gameright prove affected-tests`' own, delegated to the coupled command, with the release guard — the judge's registry does not carry it — answered by the module's standing rule. The workflows stand out of the full triggers: a CI-only change now runs the guards whose inputs it touches (contracts names gameright.yml) instead of all 25, and its tests select whole by the safe default. The module-selection derivation stays this tree's own, on the shared registry. `protocol/worker-discipline.md` states the local-prove discipline: selection by the change's reach, delta-scoped re-gates, no local re-proof of a board-green head.

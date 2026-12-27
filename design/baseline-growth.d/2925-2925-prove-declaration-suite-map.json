@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":19662,"issue":"#2925","path":"design/suite-map.md","reason":"the guards section's registry line re-states for the declaration home: the registry design/affected.yaml declares, GUARD_INPUTS as the module's read of it (issue #2925)","to":19742}]

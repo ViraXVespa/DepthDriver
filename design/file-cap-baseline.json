@@ -3998,13 +3998,19 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 24773,
+    "bytes": 28128,
     "raises": [
       {
         "from": null,
         "to": 24773,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 24773,
+        "to": 28128,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
       }
     ]
   },
@@ -5918,7 +5924,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 31686,
+    "bytes": 32008,
     "raises": [
       {
         "from": 25726,
@@ -5979,6 +5985,12 @@
         "to": 31686,
         "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
         "issue": "#2317"
+      },
+      {
+        "from": 31686,
+        "to": 32008,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
       }
     ]
   },
