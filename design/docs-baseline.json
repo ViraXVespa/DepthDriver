@@ -1181,7 +1181,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20106,
+    "bytes": 20186,
     "raises": [
       {
         "from": null,
@@ -1376,8 +1376,26 @@
         "issue": "#2893"
       },
       {
-        "from": 20015,
-        "to": 20106,
+        "from": 19662,
+        "to": 19742,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 19943,
+        "to": 20023,
+        "reason": "the merge composes DD #2925's declaration re-derivation with DD #1795's layers guard pins and rows, landed in the same act (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 20023,
+        "to": 20095,
+        "reason": "the merge composes DD #2925's declaration work with the main-side doc growth landed since (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 20095,
+        "to": 20186,
         "reason": "the suite record gains the test_panel_composite row (issue #2894): the composite flow's unit module named in the Unit section, as the suite-map agreement pins require",
         "issue": "#2894"
       }
@@ -2145,7 +2163,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 13350,
+    "bytes": 14338,
     "raises": [
       {
         "from": null,
@@ -2158,6 +2176,18 @@
         "to": 13350,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 13350,
+        "to": 13650,
+        "reason": "protocol/worker-discipline.md restated to the merge-act form (DD #2936); the changelog bullet's replacement text is longer than the branch-step text it retires",
+        "issue": "#2936"
+      },
+      {
+        "from": 13650,
+        "to": 14338,
+        "reason": "DD #2925 merge-up under DD #2936's landing: the discipline file carries the local-prove bullet beside the merge-act changelog bullet; baselines re-derived under the current pair",
+        "issue": "#2925"
       }
     ]
   }

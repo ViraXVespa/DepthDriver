@@ -25,24 +25,28 @@ PR as the change:
   assigns one. An entry may instead be written carrying a label
   (`M.m.p-<slug>.md`), but the machinery treats a carried label
   as provisional: the check judges the entry by its position-to-be
-  and never refuses the label, and the landing step replaces it
+  and never refuses the label, and the merge act replaces it
   with the assigned one.
 - **Filename at landing:** `0.<week>.<count>-<slug>.md`, assigned
-  by the landing step (see *Landing*, below): the landing week's
-  next count, read from the chain as it stands at the moment of
-  landing — so the next number is the current week's next count,
-  never a hand-taken minor.
-- **Format:** two header lines, a blank line, then a plain-words
+  by the merge act after the merge (see *Landing*, below): the
+  merge week's next count, read from the merged chain itself —
+  so the next number is the merge week's next count, never a
+  hand-taken minor.
+- **Format:** three header lines, a blank line, then a plain-words
   summary of the change:
 
   ```
   bump: minor
+  kind: changed
   ship: yes
 
   What changed, in plain words.
   ```
 
 - **bump** is `major`, `minor`, or `patch`.
+- **kind** is the entry's Keep-a-Changelog category — `added`,
+  `changed`, `deprecated`, `removed`, `fixed`, or `security` —
+  the group its summary stands under in the assembled file.
 - **reset** (optional, rare) declares a version-line restart: an entry
   carrying `reset: M.m.p` makes its release take exactly that version
   instead of the derived one. It exists for renames and new lineages,
@@ -108,26 +112,46 @@ a working name is lawful, and a carried label is stated as
 provisional on the verdict's face and never refused. On a landed tree
 (the local check, with no change set) the same check judges the
 standing labels against the chain the standing entries themselves
-form, and names any label no landing step assigned.
+form, and names any label no merge act assigned — a versionless
+entry standing on a landed tree among them.
 
 ## Landing
 
-A change lands in this order: the branch passes the pre-PR gate, the
-PR's CI reads green, and then — on the branch's clean checkout,
-before the merge — the landing step assigns the entry its label:
+A change lands in this order: the branch passes the pre-PR gate,
+the PR's CI reads green, and the PR merges with its entry standing
+under its working name. The number is assigned after the merge, by
+the **merge act**, on the merged tree:
 
 ```
-gameright doc changelog land --base-ref origin/main --root .
+gameright doc changelog land --merged --root .
 ```
 
-The step reads the live chain from `origin/main`, renames the
-branch's entry to its assigned label, and commits the rename as one
-mechanical commit (`changelog: assign …`) whose whole content is the
-rename. Push that commit, let CI read green on the new head, then
-merge. The label standing in the merged tree is the machinery's
-assignment, never a hand-carried number — so a landing that moves
-ahead of an in-flight entry costs its author no renumber, and a red
-changelog check is never cured by renaming the file by hand.
+The act runs on a clean checkout of main at or after the merge. It
+reads the merged chain from the tree itself — there is no base ref,
+because the merged tree is the base — and assigns every versionless
+entry standing in the merged pool its number: the merge week's next
+counts, in the pool's filename order, each entry's prose and bump
+byte-identical, verified against the weekly judge before anything
+is written, and committed as one mechanical commit whose whole
+content is the renames. That commit reaches main as an
+assignment-only PR (a **pool assignment**): the change check judges
+that shape by recomputation — it re-runs the planner over the base
+chain and requires the diff to be that assignment whole, no other
+file touched — and the PR merges like any other. One assignment can
+number several landings' entries at once; run it as the landing's
+own closing step, on the merge's day, so a landing's entries take
+their merge week's numbers.
+
+There is no branch-side landing step under the weekly derivation:
+a branch-side assignment reads a base that can move between the
+assignment and the merge, and the count it took can be taken again
+by a landing that slips in between — the taken-twice counts the old
+form produced (issue #2903's history). The branch step refuses
+under this repo's mode, naming the merge act; nobody assigns a
+number on a branch, and nobody renumbers an entry by hand — a red
+changelog check is never cured by renaming the file. An entry that
+stands versionless on main is a pool the merge act has not yet
+numbered, and the landed-tree check names it as one.
 
 ## Releases
 
