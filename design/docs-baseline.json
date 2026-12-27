@@ -1139,7 +1139,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 19853,
+    "bytes": 19943,
     "raises": [
       {
         "from": null,
@@ -1302,6 +1302,12 @@
         "to": 19853,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
+      },
+      {
+        "from": 19853,
+        "to": 19943,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023), restated at the merge-ups over DD #2895's, DD #1795's and DD #2896's landings: the merged record carries every row",
+        "issue": "#2023"
       }
     ]
   },
