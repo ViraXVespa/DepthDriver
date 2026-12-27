@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the workflow cases carried until a generation run's close learned to clear the run's own server-side outputs (issue #2916): the driver core leg stands in the workflow cases' closures, and that leg changed \u2014 the run funnel clears the run's own output files from the server's output folder after the fetch harvests them, the review ask clears its own at its close, and the clearing account rides the run's record. Entries recorded under the old values read stale and are owed one re-run under the run machinery as it now stands.",
   "pin": "PRE_2916_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 136,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "5727387325cc6440",
     "workflow:direct3d-v3-1536": "aacc13d52dcce3a3",

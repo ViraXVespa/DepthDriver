@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints the action cases carried until a generation run's close learned to clear the run's own server-side outputs (issue #2916): the driver core leg stands in every action case's closure, and that leg changed \u2014 the run funnel clears the run's own output files from the server's output folder after the fetch harvests them, the review ask clears its own at its close, and the clearing account rides the run's record. Entries recorded under the old values read stale and are owed one re-run under the run machinery as it now stands.",
   "pin": "PRE_2916_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 136,
   "supersedes": {
     "action:body": "aae4dcc26ae548eb",
     "action:correct": "a9156d22301571b0",
