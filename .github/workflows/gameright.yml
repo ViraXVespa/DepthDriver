@@ -295,9 +295,14 @@ jobs:
             fi
             prev="$mb"
             if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-              depth=$((depth * 2))
-              git fetch --no-tags --deepen=$depth origin "$spec"
-              git fetch --no-tags --deepen=$depth origin "+$HEAD_REF:refs/remotes/origin/pr-head"
+              if [ "$depth" -gt 4096 ]; then
+                git fetch --no-tags --unshallow origin "$spec"
+                git fetch --no-tags --unshallow origin "+$HEAD_REF:refs/remotes/origin/pr-head"
+              else
+                depth=$((depth * 2))
+                git fetch --no-tags --deepen=$depth origin "$spec"
+                git fetch --no-tags --deepen=$depth origin "+$HEAD_REF:refs/remotes/origin/pr-head"
+              fi
             fi
           done
           echo "merge-base $base...HEAD = $prev"

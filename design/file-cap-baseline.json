@@ -145,7 +145,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 99117,
+    "bytes": 67339,
     "raises": [
       {
         "from": 51536,
@@ -1645,7 +1645,7 @@
   },
   {
     "path": "depthdriver/drivers/animate.py",
-    "bytes": 24313,
+    "bytes": 24320,
     "raises": [
       {
         "from": 18439,
@@ -1658,6 +1658,12 @@
         "to": 24313,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 24313,
+        "to": 24320,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -2003,7 +2009,7 @@
   },
   {
     "path": "depthdriver/godot/trial.py",
-    "bytes": 18275,
+    "bytes": 18278,
     "raises": [
       {
         "from": 17797,
@@ -2016,6 +2022,12 @@
         "to": 18275,
         "reason": "DD #1835: the wheel ships the built-in data \u2014 the delivery step names its deliverable (deliver.py, trial.py), the trial-kit naming test (test_godot_trial.py), the wheel smoke's shipped-data assertions (tools/check_pr.py), the package-dir-derived mapped set (tools/release_check.py)",
         "issue": "#1835"
+      },
+      {
+        "from": 18275,
+        "to": 18278,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -2695,7 +2707,7 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 24492,
+    "bytes": 24496,
     "raises": [
       {
         "from": 16106,
@@ -2726,6 +2738,12 @@
         "to": 24492,
         "reason": "dd setup plans the pack's declared workflows beside the profile's picks and reports its LoRAs as manual downloads; the missing-files ask and the license-link ask under the host [setup] setting, with the stop-asking answer writing the setting (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 24492,
+        "to": 24496,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -2750,6 +2768,18 @@
         "to": 11368,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/setup/doctor.py",
+    "bytes": 30621,
+    "raises": [
+      {
+        "from": null,
+        "to": 30621,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -3650,13 +3680,19 @@
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 12605,
+    "bytes": 13906,
     "raises": [
       {
         "from": 12011,
         "to": 12677,
         "reason": "the one-scan scope's entry points (issue #1961): list_subjects and show each open the shared picture scan, so the subject list stops rescanning the scratch folders per subject",
         "issue": "#1961"
+      },
+      {
+        "from": 12605,
+        "to": 13906,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -4364,13 +4400,19 @@
   },
   {
     "path": "tests/unit/test_bricks.py",
-    "bytes": 30653,
+    "bytes": 30726,
     "raises": [
       {
         "from": null,
         "to": 30653,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 30653,
+        "to": 30726,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
       }
     ]
   },
@@ -4454,7 +4496,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 38436,
+    "bytes": 38464,
     "raises": [
       {
         "from": null,
@@ -4491,6 +4533,18 @@
         "to": 38436,
         "reason": "the doctor's pack read judged on a live game (issue #1820): a missing pack LoRA is a fix line, and the line clears when the file stands in the models folder's loras",
         "issue": "#1820"
+      },
+      {
+        "from": 38436,
+        "to": 38440,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
+      },
+      {
+        "from": 38440,
+        "to": 38464,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
@@ -4544,7 +4598,7 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 67083,
+    "bytes": 67087,
     "raises": [
       {
         "from": null,
@@ -4569,6 +4623,12 @@
         "to": 67083,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
         "issue": "#2916"
+      },
+      {
+        "from": 67083,
+        "to": 67087,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
@@ -5690,7 +5750,7 @@
   },
   {
     "path": "tests/unit/test_setup.py",
-    "bytes": 45750,
+    "bytes": 45762,
     "raises": [
       {
         "from": null,
@@ -5709,6 +5769,12 @@
         "to": 45750,
         "reason": "DownloadsAsk (issue #1820): the downloads setting's three choices, the stop-asking answer flipping the host setting, declined rows waiting unfetched, and the license-link ask opening only on a yes",
         "issue": "#1820"
+      },
+      {
+        "from": 45750,
+        "to": 45762,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
@@ -6104,7 +6170,7 @@
   },
   {
     "path": "tests/unit/test_uses.py",
-    "bytes": 17202,
+    "bytes": 17206,
     "raises": [
       {
         "from": null,
@@ -6117,6 +6183,12 @@
         "to": 17202,
         "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
         "issue": "#1780"
+      },
+      {
+        "from": 17202,
+        "to": 17206,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
       }
     ]
   },
