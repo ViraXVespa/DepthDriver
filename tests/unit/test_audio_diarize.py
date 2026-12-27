@@ -32,8 +32,24 @@ from depthdriver.audio_diarize import (CommandDiarizer, DiarizationError,
 from depthdriver.audio_ingest import ingest_audio, load_audio
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (build_subject_profile, confirm_subject_profile,
-                              seat_voice_ref)
+from depthdriver import audio_ingest
+from depthdriver.data import confirm_subject_profile, seat_voice_ref
+
+
+def seat(store, type_id, subject_id, citation, **kw):
+    """Seat a voice reference the way the Studio's voice surface does:
+    the citation is resolved against the audio record here, and the
+    judged span is handed to the store's seat (issue #1794)."""
+    audio_id, start, end = audio_ingest.parse_citation(citation)
+    span = audio_ingest.span_at(store.game, audio_id, start, end)
+    return seat_voice_ref(store, type_id, subject_id, citation, span, **kw)
+
+
+def build_profile(store, type_id, subject_id, **kw):
+    """Build a subject's voice profile through the Studio's voice
+    surface — the conductor the profile split names (issue #1794)."""
+    from depthdriver.studio.backend import Backend
+    return Backend(store.game).build_subject_profile(type_id, subject_id, **kw)
 from depthdriver.voice_embed import FixtureEmbedder
 from tests.helpers import GameCase
 
@@ -257,11 +273,11 @@ class Attribution(DiarizeBase):
         for sub, one, two in (("voice-a-sub", "voice-a", "voice-a2"),
                               ("voice-b-sub", "voice-b", "voice-b2"),
                               ("voice-a-twin", "voice-a", "voice-a2")):
-            seat_voice_ref(self.store, "hero", sub, citation(one, 0, 3),
+            seat(self.store, "hero", sub, citation(one, 0, 3),
                            family="enrolment", slot="anchor")
-            seat_voice_ref(self.store, "hero", sub, citation(two, 0, 3),
+            seat(self.store, "hero", sub, citation(two, 0, 3),
                            family="enrolment", slot="second")
-            build_subject_profile(self.store, "hero", sub,
+            build_profile(self.store, "hero", sub,
                                   embedder=FixtureEmbedder(), by="test")
         confirm_subject_profile(self.store, "hero", "voice-a-sub", by="Vira")
         diarize_audio(self.game, "dialogue", diarizer=FixtureDiarizer())

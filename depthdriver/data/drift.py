@@ -39,6 +39,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from depthdriver import video_ingest
 from depthdriver.imaging import facereg, palette, stylegate
 
 from .driftacc import accessory_context, accessory_regions, region_read
@@ -64,7 +65,9 @@ def _anchor_entries(store, type_id: str, subject_id: str, pool) -> list[dict]:
     if sample in by_path:
         out.append(by_path[sample])
         seen.add(sample)
-    for entry in identity_entries(store, type_id, subject_id):
+    for entry in identity_entries(store, type_id, subject_id,
+                                  extract_frames=video_ingest.extract_frames,
+                                  format_time=video_ingest.format_time):
         if entry["path"] not in seen:
             out.append(entry)
             seen.add(entry["path"])
@@ -95,7 +98,10 @@ def ref_drift(store, type_id: str, subject_id: str, candidates=(),
     """The drift report over one subject's pool: every current member
     measured against the locked references, then each candidate file
     measured the same way. A read only; nothing is filed or moved."""
-    pool = [e for e in run_pool(store, type_id, subject_id) if e["exists"]]
+    pool = [e for e in run_pool(store, type_id, subject_id,
+                                extract_frames=video_ingest.extract_frames,
+                                format_time=video_ingest.format_time)
+            if e["exists"]]
     anchors = _anchor_entries(store, type_id, subject_id, pool)
     locked = bool(anchors)
     basis = anchors if locked else pool

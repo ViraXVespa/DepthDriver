@@ -1,21 +1,6 @@
 {
  "entries": [
   {
-   "from": "depthdriver.audio_batch",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.audio_batch",
-   "to": "depthdriver.data.voice",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.audio_diarize",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
    "from": "depthdriver.audio_ingest",
    "to": "depthdriver.core.store",
    "class": "machinery->store"
@@ -333,11 +318,6 @@
   },
   {
    "from": "depthdriver.data.refs",
-   "to": "depthdriver.video_ingest",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
    "to": "depthdriver.yamlio",
    "class": "store->machinery"
   },
@@ -394,11 +374,6 @@
   {
    "from": "depthdriver.data.voice",
    "to": "depthdriver.core.catalog",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.voice",
-   "to": "depthdriver.voice_embed",
    "class": "store->machinery"
   },
   {
@@ -533,17 +508,7 @@
    "class": "machinery->store"
   },
   {
-   "from": "depthdriver.video_batch",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
    "from": "depthdriver.video_ingest",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.voice_embed",
    "to": "depthdriver.core.store",
    "class": "machinery->store"
   }

@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import inspect
+from datetime import datetime, timezone
 import json
 import math
 import subprocess
@@ -52,7 +53,6 @@ from pathlib import Path
 from depthdriver import audio_ingest
 from depthdriver.clip import run as ffmpeg_run
 from depthdriver.config.host import load_host
-from depthdriver.core.store import now
 from depthdriver.video_transcribe import _split_command
 
 # The read's gates and bands, named (they ride in the judge's identity):
@@ -138,6 +138,14 @@ class CommandEmbedder:
             except json.JSONDecodeError as exc:
                 raise EmbeddingError(f"the embedding command's answer is not JSON: {exc}") from None
 
+
+
+def _now() -> str:
+    """The build stamp, read from the clock directly: the store's
+    timestamp expression, carried at the site the way the store layer
+    itself carries it (core/backends) rather than importing the store
+    for a clock (issue #1794)."""
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 def spectral_embedding(audio: Path) -> list[float]:
     """The fixture provider's vector: 192 log-spaced band energies of
@@ -350,7 +358,7 @@ def build_profile(rows: list[dict], *, by: str = "") -> dict:
                        "mean_pairwise_cos": round(sum(pairs) / len(pairs), 4),
                        "min_cos_to_centroid": min(e["cos_to_centroid"] for e in enrolment)},
             "built_from": [r["citation"] for r in rows],
-            "built_at": now(), "built_by": by or "",
+            "built_at": _now(), "built_by": by or "",
             "enrolment": enrolment}
 
 
