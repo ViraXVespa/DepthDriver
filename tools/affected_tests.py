@@ -313,7 +313,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # staleness is caught by the full run on main; scoping it in would put
     # the roadmap guard on every README-currency change for no verdict the
     # PR path can act on.
-    "roadmap": ("design/roadmap.yaml", "ROADMAP.md", "roadmap-badge.json",
+    "roadmap": ("design/roadmap.yaml",
                 "tools/roadmap_check.py", "tools/coupling.py",
                 "coupling.toml", ".githooks/"),
     # VRAM figures restated in the profiles and docs/VRAM.md, against
