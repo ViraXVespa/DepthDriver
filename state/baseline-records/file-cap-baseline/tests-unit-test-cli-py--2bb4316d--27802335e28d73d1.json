@@ -4,6 +4,9 @@
   "key": {
     "path": "tests/unit/test_cli.py"
   },
+  "after": [
+    "c4c1ac9ead87736a6637c21ba81a9dcc293708711990f6888da286a8072b4336"
+  ],
   "entry": {
     "path": "tests/unit/test_cli.py",
     "bytes": 38464,

@@ -4,6 +4,9 @@
   "key": {
     "path": "tests/unit/test_bricks.py"
   },
+  "after": [
+    "a32f636b4e31d0c982f3207b8753e9664ed8678de908d92272a1d6884632ad29"
+  ],
   "entry": {
     "path": "tests/unit/test_bricks.py",
     "bytes": 30726,

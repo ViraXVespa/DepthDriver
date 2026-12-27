@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/setup/cli.py"
   },
+  "after": [
+    "a0074959fedd2fe6d0a89b74feaf1c87836176bf0f7d1f7d33441ed75f197b10"
+  ],
   "entry": {
     "path": "depthdriver/setup/cli.py",
     "bytes": 24496,
