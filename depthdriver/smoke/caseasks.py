@@ -124,6 +124,7 @@ def _card_fixture(w: dict) -> str:
 # workflow kinds' map is _KIND_JUDGE above. (Lifted out of
 # _action_case, where it stood as an inline literal.)
 _ACTION_JUDGE = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh",
+             "cutout": "cutout", "overlay": "overlay",
              "pixel": "pixel", "frame": "frame", "majority-vote": "majority",
              "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
              "outline": "outline", "shade-steps": "shades", "normal-map": "normal",

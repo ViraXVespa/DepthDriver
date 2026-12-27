@@ -113,6 +113,20 @@ def _pivot(mask: np.ndarray, centroid: tuple[float, float]) -> list[int] | None:
     return [int(xs[i]), int(ys[i])]
 
 
+def segment_prompt(part: str) -> str:
+    """The ask the segment run is given for one part: the part named in
+    the context of the whole it is cut from, and the boundary the cut
+    must respect. The run used to be given the bare part name — a noun
+    where an instruction should stand is not an ask at all: it leaves
+    the model to guess which picture, which whole, and where the part
+    ends (issue #2954, carrying the Author's sharpening on that card).
+    The completion prompt below already asks in this form; the segment
+    ask now carries the same context."""
+    return (f"Segment the {part} of the character in this picture. "
+            f"The mask covers the {part} only — it stops where the "
+            f"{part} ends and the rest of the character begins.")
+
+
 def completion_prompt(part: str) -> str:
     """What the edit run is asked for, in the shape the edit cases proved: one named
     change, everything else protected."""
@@ -196,7 +210,8 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
         say(f"Finding the {part}", 5 + int(40 * i / total))
         plan = runner.run(game, "segment", workflow=SEGMENT_WORKFLOW, client=client,
                           dest=work / f"segment-{slug(part)}", type_id=type_id, step=step,
-                          subject=subject, images=[source], prompt=part, seed=seed, cancelled=cancelled)
+                          subject=subject, images=[source], prompt=segment_prompt(part),
+                          seed=seed, cancelled=cancelled)
         runs.append((plan, plan.dest))
         with Image.open(plan.dest) as im:
             mask = np.asarray(im.convert("L")) > 127

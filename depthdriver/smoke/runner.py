@@ -1064,18 +1064,29 @@ def _action_verdict(case, studio: _Studio, result: dict,
         # judged on the best of them (issue #487) — every variant is
         # judged, and the first one's luck decides nothing.
         return _judge_picture_spread(case, kept, outs), kept
-    if action == "overlay":
-        # The seat read (issue #2357, slice 3): the placement the
-        # overlay action recorded applying — its records stand in the
-        # kept pictures' own order — folded against the judged
-        # picture's silhouette. A run that recorded no placement (the
-        # restacked sheets, the practice backend) folds nothing, and
-        # the entry carries no seat read.
-        judged = verdicts.judge_picture(first, color=case.color)
-        placements = result.get("placements") or []
-        if placements:
-            judged["measurements"].update(verdicts.seat_read(first, placements[0]))
-        return judged, kept
+    if case.judge == "cutout":
+        # The cutout read (issue #2954): the stack judged as a picture,
+        # and the rig the handler recorded held to the parts the case
+        # declared — the parser is the driver's own, so the words the
+        # case declares are the words the rig was asked for. A result
+        # carrying no parts record (the practice backend) keeps the
+        # picture verdict alone.
+        from depthdriver.drivers import cutout as cutout_driver
+
+        declared = cutout_driver.parse_parts(case.run["args"].get("parts"))
+        return verdicts.judge_cutout(result, kept, root=root,
+                                     declared=declared, color=case.color), kept
+    if case.judge == "overlay":
+        # The overlay read (issues #2357 slice 3, #2955): the first
+        # facing judged as a picture with the seat read folded — the
+        # placement the action recorded applying, against the judged
+        # picture's silhouette — and every facing held to the seat
+        # the case declared and to the other facings. A run that
+        # recorded no placement (the restacked sheets, the practice
+        # backend) folds nothing, and the entry carries no seat read.
+        return verdicts.judge_overlay(
+            first, kept, placements=result.get("placements") or [],
+            expect=case.run.get("expect") or {}, color=case.color), kept
     if case.judge == "card":
         # The variant action's card: judged as a picture, with the
         # contents read (issue #2340) folded in the way the workflow

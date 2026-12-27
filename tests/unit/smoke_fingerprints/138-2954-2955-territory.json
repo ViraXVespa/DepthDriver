@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#2954",
+    "#2955"
+  ],
+  "note": "The territory view of the two flagged cases' move (issues #2954, #2955): the overlay case's fingerprint moves with its new judge (judge_overlay, reading all four facings against the seats the case declares, where the old verdict read the first facing alone and took its seat expectation from the run's own placement record). The territory baseline never pinned this case's values \u2014 its current fingerprint is derived live \u2014 so the record carries only what it superseded: entries recorded under the old value are owed a re-run under the new judge, the live sweep's act.",
+  "pin": "PRE_2954_2955_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": 138,
+  "supersedes": {
+    "action:overlay": "0b6a6af4b21b9c3f"
+  },
+  "values": {},
+  "values_unrecorded": true
+}
