@@ -4,6 +4,9 @@
   "key": {
     "path": "tools/env_check.py"
   },
+  "after": [
+    "6fd097397e58c11258a6217d320925bc72dda1c0ee86354a8d4d3b624d43bc4e"
+  ],
   "entry": {
     "path": "tools/env_check.py",
     "bytes": 15297,
