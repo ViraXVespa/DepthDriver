@@ -4214,7 +4214,7 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 29656,
+    "bytes": 29690,
     "raises": [
       {
         "from": null,
@@ -4239,6 +4239,12 @@
         "to": 29656,
         "reason": "the agreement pin: the selector's tests now also pin the literal guard table against the declaration (issue #2925)",
         "issue": "#2925"
+      },
+      {
+        "from": 29656,
+        "to": 29690,
+        "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
+        "issue": "#2946"
       }
     ]
   },
@@ -5606,7 +5612,7 @@
   },
   {
     "path": "tests/unit/test_release_check.py",
-    "bytes": 21291,
+    "bytes": 21317,
     "raises": [
       {
         "from": null,
@@ -5625,6 +5631,12 @@
         "to": 21291,
         "reason": "the release check's tests gain the baseline-note allow: the noted-paths read and the end-to-end planted form",
         "issue": "#2935"
+      },
+      {
+        "from": 21291,
+        "to": 21317,
+        "reason": "the release check's studio pin gains starlette, the [studio] extra's new declared package (issue #2946)",
+        "issue": "#2946"
       }
     ]
   },
@@ -5822,7 +5834,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 783711,
+    "bytes": 784138,
     "raises": [
       {
         "from": null,
@@ -5883,6 +5895,12 @@
         "to": 783711,
         "reason": "The adoption's test cures grow three standing test files: the fingerprint pins gain the move's two PRE views (test_smoke), the edit-size tests take the adopted graph's form (test_drivers_run), and the wiring test takes the Qwen encoders' form (test_workflow_variants)",
         "issue": "#2763"
+      },
+      {
+        "from": 783711,
+        "to": 784138,
+        "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
+        "issue": "#2946"
       }
     ]
   },
@@ -6272,7 +6290,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 42174,
+    "bytes": 42632,
     "raises": [
       {
         "from": 25726,
@@ -6351,6 +6369,12 @@
         "to": 42174,
         "issue": "#2935",
         "reason": "this change's records-dir guard inputs (+160 over DD #2925's landed size), recorded at the merge-up"
+      },
+      {
+        "from": 42174,
+        "to": 42632,
+        "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
+        "issue": "#2946"
       }
     ]
   },
@@ -6450,7 +6474,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 51628,
+    "bytes": 52146,
     "raises": [
       {
         "from": 29729,
@@ -6529,6 +6553,12 @@
         "to": 51628,
         "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
         "issue": "#1795"
+      },
+      {
+        "from": 51628,
+        "to": 52146,
+        "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
+        "issue": "#2946"
       }
     ]
   },

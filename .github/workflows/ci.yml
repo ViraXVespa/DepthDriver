@@ -219,6 +219,75 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python tools/check_pr.py --full --only guards
 
+  # The declared conditional dependency sets (issue #2946): every
+  # extra pyproject.toml declares — derived from the declaration by
+  # tools/declared_extras.py at the run, never a list kept in this
+  # file — is installed as a set into a clean environment, its
+  # components imported, and the unit suites that exercise it run
+  # under it alone. A set that cannot load fails here, as a test
+  # result, instead of at a surface's start: the specimen is the
+  # [studio] extra, whose websockets a standing venv lacked
+  # invisibly until a Studio proof reached for it (issue #2939).
+  # The e2e set's exercising suites are the three e2e jobs below,
+  # which install .[e2e] as a set and run the suites under it in
+  # their gated form; this job's e2e leg judges the set's own
+  # install and load on every PR, gated or not.
+  extras-sets:
+    runs-on: ubuntu-latest
+    outputs:
+      sets: ${{ steps.derive.outputs.sets }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - id: derive
+        name: Derive the declared sets from pyproject.toml
+        run: echo "sets=$(python tools/declared_extras.py --sets --json)" >> "$GITHUB_OUTPUT"
+
+  extras:
+    needs: extras-sets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        extra: ${{ fromJSON(needs.extras-sets.outputs.sets) }}
+    steps:
+      - uses: actions/checkout@v4
+      # The suites this job runs are the test job's suites, and they
+      # take the test job's system programs with them: the same two
+      # steps, in the test job's form (#1047's refresh, then the
+      # pinned cached packages). Without ffmpeg the sound suites'
+      # records carry no measured length and their tests error —
+      # the leg judged the environment, not the set (issue #2946's
+      # first board run).
+      - name: Refresh the package lists (the cache step reads them)
+        run: sudo apt-get update
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install the ${{ matrix.extra }} set, as a set
+        run: pip install -e ".[${{ matrix.extra }}]"
+      - name: The set's components import
+        run: python tools/declared_extras.py --check ${{ matrix.extra }}
+      - name: The suites that exercise the set, under the set
+        # Each suite in its own process: its verdict under the set is
+        # its own, not a neighbour's state carried into it.
+        run: |
+          suites=$(python tools/declared_extras.py --suites ${{ matrix.extra }})
+          if [ -n "$suites" ]; then
+            for suite in $suites; do python -m unittest "$suite"; done
+          else
+            echo "The ${{ matrix.extra }} set's exercising suites are not unit modules; they stand in their own jobs (issue #2946)."
+          fi
+
   # The three e2e suites are separate jobs so they run side by side instead
   # of one after the other; the wait is the slowest suite, not the sum.
   e2e-minigame:

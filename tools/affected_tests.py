@@ -410,6 +410,13 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # any package change can move an edge.
     "layers": ("depthdriver/", "design/code-map.md",
                "design/layer-baseline.json", "tools/layer_check.py"),
+    # The declared-deps completeness guard (tools/declared_extras.py,
+    # issue #2946): its subject is the declaration in pyproject.toml
+    # (and its requirements.txt mirror) and every import the product
+    # carries — a change to either side can stale the verdict.
+    "declared_deps": ("pyproject.toml", "requirements.txt", "depthdriver/",
+                      "dd.py", "tools/declared_extras.py",
+                      "tools/declared_loads.py"),
     # The baseline pawl (tools/baseline_pawl.py, issues
     # #1730/#2179/#2935): the moves it judges are written in
     # exactly these files — the two size baselines, their

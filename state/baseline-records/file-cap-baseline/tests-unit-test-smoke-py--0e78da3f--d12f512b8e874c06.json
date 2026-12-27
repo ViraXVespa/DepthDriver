@@ -1,0 +1,82 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_smoke.py"
+  },
+  "after": [
+    "c4a795ef352eb6cff87d1178a4d4af94d5ff1556da88af4752ccb20befb7a8e7"
+  ],
+  "entry": {
+    "path": "tests/unit/test_smoke.py",
+    "bytes": 784138,
+    "raises": [
+      {
+        "from": null,
+        "to": 790502,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 790502,
+        "to": 790532,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      },
+      {
+        "from": 781384,
+        "to": 781516,
+        "reason": "DD #2853: the shared-derivation switch lengthens the helpers import and the coverage() calls that now hand in their cases, against a larger body of one-line derivation swaps",
+        "issue": "#2853"
+      },
+      {
+        "from": 781516,
+        "to": 781771,
+        "reason": "Three class attributes carry the #1820 fingerprint move's pins (PRE_1820 action, territory and workflow views) beside the standing ones.",
+        "issue": "#1820"
+      },
+      {
+        "from": 781771,
+        "to": 782026,
+        "reason": "the look lock (issue #1816): the fingerprint move's PRE_1816 pin attributes beside the standing ones",
+        "issue": "#1816"
+      },
+      {
+        "from": 782026,
+        "to": 782788,
+        "reason": "the merge composition at this landing (issue #2828): the extended server-build test and the PRE_2828 fingerprint attributes, composed in the one file with the look lock's PRE_1816 attributes as landed",
+        "issue": "#2828"
+      },
+      {
+        "from": 782788,
+        "to": 783043,
+        "reason": "grouping 40's second merge-up union: the host-stack landing (DD #2828) and this set both grew tests/unit/test_smoke.py; the merged file stands at the two growths together (DD #2840)",
+        "issue": "#2840"
+      },
+      {
+        "from": 783043,
+        "to": 783298,
+        "reason": "DD #2872: re-banked under the current pair at the second merge-up",
+        "issue": "#2872"
+      },
+      {
+        "from": 783298,
+        "to": 783553,
+        "reason": "issue #2916: review.py grows by the ask's clearing helper (a seam without the act never fails a landed ask); test_smoke.py by the fingerprint move's three PRE_2916 pin lines",
+        "issue": "#2916"
+      },
+      {
+        "from": 783553,
+        "to": 783711,
+        "reason": "The adoption's test cures grow three standing test files: the fingerprint pins gain the move's two PRE views (test_smoke), the edit-size tests take the adopted graph's form (test_drivers_run), and the wiring test takes the Qwen encoders' form (test_workflow_variants)",
+        "issue": "#2763"
+      },
+      {
+        "from": 783711,
+        "to": 784138,
+        "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
+        "issue": "#2946"
+      }
+    ]
+  }
+}

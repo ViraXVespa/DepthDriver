@@ -89,6 +89,7 @@ line.
 | test_data_refs | Game data | `tests/unit/test_data_refs.py` |
 | test_data_sheetcheck | Game data | `tests/unit/test_data_sheetcheck.py` |
 | test_dataset | Game data | `tests/unit/test_dataset.py` |
+| test_declared_extras | Repo tooling | `tests/unit/test_declared_extras.py` |
 | test_demo | Studio | `tests/unit/test_demo.py` |
 | test_destinations | Studio | `tests/unit/test_destinations.py` |
 | test_derivations | Style + Core store & flow + MCP server | `tests/unit/test_derivations.py` |
@@ -281,6 +282,7 @@ line.
 | cli_doc | Repo tooling | `tools/cli_doc.py` |
 | code_map | the code-map itself — its verdict judges every row's claims in design/code-map.md | design/code-map.md, read by the carried code-map check |
 | dd_check | Core store & flow | `depthdriver/core/check.py, over tests/fixtures/minigame` |
+| declared_deps | Repo tooling | `tools/declared_extras.py` |
 | docs | Repo tooling | `tools/docs_check.py` |
 | fingerprint_records | Repo tooling | `tools/fingerprint_records.py` |
 | floor | Repo tooling | `tools/floor_check.py` |

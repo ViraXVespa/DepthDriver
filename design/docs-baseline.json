@@ -1217,7 +1217,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20416,
+    "bytes": 20557,
     "raises": [
       {
         "from": null,
@@ -1448,6 +1448,12 @@
         "issue": "#2023"
       },
       {
+        "from": 20347,
+        "to": 20488,
+        "reason": "the declared_deps guard's registration (issue #2946): the suite record gains the test_declared_extras row, restated at the merge-up over DD #2023 course 4's landings \u2014 the merged record carries both sides' rows",
+        "issue": "#2946"
+      },
+      {
         "from": 20186,
         "to": 20255,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
@@ -1458,6 +1464,12 @@
         "to": 20416,
         "reason": "merge-up union at DD #2897's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023 course 4's code-map and suite-map rows (PR #2966) and this change's rows standing together",
         "issue": "#2897"
+      },
+      {
+        "from": 20488,
+        "to": 20557,
+        "reason": "the declared_deps guard's registration (issue #2946): the suite record's test_declared_extras row, restated at the merge-up over DD #2897's and DD #1794's landings \u2014 the merged record carries every side's rows",
+        "issue": "#2946"
       }
     ]
   },

@@ -7420,8 +7420,15 @@ class RunnerFakeTests(TempDirCase):
     def test_skipped_case_is_reported_not_recorded(self):
         # No workflow case is skip-declared any more, so the test declares one
         # on the spot: a skipped case is reported as skipped and the ledger
-        # gains no entry for it.
-        self.cases["workflow:qwen-bf16"].skip = "declared untested, for this test"
+        # gains no entry for it. The declaration stands on a copy in this
+        # test's own dict — the derived cases are shared inputs (the
+        # helpers' stated rule), and a skip assigned to the shared case
+        # itself reads into every later stale read in the process
+        # (TerritoryCaseTests' per-move reads, found by issue #2946).
+        import dataclasses
+        self.cases["workflow:qwen-bf16"] = dataclasses.replace(
+            self.cases["workflow:qwen-bf16"],
+            skip="declared untested, for this test")
         outcome = self._run("workflow:qwen-bf16")
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
         self.assertFalse(self.ledger_file.is_file())

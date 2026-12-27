@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_release_check.py"
+  },
+  "after": [
+    "addf23055d18dfd70ae0fd79d6086bafb5ca434eb3ea65d28fd05b105541ff53"
+  ],
+  "entry": {
+    "path": "tests/unit/test_release_check.py",
+    "bytes": 21317,
+    "raises": [
+      {
+        "from": null,
+        "to": 16272,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 16272,
+        "to": 16702,
+        "reason": "DD #1835: the stale-packages fixture carries the package-dir mapping its listed names stand by (tests/unit/test_release_check.py)",
+        "issue": "#1835"
+      },
+      {
+        "from": 16702,
+        "to": 21291,
+        "reason": "the release check's tests gain the baseline-note allow: the noted-paths read and the end-to-end planted form",
+        "issue": "#2935"
+      },
+      {
+        "from": 21291,
+        "to": 21317,
+        "reason": "the release check's studio pin gains starlette, the [studio] extra's new declared package (issue #2946)",
+        "issue": "#2946"
+      }
+    ]
+  }
+}

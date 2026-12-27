@@ -137,11 +137,11 @@ class ReleaseCheck(unittest.TestCase):
         project = tomllib.loads(
             (rc.REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
         core = " ".join(project["dependencies"])
-        for name in ("fastapi", "uvicorn", "websockets"):
+        for name in ("fastapi", "starlette", "uvicorn", "websockets"):
             self.assertNotIn(name, core)
         studio = project["optional-dependencies"]["studio"]
         self.assertEqual([s.split(">")[0].split("=")[0] for s in studio],
-                         ["fastapi", "uvicorn", "websockets"])
+                         ["fastapi", "uvicorn", "websockets", "starlette"])
 
     def test_project_names_scope(self):
         for rel in ("README.md", "ROADMAP.md", "docs/GUIDE.md", "design/roadmap.yaml"):
