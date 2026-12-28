@@ -10,7 +10,8 @@ verification and merging work here — are in [docs/field-notes/](docs/field-not
 read the note that matches your work before repeating an expensive mistake. Driving the MCP
 surface (`dd mcp`)? Set up from [docs/grok-build.md](docs/grok-build.md) <!-- release-check: allow (the tool's own name; the page it names is DD #2650's subject) -->; its one-call freshness
 read, `server_info`, states whether the serve you face is current — a stale serve is refused or
-refreshed, and says which.
+refreshed, and says which. On a macOS cloud machine, `bash tools/setup_macos.sh` sets up DepthDriver
+and its models in one step ([docs/macos-setup.md](docs/macos-setup.md)).
 
 **Where design and protocol live.** Settled design decisions for DepthDriver itself live in
 [design/](design/README.md); how agents operate — the laptop queue, the smoke watcher, CI

@@ -11,6 +11,7 @@ Generation is where new media gets made, and DepthDriver's pipeline takes that w
 
 - **Saved workflows, catalogued** — the local route runs from a workflow catalog (`workflows/catalog.yaml`) across named families: still, edit, inpaint, frames, video, tile, mesh, segment, refine, denoise, review, audio, api, wang.
 - **A custom node where one was needed** — the seamless-tile work carries its own ComfyUI node (`comfy_nodes/dd_seamless_tile`).
+- **A one-step macOS setup** — the `macos-6gb` profile installs ComfyUI, the Metal fixes in `comfy_nodes/dd_mps` and a small model set ([macos-setup.md](../macos-setup.md)).
 - **Recipes over the imaging ops** — the routes compose the [imaging toolkit's](imaging.md) named ops into the recipes they run.
 
 ## How it interacts with the other systems

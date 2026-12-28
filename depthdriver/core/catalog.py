@@ -184,7 +184,8 @@ def missing_node_classes(w: dict, object_info: dict) -> list[tuple[str, dict | N
     if not path.is_file():
         return []
     ui = W.load(path)
-    classes = {str(n.get("type")) for n in ui.get("nodes") or [] if n.get("type")}
+    classes = {str(n.get("type")) for n in ui.get("nodes") or []
+               if n.get("type") and n.get("type") not in W.SKIP_TYPES}
     return [(cls, node_pack_for(w, cls)) for cls in sorted(classes) if cls not in object_info]
 
 

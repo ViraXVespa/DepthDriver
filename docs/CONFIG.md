@@ -333,3 +333,6 @@ A game pick that is too big for the profile still wins; the studio's Build page 
 profiles and how fit is worked out are in [VRAM.md](VRAM.md#hardware-profiles). A profile can also be built in
 the studio (the Hardware page): it lands in `profiles/` in this same shape, marked as studio-made in its header
 comment, with `status = "community"` — untested until someone's runs measure it.
+
+The `macos-6gb` profile also carries `vendor`, `peaks`, `also` and a `[comfy]` table, which let
+`dd setup --profile macos-6gb` install and start its own ComfyUI ([macos-setup.md](macos-setup.md)).

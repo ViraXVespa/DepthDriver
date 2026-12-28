@@ -372,7 +372,8 @@ first if you are unsure where it fits.
 Profiles live in `profiles/<id>.toml` (schema [schemas/profile.schema.json](schemas/profile.schema.json); fields
 and the fit rule in [docs/VRAM.md](docs/VRAM.md#hardware-profiles)). **16 GB is the official baseline**: the one
 setup DepthDriver is built and tested on. 8, 12 and 24 GB are **community setup recommendations**, untested and
-waiting for people with those cards.
+waiting for people with those cards. `macos-6gb` is a community profile measured on a macOS cloud machine
+([docs/macos-setup.md](docs/macos-setup.md)); its peaks go in the catalog's `mps_mib`.
 
 **Measure a peak** (the most useful thing you can send):
 

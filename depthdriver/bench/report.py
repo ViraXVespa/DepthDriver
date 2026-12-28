@@ -20,7 +20,7 @@ def fit_for(peak_mib: int | None) -> dict | None:
     fits. None when there is no measurement to fit."""
     if peak_mib is None:
         return None
-    for p in profiles.all_profiles().values():
+    for p in profiles.generic().values():
         if int(p["vram_gb"]) * 1024 >= peak_mib:
             return {"id": p["id"], "label": p["label"], "vram_gb": p["vram_gb"]}
     return {"id": None, "label": "no shipped profile fits", "vram_gb": None}

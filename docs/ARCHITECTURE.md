@@ -32,7 +32,10 @@ depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend
                                  sim.py + fakes.py (practice mode), web/ (the phone page, no build step)
 depthdriver/templates/project/      what dd init copies
 workflows/                       catalog.yaml and the saved ComfyUI workflows (still/, edit/, review/, mesh/, refine/, tile/, audio/)
-profiles/                        hardware profiles (8gb, 12gb, 16gb reference, 24gb); see VRAM.md
+depthdriver/setup/               dd setup and dd doctor: GPU poll, profile pick, model downloads; managed.py installs
+                                 the ComfyUI a profile carries (macos-setup.md)
+comfy_nodes/                     ComfyUI packs DepthDriver ships: dd_seamless_tile, dd_mps
+profiles/                        hardware profiles (macos-6gb, 8gb, 12gb, 16gb reference, 24gb); see VRAM.md
 schemas/                         JSON Schema for every file DepthDriver reads or writes
 docs/design/part-b.md             index of the design docs (DRAFT; not built)
 docs/design/*.md                  signposts: the designs live in design/ (promoted #589); these are pointers, plus part-b, design-questions, inspirations (see docs/design/README.md)

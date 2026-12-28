@@ -6,6 +6,12 @@ operator page for attaching this repo's MCP server
 in [design/mcp-server.md](../design/mcp-server.md); this
 page does not restate the tool inventory.
 
+## Running DepthDriver on a macOS cloud machine
+
+On a macOS cloud machine, `bash tools/setup_macos.sh` installs DepthDriver, ComfyUI and the
+`macos-6gb` profile's models in one step and starts ComfyUI. The profile and its models are in
+[macos-setup.md](macos-setup.md).
+
 ## What to read first
 
 1. This page.

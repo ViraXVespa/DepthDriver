@@ -46,7 +46,7 @@ class PracticeFlow(GameCase):
         self.assertTrue(hw["simulated"])
         self.assertEqual(hw["machine"]["vram_gb"], 5.0)
         self.assertTrue(hw["assessment"]["below_all"])
-        self.assertEqual({p["id"] for p in hw["profiles"]}, {"8gb", "12gb", "16gb", "24gb"})
+        self.assertEqual({p["id"] for p in hw["profiles"]}, {"macos-6gb", "8gb", "12gb", "16gb", "24gb"})
         by_id = {s["id"]: s for s in hw["setups"]}
         self.assertTrue(by_id["krea2-turbo"]["gated"])
         self.assertEqual(by_id["krea2-turbo"]["licenses"][0]["name"], "Krea 2 Community License")

@@ -22,6 +22,34 @@
       "items": {"type": "string"},
       "description": "The vendors and devices this profile's picks were measured on, named in the open (e.g. \"NVIDIA GeForce RTX 3080 Laptop GPU\"). Absent means never measured on any device: a community recommendation. Setup says plainly when a measured profile is picked for a card of another vendor."
     },
+    "vendor": {
+      "enum": ["nvidia", "amd", "apple"],
+      "description": "The one GPU vendor this profile is for. Setup offers it only to a card of that vendor, and the generic size ladder leaves it out. Absent: any vendor."
+    },
+    "peaks": {
+      "enum": ["vram", "mps"],
+      "description": "Which catalog peak judges fit: vram_mib (the default) or mps_mib, the Apple Metal measurement."
+    },
+    "also": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Further workflow ids this profile installs beside its [models] picks, run with dd run --workflow."
+    },
+    "comfy": {
+      "type": "object",
+      "required": ["repo", "rev"],
+      "additionalProperties": false,
+      "description": "The ComfyUI install this profile was measured with. A profile that carries it is set up whole by dd setup --profile: ComfyUI, its Python, the node packs and the server.",
+      "properties": {
+        "repo": {"type": "string"},
+        "rev": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "python": {"type": "string"},
+        "packages": {"type": "array", "items": {"type": "string"}},
+        "args": {"type": "array", "items": {"type": "string"}},
+        "env": {"type": "object", "additionalProperties": {"type": "string"}},
+        "packs": {"type": "array", "items": {"type": "string"}, "description": "Folders under the repo's comfy_nodes/ copied into ComfyUI's custom_nodes/."}
+      }
+    },
     "tight_above_mib": {
       "type": "integer", "minimum": 0,
       "description": "Peaks above this show as a tight fit. Default: 72% of vram_gb, which reproduces the 16 GB labels in docs/VRAM.md."

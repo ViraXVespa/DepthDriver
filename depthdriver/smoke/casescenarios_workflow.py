@@ -35,6 +35,7 @@ _WORKFLOW_SCENARIO = {
     "sdxl-edit": _REPAINT_STEERED_SCENARIO,
     "sd15-edit": _REPAINT_STEERED_SCENARIO,
     "sd3-edit": _REPAINT_SCENARIO,
+    "ssd-1b-edit": _REPAINT_SCENARIO,
     # The SD stills' reference cases: the card rides along as an
     # IPAdapter reference, so the generic still scenario ("given only
     # the prompt") would misjudge them.
