@@ -148,6 +148,24 @@ checks:
       # (issue #2387).
       - "tests/unit/smoke_fingerprints/092-seam-1808-territory.json|next-seam-1808.json"
       - "tests/unit/smoke_fingerprints/092-seam-1808-workflow.json|next-seam-1808.json"
+      # The layering stage M3 (issue #1794) removed
+      # depthdriver/core/profiles.py — the hardware-profiles
+      # module stands as its own package now,
+      # depthdriver/hwprofiles. Its name survives only in
+      # the append-only records that recorded its standing:
+      # the depth build's growth record for the module
+      # itself (issue #1062), and the file-cap baseline's
+      # raises histories, where the depth build's step
+      # names the files it grew — where it names what was
+      # true then, not a module anything still imports.
+      # Those surviving namings are confessed here, file
+      # by file — this ruleset's own naming of it, in this
+      # confession, included; any other naming of the
+      # removed module is drift and fails.
+      - "design/baseline-growth.d/1062-depth-build.json|depthdriver/core/profiles.py"
+      - "design/file-cap-baseline.json|profiles.py"
+      - "design/prove_rules.yaml|profiles.py"
+      - "design/prove_rules.yaml|depthdriver/core/profiles.py"
       - "design/prove_rules.yaml|next-seam-1808.json"
       # The numbering of the BOM-tolerance fingerprint move
       # (issue #1855, record 094) removed the move's in-flight
