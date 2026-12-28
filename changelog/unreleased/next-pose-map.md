@@ -5,7 +5,8 @@ ship: yes
 The macos-6gb profile draws frames. sdpose reads a picture as an
 OpenPose map, pose-draw draws a walk map from an OpenPose frame, and
 sd15-pose-frames draws one frame from the approved picture and that
-map. A frame whose pose read misses the map is drawn again. Making an
+map. A frame whose pose read misses the map, leaves a lifted foot
+on the ground, or turns from a front map is drawn again. Making an
 OpenPose map is documented in docs/pose-map.md. Measured on the
 macos-6gb machine under the profile's Metal caps: pose-draw 516 MiB,
 sdpose 5,614 MiB, sd15-pose-frames 5,893 MiB. A repeated run whose cached output was
