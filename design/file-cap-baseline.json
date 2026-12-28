@@ -6634,7 +6634,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 42580,
+    "bytes": 42725,
     "raises": [
       {
         "from": 25726,
@@ -6719,6 +6719,12 @@
         "to": 42632,
         "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
         "issue": "#2946"
+      },
+      {
+        "from": 42580,
+        "to": 42725,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
       }
     ]
   },

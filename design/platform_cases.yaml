@@ -1,0 +1,83 @@
+# The platform sweep's cases, run by `gameright prove platform`.
+# Unit modules listed under tests: leave the per-PR unit selection.
+# The first migration: expensive modules with no true catch in
+# test-righting-staging.md, plus the encoding test from #2684.
+
+scope:
+  linux: "the core, CLI and check layer, with the moved clip, voice, data and judging families"
+  windows: "the core, CLI and check layer, with the moved clip, voice, data and judging families"
+  macos: "the core, CLI and check layer; the GPU pipelines are not covered on macOS"
+
+cases:
+  cli-check:
+    covers: [cli, core-store-flow]
+    why: "dd check reads the fixture project"
+    run: "{python} -m depthdriver check --game tests/fixtures/minigame"
+  cli-dry-run:
+    covers: [drivers]
+    why: "dd run plans a generation without a GPU"
+    run: "{python} -m depthdriver run still --game tests/fixtures/minigame --type coin --step art --workflow qwen-int8 --dry-run"
+  glyph-font:
+    covers: [package-shell]
+    why: "glyph text is drawn at its size on this platform"
+    known: ["macos=ViraXVespa/DepthDriver#3030", "windows=ViraXVespa/DepthDriver#3030"]
+    tests: [tests/platform_checks.py::GlyphFont]
+  watch-lock:
+    covers: [smoke]
+    why: "the smoke watch lock reads a process start on this platform"
+    known: ["macos=ViraXVespa/DepthDriver#3031"]
+    tests: [tests/platform_checks.py::WatchLock]
+  init-walk:
+    covers: [cli]
+    why: "every init walkthrough path scaffolds a store the loader accepts"
+    tests:
+      - tests/unit/test_init_walk.py
+  clip:
+    covers: [clip]
+    why: "dd clip edits work with this platform's ffmpeg"
+    known: ["macos=ViraXVespa/DepthDriver#3033"]
+    needs: [ffmpeg]
+    tests:
+      - tests/unit/test_clip.py
+  voice:
+    covers: [package-shell]
+    why: "voice, dialog and diarization reads work with this platform's ffmpeg"
+    needs: [ffmpeg]
+    tests:
+      - tests/unit/test_voicecal.py
+      - tests/unit/test_audio_diarize.py
+      - tests/unit/test_voice_embed.py
+      - tests/unit/test_dialog.py
+      - tests/unit/test_voice_block.py
+  game-data:
+    covers: [game-data]
+    why: "reference drift and story scene data are judged"
+    tests:
+      - tests/unit/test_drift.py
+      - tests/unit/test_scene_panels.py
+      - tests/unit/test_scene_decisions.py
+      - tests/unit/test_dialogue_choices.py
+  mesh-judging:
+    covers: [mesh, smoke]
+    why: "mesh review and geometric judges reach their verdicts"
+    tests:
+      - tests/unit/test_mesh_review.py
+      - tests/unit/test_mesh_judging_bound.py
+      - tests/unit/test_geometric_judges.py
+  keys:
+    covers: [drivers, imaging]
+    why: "key sets and key registration hold"
+    tests:
+      - tests/unit/test_keyset.py
+      - tests/unit/test_keyreg.py
+  bench:
+    covers: [bench]
+    why: "bench suites and scoring run"
+    tests:
+      - tests/unit/test_bench.py
+  encoding:
+    covers: [game-data]
+    why: "the training job script gives its Python children a UTF-8 environment (#2684)"
+    known: ["macos=ViraXVespa/DepthDriver#3032"]
+    tests:
+      - tests/unit/test_train.py
