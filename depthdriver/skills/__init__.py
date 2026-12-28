@@ -23,7 +23,7 @@ from __future__ import annotations
 from depthdriver.config.load import Game
 from depthdriver.config.uses import agent_can, effective_uses
 
-from . import catalog
+from depthdriver.core import catalog
 
 _ON_OFF = ((True, "on"), (False, "off"))
 

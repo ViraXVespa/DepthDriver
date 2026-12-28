@@ -31,7 +31,7 @@ import { get, post } from "../api";
 
 // The kind words, one per workflow kind (core/catalog.py KIND_WORDS,
 // with segment's word the studio has always used for the cutout kind).
-// The backend's kind order is core/profiles.py KINDS.
+// The backend's kind order is hwprofiles KINDS (depthdriver/hwprofiles).
 export const KIND_WORD: Record<string, string> = {
   still: "Pictures",
   edit: "Changing pictures",

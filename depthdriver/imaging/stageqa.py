@@ -46,7 +46,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import STAGE_QA_NOT_PROVEN, not_proven
+from depthdriver.notproven import STAGE_QA_NOT_PROVEN, not_proven
 
 from .animqa import _frames, _mask_of
 

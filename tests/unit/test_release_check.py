@@ -62,7 +62,7 @@ class ReleaseCheck(unittest.TestCase):
         # check's to guard — tools/roadmap_check.py — since issue #588
         # retired the in-repo roadmap generator). Mocking the generator
         # must make the staleness bite name that file.
-        with mock.patch("depthdriver.core.buildlist.game_markdown", return_value="# changed\n"):
+        with mock.patch("depthdriver.buildlist.game_markdown", return_value="# changed\n"):
             self.assertIn("BUILD.md is stale", " ".join(rc.stale_generated()))
 
     def test_namespace_package_without_init_is_still_listed(self):

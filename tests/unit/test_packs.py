@@ -411,7 +411,7 @@ class TestPackStepsInThePlan(TempDirCase):
         self.game = load_game(self.root)
 
     def test_plan_rows_include_pack_steps(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
 
         rows = flow.plan(self.game, "slime")
         self.assertEqual([r["id"] for r in rows][-3:],
@@ -430,7 +430,7 @@ class TestPackStepsInThePlan(TempDirCase):
                          ["pack:finish:pixelate", "pack:finish:palette-snap"])
 
     def test_pack_steps_gate_and_can_be_approved(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
         from depthdriver.core.store import Layout, Store
 
         store = Store(self.game, Layout.sim(self.game))

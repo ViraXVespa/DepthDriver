@@ -9057,7 +9057,7 @@ class ComfyTicker(GameCase):
         self.assertEqual(fake.calls, 1)
 
     def test_the_studios_own_job_names_what_it_is_doing(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
         from depthdriver.core.jobs import Job
 
         api = make_api(load_game(self.root), False)

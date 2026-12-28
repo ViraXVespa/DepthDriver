@@ -181,7 +181,7 @@ the record names the look, it does not speak it.
   alternative and not taken up: reference-seeding is the route's own mechanism, proved by Attempt 003,
   and tone-locking already stands as the palette-snap finish step.
 - **What is not proven.** No set-level comparison against approved peers exists: review still sees one
-  picture at a time. That gap stands written down as not proven (`core/notproven.py`), and the seeding
+  picture at a time. That gap stands written down as not proven (`depthdriver/notproven/__init__.py`), and the seeding
   above does not close it — it answers the drift evidence, it is not the set-level check.
 - **Creating a pack.** `packs.create_pack` writes a new, empty pack into the project's own styles —
   refusing an id that already stands in either tier — and the project setup walk offers it: the

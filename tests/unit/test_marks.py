@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest import mock
 
 from depthdriver.config.load import load_game
-from depthdriver.core import buildlist
-from depthdriver.core.status import Status
+from depthdriver import buildlist
+from depthdriver.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api
 from tests.helpers import GameCase, MINIGAME, cleanup, fresh_game
@@ -33,7 +33,7 @@ class Marks(GameCase):
         # now read from the schema; this pins that it stays read, not
         # copied, and that a fresh document carries every scope.
         from depthdriver.config.schema import schema as schema_doc
-        from depthdriver.core import status as status_mod
+        from depthdriver import status as status_mod
 
         self.assertEqual(status_mod.SCOPES,
                          tuple(k for k in schema_doc("status")["properties"] if k != "schema"))
@@ -105,7 +105,7 @@ class Marks(GameCase):
         self.assertEqual(self.status.state("kinds", "pixelate"), "untested")
 
     def test_pixel_marks_migrate_to_the_kind(self):
-        from depthdriver.core.status import migrate_pixel_marks
+        from depthdriver.status import migrate_pixel_marks
 
         self.status.mark("actions", "hero/animation/pixel", state="broken", note="Smears.")
         self.status.mark("kinds", "pixelate", state="working", note="Fine at the end.")
@@ -119,7 +119,7 @@ class Marks(GameCase):
         self.assertEqual(migrate_pixel_marks(self.game, self.status.store), [])
 
     def test_pixel_migration_moves_the_state_when_the_kind_is_unmarked(self):
-        from depthdriver.core.status import migrate_pixel_marks
+        from depthdriver.status import migrate_pixel_marks
 
         self.status.mark("actions", "hero/animation/pixel", state="working", note="Crisp.")
         moved = migrate_pixel_marks(self.game, self.status.store)
@@ -196,7 +196,7 @@ class Marks(GameCase):
         # a missing action's where_ids align with its where strings, and a
         # missing recipe names its type, step, action and recipe file
         # outright. The studio never recovers ids from labels (#508).
-        from depthdriver.core import flow
+        from depthdriver import flow
 
         data = buildlist.game_rows(self.game, self.status.load())
         unwired_sec = next(s for s in data["sections"] if s["id"] == "unwired")

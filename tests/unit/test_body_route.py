@@ -12,7 +12,8 @@ from pathlib import Path
 from PIL import Image
 
 from depthdriver.config.load import load_game
-from depthdriver.core import bodyroute, flow
+from depthdriver.core import bodyroute
+from depthdriver import flow
 from depthdriver.core.store import Layout, Store
 from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
 from depthdriver.drivers import proportion

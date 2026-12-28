@@ -43,7 +43,7 @@ import hashlib
 import re
 from datetime import datetime
 
-from depthdriver.core.notproven import GENACCT_NOT_PROVEN, not_proven
+from depthdriver.notproven import GENACCT_NOT_PROVEN, not_proven
 
 from . import ledger
 

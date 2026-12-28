@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "depthdriver/core/notproven.py"
+  },
+  "after": [
+    "2dc0c828b06dd8103239d4410d2e6d2f3a1bdb8b2dce5f2c68eb93c065bb6d90"
+  ],
+  "entry": null
+}
