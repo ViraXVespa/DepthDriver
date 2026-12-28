@@ -269,7 +269,13 @@ class PollGpuVendors(unittest.TestCase):
         self.assertEqual(gpu["vram_mib"], 24560)
 
     def test_system_profiler_fallback_reads_apple_silicon(self):
-        runner = _dispatch_runner({"system_profiler": PROFILER_M2, "sysctl": "17179869184\n"})
+        answer = _dispatch_runner({"system_profiler": PROFILER_M2, "sysctl": "17179869184\n"})
+
+        def runner(argv, **k):
+            # macOS's sysctl knows only the full key (#3009).
+            if Path(argv[0]).name == "sysctl" and argv[1:] != ["-n", "hw.memsize"]:
+                return type("R", (), {"stdout": ""})()
+            return answer(argv, **k)
         with mock.patch("shutil.which", side_effect=_which_for("system_profiler", "sysctl")):
             gpu = core.poll_gpu(runner=runner)
         self.assertEqual(gpu["name"], "Apple M2")

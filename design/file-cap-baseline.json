@@ -3494,7 +3494,7 @@
   },
   {
     "path": "depthdriver/studio/fastapi_server.py",
-    "bytes": 42813,
+    "bytes": 44005,
     "raises": [
       {
         "from": 32802,
@@ -3519,6 +3519,18 @@
         "to": 44301,
         "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
         "issue": "#2456"
+      },
+      {
+        "from": 42813,
+        "to": 43753,
+        "reason": "DD #3009, #3010, #3011: the macOS setup fixes \u2014 the studio's background hostname lookup, the macOS Playwright cache root, and their tests",
+        "issue": "#3009"
+      },
+      {
+        "from": 43753,
+        "to": 44005,
+        "reason": "DD #3011: the bounded wait on the studio's hostname lookup and its test",
+        "issue": "#3011"
       }
     ]
   },
@@ -6022,7 +6034,7 @@
   },
   {
     "path": "tests/unit/test_setup.py",
-    "bytes": 45762,
+    "bytes": 46032,
     "raises": [
       {
         "from": null,
@@ -6047,6 +6059,12 @@
         "to": 45762,
         "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
         "issue": "#1794"
+      },
+      {
+        "from": 45762,
+        "to": 46032,
+        "reason": "DD #3009, #3010, #3011: the macOS setup fixes \u2014 the studio's background hostname lookup, the macOS Playwright cache root, and their tests",
+        "issue": "#3009"
       }
     ]
   },
@@ -6280,7 +6298,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 470651,
+    "bytes": 472759,
     "raises": [
       {
         "from": null,
@@ -6317,6 +6335,18 @@
         "to": 470651,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins, the suite-map row and the test doubles the ask cure re-aimed \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 470651,
+        "to": 472107,
+        "reason": "DD #3009, #3010, #3011: the macOS setup fixes \u2014 the studio's background hostname lookup, the macOS Playwright cache root, and their tests",
+        "issue": "#3009"
+      },
+      {
+        "from": 472107,
+        "to": 472759,
+        "reason": "DD #3011: the bounded wait on the studio's hostname lookup and its test",
+        "issue": "#3011"
       }
     ]
   },
@@ -6980,13 +7010,19 @@
   },
   {
     "path": "tools/env_check.py",
-    "bytes": 15238,
+    "bytes": 15297,
     "raises": [
       {
         "from": 16667,
         "to": 17039,
         "reason": "check_pr's scratch moves under a named root and its wheel smoke resolves venv layouts per platform; roadmap_check and env_check gain the sys.path bootstrap and platform-named remedies (issues #1741, #1838, #1851)",
         "issue": "#1741"
+      },
+      {
+        "from": 15238,
+        "to": 15297,
+        "reason": "DD #3009, #3010, #3011: the macOS setup fixes \u2014 the studio's background hostname lookup, the macOS Playwright cache root, and their tests",
+        "issue": "#3009"
       }
     ]
   },

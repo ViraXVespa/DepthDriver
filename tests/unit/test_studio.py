@@ -6507,6 +6507,53 @@ class OwnOrigin(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/studio/subjects",
                                   headers={"Host": f"localhost:{self.port}"})[0], 200)
 
+    def test_a_stalled_hostname_lookup_does_not_hold_startup(self):
+        # #3011: known names answer while the lookup stalls, an unknown
+        # name is refused once the grace runs out, and a name resolved
+        # later is served from then on.
+        import socket
+        from unittest import mock
+        from depthdriver.studio.fastapi_server import _ResolvedHosts
+        release = threading.Event()
+        timed_out = []
+        real_addrinfo = socket.getaddrinfo
+
+        def slow_fqdn():
+            if not release.wait(8):
+                timed_out.append(True)
+            return "box.example"
+
+        def addrinfo(host, *a, **k):
+            return [] if host == socket.gethostname() else real_addrinfo(host, *a, **k)
+        with mock.patch("socket.getfqdn", slow_fqdn), \
+                mock.patch("socket.getaddrinfo", addrinfo), \
+                mock.patch.object(_ResolvedHosts, "GRACE", 0.2):
+            server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                         simulate=True)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                port = server.server_address[1]
+
+                def get(host):
+                    c = HTTPConnection("127.0.0.1", port, timeout=10)
+                    c.request("GET", "/api/studio/subjects", None, {"Host": host})
+                    r = c.getresponse()
+                    r.read()
+                    return r.status
+                self.assertEqual(get("127.0.0.1"), 200)
+                self.assertEqual(get("attacker.example"), 403)
+                self.assertEqual(timed_out, [])
+                release.set()
+                deadline = time.monotonic() + 5
+                while get("box.example") != 200 and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertEqual(get("box.example"), 200)
+                self.assertEqual(get("attacker.example"), 403)
+            finally:
+                release.set()
+                server.shutdown()
+                server.server_close()
+
     def test_the_boundary_holds_with_a_pin_set(self):
         server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
                                      simulate=True, pin="2468")

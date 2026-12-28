@@ -183,7 +183,8 @@ def browser_cache_roots(env: dict[str, str], home: Path) -> list[Path]:
     override = env.get("PLAYWRIGHT_BROWSERS_PATH")
     if override:
         return [Path(override)]
-    return [home / ".cache" / "ms-playwright", home / "AppData" / "Local" / "ms-playwright"]
+    return [home / ".cache" / "ms-playwright", home / "AppData" / "Local" / "ms-playwright",
+            home / "Library" / "Caches" / "ms-playwright"]
 
 
 def check_playwright(venv: Path | None, env: dict[str, str], home: Path, runner) -> Item:
