@@ -5,11 +5,11 @@
     "path": "tests/unit/test_smoke.py"
   },
   "after": [
-    "0f35ba9a1cac4cf2113e1a0a1232f558a529b19b7a4107376cf634786bab0552"
+    "8469c67350fc3f927fb1ad35be406b5bcc9721697b832298dd3cf7dc7cf712ff"
   ],
   "entry": {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 787130,
+    "bytes": 787575,
     "raises": [
       {
         "from": null,
@@ -121,8 +121,20 @@
       },
       {
         "from": 787050,
-        "to": 787130,
+        "to": 787305,
+        "reason": "the depth build's fingerprint move (DD #1062): the move's pin attributes grow test_smoke.py, and the driver carrier census re-pin (99 -> 100 for the new depth case) grows test_driverid.py by one byte",
+        "issue": "#1062"
+      },
+      {
+        "from": 787305,
+        "to": 787385,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 787385,
+        "to": 787575,
+        "reason": "DD #1794 M3: the machinery packages' growth, re-derived at the merge-up 4 base",
         "issue": "#1794"
       }
     ]

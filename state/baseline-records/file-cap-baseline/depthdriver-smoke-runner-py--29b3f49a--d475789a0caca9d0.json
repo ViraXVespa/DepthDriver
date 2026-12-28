@@ -5,11 +5,11 @@
     "path": "depthdriver/smoke/runner.py"
   },
   "after": [
-    "9acb9c9ea31b06d1654fa00129c701035a4ee85a62b0c70e253cea7c58d69ba3"
+    "a5adaaad571a89e6ac7d529e50d3a43c1190c654d91331bf7d5622635cd5d96e"
   ],
   "entry": {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 94976,
+    "bytes": 95225,
     "raises": [
       {
         "from": 85088,
@@ -97,7 +97,13 @@
       },
       {
         "from": 94926,
-        "to": 94976,
+        "to": 95175,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
+      },
+      {
+        "from": 95175,
+        "to": 95225,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
       }
