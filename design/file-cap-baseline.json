@@ -7361,7 +7361,7 @@
         "issue": "#1794"
       },
       {
-        "from": 43309,
+        "from": 43311,
         "to": 43317,
         "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
         "issue": "#1794"
