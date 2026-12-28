@@ -19,9 +19,9 @@ from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog, chain
 from depthdriver.core.migrations import pending_upgrades
-from depthdriver.core.typedrift import type_drift
-from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
-from depthdriver.core.status import Status
+from depthdriver.typedrift import type_drift
+from depthdriver.notproven import CHECK_NOT_PROVEN, not_proven
+from depthdriver.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.core.subjectschema import subject_schema_problems
 from depthdriver.data import (condition_key_notes, dialog_problems, export_problems,

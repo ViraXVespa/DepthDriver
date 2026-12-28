@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/colourgate.py"
+  },
+  "after": [
+    "ac96930f549b83b74571338cb66a08408c65c118ec88197ce3b346c5cfa52ec0"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/colourgate.py",
+    "bytes": 19666
+  }
+}

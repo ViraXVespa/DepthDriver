@@ -17,7 +17,8 @@ catalog, and the host's `who`.
 from __future__ import annotations
 
 from depthdriver.config.host import who
-from depthdriver.core import buildlist, catalog
+from depthdriver.core import catalog
+from depthdriver import buildlist
 from depthdriver.studio.verify import VerifyMixin
 
 # What one workflow kind makes, in the words the Verify screen uses (the one

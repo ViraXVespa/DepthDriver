@@ -24,7 +24,8 @@ import threading
 from pathlib import Path
 
 from depthdriver.config.host import load_host
-from depthdriver.core import catalog, profiles
+from depthdriver.core import catalog
+from depthdriver import hwprofiles as profiles
 
 
 def hw_profiles_dir(backend) -> Path | None:

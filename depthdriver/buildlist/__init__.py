@@ -23,7 +23,8 @@ from pathlib import Path
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config.load import Game
 
-from . import catalog, chain, flow
+from depthdriver import flow
+from depthdriver.core import catalog, chain
 
 NEEDS_WORDS = {"none": "No hardware needed", "gpu": "Needs a GPU / ComfyUI"}
 

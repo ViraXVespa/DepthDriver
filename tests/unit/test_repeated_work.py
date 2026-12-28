@@ -14,7 +14,8 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
-from depthdriver.core import buildlist, chain, flow
+from depthdriver.core import chain
+from depthdriver import buildlist, flow
 from depthdriver.core.backends import SqliteBackend
 from tests.helpers import MINIGAME
 

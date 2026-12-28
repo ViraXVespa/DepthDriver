@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from depthdriver.core.notproven import not_proven
+from depthdriver.notproven import not_proven
 
 
 def _out(verdict: str, measurements: dict, problems: list[str], declared) -> dict:

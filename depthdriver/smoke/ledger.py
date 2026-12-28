@@ -78,7 +78,7 @@ def machine_label(host: dict | None = None) -> str:
     """Who ran it, in the ledger's words: the host file's name for the person
     when set, the machine's hostname, and the active hardware profile."""
     host = host if host is not None else load_host()
-    from depthdriver.core import profiles
+    from depthdriver import hwprofiles as profiles
 
     who = str((host.get("me") or {}).get("name") or "").strip()
     return {"by": who or None, "machine": socket.gethostname(),

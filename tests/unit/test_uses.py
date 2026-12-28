@@ -19,7 +19,8 @@ from unittest import mock
 from depthdriver.cli.main import main
 from depthdriver.config import uses as uses_mod
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog, profiles
+from depthdriver.core import catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.core.check import run_check
 from depthdriver.setup import core as setup_core
 from tests.helpers import cleanup, fresh_game
