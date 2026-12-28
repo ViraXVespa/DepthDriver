@@ -6656,7 +6656,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 787665,
+    "bytes": 787938,
     "raises": [
       {
         "from": null,
@@ -6788,6 +6788,12 @@
         "from": 787575,
         "to": 787665,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 787665,
+        "to": 787938,
+        "reason": "DD #1794 M4: fingerprint move 146's pins stand in test_smoke.py beside the standing attributes",
         "issue": "#1794"
       }
     ]
