@@ -5,11 +5,11 @@
     "path": "protocol/worker-discipline.md"
   },
   "after": [
-    "1c23754f19b287f80d222243f3e8722fcf01229f3f3b8cf481b560afba168074"
+    "666886f03760a77c65ef5b9bec7601cb4e4e7f970a5973890f158259e29028da"
   ],
   "entry": {
     "path": "protocol/worker-discipline.md",
-    "bytes": 18573,
+    "bytes": 19468,
     "raises": [
       {
         "from": null,
@@ -57,6 +57,18 @@
         "from": 17468,
         "to": 18573,
         "reason": "DD #3016: the charge-form clauses grow the worker-discipline text",
+        "issue": "#3016"
+      },
+      {
+        "from": 17468,
+        "to": 18363,
+        "reason": "DD #3017: the acceptance-transport rule's section grows the discipline text",
+        "issue": "#3017"
+      },
+      {
+        "from": 18573,
+        "to": 19468,
+        "reason": "DD #3016 merge-up under DD #3017's landing: the discipline file carries the charge-form clauses beside the acceptance-transport section; baselines re-derived under the current pair",
         "issue": "#3016"
       }
     ]
