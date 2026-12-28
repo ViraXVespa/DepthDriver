@@ -20,6 +20,7 @@ use**. Summary as of December 2026; the linked page is what counts.
 | [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | picture checks | Apache-2.0 | |
 | [SCUNet](https://github.com/cszn/SCUNet) | denoise (picture cleanup) | Apache-2.0 | The PSNR weights are the default; the GAN weights are sharper but invent detail. Setup downloads them from the author's GitHub release. |
 | [SAM 3.1](https://huggingface.co/Comfy-Org/sam3.1) | finding named parts (segmentation) | SAM License | Commercial use is allowed, but military, weapons, nuclear and espionage uses and reverse engineering are banned. DepthDriver's setup uses Comfy-Org's ungated repack of Meta's weights; Meta's own repos are gated. |
+| [BiRefNet v2](https://huggingface.co/Comfy-Org/BiRefNet-v2) | removing a picture's background | DINOv3 License | Comfy-Org lists the DINOv3 License; the upstream BiRefNet-V2 card says MIT. |
 | [MoGe-2](https://huggingface.co/microsoft/moge-2-vitl-normal) | depth maps from a picture | CC BY-NC-SA 4.0 | **Non-commercial.** DepthDriver's setup uses ComfyUI core's fp16 conversion of Microsoft's weights, standing in the geometry_estimation folder. The choice reopens the day a priced product is built on these maps. |
 | [Hunyuan3D 2.1](https://huggingface.co/tencent/Hunyuan3D-2.1) | 3D from a picture | Tencent Hunyuan Community License | Not licensed in the EU, UK or South Korea; user-count limit. |
 | [Hunyuan3D 2.0](https://huggingface.co/tencent/Hunyuan3D-2) | 3D from several views | Tencent Hunyuan Community License | Same as above. |
@@ -40,6 +41,6 @@ Wan 2.2 for short clips, then Python only for the non-generative parts (downscal
 TileSet writing).
 
 The `macos-6gb` profile uses a smaller set: SSD-1B for pictures, Stable Diffusion 1.5 for pictures that follow a
-reference, SCUNet to denoise, Stable Audio 3 for sounds and SAM 3.1 to find named parts. See
+reference, SCUNet to denoise, Stable Audio 3 for sounds, SAM 3.1 to find named parts and BiRefNet v2 to remove backgrounds. See
 [macos-setup.md](macos-setup.md). Candidate models kept for future work, with their licenses, are in
 `tools/candidates/manifest.yaml`.

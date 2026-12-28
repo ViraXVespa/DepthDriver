@@ -109,6 +109,11 @@ only — so the testbed looks for art in an art folder laid out as:
 picture is the whole subject canvas with only that slot's piece
 drawn, so layers stack by simple offset.
 
+`dd godot import --project <project> --into <Godot project>` lays a
+real export out this way under `dd_content/`, with every approved file
+beside `front.png`. `DDExportLoader` then offers `step_texture`,
+`sprite_frames` for the packed clips and `sound` for a cue.
+
 ## Records
 
 A record is a small JSON document:

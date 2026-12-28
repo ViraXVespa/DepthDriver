@@ -184,7 +184,7 @@ def _has_facet_text(facets: dict | None) -> bool:
 
 
 def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None,
-             doc: dict | None = None, *, pictures) -> tuple[str | None, list[str]]:
+             doc: dict | None = None, route: str | None = None, *, pictures) -> tuple[str | None, list[str]]:
     if row["kind"] in ("start", "export"):
         return None, []
     live = [s for s in mine if s.get("state") != "hidden"]
@@ -206,10 +206,14 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
         # 2D material — approved pictures plus a current sprite measures
         # read — and no mesh is asked for. A step with no route field, and
         # a subject that names no route, is on the mesh route as always.
-        if bodyroute.route_field(row) and bodyroute.route_of(data) == "sprite":
+        if route is None and bodyroute.route_field(row):
+            route = bodyroute.route_of(data)
+        if route == "sprite":
             if not any(s.get("kind") == "still" for s in approved):
                 return "no_approved", []
-            if bodyroute.current_read(doc or {}, row["id"], data, pictures) is None:
+            # A step that lists no measures stands on its pictures alone.
+            if data.get("measures") and bodyroute.current_read(
+                    doc or {}, row["id"], {**data, "route": "sprite"}, pictures) is None:
                 if bodyroute.stored_read(doc or {}, row["id"]) is not None:
                     return "stale_measures_read", []
                 return "no_measures_read", []
@@ -271,6 +275,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
         approved = [s for s in live if s.get("state") == "approved"]
         data = ((doc.get("sections") or {}).get(sid) or {}).get("data") if row["kind"] not in ("start", "export") else None
         started = bool(live) or bool(data) or sid in busy or (sid == "start" and bool(ui.get("reference")))
+        route = bodyroute.step_route(game, row, data)
         if row.get("bypassed"):
             status = "bypassed"
         elif done_at:
@@ -285,7 +290,8 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
             status = "not_started"
         grp = row["group"]
         gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
-        blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"), doc, pictures=pictures)
+        blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(
+            row, mine, data or {}, doc.get("facets"), doc, route, pictures=pictures)
         out.append({**row, "status": status, "done_at": done_at or None,
                     # Who finished / reopened the step rides with its stamp
                     # (#1946); a mark written before approvers were recorded
@@ -293,7 +299,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
                     # unknown, never a guessed name.
                     "done_by": mark.get("done_by") or None, "reopened_by": mark.get("reopened_by") or None,
                     "available": gate is None and not row.get("bypassed"),
-                    "route": bodyroute.route_of(data) if bodyroute.route_field(row) else None,
+                    "route": route,
                     "blocked_by": gate, "blocked_by_label": labels.get(gate) if gate else None,
                     "pictures": len(live), "pending": len(pending), "approved": len(approved),
                     "media_word": "sounds" if live and all(s.get("kind") == "sound" for s in live) else "pictures",

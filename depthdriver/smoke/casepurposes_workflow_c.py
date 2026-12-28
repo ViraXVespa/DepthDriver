@@ -108,6 +108,10 @@ _WORKFLOW_PURPOSE_C = {
                            "sounds and ends within its length. It is wrong "
                            "when it is silence, a stub, or a flat clipped "
                            "block."),
+    "birefnet-v2": ("This case proves the BiRefNet v2 background-removal workflow "
+                    "finds a picture's whole subject. It takes in the silhouette; "
+                    "the result is right when the mask covers the whole figure "
+                    "and wrong when it misses the figure or claims the ground."),
     "sam3-segment": ("This case proves the SAM3 segmentation workflow cuts out "
                      "the part it is named. It takes in the silhouette and the "
                      "words 'the head'; the result is right when the mask "

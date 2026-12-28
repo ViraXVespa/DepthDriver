@@ -66,6 +66,23 @@
     "sheets": {
       "type": "array"
     },
+    "art": {
+      "description": "The subject's approved files, one row each: the file name inside the subject's art folder, its step and its kind. Present only when a carried step has one.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "step", "kind"],
+        "properties": {
+          "file": {"type": "string"},
+          "step": {"type": "string"},
+          "kind": {"type": "string", "enum": ["picture", "clip", "sheet", "mesh", "sound", "video"]},
+          "view": {"type": "string"},
+          "clip": {"type": "string"},
+          "cue": {"type": "string"},
+          "cmd": {"type": "string"}
+        }
+      }
+    },
     "fps": {
       "description": "The frame rate the subject's frames play at, lifted from the section that states it (the VFX type states it as a field of its art step). Present only when a carried section states it.",
       "type": "number"

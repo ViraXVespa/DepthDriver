@@ -59,7 +59,8 @@ def fit(game, family: str | None, type_id: str, step: str, words: dict, recipe: 
             parts.append(game._template(pack["prompt"], game.export))
         lock = style.get("prompt") or ""
         if _same(lock, starter.get("prompt")):
-            lock = "" if pack.get("prompt") else entry.get("style") or lock
+            lock = "" if pack.get("prompt") else (entry.get("roles") or {}).get(recipe.get("role")) \
+                    or entry.get("style") or lock
             swapped.append("style lock")
         parts.append(lock)
     layer = over.get("prompt") or ""

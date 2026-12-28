@@ -1055,7 +1055,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 91402,
+    "bytes": 94203,
     "raises": [
       {
         "from": 46812,
@@ -1176,6 +1176,12 @@
         "to": 91402,
         "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 91402,
+        "to": 94203,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -1843,7 +1849,7 @@
   },
   {
     "path": "depthdriver/drivers/execute.py",
-    "bytes": 10338,
+    "bytes": 10547,
     "raises": [
       {
         "from": null,
@@ -1856,6 +1862,12 @@
         "to": 10346,
         "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
         "issue": "#2928"
+      },
+      {
+        "from": 10338,
+        "to": 10547,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -1961,7 +1973,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 60288,
+    "bytes": 62531,
     "raises": [
       {
         "from": 34375,
@@ -2082,6 +2094,12 @@
         "to": 60288,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 60288,
+        "to": 62531,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -2117,7 +2135,7 @@
   },
   {
     "path": "depthdriver/flow/__init__.py",
-    "bytes": 15630,
+    "bytes": 15866,
     "raises": [
       {
         "from": null,
@@ -2142,6 +2160,12 @@
         "to": 15630,
         "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
+      },
+      {
+        "from": 15630,
+        "to": 15866,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -2225,7 +2249,7 @@
   },
   {
     "path": "depthdriver/hwprofiles/__init__.py",
-    "bytes": 17408,
+    "bytes": 17772,
     "raises": [
       {
         "from": null,
@@ -2238,6 +2262,12 @@
         "to": 17408,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 17408,
+        "to": 17772,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -2917,7 +2947,7 @@
   },
   {
     "path": "depthdriver/ops/chains.py",
-    "bytes": 16175,
+    "bytes": 17368,
     "raises": [
       {
         "from": 15744,
@@ -2930,6 +2960,12 @@
         "to": 16175,
         "reason": "an unreadable style/filters.yaml is reported by check and preset lookups fall back to the shipped presets (issue #1856)",
         "issue": "#1856"
+      },
+      {
+        "from": 16175,
+        "to": 17368,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -3170,6 +3206,18 @@
     ]
   },
   {
+    "path": "depthdriver/smoke/casescenarios_workflow.py",
+    "bytes": 10054,
+    "raises": [
+      {
+        "from": null,
+        "to": 10054,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/smoke/cli.py",
     "bytes": 21442,
     "raises": [
@@ -3263,7 +3311,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 36478,
+    "bytes": 36671,
     "raises": [
       {
         "from": 34503,
@@ -3288,6 +3336,12 @@
         "to": 36478,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 36478,
+        "to": 36671,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -3325,6 +3379,18 @@
     "bytes": 19242
   },
   {
+    "path": "depthdriver/smoke/proofdivision.py",
+    "bytes": 10030,
+    "raises": [
+      {
+        "from": null,
+        "to": 10030,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/smoke/result_verdicts.py",
     "bytes": 27130,
     "raises": [
@@ -3344,7 +3410,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 124801,
+    "bytes": 124810,
     "raises": [
       {
         "from": 87525,
@@ -3447,12 +3513,18 @@
         "to": 124801,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 124801,
+        "to": 124810,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 95254,
+    "bytes": 95386,
     "raises": [
       {
         "from": 85088,
@@ -3555,6 +3627,12 @@
         "to": 95254,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 95254,
+        "to": 95386,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -3740,7 +3818,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 11633,
+    "bytes": 12664,
     "raises": [
       {
         "from": null,
@@ -3783,6 +3861,12 @@
         "to": 11633,
         "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 11633,
+        "to": 12664,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -3930,7 +4014,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24079,
+    "bytes": 24373,
     "raises": [
       {
         "from": 22000,
@@ -3955,12 +4039,18 @@
         "to": 24084,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 24079,
+        "to": 24373,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 95185,
+    "bytes": 95697,
     "raises": [
       {
         "from": 88940,
@@ -4021,6 +4111,12 @@
         "to": 95185,
         "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
+      },
+      {
+        "from": 95185,
+        "to": 95697,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -4128,7 +4224,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 27705,
+    "bytes": 27798,
     "raises": [
       {
         "from": 21244,
@@ -4213,6 +4309,12 @@
         "to": 27705,
         "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
+      },
+      {
+        "from": 27705,
+        "to": 27798,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -4272,7 +4374,7 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 50099,
+    "bytes": 50327,
     "raises": [
       {
         "from": 48056,
@@ -4303,12 +4405,18 @@
         "to": 50104,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 50099,
+        "to": 50327,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 26254,
+    "bytes": 26677,
     "raises": [
       {
         "from": null,
@@ -4363,6 +4471,12 @@
         "to": 26254,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 26254,
+        "to": 26677,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -6668,7 +6782,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 787938,
+    "bytes": 788193,
     "raises": [
       {
         "from": null,
@@ -6807,6 +6921,12 @@
         "to": 787938,
         "reason": "DD #1794 M4: fingerprint move 146's pins stand in test_smoke.py beside the standing attributes",
         "issue": "#1794"
+      },
+      {
+        "from": 787938,
+        "to": 788193,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -7686,7 +7806,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29169,
+    "bytes": 29200,
     "raises": [
       {
         "from": 15793,
@@ -7735,6 +7855,12 @@
         "to": 29169,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
+      },
+      {
+        "from": 29169,
+        "to": 29200,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },

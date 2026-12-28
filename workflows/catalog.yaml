@@ -556,6 +556,18 @@ workflows:
   mps_mib: 4453   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
   inputs: [DD:image, DD:prompt, DD:save]
   note: "Text-prompted segmentation in ComfyUI core nodes (SAM3_Detect): DD:prompt is the part's name and nothing else — the runner keeps the style lock out of this kind, the way review keeps its checklist alone. Saves the part's mask as a white-on-black picture. The cutout driver runs it once per named part. The model file is Meta's SAM 3.1 multiplex build in Comfy-Org's repack (not gated), in the checkpoints folder."
+- id: birefnet-v2
+  kind: segment
+  needs: gpu
+  label: Remove a picture's background (BiRefNet v2)
+  file: segment/birefnet-v2.json
+  port: M3
+  models: {plain: "BiRefNet v2 DIS5K bf16", files: [birefnet_v2_dis5k_bf16.safetensors], download: {"birefnet_v2_dis5k_bf16.safetensors": {repo: Comfy-Org/BiRefNet-v2, path: background_removal/birefnet_v2_dis5k_bf16.safetensors, folder: background_removal, size: 624812706, license: "DINOv3 License (Comfy-Org); the upstream BiRefNet-V2 card says MIT", page: "https://huggingface.co/Comfy-Org/BiRefNet-v2", gated: false}}}
+  family: birefnet
+  vram_mib: null
+  mps_mib: 3818   # highest of three runs on the macos-6gb machine, 2026-12-28 (issue #3035)
+  inputs: [DD:image, DD:save]
+  note: "Background removal in ComfyUI core nodes (RemoveBackground). It takes no prompt and saves the whole subject's mask as a white-on-black picture. The frame action's remove-background choice runs it (issue #3067). Measured only on the macOS machine so far, so vram_mib stays empty."
 # ---- depth ------------------------------------------------------------------------------------
 - id: moge-depth
   kind: depth

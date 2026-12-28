@@ -65,7 +65,7 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 > [roadmap](#roadmap) is generated from its source so it cannot drift from the plan. The
 > studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
 > with the Build list, and the signal-chain data model all work today — that operations layer is the
-> proved part, and none of it is a claim on faith: a **127-case smoke suite** — 86 of its cases run
+> proved part, and none of it is a claim on faith: a **128-case smoke suite** — 87 of its cases run
 > <!-- claim: readme-smoke-suite --> against a real ComfyUI and 41 run on the CPU alone — exercises the workflows,
 > the studio actions and every layout brick end to end on the reference machine, and keeps re-running
 > whatever goes stale (see [Proved, not promised](#proved-not-promised)). Generation is
@@ -217,8 +217,8 @@ The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](do
 What is proved today is the operations layer and the machinery around generation — exercised end to end,
 on the reference 16 GB machine, by machinery that runs whether or not anyone is watching:
 
-- <!-- claim: proved-smoke --> <!-- claim: proved-smoke-breakdown --> **127 smoke cases** — 40 workflows, 60 actions, 26 op cases covering all six layout bricks plus
-  marching squares, and 1 command case. Of the 127, 86 run real workflows and real studio actions against a
+- <!-- claim: proved-smoke --> <!-- claim: proved-smoke-breakdown --> **128 smoke cases** — 41 workflows, 60 actions, 26 op cases covering all six layout bricks plus
+  marching squares, and 1 command case. Of the 128, 87 run real workflows and real studio actions against a
   real ComfyUI, 41 run on the CPU alone (the op and command cases and 14 of the actions; the nightly CI runs
   exactly those). They judge what comes
   back (grids judged cell-for-cell, masks by adherence, sheets against their own packing spec). A background

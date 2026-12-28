@@ -107,11 +107,12 @@ def build_sprite_read(store: Store, type_id: str, subject_id: str, step: str = "
     answered stand UNMEASURED with the reason."""
     doc = _doc(store, type_id, subject_id)
     spec = store.game.step_spec(type_id, step)
-    if not _routes(store).route_field(spec):
+    routes = _routes(store)
+    if routes.step_route(store.game, spec, None) is None:
         raise ValueError(f"{type_id}/{step} declares no body route — its subjects "
                          f"finish the step on the mesh route, as always")
-    data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
-    if _routes(store).route_of(data) != "sprite":
+    data = routes.routed(store.game, spec, ((doc.get("sections") or {}).get(step) or {}).get("data"))
+    if routes.route_of(data) != "sprite":
         raise ValueError(f"{subject_id}'s {step} step is on the mesh route — "
                          f"set its route to sprite before taking a sprite read")
     names = [str(m) for m in data.get("measures") or []]
@@ -179,9 +180,11 @@ def sprite_read_view(store: Store, type_id: str, subject_id: str, step: str = "b
     doc = _doc(store, type_id, subject_id)
     spec = store.game.step_spec(type_id, step)
     data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
-    offered = _routes(store).route_field(spec)
+    routes = _routes(store)
+    route = routes.step_route(store.game, spec, data)
+    data = routes.routed(store.game, spec, data)
     return {"type": type_id, "id": subject_id, "step": step,
-            "route_option": offered,
-            "route": _routes(store).route_of(data) if offered else "mesh",
-            "read": _routes(store).stored_read(doc, step),
-            "read_current": _routes(store).current_read(doc, step, data, picreg) is not None}
+            "route_option": route is not None,
+            "route": route or "mesh",
+            "read": routes.stored_read(doc, step),
+            "read_current": routes.current_read(doc, step, data, picreg) is not None}
