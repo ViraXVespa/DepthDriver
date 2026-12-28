@@ -36,9 +36,6 @@ PLAIN_NEGATIVE = (
     "detailed background, scenery, landscape"
 )
 PLAIN_RGB = (168, 168, 168)
-# Walk frames added a scarf, a cape and a bare midriff the reference
-# does not wear (issue #3097). A garment the prompt names stays allowed.
-GARMENT_AVOID = ("scarf", "cape", "staff", "weapon", "bare midriff")
 
 # OpenPose body order, canvas 512. Each row is x, y. Scores are 1.
 _WALK = (
@@ -206,14 +203,10 @@ def plain_prompt(prompt: str) -> str:
 
 
 def plain_negative(negative: str | None, prompt: str = "") -> str:
-    """The avoid-list, with the room words and the garments the prompt did not ask for."""
+    """The avoid-list, with the room words. Clothes come from the approved picture."""
     text = (negative or "").strip()
     if PLAIN_NEGATIVE not in text:
         text = f"{text}, {PLAIN_NEGATIVE}" if text else PLAIN_NEGATIVE
-    named = (prompt or "").lower()
-    extras = [word for word in GARMENT_AVOID if word not in named and word not in text]
-    if extras:
-        text = f"{text}, {', '.join(extras)}"
     return text
 
 

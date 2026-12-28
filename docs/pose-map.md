@@ -79,14 +79,14 @@ drawn again. A passing map lifts one foot; a read whose feet stay level
 missed that lift. A front map keeps the shoulders apart; a read whose
 shoulders collapse turned to a side view. Either miss is drawn again.
 
-The pose map steers the pose. The clothes come from the prompt and the
-reference picture. A frame asked only for a plain background still
-painted a room, and a walk frame still painted a banner. The frames
-draw asks for "plain flat medium gray background, empty studio
-backdrop, no scenery" and avoids interior, room, window, columns,
-stone hall, furniture, detailed background, scenery and landscape.
-It also avoids a scarf, cape, staff, weapon and bare midriff unless
-the prompt names that garment.
+The pose map steers the pose. The frame starts from the approved
+picture, so the clothes stay the reference character's, including a
+scarf the picture wears and the prompt does not name. A frame asked
+only for a plain background still painted a room, and a walk frame
+still painted a banner. The frames draw asks for "plain flat medium
+gray background, empty studio backdrop, no scenery" and avoids
+interior, room, window, columns, stone hall, furniture, detailed
+background, scenery and landscape.
 After the pose holds, the saved `sam3-segment` workflow finds the
 character and the figure is placed on plain gray ground. Check that
 the ground behind the figure is that plain ground.

@@ -1,4 +1,5 @@
 """The pose-frame ask keeps the ground plain (issue #3091)."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,11 +25,11 @@ class PlainGroundAsk(unittest.TestCase):
         self.assertTrue(avoid.startswith("blurry, "))
         self.assertIn("room", avoid)
         self.assertIn("columns", avoid)
-        self.assertIn("scarf", avoid)
+        self.assertNotIn("scarf", avoid)
         self.assertEqual(poseframes.plain_negative(avoid), avoid)
-        kept = poseframes.plain_negative(None, "a blue scarf and brown boots")
-        self.assertNotIn("scarf", kept)
-        self.assertIn("cape", kept)
+        # The approved picture may wear a scarf the prompt does not name
+        # (issue #3097). The avoid-list leaves the reference clothes alone.
+        self.assertEqual(poseframes.plain_negative(None, "walking"), poseframes.PLAIN_NEGATIVE)
 
     def test_a_passing_walk_pose_lifts_the_swing_foot(self):
         # A passing map whose legs hang straight reads as a stand, and a
@@ -105,3 +106,17 @@ class PlainGroundAsk(unittest.TestCase):
             with Image.open(out) as placed:
                 self.assertEqual(placed.getpixel((1, 1)), poseframes.PLAIN_RGB)
                 self.assertEqual(placed.getpixel((16, 16)), (200, 40, 40))
+
+    def test_the_pose_frame_starts_from_the_approved_picture(self):
+        # An empty latent let each frame invent clothes (issue #3097).
+        # The saved workflow scales the approved picture and encodes it
+        # as the starting latent, at a denoise that still lets the map move the pose.
+        root = Path(__file__).resolve().parents[2]
+        ui = json.loads((root / "workflows/frames/sd15-pose-frames.json").read_text())
+        kinds = {node["id"]: node["type"] for node in ui["nodes"]}
+        self.assertEqual(kinds[11], "VAEEncode")
+        self.assertEqual(kinds[16], "ImageScale")
+        sampler = next(node for node in ui["nodes"] if node["id"] == 12)
+        self.assertEqual(sampler["widgets_values"][-1], 0.92)
+        control = next(node for node in ui["nodes"] if node["type"] == "ControlNetApplyAdvanced")
+        self.assertEqual(control["widgets_values"][0], 1.2)

@@ -1,8 +1,8 @@
 {
  "id": "sd15-pose-frames",
- "revision": 0,
+ "revision": 1,
  "last_node_id": 9000,
- "last_link_id": 18,
+ "last_link_id": 21,
  "nodes": [
   {
    "id": 1,
@@ -51,7 +51,8 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      16
+      16,
+      20
      ],
      "slot_index": 2
     }
@@ -353,7 +354,7 @@
     ]
    },
    "widgets_values": [
-    1.0,
+    1.2,
     0.0,
     1.0
    ]
@@ -478,7 +479,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      9
+      19
      ],
      "slot_index": 0
     }
@@ -613,8 +614,8 @@
   },
   {
    "id": 11,
-   "type": "EmptyLatentImage",
-   "title": "EmptyLatentImage",
+   "type": "VAEEncode",
+   "title": "VAEEncode",
    "pos": [
     760,
     640
@@ -624,32 +625,18 @@
     160
    ],
    "flags": {},
-   "order": 10,
+   "order": 11,
    "mode": 0,
    "inputs": [
     {
-     "name": "width",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "width"
-     }
+     "name": "pixels",
+     "type": "IMAGE",
+     "link": 21
     },
     {
-     "name": "height",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "height"
-     }
-    },
-    {
-     "name": "batch_size",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "batch_size"
-     }
+     "name": "vae",
+     "type": "VAE",
+     "link": 20
     }
    ],
    "outputs": [
@@ -663,22 +650,10 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "EmptyLatentImage",
-    "dd_inputs": {
-     "DD:width": "width",
-     "DD:height": "height"
-    },
-    "dd_widgets": [
-     "width",
-     "height",
-     "batch_size"
-    ]
+    "Node name for S&R": "VAEEncode",
+    "dd_widgets": []
    },
-   "widgets_values": [
-    512,
-    512,
-    1
-   ]
+   "widgets_values": []
   },
   {
    "id": 12,
@@ -798,7 +773,7 @@
     7.0,
     "euler",
     "normal",
-    1.0
+    0.92
    ]
   },
   {
@@ -909,7 +884,92 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "One frame from a reference picture and an OpenPose map. DD:image is the approved picture and steers identity through the SD 1.5 IP-Adapter. DD:image2 is the OpenPose map and steers the pose through the OpenPose ControlNet. The latent is DD:width by DD:height, saved at 512 by 512."
+    "One frame from a reference picture and an OpenPose map. DD:image is the approved picture, scaled to DD:width by DD:height, VAE-encoded as the starting latent, and steers identity through the SD 1.5 IP-Adapter at weight 0.7. DD:image2 is the OpenPose map and steers the pose through the OpenPose ControlNet at strength 1.2. Denoise 0.92 keeps the reference clothes while the map moves the pose. Saved at 512 by 512."
+   ]
+  },
+  {
+   "id": 16,
+   "type": "ImageScale",
+   "title": "ImageScale",
+   "pos": [
+    400,
+    640
+   ],
+   "size": [
+    320,
+    180
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 19
+    },
+    {
+     "name": "upscale_method",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "upscale_method"
+     }
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "width"
+     }
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "height"
+     }
+    },
+    {
+     "name": "crop",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "crop"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      9,
+      21
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageScale",
+    "dd_widgets": [
+     "upscale_method",
+     "width",
+     "height",
+     "crop"
+    ],
+    "dd_inputs": {
+     "DD:width": "width",
+     "DD:height": "height"
+    }
+   },
+   "widgets_values": [
+    "lanczos",
+    512,
+    512,
+    "disabled"
    ]
   }
  ],
@@ -972,7 +1032,7 @@
   ],
   [
    9,
-   9,
+   16,
    0,
    10,
    2,
@@ -1047,6 +1107,30 @@
    13,
    0,
    14,
+   0,
+   "IMAGE"
+  ],
+  [
+   19,
+   9,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ],
+  [
+   20,
+   1,
+   2,
+   11,
+   1,
+   "VAE"
+  ],
+  [
+   21,
+   16,
+   0,
+   11,
    0,
    "IMAGE"
   ]
