@@ -46,7 +46,7 @@ form) judges the records surface of a change:
   the entry's value in the base's chain to its value in
   the head's chain, in stages if the act banked it in
   stages. The ledger may stand as it stood (the render is
-  its own step, below) or move as the render.
+  the landing act's last step, below) or move as the render.
 - The ledger (design/baseline-growth.json) is not
   hand-carried (issue #2179): it renders at landing from
   the union of landed growth records
@@ -61,7 +61,7 @@ judges the tree as it stands: the folds stand whole, the
 JSONs are their folds' materialized text, no claim stands
 unchained and no growth claim unassembled (the landing
 act's lag, permitted only under --allow-unrendered, the
-render step's pre-render read, and named either way), and
+landing render's pre-render read, and named either way), and
 the ledger is the render of the tree's growth records,
 with a record standing in the ledger that no growth
 record carries named as hand-carried.

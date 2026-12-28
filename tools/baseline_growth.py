@@ -22,14 +22,14 @@ on more than one file standing once — in one canonical form,
 so two renders of the same growth records agree byte for byte
 and a second render changes nothing.
 
-The render lands as its own pull request (issue #2256):
-when a landing leaves growth records unrendered on main,
-the landing desk runs this on a branch off current main
-and opens the render as the last step of its landing
-sequence. (Until this issue a workflow carried the render
-onto main by direct push; branch protection declines those
-pushes, GH006, so the carry was removed and the route
-became a pull request.) The baseline pawl
+The render rides the landing (issue #3015): at the work PR's
+landing head — the head containing the current main tip — the
+landing act runs this render as its last step, and the rendered
+ledger rides the work PR as a landing commit; no render PR
+follows a landing. (The render's earlier routes stand in the
+record: a workflow's direct-push carry until branch protection
+declined it, GH006, then its own pull request as the landing
+sequence's last step, issue #2256.) The baseline pawl
 (tools/baseline_pawl.py) verifies a change's growth records,
 and accepts a ledger difference only as that render —
 the baselines and growth records standing as they stood at
