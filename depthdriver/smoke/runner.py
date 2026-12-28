@@ -545,6 +545,10 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(judge_matte(out), [out])
     if case.judge == "mask":
         return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
+    if case.judge == "depth":
+        # The fed picture is the verdict's material alongside the map:
+        # the depth reading is a comparison, not a look.
+        return done(verdicts.judge_depth(images[0], out, expect_size=spec["size"]), [out])
     if case.judge == "audio":
         return done(verdicts.judge_audio(out, expect_seconds=spec.get("seconds")), [out])
     if case.judge == "video":
