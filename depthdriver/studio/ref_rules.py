@@ -12,7 +12,7 @@ a rule's effect reads in words *before* it is saved, never after.
 from __future__ import annotations
 
 from depthdriver import video_ingest
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.data import (rule_feed, rule_words, set_ref_rules,
                               subject_ref_rules, subject_signatures,
                               type_ref_rules, use_words, validate_rule)

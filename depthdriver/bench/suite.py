@@ -86,7 +86,7 @@ def derive_setups() -> list[Setup]:
     """Every catalog workflow with a saved file, read through its smoke case."""
     cases = {c.workflows[0]: c for c in cases_mod.derive_cases() if c.kind == "workflow"}
     from depthdriver import shared
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     out: list[Setup] = []
     for w in catalog.workflows():
@@ -128,7 +128,7 @@ def tune_reviewer() -> str | None:
     The batch fingerprint records this id. Adding or reordering a review
     workflow so a different one is first changes who judges the tune
     task, and the fingerprint moves with it."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     row = next((w for w in catalog.workflows()
                 if w["kind"] == "review" and w.get("file")), None)
@@ -143,7 +143,7 @@ def tune_reviewer_content() -> str | None:
     not measure (#1726). None when no review workflow is saved, or its
     file cannot be read."""
     from depthdriver import shared
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     row = next((w for w in catalog.workflows()
                 if w["kind"] == "review" and w.get("file")), None)

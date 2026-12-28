@@ -17,7 +17,7 @@ catalog, and the host's `who`.
 from __future__ import annotations
 
 from depthdriver.config.host import who
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import buildlist
 from depthdriver.studio.verify import VerifyMixin
 

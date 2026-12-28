@@ -330,7 +330,7 @@ class DerivationTests(unittest.TestCase):
         marks it gpu, declares a gpu need, or picks from the
         catalog's workflows needs the server. No case carries a
         declared skip — the runnable set is the derived set."""
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         actions = catalog.actions()
         for case in self.cases:
@@ -361,7 +361,7 @@ class DerivationTests(unittest.TestCase):
 
     def test_every_saved_workflow_has_a_case(self):
         from depthdriver import shared
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         for w in catalog.workflows():
             cid = f"workflow:{w['id']}"
@@ -379,7 +379,7 @@ class DerivationTests(unittest.TestCase):
         text describes the feature, and the sweep caught it standing
         in for intent (smooth's describes a pipeline that has never
         run live, while its cases declare proportion gates)."""
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
         for case in self.cases:
             self.assertTrue(case.purpose, case.id)
             if case.kind == "action":
@@ -2899,7 +2899,7 @@ class LedgerCoverageTests(TempDirCase):
         longer the catalog's `about` for the action, the feature
         description issue #1042's rows carried before the purpose
         pass gave the cases statements of their own."""
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
@@ -2934,7 +2934,7 @@ class LedgerCoverageTests(TempDirCase):
         showing the case's ask can present the purpose as the charge
         in the prompt's place for exactly the cases whose shape is
         promptless, and for no others."""
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         actions = {r["id"]: r for r in cov["actions"]}
@@ -2967,7 +2967,7 @@ class LedgerCoverageTests(TempDirCase):
         were exactly this — reads as a pass once the skip is removed, not
         stale. Rewording the skip changes nothing either; a size override,
         which changes what a run does, still moves the fingerprint."""
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
         row = next(w for w in catalog.workflows() if w["id"] == "klein-base-4b")
         skipped = cases_mod._workflow_case(row, {"skip": "too big for the card"})
         reworded = cases_mod._workflow_case(row, {"skip": "an entirely different reason"})
@@ -4000,6 +4000,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1794_M3_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_M3_ACTION_FINGERPRINTS"]
     PRE_1794_M3_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_M3_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1794_M3_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1794_M3_WORKFLOW_FINGERPRINTS"]
+    PRE_1794_M4_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_M4_ACTION_FINGERPRINTS"]
+    PRE_1794_M4_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_M4_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1794_M4_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1794_M4_WORKFLOW_FINGERPRINTS"]
     PRE_2954_2955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2954_2955_ACTION_FINGERPRINTS"]
     PRE_2954_2955_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2954_2955_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2928_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2928_ACTION_FINGERPRINTS"]
@@ -4644,7 +4647,7 @@ class CaselessWaveTests(unittest.TestCase):
         cls.by_id = {c.id: c for c in cls.cases}
 
     def test_every_action_has_its_own_case(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         for aid in catalog.actions():
             self.assertIn(f"action:{aid}", self.by_id, aid)
@@ -4845,7 +4848,7 @@ class FingerprintPrincipleTests(unittest.TestCase):
     are the last tests in this class."""
 
     def setUp(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
         self.catalog = catalog
         self.row = next(w for w in catalog.workflows() if w["id"] == "klein-base-4b")
         self.base = cases_mod._workflow_case(self.row, {})
@@ -6240,7 +6243,7 @@ def _object_info_for(case_id: str) -> dict:
     shape."""
     from depthdriver import shared
     from depthdriver.comfy import workflows as W
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     row = catalog.workflow(case_id.split(":", 1)[1])
     ui = W.load(shared("workflows") / row["file"])

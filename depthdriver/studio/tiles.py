@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from depthdriver.core.jobs import Cancelled, Job
+from depthdriver.jobs import Cancelled, Job
 
 # The guide-redraw action's words for each facing it can be asked for: the
 # viewpoint named the way a prompt needs it (docs/design/guide-redraw.md).

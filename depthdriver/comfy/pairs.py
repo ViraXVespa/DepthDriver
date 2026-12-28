@@ -176,7 +176,7 @@ def workflow_pair_problems(rows: list[dict] | None = None, base: Path | None = N
     twins whose model files or sampling recipe have diverged, and exemptions that
     no longer name a real one-sided file or a real recipe divergence. Pairs with
     a file not yet saved are skipped, as in the variant guard."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     exemptions = PAIR_EXEMPTIONS if exemptions is None else exemptions
     recipe_exemptions = RECIPE_EXEMPTIONS if recipe_exemptions is None else recipe_exemptions

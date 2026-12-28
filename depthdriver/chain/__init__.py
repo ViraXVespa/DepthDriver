@@ -24,7 +24,7 @@ import re
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 if TYPE_CHECKING:
     from depthdriver.config.load import Game

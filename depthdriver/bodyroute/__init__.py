@@ -32,10 +32,21 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Protocol
 
 ROUTES = ("mesh", "sprite")
 READ_KIND = "sprite-measures"
 PICTURE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+class PictureRegistry(Protocol):
+    """The picture registry's two reads this module works through —
+    the store's registry module (depthdriver.core.pictures) satisfies
+    it, handed in by the caller (issue #1794): this module is the pure
+    record half and may not reach into the store for them."""
+
+    def registry(self, doc: dict) -> dict: ...
+    def picture_file(self, entry: dict) -> object: ...
 
 
 def route_field(spec: dict) -> bool:
@@ -50,7 +61,7 @@ def route_of(data: dict | None) -> str:
     return route if route in ROUTES else "mesh"
 
 
-def recorded_pictures(doc: dict, step: str) -> list[dict]:
+def recorded_pictures(doc: dict, step: str, pictures: PictureRegistry) -> list[dict]:
     """The step's approved pictures as the record itself names them, in
     the order the record took them: each picture in the record's
     registry whose approval stands, as the file it stands on — the
@@ -58,31 +69,29 @@ def recorded_pictures(doc: dict, step: str) -> list[dict]:
     it was registered with — and the view its standing tags (None when
     it tags none — the silhouette reader's own classification is the
     read's to use). Meshes, clips and sounds are not pictures."""
-    from depthdriver.core import pictures as picreg
-
     out: list[dict] = []
-    for entry in picreg.registry(doc).values():
+    for entry in pictures.registry(doc).values():
         if not isinstance(entry, dict):
             continue
         if entry.get("state") != "approved":
             continue
         if entry.get("step") != step:
             continue
-        standing = picreg.picture_file(entry)
+        standing = pictures.picture_file(entry)
         if not standing or Path(str(standing)).suffix.lower() not in PICTURE_EXT:
             continue
         out.append({"path": str(standing), "view": entry.get("view")})
     return out
 
 
-def fingerprint(doc: dict, step: str, data: dict | None) -> str:
+def fingerprint(doc: dict, step: str, data: dict | None, pictures: PictureRegistry) -> str:
     """What a sprite read of this step stands on, as one digest: the
     route, the measure list and bands it answered, and the approved
     pictures it was taken from."""
-    pictures = sorted(({"path": p["path"], "view": p["view"]} for p in recorded_pictures(doc, step)),
-                      key=lambda p: (p["path"], p["view"] or ""))
+    pics = sorted(({"path": p["path"], "view": p["view"]} for p in recorded_pictures(doc, step, pictures)),
+                  key=lambda p: (p["path"], p["view"] or ""))
     basis = {"route": route_of(data), "measures": (data or {}).get("measures") or [],
-             "bands": (data or {}).get("bands") or {}, "pictures": pictures}
+             "bands": (data or {}).get("bands") or {}, "pictures": pics}
     return hashlib.sha256(json.dumps(basis, sort_keys=True).encode("utf-8")).hexdigest()
 
 
@@ -96,13 +105,13 @@ def stored_read(doc: dict, step: str) -> dict | None:
     return read
 
 
-def current_read(doc: dict, step: str, data: dict | None) -> dict | None:
+def current_read(doc: dict, step: str, data: dict | None, pictures: PictureRegistry) -> dict | None:
     """The step's stored read when it still stands on what the record
     holds now — the route is sprite and the fingerprint matches. A stale
     read is no read: the step asks for a fresh one."""
     if route_of(data) != "sprite":
         return None
     read = stored_read(doc, step)
-    if read is None or read.get("fingerprint") != fingerprint(doc, step, data):
+    if read is None or read.get("fingerprint") != fingerprint(doc, step, data, pictures):
         return None
     return read

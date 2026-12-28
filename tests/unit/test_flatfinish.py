@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from depthdriver.config.load import load_game, set_style_pack
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.imaging import flatfinish, palette as pal, sequence as seq
 from depthdriver.style import packs
 
@@ -395,7 +395,7 @@ class TestFinishActionsInTheStudio(TempDirCase):
         self.game = load_game(self.root)
 
     def test_real_runners_and_practice_fakes(self):
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
         from depthdriver.studio.backend import Backend
         from depthdriver.studio.sim import SimBackend
 

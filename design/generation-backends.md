@@ -118,7 +118,7 @@ names the route actually used.
 ## A job of record
 
 Execution through the seam is a job in the one job registry
-(`core/jobs.py`, the file the studio and the MCP server share), started
+(`depthdriver/jobs/__init__.py`, the package the studio and the MCP server share), started
 by `drivers/execute.py`:
 
 - **CLI:** `dd run --backend <id>` (or any `dd run` in a game whose

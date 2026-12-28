@@ -6,8 +6,8 @@ import time
 import unittest
 from pathlib import Path
 
-from depthdriver.core.jobs import ACTIVE as ACTIVE_WORDS
-from depthdriver.core.jobs import KEEP, GpuBusy, Job, Registry
+from depthdriver.jobs import ACTIVE as ACTIVE_WORDS
+from depthdriver.jobs import KEEP, GpuBusy, Job, Registry
 
 
 def _wait_for(predicate, timeout=10.0):

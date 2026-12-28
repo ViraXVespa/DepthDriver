@@ -8,7 +8,9 @@ that changed again is kept Done and flagged "might need a look".
 from __future__ import annotations
 
 from depthdriver.config.load import Game
-from depthdriver.core import bodyroute, catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver import chain
+from depthdriver import bodyroute
 
 EMPTY = (None, "", [], {})
 STEP_WORDS = {"start": "Start", "export": "Send to the project"}
@@ -182,7 +184,7 @@ def _has_facet_text(facets: dict | None) -> bool:
 
 
 def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None,
-             doc: dict | None = None) -> tuple[str | None, list[str]]:
+             doc: dict | None = None, *, pictures) -> tuple[str | None, list[str]]:
     if row["kind"] in ("start", "export"):
         return None, []
     live = [s for s in mine if s.get("state") != "hidden"]
@@ -207,7 +209,7 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
         if bodyroute.route_field(row) and bodyroute.route_of(data) == "sprite":
             if not any(s.get("kind") == "still" for s in approved):
                 return "no_approved", []
-            if bodyroute.current_read(doc or {}, row["id"], data) is None:
+            if bodyroute.current_read(doc or {}, row["id"], data, pictures) is None:
                 if bodyroute.stored_read(doc or {}, row["id"]) is not None:
                     return "stale_measures_read", []
                 return "no_measures_read", []
@@ -245,8 +247,12 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
     return None, []
 
 
-def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | None = None) -> list[dict]:
-    """Status of every step. busy maps step id -> running job id."""
+def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | None = None,
+           *, pictures) -> list[dict]:
+    """Status of every step. busy maps step id -> running job id.
+    pictures is the store's picture registry, handed in by the caller
+    (issue #1794): the sprite route's read currency is judged through
+    it, and this module may not reach into the store for it."""
     busy = busy or {}
     ui = doc.get("studio") or {}
     marks = ui.get("steps") or {}
@@ -279,7 +285,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
             status = "not_started"
         grp = row["group"]
         gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
-        blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"), doc)
+        blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"), doc, pictures=pictures)
         out.append({**row, "status": status, "done_at": done_at or None,
                     # Who finished / reopened the step rides with its stamp
                     # (#1946); a mark written before approvers were recorded

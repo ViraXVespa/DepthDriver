@@ -3,6 +3,7 @@ from unittest import mock
 
 from depthdriver.config.load import load_game
 from depthdriver import flow
+from depthdriver.core import pictures as picreg
 from depthdriver.core.store import Layout, Store
 from depthdriver.grammar import slug
 from depthdriver.data import add_link
@@ -157,7 +158,7 @@ class FlowTests(GameCase):
 
     def test_sequential_gates(self):
         doc = self.store.create("hero", "Hero")
-        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        st = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}
         self.assertTrue(st["start"]["available"])
         self.assertFalse(st["details"]["available"])
         self.assertEqual(st["body"]["blocked_by"], "start")
@@ -165,33 +166,33 @@ class FlowTests(GameCase):
     def test_group_any_order(self):
         doc = self.store.create("slime", "Slime")
         self.mark(doc, "start", "details", "look")
-        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        st = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}
         self.assertTrue(st["big"]["available"] and st["small"]["available"])
         self.assertEqual(st["export"]["blocked_by"], "big")
         self.mark(doc, "small")
-        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        st = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}
         self.assertEqual(st["export"]["blocked_by"], "big")
         self.mark(doc, "big")
-        self.assertTrue({r["id"]: r for r in flow.states(self.game, doc, [])}["export"]["available"])
+        self.assertTrue({r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}["export"]["available"])
 
     def test_stale_after_earlier_change(self):
         doc = self.store.create("coin", "Gold")
         self.mark(doc, "start", "art", at="2026-01-01T00:00:00")
         self.mark(doc, "stats", at="2026-01-02T00:00:00")
         self.mark(doc, "art", at="2026-01-03T00:00:00")
-        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        st = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}
         self.assertTrue(st["stats"]["stale"])
         self.assertEqual(st["stats"]["stale_because"], "Art")
 
     def test_finish_blockers(self):
         doc = self.store.create("coin", "Gold")
         self.mark(doc, "start")
-        art = {r["id"]: r for r in flow.states(self.game, doc, [])}["art"]
+        art = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}["art"]
         self.assertEqual(art["finish_blocker"], "fields")
         doc["sections"]["art"]["data"] = {"look": "round"}
-        art = {r["id"]: r for r in flow.states(self.game, doc, [{"step": "art", "state": "pending", "kind": "still"}])}["art"]
+        art = {r["id"]: r for r in flow.states(self.game, doc, [{"step": "art", "state": "pending", "kind": "still"}], pictures=picreg)}["art"]
         self.assertEqual(art["finish_blocker"], "pending")
-        art = {r["id"]: r for r in flow.states(self.game, doc, [{"step": "art", "state": "approved", "kind": "still"}])}["art"]
+        art = {r["id"]: r for r in flow.states(self.game, doc, [{"step": "art", "state": "approved", "kind": "still"}], pictures=picreg)}["art"]
         self.assertIsNone(art["finish_blocker"])
 
     def test_lore_text_step_is_empty_until_something_is_written(self):
@@ -199,10 +200,10 @@ class FlowTests(GameCase):
         # itself is the content, so the step is not empty when the facet holds words.
         doc = self.store.create("lore", "The Fall")
         self.mark(doc, "start")
-        text = {r["id"]: r for r in flow.states(self.game, doc, [])}["text"]
+        text = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}["text"]
         self.assertEqual(text["finish_blocker"], "empty")
         doc["facets"]["lore"]["lore"] = "# The Fall\n\nAsh covered the city."
-        text = {r["id"]: r for r in flow.states(self.game, doc, [])}["text"]
+        text = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}["text"]
         self.assertIsNone(text["finish_blocker"])
 
     def test_real_mode_availability(self):

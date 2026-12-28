@@ -21,11 +21,12 @@ from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 from depthdriver.config.host import who
-from depthdriver.core import catalog, roadmap
+from depthdriver import shipcatalog as catalog
+from depthdriver.core import roadmap
 from depthdriver import buildlist, flow, hwprofiles as profiles
 from depthdriver import status as status_mod
 from depthdriver.core.check import run_check
-from depthdriver.core.jobs import Registry
+from depthdriver.jobs import Registry
 from depthdriver.data import (all_associations, association_feed,
                               association_words, brick_ref_declaration,
                               cast_types, families_with_origin, find, find_links,
@@ -1296,7 +1297,7 @@ def _h_refs_rule_remove(server: "Server", args: dict) -> dict:
 def _h_refs_associations(server: "Server", args: dict) -> dict:
     from depthdriver import video_ingest
     from depthdriver.catalog.bricks import resolve_brick
-    from depthdriver.core import catalog as catalog_mod
+    from depthdriver import shipcatalog as catalog_mod
 
     store = server.backend.store
     game = store.game

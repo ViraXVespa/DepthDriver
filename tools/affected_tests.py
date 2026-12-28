@@ -356,7 +356,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
              "tests/fixtures/minigame/depthdriver/style/checks.yaml"),
     # The hardware profiles' validity against the catalog.
     "profiles": ("profiles/", "workflows/catalog.yaml", "depthdriver/catalog/",
-                 "depthdriver/hwprofiles/__init__.py", "depthdriver/core/catalog.py",
+                 "depthdriver/hwprofiles/__init__.py", "depthdriver/shipcatalog/__init__.py",
                  "depthdriver/cli/", "dd.py"),
     # The fixture game's BUILD.md (dd build-list --check): the fixture,
     # the catalog, and the loaders the list is built through.
@@ -599,13 +599,13 @@ def select_tests(files: list[str]) -> set[str]:
         elif (f.startswith("depthdriver/catalog/") or f.startswith("workflows/")
               or f.startswith("schemas/")):
             # Catalog data: every test that loads the catalog or the Build list.
-            selected |= _importers("depthdriver.core.catalog")
+            selected |= _importers("depthdriver.shipcatalog")
             selected |= _importers("depthdriver.buildlist")
         elif f == "design/roadmap.yaml":
             # The roadmap source: every test that reads it through the reader.
             selected |= _importers("depthdriver.core.roadmap")
         elif f.startswith("profiles/"):
-            selected |= _importers("depthdriver.core.catalog")
+            selected |= _importers("depthdriver.shipcatalog")
             selected.add("tests.unit.test_profiles")
         elif f.startswith(("docs/design/", "design/")):
             selected.add("tests.unit.test_bricks")  # the grep test reads the design docs
