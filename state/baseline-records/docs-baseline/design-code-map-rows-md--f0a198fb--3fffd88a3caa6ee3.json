@@ -6,7 +6,7 @@
   },
   "entry": {
     "path": "design/code-map-rows.md",
-    "bytes": 21082,
+    "bytes": 21233,
     "raises": [
       {
         "from": null,
@@ -28,8 +28,14 @@
       },
       {
         "from": 20654,
-        "to": 21082,
-        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "to": 20675,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
+      },
+      {
+        "from": 20675,
+        "to": 21233,
+        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
         "issue": "#1794"
       }
     ]

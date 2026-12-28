@@ -1,18 +1,24 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "shrink",
+  "kind": "raise",
   "key": {
     "path": "tools/vram_check.py"
   },
   "entry": {
     "path": "tools/vram_check.py",
-    "bytes": 17146,
+    "bytes": 17740,
     "raises": [
       {
         "from": null,
         "to": 17152,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
+      },
+      {
+        "from": 17152,
+        "to": 17740,
+        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
+        "issue": "#1794"
       }
     ]
   }

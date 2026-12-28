@@ -1637,6 +1637,9 @@ def _setup_fit(case, uses, profile, game_models) -> str | None:
 
     if case.kind == "workflow":
         for wid in case.workflows:
+            if profile is not None and profile.get("comfy") and wid not in profiles.installs(profile) \
+                    and wid not in (game_models or {}).values():
+                return f"the {profile['id']} profile installs only its own setups, and {wid} is not one of them"
             kind = (catalog.workflow(wid) or {}).get("kind")
             if not kind or uses.kind_used(kind, profile, game_models):
                 continue

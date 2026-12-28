@@ -1,0 +1,25 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_vram.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_vram.py",
+    "bytes": 12167,
+    "raises": [
+      {
+        "from": null,
+        "to": 12142,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 12142,
+        "to": 12167,
+        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

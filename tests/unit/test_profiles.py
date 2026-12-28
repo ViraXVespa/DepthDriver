@@ -19,7 +19,7 @@ from depthdriver.studio.sim import SimBackend
 class Shipped(unittest.TestCase):
     def test_every_profile_is_valid(self):
         self.assertEqual(profiles.problems(), [])
-        self.assertEqual(set(profiles.all_profiles()), {"8gb", "12gb", "16gb", "24gb"})
+        self.assertEqual(set(profiles.all_profiles()), {"macos-6gb", "8gb", "12gb", "16gb", "24gb"})
 
 
     def test_every_pick_has_a_reason(self):

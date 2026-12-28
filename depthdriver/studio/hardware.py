@@ -154,7 +154,7 @@ def hardware(backend) -> dict:
     assessment = None
     if machine:
         verdict = setup_core.assess(float(machine["vram_gb"]),
-                                    {str(d["id"]): d for d in docs})
+                                    {str(d["id"]): d for d in docs}, card=machine)
         assessment = {"auto": verdict["auto"]["id"] if verdict["auto"] else None,
                       "near_untested": [p["id"] for p in verdict["near_untested"]],
                       "highest": verdict["highest"]["id"] if verdict["highest"] else None,

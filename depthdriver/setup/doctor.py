@@ -239,6 +239,8 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
     else:
         _line(None, f"ComfyUI at {host['comfy']['url']}" + (" is answering" if up else " is not answering") + " — this project's generation route does not use it, so it is not a fix here")
     models = _models_dir(host)
+    managed = profiles.active(host)
+    managed = managed if managed and managed.get("comfy") else None
     if models is None:
         _line(None, "ComfyUI models folder: not set in the host file")
     elif not local:
@@ -256,6 +258,11 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
                 game, uses = uses_read
                 judged = [w for w in judged
                           if uses.kind_used(w["kind"], profiles.active(host), game.models)]
+            if managed is not None:
+                # A profile that installs its own ComfyUI installs a closed
+                # set (issue #3035): only that set's files are judged.
+                own = set(profiles.installs(managed))
+                judged = [w for w in judged if w["id"] in own]
             for w in judged:
                 spec = w.get("models") or {}
                 downloads = spec.get("download") or {}
@@ -274,7 +281,10 @@ def _doctor_machine(host, route_read=None, uses_read=None) -> dict | None:
     _doctor_optional()
     _doctor_ops_host(host)
     blender = _blender(host["blender"].get("path") or "")
-    if blender is None and uses_read is not None and not uses_read[1].uses_blender():
+    if blender is None and managed is not None and profiles.left_out("mesh", {}, managed) is not None \
+            and not (uses_read is not None and _uses_declare_blender(uses_read[0])):
+        _line(None, f"Blender: not found — the {managed['id']} profile leaves 3D out, so it is not a fix here")
+    elif blender is None and uses_read is not None and not uses_read[1].uses_blender():
         # The project's [uses] scope the verdict (issue #1779): a
         # project with no 3D bodies and no 3D rig animation never asks
         # Blender for anything, so its absence is a note, not a fix.
@@ -437,7 +447,9 @@ def _doctor_profile(host: dict, detected_gb: float | None = None) -> dict | None
     measured = prof.get("measured_on") or []
     if measured:
         _line(None, f"profile {pid} was measured on: {', '.join(measured)}")
-    if prof["status"] != "reference":
+    if prof["status"] != "reference" and measured:
+        _line(None, f"profile {pid} is a community profile with its own measurements: the official baseline is 16 GB.")
+    elif prof["status"] != "reference":
         _line(None, f"profile {pid} is a community recommendation, untested: the official baseline is 16 GB. Your peaks are wanted (CONTRIBUTING.md).")
     card = (host.get("gpu") or {}).get("vram_gb")
     if isinstance(card, int) and card < int(prof["vram_gb"]):

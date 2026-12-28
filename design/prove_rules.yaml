@@ -246,14 +246,19 @@ checks:
       # depthdriver/core/typedrift.py — the type-drift read
       # stands in its own package now. Its name survives in
       # the append-only growth record of issue #2993 that
-      # recorded the file's growth, and in the ledger that
-      # record renders, where it names what was true then,
-      # not a module anything still imports. Those surviving
-      # namings are confessed here, file by file — this
-      # ruleset's own naming of it, in this confession,
-      # included; any other naming of the removed module is
-      # drift and fails.
+      # recorded the file's growth, in the ledger that
+      # record renders, and in the file-cap baseline's
+      # standing entry for the file and the #2993 reasons
+      # recorded on other entries, where it names what was
+      # true then, not a module anything still imports.
+      # Those surviving namings are confessed here, file by
+      # file — this ruleset's own naming of it, in this
+      # confession, included; any other naming of the
+      # removed module is drift and fails.
+      - "design/baseline-growth.d/2993-per-game-ground.json|depthdriver/core/typedrift.py"
       - "design/baseline-growth.json|depthdriver/core/typedrift.py"
+      - "design/file-cap-baseline.json|depthdriver/core/typedrift.py"
+      - "design/file-cap-baseline.json|typedrift.py"
       - "design/prove_rules.yaml|depthdriver/core/typedrift.py"
   docs-size:
     # The sweep limit stands declared here deliberately:

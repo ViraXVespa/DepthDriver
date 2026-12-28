@@ -97,6 +97,7 @@ ALIASES: dict[str, list[str]] = {
     "stable-audio-3": ["stable audio 3", "stable audio"],
     "ace-step-1.5-turbo": ["ace-step 1.5 turbo", "ace-step"],
     "sam3-segment": ["sam 3.1", "sam 3", "sam3"],
+    "ssd-1b": ["ssd-1b"],
 }
 
 MIB_RE = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\s*MiB")
@@ -305,6 +306,18 @@ def check_file(path: Path, numbers: dict[str, int | None],
     return out
 
 
+def numbers_for(path: Path, numbers: dict[str, int | None], rows: dict[str, dict]) -> dict[str, int | None]:
+    """The figures one file restates: a profile with peaks = "mps" restates
+    the catalog's mps_mib where a setup has one (issue #3035)."""
+    if path.suffix != ".toml":
+        return numbers
+    with open(path, "rb") as fh:
+        doc = tomllib.load(fh)
+    if doc.get("peaks") != "mps":
+        return numbers
+    return {wid: (rows.get(wid) or {}).get("mps_mib") or n for wid, n in numbers.items()}
+
+
 def restating_files() -> list[Path]:
     return sorted((REPO / "profiles").glob("*.toml")) + [REPO / "docs" / "VRAM.md"]
 
@@ -313,7 +326,7 @@ def all_problems(numbers: dict[str, int | None], table: list[tuple[str, str]],
                  profile: dict, rows: dict[str, dict]) -> list[str]:
     problems: list[str] = []
     for path in restating_files():
-        problems += check_file(path, numbers, table)
+        problems += check_file(path, numbers_for(path, numbers, rows), table)
     vram_lines = (REPO / "docs" / "VRAM.md").read_text(encoding="utf-8").splitlines()
     problems += check_fits(vram_lines, numbers, table, profile, rows)
     return problems
@@ -344,7 +357,7 @@ def write_all(numbers: dict[str, int | None], table: list[tuple[str, str]],
     notes: list[str] = []
     for path in restating_files():
         text = path.read_text(encoding="utf-8")
-        new, figures, cells = sync_text(text, numbers, table, profile, rows,
+        new, figures, cells = sync_text(text, numbers_for(path, numbers, rows), table, profile, rows,
                                         fits=path.name == "VRAM.md")
         if figures or cells:
             path.write_text(new, encoding="utf-8")
