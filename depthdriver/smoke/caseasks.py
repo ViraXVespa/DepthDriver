@@ -23,7 +23,7 @@ _KIND_JUDGE = {"still": "picture", "multi-ref-still": "picture", "edit": "pictur
                "inpaint": "inpaint", "denoise": "denoise", "tile": "tile",
                "wang-tile": "wangmask", "frames": "guide", "mesh": "mesh",
                "refine": "mesh", "review": "review", "audio": "audio", "video": "video",
-               "segment": "mask"}
+               "segment": "mask", "depth": "depth"}
 FRAMES_COUNT = 4
 
 # The segment case receives the silhouette fixture (one solid figure on a
