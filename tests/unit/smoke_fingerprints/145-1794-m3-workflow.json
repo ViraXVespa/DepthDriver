@@ -4,7 +4,7 @@
   ],
   "note": "DD #1794's M3 stage, the workflow cases: the same re-points move the derivation paths the workflow cases are assembled through, so their fingerprints move with the action cases'. Their values stand unrecorded and are owed one re-run under the new composition; no case's judged content changed. Recorded on the merged tree in the landing course.",
   "pin": "PRE_1794_M3_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 145,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "b9e9cb1d9db1d3b3",
     "workflow:direct3d-v3-1536": "9a204a9f9a73708b",
