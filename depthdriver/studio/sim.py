@@ -14,7 +14,8 @@ from pathlib import Path
 
 from depthdriver.core import catalog
 from depthdriver.core.jobs import Job
-from depthdriver.core.store import Layout, now
+from depthdriver.core.store import Layout
+from depthdriver.grammar import now
 
 from depthdriver.data.suggest import fake_ask
 

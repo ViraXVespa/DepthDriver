@@ -67,7 +67,7 @@ from depthdriver import audio_ingest, audio_measures
 from depthdriver.clip import ClipError, ffmpeg_path, run as ffmpeg_run
 from depthdriver.clip.edit import AUDIO_RATE
 from depthdriver.config.schema import validate as _validate_schema
-from depthdriver.core.store import now
+from depthdriver.grammar import now
 
 SCHEMA = "dd.dialog/1"
 MANIFEST_SUFFIX = "-dialog.json"

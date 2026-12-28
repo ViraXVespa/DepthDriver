@@ -62,7 +62,7 @@ def add_picture(doc: dict, fields: dict) -> dict:
     keeps it), the subject it belongs to, its standing (pending unless
     the caller states one of the four), and its stamps.
     """
-    from depthdriver.core.store import now
+    from depthdriver.grammar import now
 
     pics = ensure(doc)
     entry = dict(fields)
@@ -109,7 +109,7 @@ def judge(doc: dict, entry: dict, state: str, *, view: object = ...,
     not make, and a judgement that never names its judge leaves the
     entry with no `state_by` at all — read as approver unknown, never
     as a guessed name."""
-    from depthdriver.core.store import now
+    from depthdriver.grammar import now
 
     if state not in STATES:
         raise ValueError(f"a picture's state is {', '.join(STATES)}, not {state!r}")

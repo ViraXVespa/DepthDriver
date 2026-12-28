@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/travel.py"
+  },
+  "after": [
+    "14ff7f58622f8bf2f4128d2ab4db0f327665c6f06e11a3cb82873b2a849447cc"
+  ],
+  "entry": {
+    "path": "depthdriver/data/travel.py",
+    "bytes": 11507,
+    "raises": [
+      {
+        "from": null,
+        "to": 10249,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
+      },
+      {
+        "from": 10249,
+        "to": 11476,
+        "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
+        "issue": "#2531"
+      },
+      {
+        "from": 11476,
+        "to": 11507,
+        "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

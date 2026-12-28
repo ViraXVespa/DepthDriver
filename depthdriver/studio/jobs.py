@@ -21,7 +21,7 @@ family's other names (flow, now) come from their true homes.
 from __future__ import annotations
 
 from depthdriver.core import flow
-from depthdriver.core.store import now
+from depthdriver.grammar import now
 
 
 class JobsMixin:

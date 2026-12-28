@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/dialog.py"
+  },
+  "after": [
+    "ed5bad4146e9901954faba5a5af88a263c24bc209436fcc9e0dde49fb56fdad0"
+  ],
+  "entry": {
+    "path": "depthdriver/dialog.py",
+    "bytes": 35278
+  }
+}

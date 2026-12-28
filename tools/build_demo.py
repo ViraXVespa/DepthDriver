@@ -38,7 +38,7 @@ sys.path.insert(0, str(REPO))
 from depthdriver.config.load import load_game  # noqa: E402
 from depthdriver.core import pictures as picreg  # noqa: E402
 from depthdriver.core.jobs import Job, Registry  # noqa: E402
-from depthdriver.core.store import now  # noqa: E402
+from depthdriver.grammar import now  # noqa: E402
 from depthdriver.studio import fakes  # noqa: E402
 from depthdriver.studio.api import Api  # noqa: E402
 from depthdriver.studio.demo import MARKER, MARKER_SCHEMA, DemoBackend  # noqa: E402

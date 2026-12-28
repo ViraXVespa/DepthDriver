@@ -437,7 +437,7 @@ def adopt(game, store, pack: dict, size: int = 256) -> dict:
     and reported as skipped; a declared-missing glyph gets no subject (its
     absence is the set's honest answer, already in the data).
     """
-    from depthdriver.core.store import now
+    from depthdriver.grammar import now
 
     if "ui" not in game.types:
         raise ValueError("this game has no 'ui' type, so glyph subjects have nowhere to live; "
