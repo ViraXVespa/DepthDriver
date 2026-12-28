@@ -57,7 +57,7 @@ EDIT_PROMPT = ("Change the blue circle to a yellow circle. Keep the red square, 
 # workflows are named one by one because the split is a fact about each
 # model's mechanism, not its kind: the other editors (Qwen, Klein,
 # Z-Image) are instruction editors and keep the instruction above.
-REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit")
+REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit", "ssd-1b-edit")
 # The instruction editors, whose cases feed the card at the family's
 # working size (1024) instead of the 256 original (issue #694): the
 # latent-sized editors (the Klein pair) redraw at the run's size, so a

@@ -118,9 +118,10 @@ dd doctor                        # this machine: ComfyUI, models, Blender, GPU, 
 dd studio --simulate             # practice mode: open the printed address on your phone
 ```
 
-No GPU and no ComfyUI needed for practice mode. `dd setup` needs ComfyUI installed (it never installs it)
+No GPU and no ComfyUI needed for practice mode. `dd setup` needs ComfyUI installed (only `--profile macos-6gb` installs it)
 and downloads the model files your hardware profile picks, flagging license-gated models before touching
-them — the whole flow is in [docs/SETUP.md](docs/SETUP.md). `dd init` never overwrites files; pick starter types with
+them — the whole flow is in [docs/SETUP.md](docs/SETUP.md). On a macOS cloud machine, `bash tools/setup_macos.sh`
+installs everything in one step ([docs/macos-setup.md](docs/macos-setup.md)). `dd init` never overwrites files; pick starter types with
 `--types character,item,area`. As a submodule: `git submodule add https://github.com/ViraXVespa/DepthDriver
 tools/depthdriver`, then `python tools/depthdriver/dd.py ...` from the game repo.
 
@@ -174,11 +175,12 @@ picture, and a working configuration — with its limits — was recorded from e
 Yes: **<!-- claim: readme-baseline --> 16 GB is the official baseline**, and the numbers are measured, not guessed. DepthDriver keeps one model family
 on the GPU at a time, text encoders on the CPU, and never runs two GPU jobs at once.
 
-Pick a **hardware profile** (`profiles/8gb.toml`, `12gb`, `16gb`, `24gb`) in your host file. `dd profiles` lists
+Pick a **hardware profile** (`profiles/8gb.toml`, `12gb`, `16gb`, `24gb`, `macos-6gb`) in your host file. `dd profiles` lists
 what each one runs, `dd doctor` says how every model your game uses fits this PC, and the studio marks every
 setup *Fits*, *Tight*, *Heavy*, or *Too big*. The 8, 12 and 24 GB profiles are **community setup recommendations**:
 plausible picks from the 16 GB measurements, <!-- claim: readme-community-profiles --> untested, waiting for someone with that card. Details and estimates:
-[docs/VRAM.md](docs/VRAM.md).
+[docs/VRAM.md](docs/VRAM.md). The `macos-6gb` profile was measured on a 10 GB macOS cloud machine and runs a
+smaller set of models ([docs/macos-setup.md](docs/macos-setup.md)).
 
 ### "How do non-artists or teammates review and approve assets from a phone?"
 
@@ -257,7 +259,7 @@ How the pieces fit together is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITE
 |---|---|---|
 | 📱 | **Non-technical users first.** The phone studio is the main way in: plain words, big buttons, approvals and notes. Technical users get the `dd` command and the files on top, never instead. | **Works today** for the studio; every screen is checked at phone size for plain words and tap size. |
 | 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Works today:** <!-- claim: goals-source-of-truth --> subjects, fields, typed links, approved pictures, marks, lore upload and the data export are in (`dd data`; [the game-data design](docs/design/game-data.md)). |
-| 🖥️ | **16 GB of VRAM is the official baseline.** Everything is built, measured and tested on a 16 GB card. Other sizes are community setup recommendations. | **Works today:** the 16 GB profile is measured; 8, 12 and 24 GB profiles ship as community recommendations, untested, contributions wanted. |
+| 🖥️ | **16 GB of VRAM is the official baseline.** Everything is built, measured and tested on a 16 GB card. Other sizes are community setup recommendations. | **Works today:** the 16 GB profile is measured; 8, 12 and 24 GB profiles ship as community recommendations, untested, contributions wanted; a 6 GB macOS profile ships with its own measurements. |
 | 🧭 | **Grows by contribution.** People add subject types, bricks (reusable step building blocks), workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Works today:** types, workflows, bricks, style packs and scenario routing are all in and contributable. |
 | 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Works today:** `dd bench` <!-- claim: goals-bench --> runs the fixed suite with fixed seeds, scores every setup on the same measures, and keeps every result picture for the studio's side-by-side gallery ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)). |
 

@@ -10,6 +10,7 @@ missing, and why.
 ```
 dd setup                # the default flow
 dd setup --interactive  # pick the profile and the model setups yourself
+dd setup --profile ID   # use the profile you name
 ```
 
 You need ComfyUI installed first (https://www.comfy.org or the ComfyUI
@@ -18,6 +19,11 @@ project page) and its folder in your host file (`[comfy] root`, see
 ComfyUI or any other program for you. When ComfyUI or its models folder
 cannot be found, setup says so in plain words and stops; nothing is
 downloaded to a guessed location.
+
+The exception is a profile that carries its own ComfyUI. `dd setup --profile macos-6gb`
+installs and starts the ComfyUI that profile was measured with, and
+`bash tools/setup_macos.sh` does that and installs DepthDriver in one step.
+See [macos-setup.md](macos-setup.md).
 
 One install note: the studio this flow ends at is served by the
 `[studio]` extra. A repo clone installed from requirements.txt or the
@@ -34,14 +40,17 @@ itself when it is missing.
    reports any vendor's device; when it is not, setup asks the vendor's
    own tool (`nvidia-smi`, `rocm-smi`, or the macOS system report).
    On Apple silicon the figure is the machine's unified memory, shared
-   between the CPU and the GPU. When no supported GPU answers, setup
+   between the CPU and the GPU. A macOS virtual machine that lists no
+   display is read from its chip name and memory. When no supported GPU answers, setup
    says so and names the supported vendors.
 2. **Pick.** The verified (actually tested) hardware profile whose size is
    within 2 GB of your card is taken automatically, and written to the host
    file (`[gpu] profile`, with your card's size recorded beside it).
+   A profile measured for your card's vendor and memory size, such as
+   `macos-6gb` on a 10 GB Apple machine, is taken ahead of that rule.
 3. **Download.** Every model file the profile's picks need is fetched from
    the source the workflow catalog records for it (a Hugging Face repo and
-   path, the ComfyUI models subfolder it belongs in, and its exact size).
+   path, or a GitHub release asset, the ComfyUI models subfolder it belongs in, and its exact size).
    A file that is already on disk with the recorded size is skipped, so
    re-running setup resumes where a stopped run left off. A file that is
    present at a different size is named, never overwritten.
@@ -109,8 +118,8 @@ built around your card, in the Studio's hardware profile setup.
 
 Every profile records the hardware its picks were measured on (its
 `measured_on` line). The 16 GB baseline was measured on an NVIDIA GeForce
-RTX 3080 Laptop GPU; the community profiles have been measured nowhere
-yet. If setup picks a profile that was measured on another vendor's
+RTX 3080 Laptop GPU and `macos-6gb` on a virtualized Apple M5 Pro; the
+other community profiles have been measured nowhere yet. If setup picks a profile that was measured on another vendor's
 hardware — an AMD or Apple machine taking the NVIDIA-measured baseline
 because its size fits — it says so in the open: the picks rest on the
 catalog's measured peaks, which depend on the model far more than on the

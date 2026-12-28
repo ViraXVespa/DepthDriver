@@ -14,9 +14,11 @@ use**. Summary as of December 2026; the linked page is what counts.
 | [Stable Diffusion XL base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | pictures, edits | CreativeML Open RAIL++-M License | Use restrictions apply (no illegal or harmful use). The default of the three Stable Diffusion versions. |
 | [Stable Diffusion XL Turbo](https://huggingface.co/stabilityai/sdxl-turbo) | pictures | Stability AI Community License | Free under a revenue limit; commercial use above it needs an enterprise license. SDXL distilled for fast 512×512 drafts: four passes, guidance off, no negative prompt. |
 | [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | pictures, edits | CreativeML Open RAIL-M License | Use restrictions apply (no illegal or harmful use). The smallest picture setup; softer at large sizes. |
+| [Segmind SSD-1B](https://huggingface.co/segmind/SSD-1B) | pictures, edits | Apache-2.0 | A smaller SDXL for the macOS 6 GB profile. It draws from words alone and takes no reference picture. |
+| [IP-Adapter](https://huggingface.co/h94/IP-Adapter) | reference pictures for the Stable Diffusion setups | Apache-2.0 | Its CLIP-ViT-H image encoder is MIT. |
 | [Stable Diffusion 3.5 Medium](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium) | pictures, edits | Stability AI Community License | Free under a revenue limit; commercial use above it needs an enterprise license. Gated download: the license must be accepted first. |
 | [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | picture checks | Apache-2.0 | |
-| [SCUNet](https://github.com/cszn/SCUNet) | denoise (picture cleanup) | Apache-2.0 | The PSNR weights are the default; the GAN weights are sharper but invent detail. |
+| [SCUNet](https://github.com/cszn/SCUNet) | denoise (picture cleanup) | Apache-2.0 | The PSNR weights are the default; the GAN weights are sharper but invent detail. Setup downloads them from the author's GitHub release. |
 | [SAM 3.1](https://huggingface.co/Comfy-Org/sam3.1) | finding named parts (segmentation) | SAM License | Commercial use is allowed, but military, weapons, nuclear and espionage uses and reverse engineering are banned. DepthDriver's setup uses Comfy-Org's ungated repack of Meta's weights; Meta's own repos are gated. |
 | [Hunyuan3D 2.1](https://huggingface.co/tencent/Hunyuan3D-2.1) | 3D from a picture | Tencent Hunyuan Community License | Not licensed in the EU, UK or South Korea; user-count limit. |
 | [Hunyuan3D 2.0](https://huggingface.co/tencent/Hunyuan3D-2) | 3D from several views | Tencent Hunyuan Community License | Same as above. |
@@ -35,3 +37,7 @@ setup (Klein by default; Qwen Image, Z-Image, Krea or a Stable Diffusion version
 denoise, Hunyuan3D or Pixal3D for a mesh, Hi3D or Direct3D-V3 to refine, Blender to rig and render,
 Wan 2.2 for short clips, then Python only for the non-generative parts (downscale, palette, sheet packing, Godot
 TileSet writing).
+
+The `macos-6gb` profile uses a smaller set: SSD-1B for pictures, Stable Diffusion 1.5 for pictures that follow a
+reference, SCUNet to denoise, Stable Audio 3 for sounds and SAM 3.1 to find named parts. See
+[macos-setup.md](macos-setup.md).

@@ -35,7 +35,9 @@ installs; Comfy Desktop users may prefer its manager). `dd nodes status` is the 
 installed by the same command. Candidates are glue only (for example a `DD:save` node that writes a sidecar with
 seed and settings). Anything generative stays a model in a workflow. First shipped pack: `dd_seamless_tile`
 (the tile workflow's seam pass — a latent-roll model patch and a wrap-padded VAE decode; it patches how a model
-is called and how a latent is decoded, and generates nothing itself).
+is called and how a latent is decoded, and generates nothing itself). `dd_mps` (issue #3035) adds no nodes: it
+corrects a Metal linear-layer fault and holds ComfyUI's memory under the Metal cap, and `dd setup --profile
+macos-6gb` copies it in.
 
 **Licenses:** each pack's license is shown in `dd doctor` and the model table in docs/MODELS.md gets a "custom nodes"
 companion table. Packs with unclear or non-commercial licenses are flagged like the Qwen note.

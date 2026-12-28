@@ -1,0 +1,121 @@
+# One-step setup on macOS (`macos-6gb`)
+
+The `macos-6gb` hardware profile runs DepthDriver on a Grok Build macOS cloud machine. <!-- release-check: allow (the tool's own name; the machine this page sets up, DD #3035) -->
+That machine is a virtualized Apple silicon Mac with 10 GB of memory shared by the CPU and the GPU.
+The profile gives ComfyUI a 6 GB budget and a small set of models that fit it.
+
+## Set it up
+
+From a DepthDriver checkout on the machine:
+
+```
+bash tools/setup_macos.sh
+```
+
+That one command:
+
+1. Builds the repo's `.venv` and installs DepthDriver with the studio and OpenCV extras.
+2. Installs ffmpeg and Tesseract with Homebrew when they are missing.
+3. Runs `dd setup --profile macos-6gb`, which:
+   - installs the pinned ComfyUI and its Python into `~/.local/share/depthdriver/ComfyUI`;
+   - copies the Metal fixes (`comfy_nodes/dd_mps`) and installs the IPAdapter node pack;
+   - downloads every model file the profile uses;
+   - writes the host file with the ComfyUI folder and the profile;
+   - starts ComfyUI in the background and runs the doctor's machine check.
+
+Each step is skipped when its result is already there, so running the command again is safe.
+Run it again after the machine sleeps: the files stay, but ComfyUI stops, and the command starts it.
+
+`--no-start` installs everything and leaves ComfyUI stopped. `--comfy-root FOLDER` puts ComfyUI
+somewhere else. ComfyUI's log is `dd-comfy.log` in its folder.
+
+The install needs about 20 GB of free disk.
+
+## Use it
+
+```
+. .venv/bin/activate
+dd init ~/my-project --name "My project"
+cd ~/my-project
+dd run still --type item --step art --prompt "a wooden treasure chest"
+```
+
+`dd run` picks the profile's workflow for each kind. The agent can drive the same runs through
+`dd mcp`.
+
+## The models
+
+Peaks are the highest memory the whole ComfyUI process used over three `dd run` passes on
+2026-12-27. They live in `workflows/catalog.yaml` as `mps_mib`. Times are ComfyUI's own run times
+once the model is loaded.
+
+| Workflow | Model | What it does | Peak | Time |
+|---|---|---|---|---|
+| `ssd-1b` | Segmind SSD-1B | Pictures from words, 1024×1024 | 5,515 MiB | 17–18 s |
+| `ssd-1b-edit` | Segmind SSD-1B | Repaints a picture | 5,863 MiB | 19–20 s |
+| `sd15` | Stable Diffusion 1.5 + IP-Adapter | Pictures steered by one reference, 512×512 | 5,605 MiB | 5 s |
+| `sd15-edit` | Stable Diffusion 1.5 + IP-Adapter | Repaints a picture, with an optional reference | 5,254 MiB | 5 s |
+| `scunet-denoise` | SCUNet | Cleans noise and grain | 3,025 MiB | under 1 s |
+| `stable-audio-3` | Stable Audio 3 small | Sound effects | 4,009 MiB | under 1 s |
+| `sam3-segment` | SAM 3.1 | Finds a named part of a picture | 4,453 MiB | 2 s |
+
+The first run of each model also loads it, which adds 5 to 15 seconds.
+
+SSD-1B draws from words alone. An IP-Adapter beside it ran out of memory, so for a picture that
+follows a reference, name the SD 1.5 workflow:
+
+```
+dd run still --workflow sd15 --type item --step art --image reference.png
+```
+
+Licenses are in [MODELS.md](MODELS.md).
+
+## What is left out
+
+Multi-reference pictures, inpainting, review, 3D meshes, mesh refinement, tiles, frame strips and
+video are left out, because no setup of those kinds fits the budget. The profile's `[why]` lines say
+why for each. The agent can review pictures itself, and a project can send kinds to the agent's own
+tools with `[uses] media = "mixed"` ([CONFIG.md](CONFIG.md#what-the-project-uses-uses)).
+
+One starter recipe, `building/views`, names the Klein workflow, which this profile does not install.
+Clear that recipe's `model` or pass `--workflow ssd-1b`.
+
+## Why ComfyUI starts this way
+
+The profile's `[comfy]` table pins ComfyUI 0.50.0 and PyTorch 2.16.0 and starts them with:
+
+- `--use-pytorch-cross-attention --gpu-only --cache-classic`, which keep the models on the GPU and
+  avoid extra copies in shared memory;
+- `PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.8` and `PYTORCH_MPS_LOW_WATERMARK_RATIO=0.6`, which cap Metal's
+  memory at about 5.3 GB. Without the cap, Metal's cache grew past 9 GB and the machine swapped.
+
+`comfy_nodes/dd_mps` adds two fixes when ComfyUI starts:
+
+- On this virtual GPU, PyTorch's linear layer returns wrong results when it has a bias. Without a
+  fix, pictures come out as flat colour and masks come out empty. The pack tests for this and, when
+  it finds it, adds the bias after the matrix multiply.
+- ComfyUI counts the whole machine's memory as free GPU memory. The pack tells it about the Metal
+  cap, so it unloads models before reaching that cap.
+
+ComfyUI's `/system_stats` reports the whole machine's memory on Metal, so `dd smoke --vram` does not
+measure this profile's peaks. Measure the ComfyUI process itself.
+
+## Other models measured here
+
+These ran within 6 GB in a trial but have no DepthDriver workflow yet: BiRefNet v2 background
+removal, Depth Anything 3 depth, MoGe 2 normals, Real-ESRGAN upscaling and SDPose. Anima Turbo drew
+well but needed 7 to 8 GB. The fp8 and int8 builds of the larger catalog models have no fast path on
+Metal.
+
+## In a cloud environment
+
+To have every new agent start with this installed, put the install in the environment's `install`
+script and the start in its `start` script:
+
+```json
+{
+  "platform": "macos",
+  "install": "[ ! -d '/agent/repos/DepthDriver' ] || cd '/agent/repos/DepthDriver' || exit $?; bash tools/setup_macos.sh --no-start",
+  "start": "[ ! -d '/agent/repos/DepthDriver' ] || cd '/agent/repos/DepthDriver' || exit $?; bash tools/setup_macos.sh"
+}
+```

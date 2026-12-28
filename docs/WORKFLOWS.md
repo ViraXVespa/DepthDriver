@@ -65,10 +65,14 @@ missing, or its node is left dangling) — the problem names the workflow and th
   port: M3                     # the milestone that brings it
   models: {plain: "...", files: [model file names dd doctor looks for]}
   vram_mib: 8024               # measured peak, if known
+  mps_mib: 5515                # measured peak of the ComfyUI process on Apple Metal, if known
   native_px: 1024              # when the model has a native pool: the side of its square, in pixels
                                # (that many pixels in total, any aspect). A run asked for far fewer
                                # pixels warns in plain words; it never blocks. Absent = flexible.
 ```
+
+`models.download` records where `dd setup` fetches each file: a Hugging Face repo and path, or with
+`host: github` a GitHub release asset named as `<tag>/<file>`.
 
 A game picks which workflow each kind uses in its `[models]` section. A missing file shows as "Not built" on the
 game's Build list and the action says "Not set up yet" in real mode. Practice mode runs everything.

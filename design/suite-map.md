@@ -148,6 +148,7 @@ line.
 | test_lipsync | Style + Drivers | `tests/unit/test_lipsync.py` |
 | test_look | Imaging | `tests/unit/test_look.py` |
 | test_lora | Game data | `tests/unit/test_lora.py` |
+| test_macos_setup | Setup | `tests/unit/test_macos_setup.py` |
 | test_marching | Imaging | `tests/unit/test_marching.py` |
 | test_markergate | Imaging | `tests/unit/test_markergate.py` |
 | test_marks | Core store & flow | `tests/unit/test_marks.py` |
