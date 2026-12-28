@@ -40,8 +40,8 @@ cd ~/my-project
 dd run still --type item --step art --adjust "a wooden treasure chest"
 ```
 
-`dd run`, the Studio's jobs and the drivers pick the profile's workflow for each kind. The agent can
-drive the same runs through `dd mcp`.
+`dd run`, the Studio's jobs and the drivers pick the profile's workflow for each kind. To drive the same runs through the MCP server,
+use the shell client in [grok-build.md](grok-build.md). <!-- release-check: allow (the tool's own name; the page it names, DD #3051) -->
 
 SSD-1B reads short prompts best. Its still runs put the subject's words first and use shorter
 wording wherever the project still has the starter style lock, type style or recipe

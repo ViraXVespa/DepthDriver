@@ -157,6 +157,7 @@ line.
 | test_material_maps_functions | Imaging | `tests/unit/test_material_maps_functions.py` |
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
 | test_mcp_approvals | MCP server | `tests/unit/test_mcp_approvals.py` |
+| test_mcp_client | MCP server | `tests/unit/test_mcp_client.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
 | test_mesh_corroborate | Mesh | `tests/unit/test_mesh_corroborate.py` |
