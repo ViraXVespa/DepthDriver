@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/chain/__init__.py"
+  },
+  "entry": {
+    "path": "depthdriver/chain/__init__.py",
+    "bytes": 28508,
+    "raises": [
+      {
+        "from": null,
+        "to": 28508,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

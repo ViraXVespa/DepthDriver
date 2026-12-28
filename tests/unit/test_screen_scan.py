@@ -4,7 +4,7 @@ one scan module, and this test proves both programs read it."""
 import unittest
 
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain
+from depthdriver import chain
 from tests.helpers import REPO
 from tests import screen_scan
 

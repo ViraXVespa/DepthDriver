@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 from depthdriver.config.load import load_game, set_style_pack
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.imaging import flatfinish, palette as pal, sequence as seq
 from depthdriver.style import packs
 

@@ -12,7 +12,8 @@ flow and roadmap modules, and the not-proven lists.
 from __future__ import annotations
 
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain, roadmap
+from depthdriver import chain
+from depthdriver.core import roadmap
 from depthdriver import flow
 from depthdriver.notproven import VERIFY_NOT_PROVEN, not_proven
 

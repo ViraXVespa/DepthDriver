@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from depthdriver.config.load import Game
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import bodyroute, chain
+from depthdriver import chain
+from depthdriver.core import bodyroute
 
 EMPTY = (None, "", [], {})
 STEP_WORDS = {"start": "Start", "export": "Send to the project"}

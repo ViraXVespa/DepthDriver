@@ -26,7 +26,7 @@ from pathlib import Path
 
 from depthdriver import shared, yamlio
 from depthdriver.config.schema import validate
-from depthdriver.core import chain as chain_mod
+from depthdriver import chain as chain_mod
 
 SCHEMA = "dd.style/1"
 FILE = "style.yaml"

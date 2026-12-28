@@ -31,7 +31,7 @@ from depthdriver.config.schema import schema as _schema_doc
 from depthdriver.config.schema import validate
 from depthdriver import flow
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain
+from depthdriver import chain
 
 
 class MarksLayout(Protocol):

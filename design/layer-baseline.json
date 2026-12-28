@@ -106,11 +106,6 @@
     },
     {
       "from": "depthdriver.core.store",
-      "to": "depthdriver.core.chain",
-      "class": "store->machinery"
-    },
-    {
-      "from": "depthdriver.core.store",
       "to": "depthdriver.export.targets",
       "class": "store->machinery"
     },
@@ -137,11 +132,6 @@
     {
       "from": "depthdriver.data",
       "to": "depthdriver.config.schema",
-      "class": "store->machinery"
-    },
-    {
-      "from": "depthdriver.data",
-      "to": "depthdriver.core.chain",
       "class": "store->machinery"
     },
     {

@@ -30,7 +30,7 @@ import json
 
 from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver import flow
 from depthdriver.grammar import now
 from depthdriver.data import check_value, linked_flags

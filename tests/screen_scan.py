@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain
+from depthdriver import chain
 
 # Words that mean a screen leaked internals. Hidden "Details" panels
 # are left out on purpose, by visible_text.

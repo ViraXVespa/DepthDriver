@@ -19,7 +19,7 @@ from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.style import packs as packs_mod
 
 def host_folds_name_case() -> bool:
@@ -63,6 +63,13 @@ class Game:
     shipped_ref_families: dict | None = None
     shipped_workflows: list | None = None
     shipped_kind_words: dict | None = None
+    # The chain edit-applier (chain.apply_edits: (game, type_id,
+    # edits) -> (rows, problems)), handed in by load_game at the load
+    # (issue #1794): the store's save and the data layer's chain-edits
+    # verb apply a record's chain edits through it, so neither reaches
+    # into the machinery's chain module. None on a game that never
+    # came through load_game; the store refuses in plain words then.
+    chain_edits: object | None = None
 
     # ---- paths ---------------------------------------------------------------
     def _path(self, key: str, default: str) -> Path:
@@ -849,6 +856,7 @@ def load_game(root: Path) -> Game:
     game.shipped_ref_families = catalog.ref_families()
     game.shipped_workflows = catalog.workflows()
     game.shipped_kind_words = catalog.KIND_WORDS
+    game.chain_edits = chain.apply_edits
     ref = style.get("pack")
     if ref is not None:
         try:

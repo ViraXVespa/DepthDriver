@@ -211,7 +211,7 @@ class Loading(unittest.TestCase):
         # here as deliberately step-less. #286: guide-redraw was wired but
         # offered on no starter step, so the guide loop's redraw half was
         # unreachable out of the box.
-        from depthdriver.core import chain
+        from depthdriver import chain
         from depthdriver import flow
         game = fresh_game(TEMPLATE)
         try:

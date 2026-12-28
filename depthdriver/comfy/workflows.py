@@ -44,7 +44,7 @@ import json
 import re
 from pathlib import Path
 
-from depthdriver.core.chain import CABLE_WORDS
+from depthdriver.chain import CABLE_WORDS
 
 SKIP_TYPES = {"MarkdownNote", "Note", "PrimitiveNode", "Reroute"}
 SEED_CONTROL = {"KSampler", "KSamplerAdvanced", "Hi3DSampler", "RandomNoise"}

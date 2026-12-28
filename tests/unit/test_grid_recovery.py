@@ -10,7 +10,7 @@ from PIL import Image
 
 from depthdriver.config.load import load_game
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.jobs import Job
 from depthdriver.imaging import gridfix
 from depthdriver.studio.backend import ApiError, Backend

@@ -21,7 +21,8 @@ from depthdriver import shared
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain, roadmap
+from depthdriver import chain
+from depthdriver.core import roadmap
 from depthdriver import buildlist, flow, hwprofiles as profiles
 from depthdriver.core.backends import db_path_for
 from depthdriver.status import Status, now_minute

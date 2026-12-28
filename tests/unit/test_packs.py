@@ -8,7 +8,7 @@ from pathlib import Path
 
 from depthdriver import yamlio
 from depthdriver.config.load import load_game, set_style_pack
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.style import packs
 from depthdriver.studio.backend import ApiError
 from depthdriver.studio.sim import SimBackend

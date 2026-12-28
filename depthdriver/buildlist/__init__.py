@@ -25,7 +25,7 @@ from depthdriver.config.load import Game
 
 from depthdriver import flow
 from depthdriver import shipcatalog as catalog
-from depthdriver.core import chain
+from depthdriver import chain
 
 NEEDS_WORDS = {"none": "No hardware needed", "gpu": "Needs a GPU / ComfyUI"}
 

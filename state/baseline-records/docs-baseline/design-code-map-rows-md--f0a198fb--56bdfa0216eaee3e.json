@@ -1,0 +1,79 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/code-map-rows.md"
+  },
+  "entry": {
+    "path": "design/code-map-rows.md",
+    "bytes": 21690,
+    "raises": [
+      {
+        "from": null,
+        "to": 19950,
+        "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
+        "issue": "#2937"
+      },
+      {
+        "from": 19950,
+        "to": 20090,
+        "reason": "the merge-up carries DD #1794's Studio-row entry (voice.py) into the code map's authored rows (issue #2937)",
+        "issue": "#2937"
+      },
+      {
+        "from": 20090,
+        "to": 20654,
+        "reason": "DD #1794 Stage A on the merged tree: the layer guard carries this change's foundation classes beside main's code-map render machinery; the code map carries the foundation row; test_smoke.py carries the foundation move's three pin attributes",
+        "issue": "#1794"
+      },
+      {
+        "from": 20654,
+        "to": 20675,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
+      },
+      {
+        "from": 20675,
+        "to": 20772,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 20772,
+        "to": 20785,
+        "reason": "DD #3051: the MCP shell client",
+        "issue": "#3051"
+      },
+      {
+        "from": 20785,
+        "to": 20805,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
+      },
+      {
+        "from": 20675,
+        "to": 21233,
+        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
+        "issue": "#1794"
+      },
+      {
+        "from": 21233,
+        "to": 21438,
+        "reason": "DD #1794 M4: the family lock stands in the foundation (depthdriver/filelock.py) and the job registry in its own package (depthdriver/jobs); the store's lock import re-points downward and every registry importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21438,
+        "to": 21531,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21531,
+        "to": 21690,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}
