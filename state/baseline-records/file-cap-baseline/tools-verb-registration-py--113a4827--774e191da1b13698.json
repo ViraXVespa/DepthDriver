@@ -4,6 +4,9 @@
   "key": {
     "path": "tools/verb_registration.py"
   },
+  "after": [
+    "322adefc40b3631bfc8b55a46458f5b7d784efd97d17b4b8088c328e95d8455d"
+  ],
   "entry": {
     "path": "tools/verb_registration.py",
     "bytes": 33420,
