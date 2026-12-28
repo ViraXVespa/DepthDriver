@@ -78,6 +78,5 @@ cases:
   encoding:
     covers: [game-data]
     why: "the training job script gives its Python children a UTF-8 environment (#2684)"
-    known: ["macos=ViraXVespa/DepthDriver#3032"]
     tests:
       - tests/unit/test_train.py
