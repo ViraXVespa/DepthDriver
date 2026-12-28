@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from depthdriver.smoke.casescenarios import (_REPAINT_SCENARIO,
                                              _REPAINT_STEERED_SCENARIO)
+from depthdriver.smoke.casescenarios_workflow_pose import _WORKFLOW_SCENARIO_POSE
 
 _WORKFLOW_SCENARIO = {
     # The FLUX 3 Klein workflows expand the ask with the model's own
@@ -124,3 +125,4 @@ _WORKFLOW_SCENARIO = {
                    "not the depth inverted, and not some other picture's "
                    "depth."),
 }
+_WORKFLOW_SCENARIO.update(_WORKFLOW_SCENARIO_POSE)

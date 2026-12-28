@@ -18,9 +18,9 @@ folder:
 
 `sdpose_wholebody_fp16.safetensors`
 
-`dd setup` leaves this model out. The download, license and size are in
-`tools/candidates/manifest.yaml`. A candidateset run with `--fetch`
-downloads it when it is missing:
+`dd setup --profile macos-6gb` installs it with the pose workflows. On
+another machine, the download, license and size are on the catalog row.
+A candidateset run with `--fetch` also downloads it when it is missing:
 
 ```
 .venv/bin/python tools/candidateset.py --out ~/candidates --fetch --runs 1 --image PICTURE sdpose
@@ -32,8 +32,9 @@ drawn at 512 px.
 
 ## Make the map
 
-Open `tools/candidates/workflows/sdpose.json` in ComfyUI, put the
-picture on `DD:image`, and queue it. The saved draw settings are the
+Run `dd run pose --workflow sdpose --image PICTURE`, or open
+`workflows/pose/sdpose.json` in ComfyUI, put the picture on `DD:image`,
+and queue it. The saved draw settings are the
 ones to keep:
 
 | Setting | Saved value | What it draws |

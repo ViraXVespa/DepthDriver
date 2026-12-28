@@ -1,10 +1,11 @@
 bump: patch
 kind: added
-ship: no
+ship: yes
 
-Making an OpenPose map is a documented process (docs/pose-map.md). The
-saved sdpose workflow draws the skeleton an OpenPose ControlNet reads,
-from a picture scaled to the frame size, and the same workflow reads a
-generated frame back so a missed pose can be drawn again. The macOS
-setup page, the workflow contract and the generation overview point at
-that process.
+The macos-6gb profile draws frames. sdpose reads a picture as an
+OpenPose map, pose-draw draws a walk map from an OpenPose frame, and
+sd15-pose-frames draws one frame from the approved picture and that
+map. A frame whose pose read misses the map is drawn again. Making an
+OpenPose map is documented in docs/pose-map.md. Measured on the
+macos-6gb machine under the profile's Metal caps: pose-draw 516 MiB,
+sdpose 5,614 MiB, sd15-pose-frames 5,893 MiB.

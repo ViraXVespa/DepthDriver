@@ -1,0 +1,158 @@
+"""2D frames steered by OpenPose maps (issues #3089, #3090).
+
+A frames run on the SD 1.5 pose setup draws one frame at a time. The
+pose-draw workflow turns an OpenPose frame into the map the ControlNet
+reads. The sdpose workflow reads a picture back as that same map. A
+frame whose read misses the control map is drawn again.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+# A miss is a frame whose pose map shares too little of the control
+# map's skeleton. Measured on the macos-6gb stand and stride pair:
+# a matching read sat well above this line, and a stand read against
+# a stride map sat below it.
+POSE_OVERLAP_MIN = 0.28
+POSE_TRIES = 3
+
+# OpenPose body order, canvas 512. Each row is x, y. Scores are 1.
+_WALK = (
+    # contact: the figure's left foot forward, right foot back, arms opposite
+    ((268, 86), (262, 124), (228, 132), (206, 188), (188, 236),
+     (292, 130), (322, 176), (348, 214),
+     (244, 248), (286, 332), (328, 418),
+     (276, 250), (232, 338), (188, 426),
+     (258, 78), (276, 78), (248, 86), (286, 84)),
+    # passing
+    ((262, 84), (258, 122), (226, 130), (214, 186), (206, 238),
+     (288, 128), (306, 178), (318, 222),
+     (242, 246), (250, 334), (246, 422),
+     (272, 248), (268, 332), (274, 420),
+     (252, 76), (270, 76), (242, 84), (280, 82)),
+    # contact: the figure's right foot forward, left foot back
+    ((268, 86), (262, 124), (228, 132), (198, 176), (176, 214),
+     (292, 130), (314, 188), (332, 236),
+     (244, 248), (214, 334), (176, 422),
+     (276, 250), (314, 336), (352, 418),
+     (258, 78), (276, 78), (248, 86), (286, 84)),
+    # passing, other side
+    ((262, 84), (258, 122), (226, 130), (208, 184), (198, 232),
+     (288, 128), (308, 180), (322, 224),
+     (242, 246), (236, 332), (228, 420),
+     (272, 248), (286, 334), (294, 422),
+     (252, 76), (270, 76), (242, 84), (280, 82)),
+)
+
+
+def _flat(points: tuple[tuple[int, int], ...]) -> list[float]:
+    out: list[float] = []
+    for x, y in points:
+        out.extend((float(x), float(y), 1.0))
+    return out
+
+
+def walk_pose(index: int, *, width: int = 512, height: int = 512) -> dict:
+    """One walk-cycle OpenPose frame, scaled to the canvas."""
+    body = _WALK[index % len(_WALK)]
+    sx, sy = width / 512, height / 512
+    scaled = tuple((round(x * sx), round(y * sy)) for x, y in body)
+    # Feet sit just past each ankle: right ankle is body 10, left is 13.
+    rankle, lankle = scaled[10], scaled[13]
+    feet = (
+        (rankle[0] - 8, rankle[1] + 16), (rankle[0] - 16, rankle[1] + 12), (rankle[0] + 8, rankle[1] + 12),
+        (lankle[0] + 8, lankle[1] + 16), (lankle[0] + 16, lankle[1] + 12), (lankle[0] - 8, lankle[1] + 12),
+    )
+    return {
+        "canvas_width": width,
+        "canvas_height": height,
+        "people": [{
+            "pose_keypoints_2d": _flat(scaled),
+            "foot_keypoints_2d": _flat(feet),
+            "face_keypoints_2d": [0.0] * (70 * 3),
+            "hand_right_keypoints_2d": [0.0] * (21 * 3),
+            "hand_left_keypoints_2d": [0.0] * (21 * 3),
+        }],
+    }
+
+
+def pose_text(frame: dict) -> str:
+    return json.dumps(frame, separators=(",", ":"))
+
+
+def _skeleton(path: Path) -> np.ndarray:
+    with Image.open(path) as im:
+        rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+    return rgb.max(axis=2) > 32
+
+
+def pose_overlap(control: Path, read: Path) -> float:
+    """Share of the control skeleton covered by the frame's own pose read."""
+    a = _skeleton(control)
+    b = _skeleton(read)
+    if a.shape != b.shape:
+        b_im = Image.fromarray(b.astype(np.uint8) * 255).resize((a.shape[1], a.shape[0]), Image.NEAREST)
+        b = np.asarray(b_im) > 127
+    want = int(a.sum())
+    if want == 0:
+        return 0.0
+    # A one-pixel tolerance: the read is the same drawing, not the same pixels.
+    grown = b.copy()
+    grown[1:, :] |= b[:-1, :]
+    grown[:-1, :] |= b[1:, :]
+    grown[:, 1:] |= b[:, :-1]
+    grown[:, :-1] |= b[:, 1:]
+    return float((a & grown).sum() / want)
+
+
+def pose_holds(control: Path, read: Path) -> bool:
+    return pose_overlap(control, read) >= POSE_OVERLAP_MIN
+
+
+def _saved(plan) -> Path:
+    if plan.dest is None or not Path(plan.dest).is_file():
+        raise RuntimeError("the pose workflow finished without saving a picture")
+    return Path(plan.dest)
+
+
+def draw_walk_map(game, dest: Path, index: int, *, width: int, height: int, client=None) -> Path:
+    """Draw one walk frame's OpenPose map."""
+    from depthdriver.drivers import run as runner
+
+    dest.mkdir(parents=True, exist_ok=True)
+    plan = runner.run(
+        game, "pose", workflow="pose-draw", client=client, dest=dest,
+        type_id="character", step="animation",
+        set_widgets={"DD:pose": {"pose": pose_text(walk_pose(index, width=width, height=height))}},
+    )
+    return _saved(plan)
+
+
+def read_pose(game, picture: Path, dest: Path, *, client=None) -> Path:
+    """Read a picture back as an OpenPose map."""
+    from depthdriver.drivers import run as runner
+
+    dest.mkdir(parents=True, exist_ok=True)
+    plan = runner.run(
+        game, "pose", workflow="sdpose", client=client, dest=dest,
+        type_id="character", step="animation", images=[picture],
+    )
+    return _saved(plan)
+
+
+def draw_frame(game, reference: Path, pose_map: Path, dest: Path, *, prompt: str,
+               seed: int, width: int, height: int, client=None) -> Path:
+    """Draw one frame from the approved picture and its OpenPose map."""
+    from depthdriver.drivers import run as runner
+
+    dest.mkdir(parents=True, exist_ok=True)
+    plan = runner.run(
+        game, "frames", workflow="sd15-pose-frames", client=client, dest=dest,
+        type_id="character", step="animation",
+        images=[reference, pose_map], prompt=prompt, seed=seed, size=(width, height),
+    )
+    return _saved(plan)

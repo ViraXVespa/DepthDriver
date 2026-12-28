@@ -62,6 +62,9 @@ once the model is loaded.
 | `scunet-denoise` | SCUNet | Cleans noise and grain | 3,025 MiB | under 1 s |
 | `stable-audio-3` | Stable Audio 3 small | Sound effects | 4,009 MiB | under 1 s |
 | `sam3-segment` | SAM 3.1 | Finds a named part of a picture | 4,453 MiB | 2 s |
+| `sd15-pose-frames` | SD 1.5, OpenPose ControlNet, IP-Adapter | One frame from a picture and a pose map | 5,893 MiB | about 15 s |
+| `sdpose` | SDPose | Reads a picture as an OpenPose map | 5,614 MiB | about 5 s |
+| `pose-draw` | SDPoseDrawKeypoints | Draws a walk map from an OpenPose frame | 516 MiB | about 5 s |
 
 The first run of each model also loads it, which adds 5 to 15 seconds.
 
@@ -122,6 +125,8 @@ install these models.
 | `moge-2-normals` | MoGe 2 | Normal map | 3,393 MiB | under 1 s |
 | `real-esrgan-x4` | Real-ESRGAN x4plus | Enlarges 512 to 2048 | 5,630 MiB | 9–10 s |
 | `sdpose` | SDPose | Draws a person's pose | 5,614 MiB | 1–2 s |
+
+`sdpose` is now the catalog's pose workflow. The candidate case stays as a rerun of the same graph.
 
 With ComfyUI running, rerun the cases with:
 

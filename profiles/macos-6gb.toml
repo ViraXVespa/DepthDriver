@@ -7,11 +7,11 @@ label = "6 GB macOS (Apple Metal)"
 status = "community"
 vram_gb = 6
 ram_gb = 10
-about = "A macOS machine with 10 GB of unified memory: SSD-1B pictures, SD 1.5 for reference pictures, sound, cleanup and cutting out. 3D, review and video are out."
+about = "A macOS machine with 10 GB of unified memory: SSD-1B pictures, SD 1.5 for reference pictures and pose frames, sound, cleanup and cutting out. 3D, review and video are out."
 measured_on = ["Apple M5 Pro (Virtual), 10 GB unified memory"]
 vendor = "apple"
 peaks = "mps"
-also = ["sd15", "sd15-edit"]
+also = ["sd15", "sd15-edit", "pose-draw"]
 
 [models]
 still = "ssd-1b"
@@ -19,6 +19,8 @@ edit = "ssd-1b-edit"
 denoise = "scunet-denoise"
 audio = "stable-audio-3"
 segment = "sam3-segment"
+frames = "sd15-pose-frames"
+pose = "sdpose"
 
 [why]
 still = "A smaller SDXL-family model at 1024x1024, SSD-1B measured 5,515 MiB. It draws from words alone; sd15 takes a reference picture."
@@ -31,7 +33,8 @@ mesh = "Left out: no mesh setup in the catalog fits this budget."
 refine = "Left out: no refine setup in the catalog fits this budget."
 tile = "Left out: the tile setup is built on Qwen Image, which is far over this budget."
 wang-tile = "Left out: the tile-edge setup is built on Qwen Image, which is far over this budget."
-frames = "Left out: the frames setups are built on Z-Image Turbo, which is far over this budget."
+frames = "sd15-pose-frames measured 5,893 MiB: SD 1.5, the OpenPose ControlNet and the IP-Adapter."
+pose = "sdpose measured 5,614 MiB. pose-draw measured 516 MiB."
 audio = "Stable Audio 3 measured 4,009 MiB."
 video = "Left out: the Wan 2.2 setup is far over this budget."
 segment = "SAM 3.1 measured 4,453 MiB."

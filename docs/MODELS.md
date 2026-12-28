@@ -16,6 +16,9 @@ use**. Summary as of December 2026; the linked page is what counts.
 | [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | pictures, edits | CreativeML Open RAIL-M License | Use restrictions apply (no illegal or harmful use). The smallest picture setup; softer at large sizes. |
 | [Segmind SSD-1B](https://huggingface.co/segmind/SSD-1B) | pictures, edits | Apache-2.0 | A smaller SDXL for the macOS 6 GB profile. It draws from words alone and takes no reference picture. |
 | [IP-Adapter](https://huggingface.co/h94/IP-Adapter) | reference pictures for the Stable Diffusion setups | Apache-2.0 | Its CLIP-ViT-H image encoder is MIT. |
+| [ControlNet 1.1 OpenPose](https://huggingface.co/lllyasviel/ControlNet-v1-1) | pose maps for Stable Diffusion 1.5 frames | OpenRAIL | The setup downloads the fp16 safetensors build. |
+| [SDPose](https://huggingface.co/teemosliang/SDPose-Wholebody) | reading a picture as an OpenPose map | MIT | ComfyUI's SDPose nodes load the whole-body fp16 checkpoint. |
+| pose-draw | drawing an OpenPose map from a pose frame | Apache-2.0 | No model file. SDPoseDrawKeypoints draws the frame the dd_pose node loads. |
 | [Stable Diffusion 3.5 Medium](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium) | pictures, edits | Stability AI Community License | Free under a revenue limit; commercial use above it needs an enterprise license. Gated download: the license must be accepted first. |
 | [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | picture checks | Apache-2.0 | |
 | [SCUNet](https://github.com/cszn/SCUNet) | denoise (picture cleanup) | Apache-2.0 | The PSNR weights are the default; the GAN weights are sharper but invent detail. Setup downloads them from the author's GitHub release. |
@@ -40,6 +43,6 @@ Wan 2.2 for short clips, then Python only for the non-generative parts (downscal
 TileSet writing).
 
 The `macos-6gb` profile uses a smaller set: SSD-1B for pictures, Stable Diffusion 1.5 for pictures that follow a
-reference, SCUNet to denoise, Stable Audio 3 for sounds and SAM 3.1 to find named parts. See
+reference and for pose frames, SCUNet to denoise, Stable Audio 3 for sounds, SAM 3.1 to find named parts, and SDPose to read a pose. See
 [macos-setup.md](macos-setup.md). Candidate models kept for future work, with their licenses, are in
 `tools/candidates/manifest.yaml`.

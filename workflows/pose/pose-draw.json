@@ -1,0 +1,268 @@
+{
+ "id": "pose-draw",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 2,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "DDPoseKeypoints",
+   "title": "DD:pose",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "pose",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "pose"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "POSE_KEYPOINT",
+     "type": "POSE_KEYPOINT",
+     "links": [
+      1
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "DDPoseKeypoints",
+    "dd_inputs": {
+     "DD:pose": "pose"
+    },
+    "dd_widgets": [
+     "pose"
+    ]
+   },
+   "widgets_values": [
+    "{\"canvas_width\":512,\"canvas_height\":512,\"people\":[{\"pose_keypoints_2d\":[268.0,86.0,1.0,262.0,124.0,1.0,228.0,132.0,1.0,206.0,188.0,1.0,188.0,236.0,1.0,292.0,130.0,1.0,322.0,176.0,1.0,348.0,214.0,1.0,244.0,248.0,1.0,286.0,332.0,1.0,328.0,418.0,1.0,276.0,250.0,1.0,232.0,338.0,1.0,188.0,426.0,1.0,258.0,78.0,1.0,276.0,78.0,1.0,248.0,86.0,1.0,286.0,84.0,1.0],\"foot_keypoints_2d\":[320.0,434.0,1.0,312.0,430.0,1.0,336.0,430.0,1.0,196.0,442.0,1.0,204.0,438.0,1.0,180.0,438.0,1.0],\"face_keypoints_2d\":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],\"hand_right_keypoints_2d\":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],\"hand_left_keypoints_2d\":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}]}"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "SDPoseDrawKeypoints",
+   "title": "SDPoseDrawKeypoints",
+   "pos": [
+    400,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "keypoints",
+     "type": "POSE_KEYPOINT",
+     "link": 1
+    },
+    {
+     "name": "draw_body",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "draw_body"
+     }
+    },
+    {
+     "name": "draw_hands",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "draw_hands"
+     }
+    },
+    {
+     "name": "draw_face",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "draw_face"
+     }
+    },
+    {
+     "name": "draw_feet",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "draw_feet"
+     }
+    },
+    {
+     "name": "stick_width",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "stick_width"
+     }
+    },
+    {
+     "name": "face_point_size",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "face_point_size"
+     }
+    },
+    {
+     "name": "score_threshold",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "score_threshold"
+     }
+    },
+    {
+     "name": "draw_head",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "draw_head"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      2
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SDPoseDrawKeypoints",
+    "dd_widgets": [
+     "draw_body",
+     "draw_hands",
+     "draw_face",
+     "draw_feet",
+     "stick_width",
+     "face_point_size",
+     "score_threshold",
+     "draw_head"
+    ]
+   },
+   "widgets_values": [
+    true,
+    false,
+    false,
+    true,
+    4,
+    2,
+    0.3,
+    true
+   ]
+  },
+  {
+   "id": 3,
+   "type": "SaveImage",
+   "title": "DD:save",
+   "pos": [
+    760,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 2
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    },
+    "dd_widgets": [
+     "filename_prefix"
+    ]
+   },
+   "widgets_values": [
+    "dd/pose-draw"
+   ]
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "title": "How this workflow runs",
+   "pos": [
+    40,
+    280
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "DD:pose is one OpenPose frame. SDPoseDrawKeypoints draws that skeleton on black, in the limb order and colors the OpenPose ControlNet reads."
+   ]
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "POSE_KEYPOINT"
+  ],
+  [
+   2,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "pose-draw"
+ },
+ "version": 0.4
+}
