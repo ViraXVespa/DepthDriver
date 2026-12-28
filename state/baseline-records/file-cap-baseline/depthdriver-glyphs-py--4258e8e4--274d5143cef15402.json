@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/glyphs.py"
+  },
+  "after": [
+    "60249e880adacf9e3f5117f9bb625ab5a054108f9d7f0863388ce4ed4fadcf43"
+  ],
+  "entry": {
+    "path": "depthdriver/glyphs.py",
+    "bytes": 26102,
+    "raises": [
+      {
+        "from": 25639,
+        "to": 25816,
+        "reason": "the glyphs CLI handlers gain their ValueError catches (issue #1836): _cmd_render and _cmd_add print the one-line refusal and return 1 instead of letting the traceback escape",
+        "issue": "#1836"
+      },
+      {
+        "from": 25816,
+        "to": 25845,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 25842,
+        "to": 26102,
+        "reason": "Glyph text uses the system sans face on macOS and Windows (issue #3030)",
+        "issue": "#3030"
+      }
+    ]
+  }
+}
