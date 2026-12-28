@@ -56,6 +56,23 @@ by DD #3015's course:
   unsettled, the build unstarted, its named progress reports
   unposted.)
 
+## Acceptance acts name their transport
+
+A charge's acceptance act — the act that proves the work — that
+names a target on another machine names its **transport** in the
+same breath: the standing route by which the worker stands in
+front of the target (the laptop queue's read forms, a served
+surface, a copied-down surface with its manifest — whichever the
+house already sanctions). A charge that names no transport
+carries the absence as a stated gap. A worker who finds its
+acceptance target across a machine boundary with no transport
+named stops and names the gap to its desk; it does not invent
+the route in the course (issue #3017; the specimen is issue
+#2993's first seat — the charge's acceptance read named the
+served game on the gpu-host and no route, the seat invented
+one, and the invented extraction drew the execution-risk flag
+the course then spent two successions on).
+
 ## PR shape
 
 - **Every PR body carries a live task list**: a markdown checklist of
