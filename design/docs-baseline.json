@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 21867,
+    "bytes": 21965,
     "raises": [
       {
         "from": null,
@@ -350,6 +350,12 @@
         "to": 21867,
         "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
+      },
+      {
+        "from": 21867,
+        "to": 21965,
+        "reason": "the Repo tooling row names tools/coupling/, the coupling tool's pieces behind its tools/coupling.py entry, carried byte for byte with GameRight (GR #2022)",
+        "issue": "#2022"
       }
     ]
   },

@@ -7673,18 +7673,6 @@
     ]
   },
   {
-    "path": "tools/coupling.py",
-    "bytes": 14772,
-    "raises": [
-      {
-        "from": null,
-        "to": 14772,
-        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-        "issue": "#2112"
-      }
-    ]
-  },
-  {
     "path": "tools/declared_extras.py",
     "bytes": 11291,
     "raises": [
