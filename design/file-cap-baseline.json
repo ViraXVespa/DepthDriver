@@ -4744,7 +4744,7 @@
   },
   {
     "path": "tests/unit/test_baseline_pawl.py",
-    "bytes": 32399,
+    "bytes": 37730,
     "raises": [
       {
         "from": null,
@@ -4757,6 +4757,12 @@
         "to": 32399,
         "reason": "the pawl's tests restated to the claims form: branch claims, the landing act judged whole, the migration shape, the landed read's claims",
         "issue": "#2935"
+      },
+      {
+        "from": 32399,
+        "to": 37730,
+        "reason": "the recomputation's tests (issue #3053): the machinery's chaining order passing, out-of-order chaining refused, the hand-authored resolve refused, a claim chained in another form named both ways, a growth record the assembly does not produce named",
+        "issue": "#3053"
       }
     ]
   },
@@ -6940,7 +6946,7 @@
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 55971,
+    "bytes": 67697,
     "raises": [
       {
         "from": null,
@@ -6983,6 +6989,12 @@
         "to": 55971,
         "reason": "protocol/worker-discipline.md restated to the landing-head form (DD #3015): the changelog, baselines and render bullets state the assignment and render at the landing head; the replacement text is longer than the successor-PR text it retires",
         "issue": "#3015"
+      },
+      {
+        "from": 55971,
+        "to": 67697,
+        "reason": "the pawl gains the landing-head recomputation mode (issue #3053): the recomputation of the merge act's outputs from the base's chain and the change's claims, its refusal lines naming the differing record, and the docstring's restated landing form",
+        "issue": "#3053"
       }
     ]
   },
