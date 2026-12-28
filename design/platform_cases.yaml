@@ -25,7 +25,6 @@ cases:
   watch-lock:
     covers: [smoke]
     why: "the smoke watch lock reads a process start on this platform"
-    known: ["macos=ViraXVespa/DepthDriver#3031"]
     tests: [tests/platform_checks.py::WatchLock]
   init-walk:
     covers: [cli]
