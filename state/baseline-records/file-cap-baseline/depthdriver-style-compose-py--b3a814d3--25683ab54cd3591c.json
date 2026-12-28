@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/style/compose.py"
   },
+  "after": [
+    "d5e611228723bcbe2651259c5b5c916aa5faea2b0f3bc563cf6e913a600c8c2d"
+  ],
   "entry": {
     "path": "depthdriver/style/compose.py",
     "bytes": 26677,
