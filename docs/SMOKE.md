@@ -416,7 +416,8 @@ A case can also be reported without running, which is not a verdict
 on the case at all: **not for this setup** — the case does not fit
 the setup the run stands on (issue #1781). Its kind is one the
 active hardware profile leaves out on purpose (the 8 GB and 12 GB
-profiles leave kinds out by design), or the game's [uses] switch
+profiles leave kinds out by design), or it is a workflow the
+`macos-6gb` profile does not install, or the game's [uses] switch
 that kind — or the case's action — off, or route its generation to
 an agent. The run lists each such case with its reason in plain
 words and counts them in its summary; the case is not run, not

@@ -114,6 +114,7 @@ MODEL_ROWS: dict[str, str] = {
     "sdxl": "Stable Diffusion XL",
     "sdxl-turbo": "Stable Diffusion XL Turbo",
     "sd15": "Stable Diffusion 1.5",
+    "ssd-1b": "SSD-1B",
     "sd3": "Stable Diffusion 3.5",
     "vision": "Qwen3-VL",
     "hunyuan": "Hunyuan3D 2.1",

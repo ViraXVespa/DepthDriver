@@ -70,6 +70,7 @@ line.
 | test_bricks | Catalog | `tests/unit/test_bricks.py` |
 | test_build_app | Repo tooling | `tests/unit/test_build_app.py` |
 | test_building_views | Drivers | `tests/unit/test_building_views.py` |
+| test_candidateset | Repo tooling | `tests/unit/test_candidateset.py` |
 | test_catalog_forms | Studio | `tests/unit/test_catalog_forms.py` |
 | test_census | Imaging | `tests/unit/test_census.py` |
 | test_chain | Core store & flow | `tests/unit/test_chain.py` |
@@ -148,12 +149,15 @@ line.
 | test_lipsync | Style + Drivers | `tests/unit/test_lipsync.py` |
 | test_look | Imaging | `tests/unit/test_look.py` |
 | test_lora | Game data | `tests/unit/test_lora.py` |
+| test_macos_setup | Setup | `tests/unit/test_macos_setup.py` |
 | test_marching | Imaging | `tests/unit/test_marching.py` |
 | test_markergate | Imaging | `tests/unit/test_markergate.py` |
 | test_marks | Core store & flow | `tests/unit/test_marks.py` |
 | test_material_maps | Imaging | `tests/unit/test_material_maps.py` |
 | test_material_maps_functions | Imaging | `tests/unit/test_material_maps_functions.py` |
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
+| test_mcp_approvals | MCP server | `tests/unit/test_mcp_approvals.py` |
+| test_mcp_client | MCP server | `tests/unit/test_mcp_client.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
 | test_mesh_corroborate | Mesh | `tests/unit/test_mesh_corroborate.py` |
@@ -164,6 +168,7 @@ line.
 | test_meshset | Repo tooling | `tests/unit/test_meshset.py` |
 | test_message_scan | Repo tooling | `tests/unit/test_message_scan.py` |
 | test_migrations | Core store & flow | `tests/unit/test_migrations.py` |
+| test_model_prompts | Style | `tests/unit/test_model_prompts.py` |
 | test_module_shadow | Package shell | `tests/unit/test_module_shadow.py` |
 | test_nodes | ComfyUI client | `tests/unit/test_nodes.py` |
 | test_normal_map | Imaging | `tests/unit/test_normal_map.py` |
@@ -177,6 +182,7 @@ line.
 | test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
 | test_pictures_registry_legacy | Core store & flow | `tests/unit/test_pictures_registry_legacy.py` |
+| test_platform_tests | Repo tooling | `tests/unit/test_platform_tests.py` |
 | test_post_ops | Ops + Clip | `tests/unit/test_post_ops.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
 | test_posevar | Imaging | `tests/unit/test_posevar.py` |
@@ -232,6 +238,7 @@ line.
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
 | test_sound_classes | Package shell | `tests/unit/test_sound_classes.py` |
 | test_sound_finish | Package shell | `tests/unit/test_sound_finish.py` |
+| test_sprite_trial_fixes | Drivers | `tests/unit/test_sprite_trial_fixes.py` |
 | test_stageqa | Imaging | `tests/unit/test_stageqa.py` |
 | test_stale_start | Smoke | `tests/unit/test_stale_start.py` |
 | test_storage_backends | Core store & flow | `tests/unit/test_storage_backends.py` |
@@ -320,3 +327,4 @@ line.
 | golden suite | Golden live runs | `depthdriver/golden/suite.py` |
 | sizes suite | Sizes | `depthdriver/sizes/suite.py` |
 | probe suite | Repo tooling | `tools/probes.py` |
+| platform sweep | Repo tooling | `design/platform_cases.yaml`, `tests/platform_checks.py` (the on-demand cross-platform sweep; the unit modules it lists run there and leave the per-PR selection) |

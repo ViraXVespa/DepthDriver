@@ -83,7 +83,7 @@ _COMMENTS = {
     ("train", "flux2_dit"): "optional: the FLUX.2 DiT model a training run trains from, when the run does not name one",
     ("train", "flux2_vae"): "optional: the FLUX.2 autoencoder (ae.safetensors), when the run does not name one",
     ("train", "flux2_text_encoder"): "optional: the FLUX.2 text encoder's first split file (Qwen3 for Klein, Mistral 3 for dev), when the run does not name one",
-    ("gpu", "profile"): "a file in DepthDriver's profiles/: 8gb, 12gb, 16gb (reference), 24gb. `dd profiles` lists them.",
+    ("gpu", "profile"): "a file in DepthDriver's profiles/: 8gb, 12gb, 16gb (reference), 24gb, macos-6gb. `dd profiles` lists them.",
     ("whisper", "command"): "optional: the transcription command for video ingest — a template whose {audio} is the extracted audio file and {out} the JSON segments file the command must write (whisper-class tool; on the reference laptop this is the large-Whisper route, run there through the job queue)",
     ("embedder", "command"): "optional: the speaker-embedding command for the voice steps — a template whose {audio} is a 16 kHz mono WAV and {out} the JSON file the command must write, naming the embedding and the embedder that produced it (on the reference laptop this is the SpeechBrain ECAPA route, run there through the job queue)",
     ("diarizer", "command"): "optional: the diarization command for the voice steps — a template whose {audio} is a 16 kHz mono WAV and {out} the JSON file the command must write, naming the speaker turns and the diarizer that produced them (on the reference laptop this is the pyannote route, run there through the job queue)",

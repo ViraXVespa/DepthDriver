@@ -127,8 +127,9 @@ class CutoutJudgeTests(unittest.TestCase):
         self.assertTrue(judgeid.certifies("cutout"))
         ask = cutout_driver.segment_prompt("back arm")
         self.assertIn("back arm", ask)
-        self.assertIn("character in this picture", ask)
-        self.assertIn("stops where", ask)
+        self.assertIn("character", ask)
+        # SAM 3.1's text encoder reads a short phrase of at most 32 tokens (#3046).
+        self.assertLessEqual(len(ask.split()), 12)
 
 
 # The overlay plant: one bottle, fitted the documented way — centred

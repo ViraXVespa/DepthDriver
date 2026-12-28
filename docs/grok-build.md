@@ -1,67 +1,70 @@
 # Grok Build <!-- release-check: allow (the tool's own name; it is this page's subject, DD #2650) -->
 
-Hand a fresh Grok Build session this page. It is the <!-- release-check: allow (the tool's own name; this page's subject, DD #2650) -->
-operator page for attaching this repo's MCP server
-(`dd mcp`) to Grok Build. What the server's tools do stays <!-- release-check: allow (the tool's own name; this page's subject, DD #2650) -->
-in [design/mcp-server.md](../design/mcp-server.md); this
-page does not restate the tool inventory.
+This page sets up DepthDriver's MCP server (`dd mcp`) for Grok Build. <!-- release-check: allow (the tool's own name; it is this page's subject, DD #2650) -->
+What the server's tools do is in [design/mcp-server.md](../design/mcp-server.md).
 
-## What to read first
+## Before you start
 
-1. This page.
-2. The issue you are about to claim, the whole face.
-3. The tree's boot: [README.md](../README.md) and the docs
-   index, [INDEX.md](INDEX.md).
-4. The serve's version and its distance from landed main,
-   before any work — the rule in the next section. Do not
-   proceed on a version that read did not return.
+The server runs from this repo's `.venv` and serves one project. On a macOS cloud machine,
+`bash tools/setup_macos.sh` builds the venv and starts ComfyUI with the `macos-6gb` profile
+([macos-setup.md](macos-setup.md)). Elsewhere, create `.venv` and install DepthDriver into it
+([SETUP.md](SETUP.md)).
 
-## The serve's version and its distance from landed main
+Make a project outside the repo:
 
-Attaching does not say whether the serve is current. One
-call does: `server_info`, an operation of the `server` root
-tool — the call an attaching surface makes first, before
-any work. The read carries, in one call:
+```
+.venv/bin/dd init ~/my-project --name "My project"
+```
 
-- the DepthDriver version the serve is running;
-- the checkout its code loaded from, the branch that
-  checkout stands on, and its uncommitted changes;
-- how far the served code stands behind or ahead of
-  `origin/main`, as recorded at the last fetch — the serve
-  does not fetch, so the comparison is as fresh as the
-  checkout's last fetch;
-- the interpreter the serve runs under;
-- whether the checkout has moved since the server started.
+The server finds the project from `--project`, then `DD_PROJECT` or `DD_GAME`, then the folder it
+starts in and that folder's parents. Started in this repo with none of those, it refuses every
+request.
 
-The read's `words` field states the same account in plain
-words.
+## Cloud Agents
 
-A stale serve — the served code behind `origin/main` — is
-refused or refreshed, and the surface says which it did.
-Refreshing is updating the checkout (or reinstalling) and
-starting the server again from the refreshed code, then
-making the read again. A refresh does not change the
-process already attached: that process still carries the
-code it started with until it is started again and the read
-is made again.
+A hosted Cloud Agent does not read `.grok/config.toml` or `~/.cursor/mcp.json`. Use the shell
+client in this repo:
 
-A version that was not read, or a distance that was not
-read, is a refusal. Where the read cannot name the distance
-— no `origin/main` ref recorded in the checkout, or the
-comparison unreadable — it says so, and an unknown distance
-is never a current serve. Where no checkout stands behind
-the serve (an installed build), the read says that instead;
-the serve may proceed once its version and that statement
-have been read.
+```
+export DD_PROJECT=~/my-project
+.venv/bin/python -m depthdriver.mcp.client server server_info
+.venv/bin/python -m depthdriver.mcp.client server orient
+.venv/bin/python -m depthdriver.mcp.client --write --by agent subjects create '{"type": "item", "name": "Lantern"}'
+.venv/bin/python -m depthdriver.mcp.client --write generate generate_start '{"type": "item", "id": "lantern", "step": "art", "kind": "still", "backend": "comfyui"}' --wait
+.venv/bin/python -m depthdriver.mcp.client --stop
+```
 
-## The project file
+The first call starts a background MCP service for the project, and later calls reuse it. Jobs
+keep running between calls. `--wait` waits for the job a call starts and prints how it ended.
+Calls are read-only unless `--write` is given. The service restarts on the next call after you
+edit `depthdriver.toml`, a type, a recipe or the style, or after the checkout moves, once its
+running jobs have ended.
 
-Grok loads `.grok/config.toml` from the repo once the
-folder is trusted. This repo carries the file; the server
-is read-only. This is the whole file:
+To attach the server as native tools instead, add a stdio MCP server in the Grok Build web app's <!-- release-check: allow (the tool's own name; the page's subject, DD #3051) -->
+MCP settings, with the venv's Python as the command and `-m depthdriver mcp --project DIR` as its
+arguments. The environment's install step has to build that venv and project first.
+
+## Agents Window
+
+Add the server to `.cursor/mcp.json` in the project you open:
+
+```json
+{
+  "mcpServers": {
+    "depthdriver": {
+      "type": "stdio",
+      "command": "/path/to/DepthDriver/.venv/bin/python",
+      "args": ["-m", "depthdriver", "mcp", "--project", "/path/to/my-project"]
+    }
+  }
+}
+```
+
+## Terminal UI
+
+This repo carries `.grok/config.toml`, which the Terminal UI loads once the folder is trusted:
 
 ```toml
-# Grok Build project config: the repo's own MCP. Folder trust loads it. release-check: allow (the tool's own name; the config this page commissions, DD #2650)
 [mcp_servers.depthdriver]
 command = "python"
 args = ["-m", "depthdriver", "mcp"]
@@ -70,65 +73,33 @@ args = ["-m", "depthdriver", "mcp"]
 allow = ["MCPTool(depthdriver__*)"]
 ```
 
-`python -m depthdriver mcp` is the server. Which `python`
-decides which DepthDriver serves: it must be this repo's
-venv (`.venv`), the same interpreter the rest of this
-repo's Python runs use — start Grok with that venv active.
-The freshness read names the interpreter the serve actually
-runs under, so a wrong `python` is visible in the same one
-call.
-
-`grok mcp add` writes `~/.grok/config.toml` unless you pass
-`--scope project`. The user file loads in every folder.
-Keep this server in the project file.
-
-Writes are off. Adding `--write` to `args` allows them;
-that is a decision for the work, not a change to make in
-passing.
-
-## The game folder
-
-The project file names no game, and no game is committed in
-this repo. The server finds the game the same way `dd data`
-does: a `--game` argument first, then the `DD_GAME`
-environment variable, then walking up from the folder the
-server starts in to the first `depthdriver.toml`, then the
-git superproject when DepthDriver is mounted as a
-submodule.
-
-A project file replaces a user-level server of the same
-name, and the replacement starts in this repo — where the
-walk-up may not reach your game. Keep the path in the
-environment instead: set `DD_GAME` to your game folder in
-the environment you start Grok from. The server inherits
-it, and it survives the project file taking the name.
-
-## Trust and the doctor
-
-A project server does not start while the folder is
-untrusted. From the repo, once:
+Start the session from the repo with the venv active and the project named:
 
 ```
+. .venv/bin/activate
+export DD_PROJECT=~/my-project
 grok --trust mcp doctor depthdriver
 ```
 
-Healthy output says the command was found, the server
-started, the handshake succeeded, and tools were discovered.
-The user config line in that report should show no
-`depthdriver` server.
+A healthy doctor says the command was found, the server started, the handshake succeeded and tools
+were discovered. Find tools with `search_tool` and call them with `use_tool`. Each root tool is
+named `depthdriver__` plus the root, such as `depthdriver__server`. `grok mcp add` without
+`--scope project` writes `~/.grok/config.toml`, which loads in every folder.
 
-## Calling the tools
+## Using the tools
 
-Grok does not put MCP tools in its native tool list. Find
-them with `search_tool` and call them with `use_tool`. The
-name is the server, two underscores, then the root tool:
-`depthdriver__server`, and the other roots named in
-[design/mcp-server.md](../design/mcp-server.md). A root tool
-takes an `op`: the operation's name. The `server` root's
-`orient` operation maps the roots and their operations, and
-`server_info` — the freshness read above — is one of its
-operations.
+Each root tool takes `op`, the operation's name, with the operation's arguments beside it.
+`server orient` maps the roots, and `orient` with `family` and `operation` gives one operation's
+arguments.
 
-Start Grok in the trusted folder so it loads the project
-server. A session that was already open keeps the servers
-it started with.
+Call `server server_info` first. It names the code the server loaded and how far that code stands
+behind `origin/main`. Update the checkout and restart the server when it is behind. A stdio server
+reads the project's config once, so restart it after editing `depthdriver.toml` or a recipe.
+
+Writes are off unless the server starts with `--write`. A job on the ComfyUI route started through
+a stdio session ends when that session ends. Keep the session open until the job finishes, or use
+the shell client.
+
+`jobs job_start` follows the Studio's step order. Finish each step with `build step_finish`,
+beginning with `start`, and approve a job's pictures with `build picture_judge`. `build step_reopen`
+reopens a finished step. `generate generate_start` runs a step's generation without that gate.

@@ -1,0 +1,302 @@
+{
+ "config": {},
+ "extra": {
+  "dd_workflow": "birefnet-v2"
+ },
+ "groups": [],
+ "id": "birefnet-v2",
+ "last_link_id": 4,
+ "last_node_id": 9000,
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "BACKGROUND_REMOVAL"
+  ],
+  [
+   2,
+   1,
+   0,
+   3,
+   1,
+   "IMAGE"
+  ],
+  [
+   3,
+   3,
+   0,
+   4,
+   0,
+   "MASK"
+  ],
+  [
+   4,
+   4,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "nodes": [
+  {
+   "flags": {},
+   "id": 1,
+   "inputs": [
+    {
+     "link": null,
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 0,
+   "outputs": [
+    {
+     "links": [
+      2
+     ],
+     "name": "IMAGE",
+     "slot_index": 0,
+     "type": "IMAGE"
+    }
+   ],
+   "pos": [
+    40,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_inputs": {
+     "DD:image": "image"
+    },
+    "dd_widgets": [
+     "image"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "DD:image",
+   "type": "LoadImage",
+   "widgets_values": [
+    "dd-input.png"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 2,
+   "inputs": [
+    {
+     "link": null,
+     "name": "bg_removal_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "bg_removal_name"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 1,
+   "outputs": [
+    {
+     "links": [
+      1
+     ],
+     "name": "BACKGROUND_REMOVAL",
+     "slot_index": 0,
+     "type": "BACKGROUND_REMOVAL"
+    }
+   ],
+   "pos": [
+    380,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "LoadBackgroundRemovalModel",
+    "dd_widgets": [
+     "bg_removal_name"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "LoadBackgroundRemovalModel",
+   "type": "LoadBackgroundRemovalModel",
+   "widgets_values": [
+    "birefnet_v2_dis5k_bf16.safetensors"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 3,
+   "inputs": [
+    {
+     "link": 1,
+     "name": "bg_removal_model",
+     "type": "BACKGROUND_REMOVAL"
+    },
+    {
+     "link": 2,
+     "name": "image",
+     "type": "IMAGE"
+    },
+    {
+     "link": null,
+     "name": "resolution",
+     "type": "INT",
+     "widget": {
+      "name": "resolution"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 2,
+   "outputs": [
+    {
+     "links": [
+      3
+     ],
+     "name": "MASK",
+     "slot_index": 0,
+     "type": "MASK"
+    }
+   ],
+   "pos": [
+    720,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "RemoveBackground",
+    "dd_widgets": [
+     "resolution"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "RemoveBackground",
+   "type": "RemoveBackground",
+   "widgets_values": [
+    1024
+   ]
+  },
+  {
+   "flags": {},
+   "id": 4,
+   "inputs": [
+    {
+     "link": 3,
+     "name": "mask",
+     "type": "MASK"
+    }
+   ],
+   "mode": 0,
+   "order": 3,
+   "outputs": [
+    {
+     "links": [
+      4
+     ],
+     "name": "IMAGE",
+     "slot_index": 0,
+     "type": "IMAGE"
+    }
+   ],
+   "pos": [
+    1060,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "MaskToImage",
+    "dd_widgets": []
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "MaskToImage",
+   "type": "MaskToImage",
+   "widgets_values": []
+  },
+  {
+   "flags": {},
+   "id": 5,
+   "inputs": [
+    {
+     "link": 4,
+     "name": "images",
+     "type": "IMAGE"
+    },
+    {
+     "link": null,
+     "name": "filename_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 4,
+   "outputs": [],
+   "pos": [
+    40,
+    320
+   ],
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    },
+    "dd_widgets": [
+     "filename_prefix"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "DD:save",
+   "type": "SaveImage",
+   "widgets_values": [
+    "dd/birefnet-v2"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 9000,
+   "inputs": [],
+   "mode": 0,
+   "order": 5,
+   "outputs": [],
+   "pos": [
+    40,
+    600
+   ],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "size": [
+    640,
+    180
+   ],
+   "title": "How this workflow runs",
+   "type": "MarkdownNote",
+   "widgets_values": [
+    "BiRefNet v2 finds the subject of DD:image and saves its mask: white is the subject, black is the background."
+   ]
+  }
+ ],
+ "revision": 0,
+ "version": 0.4
+}

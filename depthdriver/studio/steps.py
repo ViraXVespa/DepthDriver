@@ -145,7 +145,7 @@ class StepsMixin:
             raise ApiError(409, f"{row['label']} is approved. Reopen it to change it.", gate="locked", step=step)
         return row
 
-    def set_step(self, subject_id: str, step: str, body: dict) -> dict:
+    def set_step(self, subject_id: str, step: str, body: dict, by: str | None = None) -> dict:
         from depthdriver.studio.backend import ApiError, who
         doc = self._load(subject_id)
         action = body.get("action")
@@ -158,7 +158,7 @@ class StepsMixin:
             if row["finish_blocker"]:
                 raise ApiError(409, finish_message(row), gate="finish", reason=row["finish_blocker"], missing=row["finish_missing"], step=step)
             mark["done_at"] = now()
-            _stamp_actor(mark, "done_by", who())
+            _stamp_actor(mark, "done_by", by or who())
             mark.pop("reopened_at", None)
             mark.pop("reopened_by", None)
         elif action == "autotune":
@@ -171,7 +171,7 @@ class StepsMixin:
             mark.pop("done_at", None)
             mark.pop("done_by", None)
             mark["reopened_at"] = now()
-            _stamp_actor(mark, "reopened_by", who())
+            _stamp_actor(mark, "reopened_by", by or who())
         else:
             raise ApiError(400, "action is finish, reopen or autotune")
         self.store.save(doc, propagate=False)
@@ -270,7 +270,8 @@ class StepsMixin:
             return {"plan": None}
         recipe = self.game.recipe(doc["type"], step) or {}
         try:
-            w = runner.choose(self.game, kind, recipe_model=recipe.get("model"), host=self.host)
+            w = runner.choose(self.game, kind, recipe_model=recipe.get("model"),
+                              recipe_override=bool(recipe.get("model_override")), host=self.host)
             size = runner.recipe_size(recipe)
         except Exception:
             return {"plan": None}
@@ -351,6 +352,11 @@ class StepsMixin:
             raise ApiError(400, "step is required")
         row = self.require_open(doc, step)
         if cmd not in row["actions"]:
+            why = self.hidden_actions().get(cmd)
+            planned = next((r for r in flow.plan(self.game, doc["type"], (doc.get("chain") or {}).get("edits"))
+                            if r["id"] == step), {}) if why else {}
+            if why and cmd in (planned.get("actions") or []):
+                raise ApiError(400, f"{cmd} is hidden on {row['label']}: {why}")
             raise ApiError(400, f"{cmd} is not an action on {row['label']}")
         ok, seam = flow.available(self.game, cmd, doc["type"], step, self.simulated)
         if not ok:

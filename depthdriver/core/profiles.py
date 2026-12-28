@@ -79,6 +79,9 @@ def problems(path: Path | None = None) -> list[str]:
         for wid in doc.get("workflows") or {}:
             if catalog.workflow(wid) is None:
                 out.append(f"{where}: [workflows.{wid}] is not in workflows/catalog.yaml")
+        for wid in doc.get("also") or []:
+            if catalog.workflow(str(wid)) is None:
+                out.append(f"{where}: also names {wid!r}, which is not in workflows/catalog.yaml")
         for kind in doc.get("why") or {}:
             if kind not in KINDS:
                 out.append(f"{where}: [why] {kind} is not a workflow kind")
@@ -116,6 +119,11 @@ def render_profile(doc: dict, *, studio: bool = False) -> str:
               f"ram_gb = {int(doc.get('ram_gb') or 0)}"]
     if doc.get("about"):
         lines.append(f"about = {_toml_string(doc['about'])}")
+    for key in ("vendor", "peaks"):
+        if doc.get(key):
+            lines.append(f"{key} = {_toml_string(doc[key])}")
+    if doc.get("also"):
+        lines.append("also = [" + ", ".join(_toml_string(v) for v in doc["also"]) + "]")
     if doc.get("tight_above_mib"):
         lines.append(f"tight_above_mib = {int(doc['tight_above_mib'])}")
     if doc.get("measured_on"):
@@ -229,6 +237,35 @@ def write_profile(doc: dict, directory: Path | None = None) -> list[str]:
     return []
 
 
+def generic(all_docs: dict[str, dict] | None = None) -> dict[str, dict]:
+    """The profiles of the generic size ladder: every profile that names no vendor."""
+    docs = all_profiles() if all_docs is None else all_docs
+    return {pid: d for pid, d in docs.items() if not d.get("vendor")}
+
+
+def for_card(card: dict | None, all_docs: dict[str, dict] | None = None) -> dict | None:
+    """The vendor profile measured for a card like this one, or None.
+
+    A vendor profile matches when its vendor is the card's and the card's
+    memory is within 2 GB of the profile's ram_gb — on unified memory the
+    card's figure is the machine's memory, which ram_gb records."""
+    if not card:
+        return None
+    docs = all_profiles() if all_docs is None else all_docs
+    for d in docs.values():
+        if d.get("vendor") and d["vendor"] == card.get("vendor") and d.get("measured_on") \
+                and abs(float(card.get("vram_gb") or 0) - int(d.get("ram_gb") or 0)) <= 2:
+            return d
+    return None
+
+
+def installs(profile: dict) -> list[str]:
+    """Every workflow id a profile installs: its picks, then its `also` list."""
+    picks = profile.get("models") or {}
+    out = [picks[k] for k in KINDS if k in picks]
+    return out + [str(w) for w in profile.get("also") or [] if str(w) not in out]
+
+
 def active_id(host: dict) -> str:
     return str((host.get("gpu") or {}).get("profile") or DEFAULT)
 
@@ -245,6 +282,8 @@ def fit(profile: dict | None, w: dict) -> dict:
         peak, source = w["vram_est_mib"], "estimate"
     if peak is None:
         source = None
+    if profile is not None and profile.get("peaks") == "mps" and w.get("mps_mib"):
+        peak, source = w["mps_mib"], "measured"
     out = {"peak_mib": peak, "source": source, "why": ""}
     if profile is None:
         return {**out, "state": "unknown", "words": FIT_WORDS["unknown"]}

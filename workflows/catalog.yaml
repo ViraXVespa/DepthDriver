@@ -9,6 +9,9 @@
 #                 profiles restate the numbers; tools/vram_check.py --write rewrites the
 #                 restatements from the row here, and its PR check fails when a restated
 #                 figure disagrees.
+# mps_mib         measured peak of the whole ComfyUI process on the macOS machine the macos-6gb
+#                 profile was measured on (Apple Metal, unified memory). A profile with peaks: mps
+#                 judges fit by this figure. Absent until measured there.
 # native_px       the side of the model's native square pool: it was made to generate about
 #                 native_px x native_px pixels in total, in any aspect. Absent when the model is
 #                 resolution-flexible; a run asked for far fewer pixels warns (never blocks).
@@ -267,9 +270,10 @@ workflows:
   label: Picture from a description (Stable Diffusion 1.5)
   file: still/sd15.json
   port: M3
-  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
+  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors], download: {"v1-5-pruned-emaonly.safetensors": {repo: Comfy-Org/stable-diffusion-1.5, path: v1-5-pruned-emaonly.safetensors, folder: checkpoints, size: 4265146304, license: "CreativeML Open RAIL-M License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-1.5", gated: false}, "ip-adapter-plus_sd15.safetensors": {repo: h94/IP-Adapter, path: models/ip-adapter-plus_sd15.safetensors, folder: ipadapter, size: 98183288, license: "Apache-2.0", page: "https://huggingface.co/h94/IP-Adapter", gated: false}, "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors": {repo: Comfy-Org/CLIP-ViT-H-14-laion2B-s32B-b79K_repackaged, path: split_files/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors, folder: clip_vision, size: 2528373448, license: "MIT", page: "https://huggingface.co/Comfy-Org/CLIP-ViT-H-14-laion2B-s32B-b79K_repackaged", gated: false}}}
   family: sd15
   vram_mib: 4726   # with-reference peak measured 2026-12-07 on the 16 GB card at 512x512, one model on the card (4,726 MiB; the text-only run measured 3,236 MiB the same day — the adapter and its encoder account for the difference)
+  mps_mib: 5605   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
   vram_est_mib: null
   native_px: 512
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
@@ -282,15 +286,42 @@ workflows:
   label: Change a picture (Stable Diffusion 1.5)
   file: edit/sd15-edit.json
   port: M3
-  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
+  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors], download: {"v1-5-pruned-emaonly.safetensors": {repo: Comfy-Org/stable-diffusion-1.5, path: v1-5-pruned-emaonly.safetensors, folder: checkpoints, size: 4265146304, license: "CreativeML Open RAIL-M License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-1.5", gated: false}, "ip-adapter-plus_sd15.safetensors": {repo: h94/IP-Adapter, path: models/ip-adapter-plus_sd15.safetensors, folder: ipadapter, size: 98183288, license: "Apache-2.0", page: "https://huggingface.co/h94/IP-Adapter", gated: false}, "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors": {repo: Comfy-Org/CLIP-ViT-H-14-laion2B-s32B-b79K_repackaged, path: split_files/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors, folder: clip_vision, size: 2528373448, license: "MIT", page: "https://huggingface.co/Comfy-Org/CLIP-ViT-H-14-laion2B-s32B-b79K_repackaged", gated: false}}}
   family: sd15
   vram_mib: 4726   # measured 2026-12-07 on the 16 GB card at 512x512 (the still's with-reference peak; the edit variant shares the checkpoint, the adapter and the settings)
+  mps_mib: 5254   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
   vram_est_mib: null
   native_px: 512
   inputs: [DD:image, DD:image2, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
   nodes:
     - {pack: ComfyUI_IPAdapter_plus, repo: "https://github.com/cubiq/ComfyUI_IPAdapter_plus", rev: a0f451a5113cf9becb0847b92884cb10cbdec0ef, license: GPL-3.0, classes: [IPAdapterAdvanced, IPAdapterModelLoader]}
   note: A second picture can steer the repaint through IPAdapter, the way the still takes a reference; with no second picture the adapter chain is spliced out at run time and the repaint runs as before.
+- id: ssd-1b
+  kind: still
+  needs: gpu
+  label: Picture from a description (SSD-1B)
+  file: still/ssd-1b.json
+  port: M3
+  models: {plain: "Segmind SSD-1B (a smaller SDXL; the VAE is in the checkpoint)", files: [SSD-1B-A1111.safetensors], download: {"SSD-1B-A1111.safetensors": {repo: segmind/SSD-1B, path: SSD-1B-A1111.safetensors, folder: checkpoints, size: 4465671322, license: "Apache-2.0", page: "https://huggingface.co/segmind/SSD-1B", gated: false}}}
+  family: ssd-1b
+  vram_mib: null
+  mps_mib: 5515   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
+  native_px: 1024
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: "Built 2026-12-27 for the macos-6gb profile (issue #3035). A distilled, smaller SDXL that draws at 1024 by 1024 from words alone. It takes no reference picture: an SDXL IPAdapter chain beside it ran out of memory under the profile's Metal cap. For a reference-steered picture on that profile, run sd15 with --workflow sd15. Measured only on the macOS machine so far, so vram_mib stays empty."
+- id: ssd-1b-edit
+  kind: edit
+  needs: gpu
+  label: Change a picture (SSD-1B)
+  file: edit/ssd-1b-edit.json
+  port: M3
+  models: {plain: "Segmind SSD-1B (a smaller SDXL; the VAE is in the checkpoint)", files: [SSD-1B-A1111.safetensors], download: {"SSD-1B-A1111.safetensors": {repo: segmind/SSD-1B, path: SSD-1B-A1111.safetensors, folder: checkpoints, size: 4465671322, license: "Apache-2.0", page: "https://huggingface.co/segmind/SSD-1B", gated: false}}}
+  family: ssd-1b
+  vram_mib: null
+  mps_mib: 5863   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
+  native_px: 1024
+  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: "Built 2026-12-27 for the macos-6gb profile (issue #3035). A plain img2img repaint of one picture with the same checkpoint and sampling recipe as ssd-1b."
 - id: sd3
   kind: still
   needs: gpu
@@ -419,9 +450,10 @@ workflows:
   label: Clean noise and grain from a picture (SCUNet)
   file: denoise/scunet-denoise.json
   port: M3
-  models: {plain: SCUNet real-world denoise (PSNR; the GAN file is sharper but invents detail), files: [scunet_color_real_psnr.pth]}
+  models: {plain: SCUNet real-world denoise (PSNR; the GAN file is sharper but invents detail), files: [scunet_color_real_psnr.pth], download: {"scunet_color_real_psnr.pth": {host: github, repo: cszn/KAIR, path: v1.0/scunet_color_real_psnr.pth, folder: upscale_models, size: 71982841, license: "Apache-2.0", page: "https://github.com/cszn/SCUNet", gated: false}}}
   family: image
   vram_mib: 839
+  mps_mib: 3025   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
   inputs: [DD:image, DD:save]
   note: Built and run end-to-end on the 16 GB card (2026-12-07, PR #125). ComfyUI's own Load Upscale Model and Upscale Image (using Model) nodes read SCUNet (the file goes in models/upscale_models); it is a 1x model, so the picture keeps its size. The node exposes no tile setting, so there is no tile size to pick — tiling is the node's own business. Measured peak 839 MiB at 512x512 with the card otherwise idle, so it can run beside other families. The PSNR file (scunet_color_real_psnr.pth) is the saved variant: on a grain-added test picture it recovered 39.5 dB PSNR against the clean original, from 26.5 dB for the noisy input. The GAN file is sharper but invents detail and can be compared later.
 # ---- tiles ------------------------------------------------------------------------------------
@@ -504,6 +536,7 @@ workflows:
   models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors], download: {"stable_audio_3.safetensors": {repo: Comfy-Org/stable-audio-3, path: checkpoints/stable_audio_3_small_sfx.safetensors, folder: checkpoints, size: 2270384940, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-audio-3", gated: false}, "t5gemma_b_b_ul2.safetensors": {repo: Comfy-Org/stable-audio-3, path: text_encoders/t5gemma_b_b_ul2.safetensors, folder: text_encoders, size: 1187264003, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-audio-3", gated: false}}}
   family: audio
   vram_mib: 2492
+  mps_mib: 4009   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
   inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]
   note: "Built 2026-12-07. The checkpoint is the distilled small-sfx model (stable_audio_3_small_sfx.safetensors from Comfy-Org/stable-audio-3, SHA256-verified, saved under the shorter name): it carries the model and its audio VAE but no text encoder, so a CLIPLoader (t5gemma_b_b_ul2.safetensors, type stable_audio, on the CPU) feeds the text boxes — the wiring in ComfyUI's own Stable Audio 3 templates — and the sampler takes the distilled settings (8 steps, cfg 1, lcm / simple). Confirmed live 2026-12-07 on the reference laptop through DepthDriver itself (the sound action and this workflow's smoke case): an 8.0 s stereo FLAC answering a door-creak description, peak level -5.4 dB; peak VRAM 2,492 MiB by the smoke runner's own measure on a quiet card."
 - id: ace-step-1.5-turbo
@@ -525,8 +558,9 @@ workflows:
   label: Find a named part (SAM 3)
   file: segment/sam3-segment.json
   port: M7
-  models: {plain: "SAM 3.1 multiplex fp16", files: [sam3.1_multiplex_fp16.safetensors]}
+  models: {plain: "SAM 3.1 multiplex fp16", files: [sam3.1_multiplex_fp16.safetensors], download: {"sam3.1_multiplex_fp16.safetensors": {repo: Comfy-Org/sam3.1, path: checkpoints/sam3.1_multiplex_fp16.safetensors, folder: checkpoints, size: 1745546848, license: "SAM License", page: "https://huggingface.co/Comfy-Org/sam3.1", gated: false}}}
   family: sam3
   vram_mib: 2533
+  mps_mib: 4453   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
   inputs: [DD:image, DD:prompt, DD:save]
   note: "Text-prompted segmentation in ComfyUI core nodes (SAM3_Detect): DD:prompt is the part's name and nothing else — the runner keeps the style lock out of this kind, the way review keeps its checklist alone. Saves the part's mask as a white-on-black picture. The cutout driver runs it once per named part. The model file is Meta's SAM 3.1 multiplex build in Comfy-Org's repack (not gated), in the checkpoints folder."
