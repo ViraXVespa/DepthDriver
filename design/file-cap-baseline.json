@@ -6854,7 +6854,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 788589,
+    "bytes": 788704,
     "raises": [
       {
         "from": null,
@@ -7005,6 +7005,12 @@
         "to": 788589,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 788589,
+        "to": 788704,
+        "reason": "the pose-identity territory pin grows the smoke pin views",
+        "issue": "#3103"
       }
     ]
   },
