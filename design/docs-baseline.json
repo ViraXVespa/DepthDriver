@@ -1751,7 +1751,7 @@
   },
   {
     "path": "protocol/laptop-queue.md",
-    "bytes": 51388,
+    "bytes": 55090,
     "raises": [
       {
         "from": null,
@@ -1770,6 +1770,12 @@
         "to": 51388,
         "reason": "DD #2864: protocol/laptop-queue.md carries the standing ready list's statement (the board list's derivation, standings, feeder hold, freshness bound, and the empty state's posting act); the raise is denominated in design/baseline-growth.d/2864-laptop-queue-board-list.json",
         "issue": "#2864"
+      },
+      {
+        "from": 51388,
+        "to": 55090,
+        "reason": "DD #3018: the preflight-refusal act and declared-reads form the cure adds to protocol/laptop-queue.md",
+        "issue": "#3018"
       }
     ]
   },

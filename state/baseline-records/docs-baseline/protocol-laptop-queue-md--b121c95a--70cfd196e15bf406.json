@@ -4,6 +4,9 @@
   "key": {
     "path": "protocol/laptop-queue.md"
   },
+  "after": [
+    "9ab32d352531ac02afcd318bff3a1ea05c01e6a60de4a8d62e90fb2b422a5265"
+  ],
   "entry": {
     "path": "protocol/laptop-queue.md",
     "bytes": 55090,
