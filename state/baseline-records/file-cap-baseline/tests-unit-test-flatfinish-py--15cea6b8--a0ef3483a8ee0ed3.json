@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_flatfinish.py"
+  },
+  "after": [
+    "574c603315ac249a2cf90cb09caf93fb6cad9d44ac521961900059d8a087109c"
+  ],
+  "entry": {
+    "path": "tests/unit/test_flatfinish.py",
+    "bytes": 19954,
+    "raises": [
+      {
+        "from": null,
+        "to": 19964,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  }
+}

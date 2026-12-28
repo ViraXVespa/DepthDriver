@@ -29,7 +29,7 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, copy_store, db_path_for
 from depthdriver.core.check import run_check
-from depthdriver.core.status import Status
+from depthdriver.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, export_data, find, get, graph, resolve_subject,
                               set_field, set_many, tag_pool, upload_lore)

@@ -78,7 +78,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import FIGURE_KEY_NOT_PROVEN, not_proven
+from depthdriver.notproven import FIGURE_KEY_NOT_PROVEN, not_proven
 
 from . import keyreg, markergate
 from ._mask import components, dilate, erode, flood_border

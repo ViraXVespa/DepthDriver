@@ -54,7 +54,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import SEAM_PROOF_NOT_PROVEN, not_proven
+from depthdriver.notproven import SEAM_PROOF_NOT_PROVEN, not_proven
 
 from . import wang, wfc
 

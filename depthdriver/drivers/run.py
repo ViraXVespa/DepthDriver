@@ -69,7 +69,8 @@ from pathlib import Path
 
 from depthdriver import shared
 from depthdriver.comfy import workflows as W
-from depthdriver.core import catalog, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.style import packs as packs_mod
 from depthdriver.style.compose import PICTURE_KINDS, compose, spoken_keys, subject_words
 

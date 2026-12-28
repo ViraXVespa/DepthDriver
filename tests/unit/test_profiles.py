@@ -11,7 +11,8 @@ from tests.helpers import GameCase
 
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.studio.sim import SimBackend
 
 

@@ -21,8 +21,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from depthdriver.config.host import who
-from depthdriver.core import flow
-from depthdriver.core.status import now_minute
+from depthdriver import flow
+from depthdriver.status import now_minute
 
 # In-studio gap/feedback reports: one JSON file per report, never a mark and never sent anywhere.
 FEEDBACK_SCHEMA = "dd.feedback/1"

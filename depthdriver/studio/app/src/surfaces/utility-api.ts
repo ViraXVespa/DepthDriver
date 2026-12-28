@@ -220,7 +220,7 @@ export const cancelBench = () => post<{ cancelling: boolean }>("/bench/cancel", 
 
 // ---- Hardware (GET /hardware, POST /hardware/*) ---------------------------
 
-/** How one setup fits a profile (core/profiles.py fit()): the state
+/** How one setup fits a profile (depthdriver/hwprofiles fit()): the state
  * word is the wire's; the surface renders §3's fit words from the
  * state and never renders a claim when peak_mib is null. */
 export interface HwFit {

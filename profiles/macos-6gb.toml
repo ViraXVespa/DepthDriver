@@ -35,6 +35,7 @@ frames = "Left out: the frames setups are built on Z-Image Turbo, which is far o
 audio = "Stable Audio 3 measured 4,009 MiB."
 video = "Left out: the Wan 2.2 setup is far over this budget."
 segment = "SAM 3.1 measured 4,453 MiB."
+depth = "Left out: MoGe-2's peak on Metal is unmeasured — the catalog carries no mps figure for it, and this profile installs only measured setups."
 
 [offload]
 text_encoder = "gpu"

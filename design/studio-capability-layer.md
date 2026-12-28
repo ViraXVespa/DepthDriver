@@ -46,7 +46,7 @@ hides a closed action, issue #1780), the media routing, and
 `agent_can` — the capability list the agent route declares, which
 clamps the toggles that route cannot serve (review, video, sound)
 and is spoken in plain words in `Uses.clamps`. The skills render
-(`depthdriver/core/skills.py`, issue #1802) states the resolved lines
+(`depthdriver/skills/__init__.py`, issue #1802) states the resolved lines
 and which steps and actions stand open. All of it declares the
 project's law and the agent route's claim as the project holds it.
 None of it knows who is calling, holds a per-consumer standing, or

@@ -54,6 +54,9 @@ _RESIDUE = {
     "figure": ["whether the cloak is well made — the check reads its colour "
                "share, not its shape or fall"],
     "mask": ["whether the mask's edges are tight enough to cut a layer from"],
+    "depth": ["whether the map's values are right in absolute terms — "
+              "calibrated distances and fine depth detail",
+              "whether the map is detailed enough to composite with"],
     "cutout": ["whether the cut follows each part's true boundary inside "
                "the silhouette — the read accounts for the source's "
                "coverage, not the borders between parts"],

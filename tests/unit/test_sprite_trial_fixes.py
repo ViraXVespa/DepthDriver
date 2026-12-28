@@ -10,7 +10,7 @@ from PIL import Image
 
 from depthdriver.cli.main import build_parser, cmd_keyset
 from depthdriver.comfy.client import Client, _free_name
-from depthdriver.core.jobs import Job
+from depthdriver.jobs import Job
 from depthdriver.drivers import cutout, run as runner
 from depthdriver.imaging import posevar
 from depthdriver.studio.backend import ApiError, Backend

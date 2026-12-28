@@ -4,7 +4,7 @@ Every judge returns the same shape: {verdict, measurements, problems,
 notProven}. Verdicts are `pass`, `fail`, or `unjudged` — a kind no automatic
 check judges yet (sound) says `unjudged` rather than dressing an existence
 check up as a pass. A smoke pass proves the rigging works; each judge's
-`notProven` says what it does not prove, in the house style (core/notproven).
+`notProven` says what it does not prove, in the house style (depthdriver/notproven).
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, GENERIC, not_proven
+from depthdriver.notproven import ANIM_QA_NOT_PROVEN, GENERIC, not_proven
 
 # The judges that read a handler's result rather than a picture live
 # in result_verdicts.py (split along the family's seam, issue #913's
@@ -712,6 +712,108 @@ def judge_mask(path: Path, *, expect_size: tuple[int, int] | None = None) -> dic
                 f"only {containment:.0%} of the mask lies on the figure's head — "
                 "the mask claims much more than the part it was asked for")
     return _out("fail" if problems else "pass", measurements, problems, MASK_NOT_PROVEN)
+
+
+DEPTH_NOT_PROVEN = [
+    "Whether the map's values are right in absolute terms — the check proves the depth ordering and the spread on the suite's drawn figure, whose near and far regions are known; it does not prove calibrated distances, fine depth detail, or the map's worth as a compositing input.",
+    "Whether the model reads a real picture's depth this cleanly — the ordering is proven against the fixture's flat ground and solid figure, not against a scene with graded depth.",
+]
+
+# The depth lines (issue #1062): the depth case feeds the silhouette
+# fixture — one solid figure on a flat ground — whose depth reading is
+# known before any model runs: the figure stands in front of its
+# ground, so a right map separates the two regions by a margin (the
+# figure's mean brighter than the ground's, near reading white) and
+# varies across the picture. The wrong answers the case's purpose
+# names sit on the other sides of these lines: a flat map separates
+# nothing (spread and margin both near zero), an inverted map
+# separates them the wrong way (a negative margin), and a map of a
+# different picture puts its bright region somewhere else, so the
+# margin against this picture's figure collapses. The spread line is
+# a whisper line: a true map of this fixture is bimodal — two flat
+# regions at two depths — so its 5–95 percentile span is a large
+# share of the scale; 16 levels sits far under any true reading and
+# far above a flat field's mottling. The margin line is a tenth of
+# the scale: the true separation on this fixture measures most of the
+# scale, and a wrong picture's bright region aligns with this
+# picture's figure only by chance, which a tenth still separates.
+DEPTH_SPREAD_MIN = 16
+DEPTH_MARGIN_MIN = 25
+
+
+def _figure_region(before: np.ndarray) -> np.ndarray:
+    """The fed picture's figure as a boolean mask: every pixel that is
+    not the picture's ground. The ground is the picture's most common
+    colour (the silhouette fixture's flat field, most of its frame);
+    the figure is what stands on it. Derived from the picture the run
+    was fed, never from a second hand-drawn copy of it."""
+    flat = before.reshape(-1, before.shape[-1])
+    colours, counts = np.unique(flat, axis=0, return_counts=True)
+    ground = colours[int(np.argmax(counts))]
+    return np.abs(before.astype(np.int32) - ground.astype(np.int32)).max(axis=2) > 60
+
+
+def judge_depth(before: Path, path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+    """The depth checks: the map exists, decodes, comes back at the
+    fed picture's size — and reads the fed picture's depth: not flat,
+    and the figure nearer (brighter) than its ground by the margin.
+    The sanity checks alone cannot tell the right map from the wrong
+    ones the case's purpose names — a flat map, an inverted map and a
+    map of another picture are all sane grayscale pictures of the
+    right size — so the verdict reads the map against the picture it
+    was made from, the way the mask judge reads its mask against the
+    fixture's known head region (issue #1062, on the mask judge's
+    form, adapted: the mask judge's regions are the fixture's drawn
+    shapes; this judge's are the fed picture's own two regions)."""
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no picture was saved at {Path(path).name}"], DEPTH_NOT_PROVEN)
+    try:
+        with Image.open(path) as im:
+            im.load()
+            grey = np.asarray(im.convert("L"), dtype=np.uint8)
+            size = (im.size[0], im.size[1])
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the saved file does not decode as a picture ({exc})"], DEPTH_NOT_PROVEN)
+    if not Path(before).is_file():
+        return _out("fail", {}, [f"the picture the map was made from is missing at {Path(before).name}"], DEPTH_NOT_PROVEN)
+    with Image.open(before) as im:
+        im.load()
+        fed = np.asarray(im.convert("RGB"), dtype=np.uint8)
+        fed_size = (im.size[0], im.size[1])
+    measurements = {"width": size[0], "height": size[1]}
+    problems: list[str] = []
+    if expect_size and size != tuple(expect_size):
+        problems.append(f"the map is {size[0]}x{size[1]}, but {expect_size[0]}x{expect_size[1]} was asked for")
+    if size != fed_size:
+        problems.append(
+            f"the map is {size[0]}x{size[1]}, but the picture it was made from is "
+            f"{fed_size[0]}x{fed_size[1]} — a depth map comes back at its picture's own size")
+    if not problems:
+        figure = _figure_region(fed)
+        lo, hi = np.percentile(grey, [5, 95])
+        spread = float(hi - lo)
+        figure_mean = float(grey[figure].mean()) if figure.any() else 0.0
+        ground_mean = float(grey[~figure].mean()) if (~figure).any() else 0.0
+        margin = figure_mean - ground_mean
+        measurements.update({"spread": round(spread, 2),
+                             "figure_mean": round(figure_mean, 2),
+                             "ground_mean": round(ground_mean, 2),
+                             "margin": round(margin, 2)})
+        if spread < DEPTH_SPREAD_MIN:
+            problems.append(
+                f"the map is flat — its values span only {spread:.0f} levels, "
+                "so it separates nothing in the picture")
+        elif margin < 0:
+            problems.append(
+                f"the map reads the figure farther than its ground (figure mean "
+                f"{figure_mean:.0f} against ground {ground_mean:.0f}) — the depth "
+                "is inverted, near and far swapped")
+        elif margin < DEPTH_MARGIN_MIN:
+            problems.append(
+                f"the map barely separates the figure from its ground (figure mean "
+                f"{figure_mean:.0f} against ground {ground_mean:.0f}, a margin of "
+                f"{margin:.0f} levels) — it does not read this picture's depth")
+    return _out("fail" if problems else "pass", measurements, problems, DEPTH_NOT_PROVEN)
 
 
 INPAINT_NOT_PROVEN = [

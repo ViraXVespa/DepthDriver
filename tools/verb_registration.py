@@ -509,7 +509,7 @@ def studio_verbs() -> tuple[set[str], list[str]]:
     built over the fixture game — plus a problem line for every /data
     route whose delegation the decode cannot name."""
     from depthdriver.config.load import load_game
-    from depthdriver.core.jobs import Registry
+    from depthdriver.jobs import Registry
     from depthdriver.studio.api import Api
     from depthdriver.studio.backend import Backend
 

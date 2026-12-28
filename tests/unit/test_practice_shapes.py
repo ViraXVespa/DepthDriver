@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 
 from depthdriver.config.load import load_game
-from depthdriver.core.jobs import Job
+from depthdriver.jobs import Job
 from depthdriver.drivers import proportion as P
 from depthdriver.drivers.review import parse_review, prompt_for
 from depthdriver.imaging import wang

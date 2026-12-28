@@ -1,7 +1,8 @@
 """Taking a sprite-route subject's body measures read (issue #1218).
 
 The record half of the two routes — the route option, the stored read's
-shape, its currency — lives in depthdriver.core.bodyroute. This module
+shape, its currency — lives in depthdriver.bodyroute, handed in on
+the game at the load. This module
 is the act: measure a subject's approved body pictures where they
 stand and store the read on the record.
 
@@ -23,12 +24,12 @@ The read answers the subject's own measure list (the body step's
 Nothing here gates: bands and verdicts stay the proportion gate's
 business on the tune and review paths. The read is evidence, stored
 with its stamp and the fingerprint of what it was taken from, and the
-step stands on it while that fingerprint matches (core.bodyroute).
+step stands on it while that fingerprint matches (depthdriver.bodyroute).
 """
 from __future__ import annotations
 
 from depthdriver.config.host import who
-from depthdriver.core import bodyroute
+from depthdriver.core import pictures as picreg
 from depthdriver.core.store import Store
 from depthdriver.grammar import now
 from depthdriver.drivers import proportion
@@ -37,6 +38,18 @@ from depthdriver.drivers import proportion
 # was divided from, per measure.
 _PX = {"head": ("head_px", "chest_px"), "thigh": ("thigh_px", "chest_px"),
        "calf": ("calf_px", "chest_px")}
+
+
+def _routes(store: Store):
+    """The body routes module, handed in on the game at the load
+    (issue #1794): the route vocabulary and the read's fingerprint
+    live in the machinery's package, and this layer may not import
+    it. A game loaded without it is refused in plain words."""
+    routes = store.game.body_routes
+    if routes is None:
+        raise ValueError("this game was loaded without its body routes — "
+                         "load it through load_game, which hands them in")
+    return routes
 
 
 def _doc(store: Store, type_id: str, subject_id: str) -> dict:
@@ -94,11 +107,11 @@ def build_sprite_read(store: Store, type_id: str, subject_id: str, step: str = "
     answered stand UNMEASURED with the reason."""
     doc = _doc(store, type_id, subject_id)
     spec = store.game.step_spec(type_id, step)
-    if not bodyroute.route_field(spec):
+    if not _routes(store).route_field(spec):
         raise ValueError(f"{type_id}/{step} declares no body route — its subjects "
                          f"finish the step on the mesh route, as always")
     data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
-    if bodyroute.route_of(data) != "sprite":
+    if _routes(store).route_of(data) != "sprite":
         raise ValueError(f"{subject_id}'s {step} step is on the mesh route — "
                          f"set its route to sprite before taking a sprite read")
     names = [str(m) for m in data.get("measures") or []]
@@ -108,7 +121,7 @@ def build_sprite_read(store: Store, type_id: str, subject_id: str, step: str = "
         if proportion.measure_views(name) is None:
             raise ValueError(f"unknown measure {name}. "
                              f"Known measures: {', '.join(proportion.measure_names())}")
-    pictures = bodyroute.recorded_pictures(doc, step)
+    pictures = _routes(store).recorded_pictures(doc, step, picreg)
     if not pictures:
         raise ValueError(f"{subject_id}'s {step} step holds no approved picture — "
                          f"there is nothing to take a read from")
@@ -145,8 +158,8 @@ def build_sprite_read(store: Store, type_id: str, subject_id: str, step: str = "
                           f"readable silhouette")
             entry = {"id": name, "unmeasured": reason}
         entries.append(entry)
-    read = {"kind": bodyroute.READ_KIND, "route": "sprite", "step": step,
-            "fingerprint": bodyroute.fingerprint(doc, step, data),
+    read = {"kind": _routes(store).READ_KIND, "route": "sprite", "step": step,
+            "fingerprint": _routes(store).fingerprint(doc, step, data, picreg),
             "taken_at": now(), "taken_by": _by_name(by),
             "pictures": [{"path": p["path"], "view": p["view"]} for p in pictures],
             "measures": entries}
@@ -166,9 +179,9 @@ def sprite_read_view(store: Store, type_id: str, subject_id: str, step: str = "b
     doc = _doc(store, type_id, subject_id)
     spec = store.game.step_spec(type_id, step)
     data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
-    offered = bodyroute.route_field(spec)
+    offered = _routes(store).route_field(spec)
     return {"type": type_id, "id": subject_id, "step": step,
             "route_option": offered,
-            "route": bodyroute.route_of(data) if offered else "mesh",
-            "read": bodyroute.stored_read(doc, step),
-            "read_current": bodyroute.current_read(doc, step, data) is not None}
+            "route": _routes(store).route_of(data) if offered else "mesh",
+            "read": _routes(store).stored_read(doc, step),
+            "read_current": _routes(store).current_read(doc, step, data, picreg) is not None}

@@ -218,7 +218,7 @@ def cmd_smoke(a) -> int:
         print(text)
         return 0 if ok else 2
     if a.vram:
-        from depthdriver.core import catalog as catalog_mod
+        from depthdriver import shipcatalog as catalog_mod
 
         print(vram_mod.render_text(vram_mod.rows(catalog_mod.workflows(), doc)))
         return 0

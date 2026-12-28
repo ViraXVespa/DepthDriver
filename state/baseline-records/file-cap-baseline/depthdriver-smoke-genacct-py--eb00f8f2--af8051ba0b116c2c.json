@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/smoke/genacct.py"
+  },
+  "after": [
+    "ac391bd8a7f54448fb7c0d1df201d31e429960806bac04b1341df0f45f9fcd04"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/genacct.py",
+    "bytes": 14282
+  }
+}

@@ -9,7 +9,7 @@ from pathlib import Path
 from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
 
 from depthdriver.comfy import pairs as P
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 WF = REPO / "workflows"
 

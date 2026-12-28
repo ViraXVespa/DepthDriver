@@ -132,7 +132,7 @@ def workflow_variant_problems(rows: list[dict] | None = None, base: Path | None 
     """Every problem in the shipped catalog's generated variants: dangling or dropped DD: inputs,
     and variant files that are missing or stale. Workflows with no saved file are skipped (there
     is nothing to generate from yet, as in the other catalog/file checks)."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     base = base or workflows_dir()
     out: list[str] = []
@@ -207,7 +207,7 @@ def workflow_loader_problems(rows: list[dict] | None = None, base: Path | None =
     the same graph the variant guard builds. A file with no download
     entry, or an entry with no folder, has nothing recorded to disagree
     with; an unreadable workflow file is the other guards' problem."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     base = base or workflows_dir()
     out: list[str] = []
@@ -248,7 +248,7 @@ def workflow_loader_problems(rows: list[dict] | None = None, base: Path | None =
 
 def write_variants(rows: list[dict] | None = None, base: Path | None = None) -> list[Path]:
     """(Re)generate every variant under workflows/api/, removing ones no workflow generates."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     base = base or workflows_dir()
     folder = api_dir(base)

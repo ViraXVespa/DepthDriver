@@ -124,7 +124,7 @@ def fits_problems(lines: list[str]) -> list[str]:
 
 class VramFitsCells(unittest.TestCase):
     """The VRAM.md table's Fits cells judge against the 16 GB profile's own
-    fit computation (depthdriver.core.profiles.fit)."""
+    fit computation (depthdriver.hwprofiles.fit)."""
 
     def test_cells_that_match_the_fit_pass(self):
         self.assertEqual(fits_problems([

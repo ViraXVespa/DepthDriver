@@ -99,7 +99,6 @@ from depthdriver import yamlio
 from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
-from depthdriver.core import catalog
 from depthdriver.core.store import Store
 from depthdriver.grammar import now
 
@@ -133,10 +132,45 @@ FILL_STATES = ("proposed", "approved", "rejected", "failed", "unjudged")
 # shared by both gates.
 
 
-def _shipped_families() -> list[dict]:
+# ---- the shipped catalog, handed in --------------------------------------------
+# The store side may not reach into the machinery's catalog module
+# (issue #1794), so the shipped catalog's reads ride on the Game:
+# load_game hands them in at the load. A game that never came through
+# load_game carries none of them, and a read that needs them refuses
+# in plain words rather than reaching back across the layers.
+
+def _shipped_ref_families(game: Game) -> dict:
+    doc = game.shipped_ref_families
+    if doc is None:
+        raise ValueError("this game was loaded without its shipped catalog — "
+                         "load it through load_game, which hands the catalog in")
+    return doc
+
+
+def _shipped_workflows(game: Game) -> list[dict]:
+    rows = game.shipped_workflows
+    if rows is None:
+        raise ValueError("this game was loaded without its shipped catalog — "
+                         "load it through load_game, which hands the catalog in")
+    return rows
+
+
+def _shipped_workflow(game: Game, workflow_id: str) -> dict | None:
+    return next((w for w in _shipped_workflows(game) if w["id"] == workflow_id), None)
+
+
+def _shipped_kind_words(game: Game) -> dict:
+    words = game.shipped_kind_words
+    if words is None:
+        raise ValueError("this game was loaded without its shipped catalog — "
+                         "load it through load_game, which hands the catalog in")
+    return words
+
+
+def _shipped_families(game: Game) -> list[dict]:
     """The shipped catalog's families, schema-checked (the read gate for
     the catalog half of the families data)."""
-    shipped = catalog.ref_families()
+    shipped = _shipped_ref_families(game)
     problems = validate_schema(shipped, "ref-families", "the shipped reference families")
     if problems:
         raise ValueError("; ".join(problems))
@@ -162,7 +196,7 @@ def _families_in_force(game: Game) -> tuple[list[dict], set[str]]:
     game's own file declares). `load_families` returns the merge and
     `families_with_origin` reads the origins off it, so the two never
     validate the same file twice between them."""
-    families = _shipped_families()
+    families = _shipped_families(game)
     own: set[str] = set()
     doc = _game_families_doc(game)
     if doc is not None:
@@ -248,7 +282,7 @@ def families_with_origin(game: Game) -> list[dict]:
     invention), or "game-replaces" (the game's file replaces the shipped
     family of that id whole). The editor's and the survey's reading."""
     families, own = _families_in_force(game)
-    shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+    shipped = {f["id"] for f in _shipped_ref_families(game).get("families") or []}
     out = []
     for fam in families:
         item = dict(fam)
@@ -317,7 +351,7 @@ def set_family(game: Game, family) -> dict:
     else:
         families.append(checked)
     _write_families(game, families)
-    shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+    shipped = {f["id"] for f in _shipped_ref_families(game).get("families") or []}
     return {**checked, "origin": "game-replaces" if checked["id"] in shipped else "game"}
 
 
@@ -330,7 +364,7 @@ def remove_family(game: Game, family_id: str) -> dict:
     families = game_families(game)
     kept = [f for f in families if f["id"] != family_id]
     if len(kept) == len(families):
-        shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+        shipped = {f["id"] for f in _shipped_ref_families(game).get("families") or []}
         if family_id in shipped:
             raise ValueError(f"the {family_id} family ships with DepthDriver and your game "
                              f"does not replace it — there is nothing of yours to remove; "
@@ -338,7 +372,7 @@ def remove_family(game: Game, family_id: str) -> dict:
         known = ", ".join(f["id"] for f in load_families(game)["families"]) or "none"
         raise ValueError(f"no reference family {family_id!r} — the families are: {known}")
     _write_families(game, kept)
-    shipped = {f["id"] for f in catalog.ref_families().get("families") or []}
+    shipped = {f["id"] for f in _shipped_ref_families(game).get("families") or []}
     return {"id": family_id, "restored": family_id in shipped}
 
 
@@ -1141,11 +1175,11 @@ def validate_rule(game: Game, type_id: str, rule,
         known = ", ".join(game.steps(type_id))
         raise ValueError(f"a {type_id} has no step {out_when['step']!r} — its steps are: {known}")
     if "kind" in out_when:
-        kinds = sorted({w["kind"] for w in catalog.workflows()})
+        kinds = sorted({w["kind"] for w in _shipped_workflows(game)})
         if out_when["kind"] not in kinds:
             raise ValueError(f"no kind of run is called {out_when['kind']!r} — the kinds are: "
                              f"{', '.join(kinds)}")
-    if "workflow" in out_when and catalog.workflow(out_when["workflow"]) is None:
+    if "workflow" in out_when and _shipped_workflow(game, out_when["workflow"]) is None:
         raise ValueError(f"no workflow is called {out_when['workflow']!r}")
     use = rule.get("use")
     if not isinstance(use, list) or not use:
@@ -1275,8 +1309,8 @@ def _step_label(game: Game, type_id: str, step: str) -> str:
     return step
 
 
-def _kind_words(kind: str) -> str:
-    words = catalog.KIND_WORDS.get(kind, kind)
+def _kind_words(game: Game, kind: str) -> str:
+    words = _shipped_kind_words(game).get(kind, kind)
     if len(words) > 1 and words[1].islower():
         words = words[0].lower() + words[1:]
     return words
@@ -1316,9 +1350,9 @@ def rule_words(game: Game, type_id: str, rule: dict,
     if when.get("step"):
         parts.append(f"the run is the {_step_label(game, type_id, str(when['step']))} step")
     if when.get("kind"):
-        parts.append(f"the run makes {_kind_words(str(when['kind']))}")
+        parts.append(f"the run makes {_kind_words(game, str(when['kind']))}")
     if when.get("workflow"):
-        wf = catalog.workflow(str(when["workflow"]))
+        wf = _shipped_workflow(game, str(when["workflow"]))
         parts.append(f"the run uses the {(wf or {}).get('label') or when['workflow']} workflow")
     uses = ", then ".join(use_words(game, type_id, n, signatures)
                           for n in rule.get("use") or [])
@@ -1443,7 +1477,7 @@ def workflow_ref_declaration(game: Game, workflow_id: str) -> dict | None:
     """The `refs:` declaration on one workflow's catalog entry, validated —
     or None when the entry carries none. A declaration naming a family
     that does not exist is refused in plain words here, at the reading."""
-    w = catalog.workflow(workflow_id)
+    w = _shipped_workflow(game, workflow_id)
     if w is None:
         raise ValueError(f"no workflow is called {workflow_id!r}")
     decl = w.get("refs")
@@ -1643,7 +1677,7 @@ def all_associations(game: Game) -> list[tuple[dict, str | None]]:
             return
         rows.append((assoc, None))
 
-    for w in catalog.workflows():
+    for w in _shipped_workflows(game):
         if w.get("refs") is not None:
             add(w["refs"], f"workflow:{w['id']}", f"the {w.get('label') or w['id']} workflow",
                 f"the {w.get('label') or w['id']} workflow's refs declaration")

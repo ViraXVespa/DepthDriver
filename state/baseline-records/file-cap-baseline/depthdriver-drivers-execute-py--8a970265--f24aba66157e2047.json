@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/drivers/execute.py"
+  },
+  "after": [
+    "d41aed531bbd4acae9f8cd10092295a2436fa63332efb77af2a9e3954a04f502"
+  ],
+  "entry": {
+    "path": "depthdriver/drivers/execute.py",
+    "bytes": 10338,
+    "raises": [
+      {
+        "from": null,
+        "to": 10089,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 10089,
+        "to": 10346,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
+      }
+    ]
+  }
+}

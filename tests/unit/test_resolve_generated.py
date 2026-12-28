@@ -47,7 +47,7 @@ class Registry(unittest.TestCase):
                      "docs/CLI.md",
                      "design/mcp-server.md",
                      "design/roadmap.yaml",
-                     "depthdriver/core/buildlist.py",
+                     "depthdriver/buildlist/__init__.py",
                      "workflows/edit/some-workflow.json",
                      "docs/GOLDEN.md",
                      "tools/resolve_generated.py"]:
@@ -68,9 +68,9 @@ class Registry(unittest.TestCase):
 
     def test_a_conflicted_source_refuses_its_generated_file(self):
         entry = resolve_generated.entry_for("tests/fixtures/minigame/depthdriver/BUILD.md")
-        unmerged = ["tests/fixtures/minigame/depthdriver/BUILD.md", "depthdriver/core/buildlist.py"]
+        unmerged = ["tests/fixtures/minigame/depthdriver/BUILD.md", "depthdriver/buildlist/__init__.py"]
         self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
-                         ["depthdriver/core/buildlist.py"])
+                         ["depthdriver/buildlist/__init__.py"])
 
     def test_a_conflicted_app_source_refuses_the_bundle(self):
         entry = resolve_generated.entry_for("depthdriver/studio/app/dist/index.html")

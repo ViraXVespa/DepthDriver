@@ -118,7 +118,7 @@ names the route actually used.
 ## A job of record
 
 Execution through the seam is a job in the one job registry
-(`core/jobs.py`, the file the studio and the MCP server share), started
+(`depthdriver/jobs/__init__.py`, the package the studio and the MCP server share), started
 by `drivers/execute.py`:
 
 - **CLI:** `dd run --backend <id>` (or any `dd run` in a game whose
@@ -166,4 +166,4 @@ A step's output-spec checks (size, alpha, key colour, count — #1808
 step 5) are route-neutral by construction: they read the artifact,
 not the route. What this build does not add is a new check layer; a
 check that does not exist yet is named "not proven" in the step
-record's terms (core/notproven.py) rather than implied.
+record's terms (depthdriver/notproven/__init__.py) rather than implied.

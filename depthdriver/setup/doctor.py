@@ -21,7 +21,8 @@ from depthdriver.config.host import load_host, physical_file, who
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate
 from depthdriver.config.uses import effective_uses
-from depthdriver.core import catalog, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup.discovery import _blender
 
 _FIX = [0]
