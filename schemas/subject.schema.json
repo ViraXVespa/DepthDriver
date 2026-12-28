@@ -58,7 +58,7 @@
     },
     "chain": {
       "type": "object",
-      "description": "The subject's own chain edits (S5): the changes this record makes to its type's step chain, committed with the record and applied by depthdriver/core/chain.py. Written as one object holding `edits`; each edit names its change (`op`: bypass, remove, move, insert, params, link or unlink) and the step it names, and may carry where a moved or inserted step sits (`to`, a step id or null for the end), an inserted step's `kind`, `stage` and `label`, a step's own settings (`params`, plain values) or the step its settings are linked from (`with`). Whether the edits make sense against the type's chain is Store.validate()'s to judge through chain.apply_edits; this floor is their shape.",
+      "description": "The subject's own chain edits (S5): the changes this record makes to its type's step chain, committed with the record and applied by depthdriver/chain. Written as one object holding `edits`; each edit names its change (`op`: bypass, remove, move, insert, params, link or unlink) and the step it names, and may carry where a moved or inserted step sits (`to`, a step id or null for the end), an inserted step's `kind`, `stage` and `label`, a step's own settings (`params`, plain values) or the step its settings are linked from (`with`). Whether the edits make sense against the type's chain is Store.validate()'s to judge through chain.apply_edits; this floor is their shape.",
       "properties": {
         "edits": {
           "type": "array",

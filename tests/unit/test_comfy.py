@@ -10,7 +10,7 @@ from tests.helpers import REPO, TempDirCase
 
 from depthdriver.comfy import client as C
 from depthdriver.comfy import workflows as W
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 WF = REPO / "workflows"
 QWEN = "qwen_image_2.1_int8_convrot.safetensors"

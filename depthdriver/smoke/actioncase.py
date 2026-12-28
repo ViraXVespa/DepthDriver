@@ -1,7 +1,7 @@
 """Split out of smoke/cases.py (issue #961): the action-case builder — one case derived per declared action (and one per territory declaration), its inputs and declaration checks in actioncase_parts."""
 from __future__ import annotations
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.smoke import driverid, expects, judgeid
 from depthdriver.smoke.actioncase_parts import (_check_declaration,
                                                 _declared_inputs)

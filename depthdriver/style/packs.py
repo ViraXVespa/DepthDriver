@@ -26,7 +26,7 @@ from pathlib import Path
 
 from depthdriver import shared, yamlio
 from depthdriver.config.schema import validate
-from depthdriver.core import chain as chain_mod
+from depthdriver import chain as chain_mod
 
 SCHEMA = "dd.style/1"
 FILE = "style.yaml"
@@ -299,7 +299,7 @@ def validate_pack(pack: dict, where: str = "pack") -> list[str]:
     The schema already checked the shape; this checks what the schema cannot: chain stages
     and step kinds the chain knows, suggested workflows that exist, reference pictures that
     are in the pack's folder, and export sizes that are whole pixels."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
     from depthdriver import hwprofiles as profiles
 
     out: list[str] = []

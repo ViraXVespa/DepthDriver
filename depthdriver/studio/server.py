@@ -29,7 +29,7 @@ import os
 from pathlib import Path
 
 from depthdriver.config.load import Game
-from depthdriver.core.jobs import Registry
+from depthdriver.jobs import Registry
 
 from .api import Api
 from .backend import Backend

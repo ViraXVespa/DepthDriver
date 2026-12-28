@@ -42,7 +42,6 @@ from __future__ import annotations
 
 from depthdriver.config.host import who
 from depthdriver.config.load import Game
-from depthdriver.core import catalog
 from depthdriver.core.store import Store, empty_voice
 from depthdriver.grammar import citation, now, parse_citation
 
@@ -431,6 +430,32 @@ def _check_voice_use_name(name: str) -> None:
                          f"family, like 'enrolment/anchor' — got {name!r}")
 
 
+# ---- the shipped catalog, handed in --------------------------------------------
+# The store side may not reach into the machinery's catalog module
+# (issue #1794), so the shipped catalog's reads ride on the Game:
+# load_game hands them in at the load, and a game that never came
+# through load_game is refused in plain words rather than read past.
+
+def _shipped_workflows(game: Game) -> list[dict]:
+    rows = game.shipped_workflows
+    if rows is None:
+        raise ValueError("this game was loaded without its shipped catalog — "
+                         "load it through load_game, which hands the catalog in")
+    return rows
+
+
+def _shipped_workflow(game: Game, workflow_id: str) -> dict | None:
+    return next((w for w in _shipped_workflows(game) if w["id"] == workflow_id), None)
+
+
+def _shipped_kind_words(game: Game) -> dict:
+    words = game.shipped_kind_words
+    if words is None:
+        raise ValueError("this game was loaded without its shipped catalog — "
+                         "load it through load_game, which hands the catalog in")
+    return words
+
+
 def validate_voice_rule(game: Game, type_id: str, rule) -> dict:
     """One voice Situation, checked and normalised, or refused in plain
     words. The shape is the pool's: {"when": {...}, "use": [...]} — the
@@ -464,11 +489,11 @@ def validate_voice_rule(game: Game, type_id: str, rule) -> dict:
         raise ValueError(f"a {type_id} has no step {out_when['step']!r} — its steps "
                          f"are: {known}")
     if "kind" in out_when:
-        kinds = sorted({w["kind"] for w in catalog.workflows()})
+        kinds = sorted({w["kind"] for w in _shipped_workflows(game)})
         if out_when["kind"] not in kinds:
             raise ValueError(f"no kind of run is called {out_when['kind']!r} — the "
                              f"kinds are: {', '.join(kinds)}")
-    if "workflow" in out_when and catalog.workflow(out_when["workflow"]) is None:
+    if "workflow" in out_when and _shipped_workflow(game, out_when["workflow"]) is None:
         raise ValueError(f"no workflow is called {out_when['workflow']!r}")
     use = rule.get("use")
     if not isinstance(use, list) or not use:
@@ -494,10 +519,10 @@ def voice_use_words(name: str) -> str:
     return f"{family} — {slot}"
 
 
-def _kind_words(kind: str) -> str:
+def _kind_words(game: Game, kind: str) -> str:
     """A workflow kind in mid-sentence words (the pool's rule_words
-    helper, carried over: catalog.KIND_WORDS' sentence form)."""
-    words = catalog.KIND_WORDS.get(kind, kind)
+    helper, carried over: the shipped kind words' sentence form)."""
+    words = _shipped_kind_words(game).get(kind, kind)
     if len(words) > 1 and words[1].islower():
         words = words[0].lower() + words[1:]
     return words
@@ -513,9 +538,9 @@ def voice_rule_words(game: Game, type_id: str, rule: dict) -> str:
     if when.get("step"):
         parts.append(f"the run is the {_step_label(game, type_id, str(when['step']))} step")
     if when.get("kind"):
-        parts.append(f"the run makes {_kind_words(str(when['kind']))}")
+        parts.append(f"the run makes {_kind_words(game, str(when['kind']))}")
     if when.get("workflow"):
-        wf = catalog.workflow(str(when["workflow"]))
+        wf = _shipped_workflow(game, str(when["workflow"]))
         parts.append(f"the run uses the {(wf or {}).get('label') or when['workflow']} workflow")
     uses = ", then ".join(voice_use_words(n) for n in rule.get("use") or [])
     return f"When {' and '.join(parts)}, use {uses}."
@@ -538,7 +563,7 @@ def set_voice_ref_rules(store: Store, type_id: str, subject_id: str, rules,
     """
     doc = _doc(store, type_id, subject_id)
     if not isinstance(rules, list):
-        raise ValueError("Situations are a list of rules")
+        raise Va
     checked = [validate_voice_rule(store.game, type_id, rule) for rule in rules]
     seen: set[str] = set()
     for rule in checked:

@@ -89,31 +89,43 @@
   },
   {
     "path": "depthdriver/buildlist/__init__.py",
-    "bytes": 18363,
+    "bytes": 18396,
     "raises": [
       {
         "from": null,
         "to": 18363,
         "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
         "issue": "#1794"
+      },
+      {
+        "from": 18363,
+        "to": 18396,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/catalog/bricks.py",
-    "bytes": 16631,
+    "bytes": 16651,
     "raises": [
       {
         "from": null,
         "to": 16631,
         "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
         "issue": "#1914"
+      },
+      {
+        "from": 16631,
+        "to": 16651,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/catalog/scenarios.py",
-    "bytes": 41029,
+    "bytes": 41039,
     "raises": [
       {
         "from": 29596,
@@ -144,6 +156,24 @@
         "to": 41029,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 41029,
+        "to": 41039,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/chain/__init__.py",
+    "bytes": 28508,
+    "raises": [
+      {
+        "from": null,
+        "to": 28508,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -167,7 +197,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68506,
+    "bytes": 68511,
     "raises": [
       {
         "from": 51536,
@@ -384,6 +414,12 @@
         "to": 68506,
         "reason": "DD #1794 M3: cli/main.py's imports re-point at the moved modules (buildlist, hwprofiles, skills, status, typedrift, flow) and its keyset gate's profiles import follows the move \u2014 the split import lines run longer than the core imports they replace, on the merged tree",
         "issue": "#1794"
+      },
+      {
+        "from": 68506,
+        "to": 68511,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
@@ -515,7 +551,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 38694,
+    "bytes": 38297,
     "raises": [
       {
         "from": 28750,
@@ -546,42 +582,48 @@
         "to": 38297,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
-      },
-      {
-        "from": 38297,
-        "to": 38694,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
       }
     ]
   },
   {
     "path": "depthdriver/comfy/pairs.py",
-    "bytes": 13395,
+    "bytes": 13405,
     "raises": [
       {
         "from": null,
         "to": 13395,
         "reason": "DD #2763: pairs.py carries the pair's file and recipe exemption tables \u2014 the adopted row's deliberate divergence, recorded as data beside the guard that judges it",
         "issue": "#2763"
+      },
+      {
+        "from": 13395,
+        "to": 13405,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/comfy/variants.py",
-    "bytes": 13535,
+    "bytes": 13565,
     "raises": [
       {
         "from": null,
         "to": 13535,
         "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
         "issue": "#1745"
+      },
+      {
+        "from": 13535,
+        "to": 13565,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/comfy/workflows.py",
-    "bytes": 41517,
+    "bytes": 41521,
     "raises": [
       {
         "from": 38374,
@@ -594,6 +636,12 @@
         "to": 41517,
         "reason": "DD #2751: the fill splices an empty-named LoRA loader out of a run fill (depthdriver/comfy/workflows.py)",
         "issue": "#2751"
+      },
+      {
+        "from": 41517,
+        "to": 41521,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
@@ -659,7 +707,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 47716,
+    "bytes": 49521,
     "raises": [
       {
         "from": 35228,
@@ -750,12 +798,30 @@
         "to": 47716,
         "reason": "the look lock (issue #1816): look_for and the track/camera resolution in style_for",
         "issue": "#1816"
+      },
+      {
+        "from": 47716,
+        "to": 48533,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 48533,
+        "to": 49020,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 49020,
+        "to": 49521,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/config/uses.py",
-    "bytes": 18909,
+    "bytes": 18919,
     "raises": [
       {
         "from": null,
@@ -780,12 +846,18 @@
         "to": 18909,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 18909,
+        "to": 18919,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/core/backends.py",
-    "bytes": 63509,
+    "bytes": 63541,
     "raises": [
       {
         "from": 25841,
@@ -828,36 +900,18 @@
         "to": 63509,
         "reason": "delete on both store backends: the files backend takes the record file and its index row out, SQLite takes the row and records the removal in its change record",
         "issue": "#1954"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/chain.py",
-    "bytes": 28498,
-    "raises": [
-      {
-        "from": 26280,
-        "to": 27949,
-        "reason": "chain edits refuse a linked step as a link target and a non-string step id, and a dangling unlink names its own step",
-        "issue": "#1890"
       },
       {
-        "from": 27949,
-        "to": 28489,
-        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
-        "issue": "#1905"
-      },
-      {
-        "from": 28489,
-        "to": 28498,
-        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
-        "issue": "#1785"
+        "from": 63509,
+        "to": 63541,
+        "reason": "DD #1794 M4: the family lock stands in the foundation (depthdriver/filelock.py) and the job registry in its own package (depthdriver/jobs); the store's lock import re-points downward and every registry importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/core/check.py",
-    "bytes": 20459,
+    "bytes": 20492,
     "raises": [
       {
         "from": 11150,
@@ -966,24 +1020,12 @@
         "to": 20474,
         "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
         "issue": "#2893"
-      }
-    ]
-  },
-  {
-    "path": "depthdriver/core/jobs.py",
-    "bytes": 22219,
-    "raises": [
-      {
-        "from": 16895,
-        "to": 21908,
-        "reason": "the jobs registry takes one cross-process lock, caps retained events, and refuses a second GPU job while one is queued or running",
-        "issue": "#1847"
       },
       {
-        "from": 21908,
-        "to": 22219,
-        "reason": "the seen stamp and its route: the jobs record and the studio API grew by the record they now carry",
-        "issue": "#1903"
+        "from": 20459,
+        "to": 20492,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
@@ -1013,7 +1055,7 @@
   },
   {
     "path": "depthdriver/core/store.py",
-    "bytes": 91019,
+    "bytes": 91402,
     "raises": [
       {
         "from": 46812,
@@ -1128,12 +1170,18 @@
         "to": 92423,
         "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
         "issue": "#1802"
+      },
+      {
+        "from": 91019,
+        "to": 91402,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 280856,
+    "bytes": 281170,
     "raises": [
       {
         "from": 161972,
@@ -1362,12 +1410,18 @@
         "to": 280856,
         "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
         "issue": "#1794"
+      },
+      {
+        "from": 280856,
+        "to": 281170,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 128451,
+    "bytes": 128456,
     "raises": [
       {
         "from": 103812,
@@ -1488,6 +1542,12 @@
         "to": 128451,
         "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
         "issue": "#1794"
+      },
+      {
+        "from": 128451,
+        "to": 128456,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
@@ -1535,7 +1595,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 152488,
+    "bytes": 153975,
     "raises": [
       {
         "from": 139316,
@@ -1559,6 +1619,12 @@
         "from": 152457,
         "to": 152488,
         "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
+        "issue": "#1794"
+      },
+      {
+        "from": 152488,
+        "to": 153975,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
     ]
@@ -1647,7 +1713,15 @@
   },
   {
     "path": "depthdriver/data/voice.py",
-    "bytes": 32115
+    "bytes": 33164,
+    "raises": [
+      {
+        "from": 32115,
+        "to": 33164,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
   },
   {
     "path": "depthdriver/dialog.py",
@@ -1679,7 +1753,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 34465,
+    "bytes": 33132,
     "raises": [
       {
         "from": null,
@@ -1734,12 +1808,6 @@
         "to": 33132,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
         "issue": "#2916"
-      },
-      {
-        "from": 33132,
-        "to": 34465,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
       }
     ]
   },
@@ -1775,7 +1843,7 @@
   },
   {
     "path": "depthdriver/drivers/execute.py",
-    "bytes": 10343,
+    "bytes": 10338,
     "raises": [
       {
         "from": null,
@@ -1812,18 +1880,6 @@
   {
     "path": "depthdriver/drivers/mesh.py",
     "bytes": 10158
-  },
-  {
-    "path": "depthdriver/drivers/poseframes.py",
-    "bytes": 12054,
-    "raises": [
-      {
-        "from": null,
-        "to": 12054,
-        "reason": "the pose-frame driver holds the walk maps, the lift check, the facing check and the plain-ground cut",
-        "issue": "#3094"
-      }
-    ]
   },
   {
     "path": "depthdriver/drivers/proportion.py",
@@ -1905,7 +1961,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 60278,
+    "bytes": 60288,
     "raises": [
       {
         "from": 34375,
@@ -2020,6 +2076,12 @@
         "to": 60278,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 60278,
+        "to": 60288,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -2055,12 +2117,30 @@
   },
   {
     "path": "depthdriver/flow/__init__.py",
-    "bytes": 15307,
+    "bytes": 15630,
     "raises": [
       {
         "from": null,
         "to": 15307,
         "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
+      },
+      {
+        "from": 15307,
+        "to": 15345,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 15345,
+        "to": 15368,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 15368,
+        "to": 15630,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
       }
     ]
@@ -2145,7 +2225,7 @@
   },
   {
     "path": "depthdriver/hwprofiles/__init__.py",
-    "bytes": 17406,
+    "bytes": 17408,
     "raises": [
       {
         "from": null,
@@ -2155,9 +2235,9 @@
       },
       {
         "from": 17398,
-        "to": 17406,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
+        "to": 17408,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -2432,12 +2512,24 @@
     "bytes": 18426
   },
   {
+    "path": "depthdriver/jobs/__init__.py",
+    "bytes": 20594,
+    "raises": [
+      {
+        "from": null,
+        "to": 20594,
+        "reason": "DD #1794 M4: the family lock stands in the foundation (depthdriver/filelock.py) and the job registry in its own package (depthdriver/jobs); the store's lock import re-points downward and every registry importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/mcp/evals.py",
     "bytes": 13675
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 240014,
+    "bytes": 240046,
     "raises": [
       {
         "from": 177543,
@@ -2678,6 +2770,12 @@
         "to": 240014,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 240014,
+        "to": 240046,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
@@ -2837,7 +2935,7 @@
   },
   {
     "path": "depthdriver/ops/cli.py",
-    "bytes": 16822,
+    "bytes": 16832,
     "raises": [
       {
         "from": 15690,
@@ -2856,12 +2954,18 @@
         "to": 16822,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 16822,
+        "to": 16832,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 27822,
+    "bytes": 27832,
     "raises": [
       {
         "from": 16106,
@@ -2910,12 +3014,18 @@
         "to": 27822,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 27822,
+        "to": 27832,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/setup/core.py",
-    "bytes": 12153,
+    "bytes": 12163,
     "raises": [
       {
         "from": null,
@@ -2946,12 +3056,18 @@
         "to": 12153,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 12153,
+        "to": 12163,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/setup/doctor.py",
-    "bytes": 31540,
+    "bytes": 31550,
     "raises": [
       {
         "from": null,
@@ -2969,6 +3085,12 @@
         "from": 31503,
         "to": 31540,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 31540,
+        "to": 31550,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
     ]
@@ -3031,19 +3153,25 @@
   },
   {
     "path": "depthdriver/smoke/cases.py",
-    "bytes": 12786,
+    "bytes": 12806,
     "raises": [
       {
         "from": 12783,
         "to": 12786,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 12786,
+        "to": 12806,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/cli.py",
-    "bytes": 21443,
+    "bytes": 21442,
     "raises": [
       {
         "from": 18860,
@@ -3085,7 +3213,7 @@
   },
   {
     "path": "depthdriver/smoke/coverage.py",
-    "bytes": 42945,
+    "bytes": 42955,
     "raises": [
       {
         "from": 42065,
@@ -3098,6 +3226,12 @@
         "to": 42950,
         "reason": "issue #2340 iteration 4: the settle leg's direction cure \u2014 the direction_contradiction outcome in the proportion gates leg (corroborate.py) and its own bucket in the reviewer-reliability counting (coverage.py)",
         "issue": "#2340"
+      },
+      {
+        "from": 42945,
+        "to": 42955,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -3129,7 +3263,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 36656,
+    "bytes": 36478,
     "raises": [
       {
         "from": 34503,
@@ -3151,9 +3285,9 @@
       },
       {
         "from": 36468,
-        "to": 36656,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
+        "to": 36478,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -3210,7 +3344,7 @@
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 124791,
+    "bytes": 124801,
     "raises": [
       {
         "from": 87525,
@@ -3307,12 +3441,18 @@
         "to": 124791,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 124791,
+        "to": 124801,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 95333,
+    "bytes": 95254,
     "raises": [
       {
         "from": 85088,
@@ -3412,9 +3552,9 @@
       },
       {
         "from": 95225,
-        "to": 95333,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
+        "to": 95254,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -3432,7 +3572,7 @@
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 145067,
+    "bytes": 143057,
     "raises": [
       {
         "from": 126749,
@@ -3469,12 +3609,6 @@
         "to": 143057,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
-      },
-      {
-        "from": 143057,
-        "to": 145067,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
       }
     ]
   },
@@ -3552,7 +3686,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 40754,
+    "bytes": 40752,
     "raises": [
       {
         "from": 23790,
@@ -3606,7 +3740,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 11572,
+    "bytes": 11633,
     "raises": [
       {
         "from": null,
@@ -3636,6 +3770,18 @@
         "from": 11540,
         "to": 11572,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 11572,
+        "to": 11610,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 11610,
+        "to": 11633,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
         "issue": "#1794"
       }
     ]
@@ -3706,7 +3852,7 @@
   },
   {
     "path": "depthdriver/studio/film.py",
-    "bytes": 16629,
+    "bytes": 16624,
     "raises": [
       {
         "from": null,
@@ -3742,7 +3888,7 @@
   },
   {
     "path": "depthdriver/studio/hardware.py",
-    "bytes": 17175,
+    "bytes": 17185,
     "raises": [
       {
         "from": 14976,
@@ -3773,12 +3919,18 @@
         "to": 17175,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 17175,
+        "to": 17185,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24084,
+    "bytes": 24079,
     "raises": [
       {
         "from": 22000,
@@ -3808,7 +3960,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 99379,
+    "bytes": 95185,
     "raises": [
       {
         "from": 88940,
@@ -3866,21 +4018,15 @@
       },
       {
         "from": 95180,
-        "to": 98819,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
-      },
-      {
-        "from": 98819,
-        "to": 99379,
-        "reason": "the pose-frame driver holds the walk maps, the lift check, the facing check and the plain-ground cut",
-        "issue": "#3094"
+        "to": 95185,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 51264,
+    "bytes": 51269,
     "raises": [
       {
         "from": 46348,
@@ -3929,6 +4075,12 @@
         "to": 51264,
         "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
         "issue": "#1794"
+      },
+      {
+        "from": 51264,
+        "to": 51269,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
@@ -3976,7 +4128,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 27572,
+    "bytes": 27705,
     "raises": [
       {
         "from": 21244,
@@ -4049,12 +4201,24 @@
         "to": 27572,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 27572,
+        "to": 27610,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 27610,
+        "to": 27705,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 24336,
+    "bytes": 24331,
     "raises": [
       {
         "from": 17201,
@@ -4090,7 +4254,7 @@
   },
   {
     "path": "depthdriver/studio/subjects.py",
-    "bytes": 13906,
+    "bytes": 13901,
     "raises": [
       {
         "from": 12011,
@@ -4108,7 +4272,7 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 50104,
+    "bytes": 50099,
     "raises": [
       {
         "from": 48056,
@@ -4360,7 +4524,7 @@
   },
   {
     "path": "depthdriver/style/packs.py",
-    "bytes": 21847,
+    "bytes": 21852,
     "raises": [
       {
         "from": 11208,
@@ -4396,6 +4560,12 @@
         "from": 21806,
         "to": 21847,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 21847,
+        "to": 21852,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
     ]
@@ -4590,7 +4760,7 @@
   },
   {
     "path": "tests/e2e/e2e.py",
-    "bytes": 325174,
+    "bytes": 325184,
     "raises": [
       {
         "from": null,
@@ -4615,6 +4785,12 @@
         "to": 325174,
         "reason": "DD #2872: re-banked under the current pair at the second merge-up",
         "issue": "#2872"
+      },
+      {
+        "from": 325174,
+        "to": 325184,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -4884,7 +5060,7 @@
   },
   {
     "path": "tests/unit/test_body_route.py",
-    "bytes": 15461,
+    "bytes": 15538,
     "raises": [
       {
         "from": null,
@@ -4896,6 +5072,12 @@
         "from": 15438,
         "to": 15461,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 15461,
+        "to": 15538,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
       }
     ]
@@ -4932,7 +5114,7 @@
   },
   {
     "path": "tests/unit/test_building_views.py",
-    "bytes": 16109,
+    "bytes": 16184,
     "raises": [
       {
         "from": null,
@@ -4945,12 +5127,24 @@
         "to": 16109,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 16109,
+        "to": 16119,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 16119,
+        "to": 16184,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tests/unit/test_catalog_forms.py",
-    "bytes": 14047,
+    "bytes": 14057,
     "raises": [
       {
         "from": null,
@@ -4963,12 +5157,18 @@
         "to": 14047,
         "reason": "the CandidateDeclarations tests (issue #2930): the catalog candidates section's declaration fields, its no-workflow-load honesty, and the workflows document's validation",
         "issue": "#2930"
+      },
+      {
+        "from": 14047,
+        "to": 14057,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tests/unit/test_chain.py",
-    "bytes": 21630,
+    "bytes": 21625,
     "raises": [
       {
         "from": null,
@@ -5136,7 +5336,7 @@
   },
   {
     "path": "tests/unit/test_comfy.py",
-    "bytes": 73453,
+    "bytes": 73463,
     "raises": [
       {
         "from": null,
@@ -5173,12 +5373,18 @@
         "to": 73453,
         "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
         "issue": "#2928"
+      },
+      {
+        "from": 73453,
+        "to": 73463,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tests/unit/test_config.py",
-    "bytes": 63154,
+    "bytes": 63377,
     "raises": [
       {
         "from": null,
@@ -5209,12 +5415,24 @@
         "to": 63158,
         "reason": "the hardware-need census gains composite in the needs-none action list (issue #2894): the new action carried in the catalog test's standing expectation",
         "issue": "#2894"
+      },
+      {
+        "from": 63154,
+        "to": 63164,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 63164,
+        "to": 63377,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tests/unit/test_cutout.py",
-    "bytes": 17085,
+    "bytes": 17095,
     "raises": [
       {
         "from": null,
@@ -5233,6 +5451,12 @@
         "to": 17085,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 17085,
+        "to": 17095,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -5358,7 +5582,7 @@
   },
   {
     "path": "tests/unit/test_driverid.py",
-    "bytes": 10174,
+    "bytes": 10184,
     "raises": [
       {
         "from": null,
@@ -5371,6 +5595,12 @@
         "to": 10174,
         "reason": "the depth build's fingerprint move (DD #1062): the move's pin attributes grow test_smoke.py, and the driver carrier census re-pin (99 -> 100 for the new depth case) grows test_driverid.py by one byte",
         "issue": "#1062"
+      },
+      {
+        "from": 10174,
+        "to": 10184,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -5508,7 +5738,7 @@
   },
   {
     "path": "tests/unit/test_flatfinish.py",
-    "bytes": 19964,
+    "bytes": 19954,
     "raises": [
       {
         "from": null,
@@ -5700,7 +5930,7 @@
   },
   {
     "path": "tests/unit/test_jobs.py",
-    "bytes": 14812,
+    "bytes": 14802,
     "raises": [
       {
         "from": null,
@@ -5946,19 +6176,25 @@
   },
   {
     "path": "tests/unit/test_ops.py",
-    "bytes": 39342,
+    "bytes": 39352,
     "raises": [
       {
         "from": null,
         "to": 39342,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 39342,
+        "to": 39352,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tests/unit/test_packs.py",
-    "bytes": 33242,
+    "bytes": 33331,
     "raises": [
       {
         "from": null,
@@ -5977,12 +6213,18 @@
         "to": 33252,
         "reason": "the look lock (issue #1816): the pack look and create_pack tests",
         "issue": "#1816"
+      },
+      {
+        "from": 33242,
+        "to": 33331,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tests/unit/test_panel_composite.py",
-    "bytes": 12264,
+    "bytes": 12259,
     "raises": [
       {
         "from": null,
@@ -5994,7 +6236,7 @@
   },
   {
     "path": "tests/unit/test_panel_film.py",
-    "bytes": 37490,
+    "bytes": 37485,
     "raises": [
       {
         "from": null,
@@ -6060,7 +6302,7 @@
   },
   {
     "path": "tests/unit/test_profiles.py",
-    "bytes": 17296,
+    "bytes": 17306,
     "raises": [
       {
         "from": null,
@@ -6084,6 +6326,12 @@
         "from": 17259,
         "to": 17296,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 17296,
+        "to": 17306,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
     ]
@@ -6120,7 +6368,7 @@
   },
   {
     "path": "tests/unit/test_ref_fills.py",
-    "bytes": 29443,
+    "bytes": 29438,
     "raises": [
       {
         "from": null,
@@ -6348,7 +6596,7 @@
   },
   {
     "path": "tests/unit/test_setup.py",
-    "bytes": 46069,
+    "bytes": 46079,
     "raises": [
       {
         "from": null,
@@ -6385,6 +6633,12 @@
         "to": 46069,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 46069,
+        "to": 46079,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -6402,7 +6656,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 787872,
+    "bytes": 787938,
     "raises": [
       {
         "from": null,
@@ -6532,9 +6786,15 @@
       },
       {
         "from": 787575,
-        "to": 787872,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
+        "to": 787665,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 787665,
+        "to": 787938,
+        "reason": "DD #1794 M4: fingerprint move 146's pins stand in test_smoke.py beside the standing attributes",
+        "issue": "#1794"
       }
     ]
   },
@@ -6588,7 +6848,7 @@
   },
   {
     "path": "tests/unit/test_store_flow.py",
-    "bytes": 15775,
+    "bytes": 15993,
     "raises": [
       {
         "from": null,
@@ -6612,6 +6872,12 @@
         "from": 15749,
         "to": 15780,
         "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
+        "issue": "#1794"
+      },
+      {
+        "from": 15775,
+        "to": 15993,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
       }
     ]
@@ -6654,7 +6920,7 @@
   },
   {
     "path": "tests/unit/test_studio.py",
-    "bytes": 472754,
+    "bytes": 472689,
     "raises": [
       {
         "from": null,
@@ -6774,13 +7040,19 @@
   },
   {
     "path": "tests/unit/test_tile_seam.py",
-    "bytes": 11868,
+    "bytes": 11878,
     "raises": [
       {
         "from": null,
         "to": 11868,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 11868,
+        "to": 11878,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
@@ -6804,7 +7076,7 @@
   },
   {
     "path": "tests/unit/test_treatments.py",
-    "bytes": 24376,
+    "bytes": 24371,
     "raises": [
       {
         "from": null,
@@ -6870,7 +7142,7 @@
   },
   {
     "path": "tests/unit/test_uses.py",
-    "bytes": 17243,
+    "bytes": 17253,
     "raises": [
       {
         "from": null,
@@ -6894,6 +7166,12 @@
         "from": 17206,
         "to": 17243,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 17243,
+        "to": 17253,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
     ]
@@ -6966,7 +7244,7 @@
   },
   {
     "path": "tests/unit/test_workflow_variants.py",
-    "bytes": 12718,
+    "bytes": 12728,
     "raises": [
       {
         "from": null,
@@ -6979,12 +7257,18 @@
         "to": 12718,
         "reason": "The adoption's test cures grow three standing test files: the fingerprint pins gain the move's two PRE views (test_smoke), the edit-size tests take the adopted graph's form (test_drivers_run), and the wiring test takes the Qwen encoders' form (test_workflow_variants)",
         "issue": "#2763"
+      },
+      {
+        "from": 12718,
+        "to": 12728,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 43311,
+    "bytes": 43317,
     "raises": [
       {
         "from": 25726,
@@ -7080,6 +7364,12 @@
         "from": 42725,
         "to": 43311,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 43311,
+        "to": 43317,
+        "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
         "issue": "#1794"
       }
     ]
@@ -7204,7 +7494,7 @@
   },
   {
     "path": "tools/candidateset.py",
-    "bytes": 12438,
+    "bytes": 12448,
     "raises": [
       {
         "from": null,
@@ -7216,6 +7506,12 @@
         "from": 12387,
         "to": 12438,
         "reason": "DD #1794 M3: the profiles import re-pointed in the files main's macOS course added (cli/main.py's keyset gate, tools/candidateset.py) \u2014 the split import lines run longer than the core import they replace",
+        "issue": "#1794"
+      },
+      {
+        "from": 12438,
+        "to": 12448,
+        "reason": "DD #1794 M4: the gate cures' re-points \u2014 the studio api's comment names the registry's new home, and the candidateset tool imports the shipped catalog from its package",
         "issue": "#1794"
       }
     ]
@@ -7384,7 +7680,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29223,
+    "bytes": 29169,
     "raises": [
       {
         "from": 15793,
@@ -7433,12 +7729,6 @@
         "to": 29169,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
-      },
-      {
-        "from": 29169,
-        "to": 29223,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
       }
     ]
   },
@@ -8018,7 +8308,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 33425,
+    "bytes": 33420,
     "raises": [
       {
         "from": 30432,

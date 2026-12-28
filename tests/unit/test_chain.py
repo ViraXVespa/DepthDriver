@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.core.check import run_check
 from tests.helpers import MINIGAME, REPO, cleanup, fresh_game
 

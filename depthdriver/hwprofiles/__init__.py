@@ -19,7 +19,7 @@ from pathlib import Path
 
 from depthdriver import shared
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 PROFILES_DIR = shared("profiles")
 DEFAULT = "16gb"

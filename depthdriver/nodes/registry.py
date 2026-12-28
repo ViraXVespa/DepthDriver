@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 
 from depthdriver import yamlio
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 
 class NodesError(Exception):

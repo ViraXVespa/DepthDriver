@@ -1,0 +1,49 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/comfy/client.py"
+  },
+  "entry": {
+    "path": "depthdriver/comfy/client.py",
+    "bytes": 38694,
+    "raises": [
+      {
+        "from": 28750,
+        "to": 29460,
+        "reason": "the host-stack record build (issue #2828): the client's torch read, the runner's run-time stack assembly, enrolment's host carry, and their tests",
+        "issue": "#2828"
+      },
+      {
+        "from": 29460,
+        "to": 34768,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 34768,
+        "to": 34880,
+        "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
+        "issue": "#2916"
+      },
+      {
+        "from": 34880,
+        "to": 37715,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
+      },
+      {
+        "from": 37715,
+        "to": 38297,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
+      },
+      {
+        "from": 38297,
+        "to": 38694,
+        "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
+        "issue": "#3090"
+      }
+    ]
+  }
+}

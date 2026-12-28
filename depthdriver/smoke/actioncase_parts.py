@@ -1,7 +1,7 @@
 """Split out of smoke/cases.py (issue #961): the action case's declared inputs and its declaration checks — the setup and pick refusals. Lifted verbatim out of _action_case."""
 from __future__ import annotations
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.smoke.casecore import _file_hash
 
 def _declared_inputs(decl: dict, action: str) -> tuple[dict, list, dict]:

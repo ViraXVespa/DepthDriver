@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_ref_fills.py"
+  },
+  "after": [
+    "1dafc67dfc17705894eec8cb7175f6818e731e9fcaa4f3be2f9f739cf8a8444c"
+  ],
+  "entry": {
+    "path": "tests/unit/test_ref_fills.py",
+    "bytes": 29438,
+    "raises": [
+      {
+        "from": null,
+        "to": 29440,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 29440,
+        "to": 29443,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

@@ -12,8 +12,9 @@ from pathlib import Path
 from PIL import Image
 
 from depthdriver.config.load import load_game
-from depthdriver.core import bodyroute
+from depthdriver import bodyroute
 from depthdriver import flow
+from depthdriver.core import pictures as picreg
 from depthdriver.core.store import Layout, Store
 from depthdriver.data.bodyroute import build_sprite_read, sprite_read_view
 from depthdriver.drivers import proportion
@@ -87,7 +88,7 @@ class BodyRouteCase(RootCase):
         return kept
 
     def body_row(self, doc: dict, stills: list[dict]) -> dict:
-        rows = flow.states(self.game, doc, stills)
+        rows = flow.states(self.game, doc, stills, pictures=picreg)
         return next(r for r in rows if r["id"] == "body")
 
 
@@ -167,7 +168,7 @@ class SpriteRouteGateTests(BodyRouteCase):
         doc["sections"]["body"]["data"] = {
             "measures": ["head"], "shape": "Plain.", "route": "sprite", "bands": {}}
         self.store.save(doc)
-        rows = flow.states(self.game, doc, [])
+        rows = flow.states(self.game, doc, [], pictures=picreg)
         row = next(r for r in rows if r["id"] == "body")
         self.assertIsNone(row["route"])
         self.assertEqual(row["finish_blocker"], "no_mesh")

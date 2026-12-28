@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 21314,
+    "bytes": 21867,
     "raises": [
       {
         "from": null,
@@ -329,9 +329,27 @@
       },
       {
         "from": 21233,
-        "to": 21314,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
+        "to": 21438,
+        "reason": "DD #1794 M4: the family lock stands in the foundation (depthdriver/filelock.py) and the job registry in its own package (depthdriver/jobs); the store's lock import re-points downward and every registry importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21438,
+        "to": 21531,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21531,
+        "to": 21690,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21690,
+        "to": 21867,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
       }
     ]
   },
@@ -935,7 +953,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21506,
+    "bytes": 21442,
     "raises": [
       {
         "from": null,
@@ -1230,18 +1248,12 @@
         "to": 21442,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
-      },
-      {
-        "from": 21442,
-        "to": 21506,
-        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
-        "issue": "#3090"
       }
     ]
   },
   {
     "path": "docs/ARCHITECTURE.md",
-    "bytes": 9566,
+    "bytes": 9879,
     "raises": [
       {
         "from": 9088,
@@ -1265,6 +1277,12 @@
         "from": 9094,
         "to": 9566,
         "reason": "DD #1794 M3, on the merged tree: ARCHITECTURE re-pointed at the seven packages with main's tail carried whole, the code map's Core machinery packages row, and affected_tests' guard inputs standing over the stage's earlier claims",
+        "issue": "#1794"
+      },
+      {
+        "from": 9566,
+        "to": 9879,
+        "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
         "issue": "#1794"
       }
     ]
@@ -1633,7 +1651,7 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 10379,
+    "bytes": 10417,
     "raises": [
       {
         "from": 8744,

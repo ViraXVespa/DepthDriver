@@ -1,485 +1,450 @@
 {
- "entries": [
-  {
-   "from": "depthdriver.catalog.bricks",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.catalog.scenarios",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.cli.main",
-   "to": "depthdriver.core.compat",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.cli.main",
-   "to": "depthdriver.core.migrations",
-   "class": "consumer->store",
-   "note": "DD #2874 exception: cmd_migrate \u2014 a migration writes the store's own shape; the migration registry is the store layer's own machinery"
-  },
-  {
-   "from": "depthdriver.cli.main",
-   "to": "depthdriver.core.store",
-   "class": "consumer->store",
-   "note": "DD #2874 exception: cmd_migrate \u2014 a migration writes the store's own shape; the migration registry is the store layer's own machinery"
-  },
-  {
-   "from": "depthdriver.cli.main",
-   "to": "depthdriver.data",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.core.backends",
-   "to": "depthdriver.core.jobs",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.bodyroute",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.core.check",
-   "to": "depthdriver.core.migrations",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.core.check",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.core.check",
-   "to": "depthdriver.core.subjectschema",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.core.check",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.core.check",
-   "to": "depthdriver.data.progression",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.core.compat",
-   "to": "depthdriver.config.load",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.compat",
-   "to": "depthdriver.yamlio",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.migrations",
-   "to": "depthdriver.config.load",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.migrations",
-   "to": "depthdriver.config.schema",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.migrations",
-   "to": "depthdriver.yamlio",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.store",
-   "to": "depthdriver.config.host",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.store",
-   "to": "depthdriver.config.load",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.store",
-   "to": "depthdriver.config.schema",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.store",
-   "to": "depthdriver.core.chain",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.store",
-   "to": "depthdriver.export.targets",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.store",
-   "to": "depthdriver.sound_classes",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.core.subjectschema",
-   "to": "depthdriver.config.schema",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.config.host",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.config.load",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.config.schema",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.core.chain",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.data.drift",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.data.sheetcheck",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.style.locks",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.style.notation",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.style.panels",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data",
-   "to": "depthdriver.style.treatments",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.bodyroute",
-   "to": "depthdriver.config.host",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.bodyroute",
-   "to": "depthdriver.core.bodyroute",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.bodyroute",
-   "to": "depthdriver.drivers.proportion",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.cli",
-   "to": "depthdriver.core.backends",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
-  },
-  {
-   "from": "depthdriver.data.cli",
-   "to": "depthdriver.core.store",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
-  },
-  {
-   "from": "depthdriver.data.cli",
-   "to": "depthdriver.data",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
-  },
-  {
-   "from": "depthdriver.data.cli",
-   "to": "depthdriver.data.bodyroute",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
-  },
-  {
-   "from": "depthdriver.data.cli",
-   "to": "depthdriver.data.changelog",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
-  },
-  {
-   "from": "depthdriver.data.cli",
-   "to": "depthdriver.data.progression",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
-  },
-  {
-   "from": "depthdriver.data.cli",
-   "to": "depthdriver.data.voice",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
-  },
-  {
-   "from": "depthdriver.data.dataset",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.dataset",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.dataset",
-   "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.drift",
-   "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.lora",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.lora",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.progression",
-   "to": "depthdriver.config.load",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.progression",
-   "to": "depthdriver.config.schema",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
-   "to": "depthdriver.catalog.bricks",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
-   "to": "depthdriver.clip",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
-   "to": "depthdriver.config.host",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
-   "to": "depthdriver.config.load",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
-   "to": "depthdriver.config.schema",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
-   "to": "depthdriver.core.catalog",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.refs",
-   "to": "depthdriver.yamlio",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.sheet",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.sheet",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.sheetcheck",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.sheetcheck",
-   "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.suggest",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.suggest",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.train",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.data.voice",
-   "to": "depthdriver.config.host",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.voice",
-   "to": "depthdriver.config.load",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.voice",
-   "to": "depthdriver.core.catalog",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.drivers.execute",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store",
-   "note": "DD #2874 exception: the driver run engine's completion registration (register_back), ruled excepted on #2874"
-  },
-  {
-   "from": "depthdriver.drivers.pose_variant",
-   "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.drivers.preview_run",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.drivers.preview_run",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.drivers.ref_fill",
-   "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.drivers.run",
-   "to": "depthdriver.data",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.drivers.run",
-   "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.export.targets",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.glyphs",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.glyphs",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.godot.trial",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store",
-   "note": "DD #2874 exception: the trial's scratch store (_build_game) \u2014 a store a tool builds to throw away"
-  },
-  {
-   "from": "depthdriver.godot.trial",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store",
-   "note": "DD #2874 exception: the trial's scratch store (_build_game) \u2014 a store a tool builds to throw away"
-  },
-  {
-   "from": "depthdriver.godot.trial",
-   "to": "depthdriver.data",
-   "class": "machinery->store",
-   "note": "DD #2874 exception: the trial's scratch store (_build_game) \u2014 a store a tool builds to throw away"
-  },
-  {
-   "from": "depthdriver.mcp.server",
-   "to": "depthdriver.data",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.mcp.server",
-   "to": "depthdriver.data.bodyroute",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.mcp.server",
-   "to": "depthdriver.data.progression",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.mcp.server",
-   "to": "depthdriver.data.voice",
-   "class": "consumer->store",
-   "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
-  },
-  {
-   "from": "depthdriver.smoke.runner",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store",
-   "note": "DD #2874 exceptions: the smoke command case's and op case's scratch-game plants, ruled excepted on #2874"
-  },
-  {
-   "from": "depthdriver.smoke.runner",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store",
-   "note": "DD #2874 exceptions: the smoke command case's and op case's scratch-game plants, ruled excepted on #2874"
-  },
-  {
-   "from": "depthdriver.style.film",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.style.panels",
-   "to": "depthdriver.core.pictures",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.style.panels",
-   "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  }
- ]
+  "entries": [
+    {
+      "from": "depthdriver.catalog.bricks",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.catalog.scenarios",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.cli.main",
+      "to": "depthdriver.core.compat",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
+    },
+    {
+      "from": "depthdriver.cli.main",
+      "to": "depthdriver.core.migrations",
+      "class": "consumer->store",
+      "note": "DD #2874 exception: cmd_migrate \u2014 a migration writes the store's own shape; the migration registry is the store layer's own machinery"
+    },
+    {
+      "from": "depthdriver.cli.main",
+      "to": "depthdriver.core.store",
+      "class": "consumer->store",
+      "note": "DD #2874 exception: cmd_migrate \u2014 a migration writes the store's own shape; the migration registry is the store layer's own machinery"
+    },
+    {
+      "from": "depthdriver.cli.main",
+      "to": "depthdriver.data",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
+    },
+    {
+      "from": "depthdriver.core.check",
+      "to": "depthdriver.core.migrations",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.core.check",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.core.check",
+      "to": "depthdriver.core.subjectschema",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.core.check",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.core.check",
+      "to": "depthdriver.data.progression",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.core.compat",
+      "to": "depthdriver.config.load",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.compat",
+      "to": "depthdriver.yamlio",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.migrations",
+      "to": "depthdriver.config.load",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.migrations",
+      "to": "depthdriver.config.schema",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.migrations",
+      "to": "depthdriver.yamlio",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.store",
+      "to": "depthdriver.config.host",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.store",
+      "to": "depthdriver.config.load",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.store",
+      "to": "depthdriver.config.schema",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.store",
+      "to": "depthdriver.export.targets",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.store",
+      "to": "depthdriver.sound_classes",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.core.subjectschema",
+      "to": "depthdriver.config.schema",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.config.host",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.config.load",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.config.schema",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.data.drift",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.data.sheetcheck",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.style.locks",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.style.notation",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.style.panels",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data",
+      "to": "depthdriver.style.treatments",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.bodyroute",
+      "to": "depthdriver.config.host",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.bodyroute",
+      "to": "depthdriver.drivers.proportion",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.cli",
+      "to": "depthdriver.core.backends",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
+    },
+    {
+      "from": "depthdriver.data.cli",
+      "to": "depthdriver.core.store",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
+    },
+    {
+      "from": "depthdriver.data.cli",
+      "to": "depthdriver.data",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
+    },
+    {
+      "from": "depthdriver.data.cli",
+      "to": "depthdriver.data.bodyroute",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
+    },
+    {
+      "from": "depthdriver.data.cli",
+      "to": "depthdriver.data.changelog",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
+    },
+    {
+      "from": "depthdriver.data.cli",
+      "to": "depthdriver.data.progression",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
+    },
+    {
+      "from": "depthdriver.data.cli",
+      "to": "depthdriver.data.voice",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand (the one-writer law is a write law; _store remains for reads only), and its migrate-store command is the store layer's own act (#2874's family)"
+    },
+    {
+      "from": "depthdriver.data.dataset",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.dataset",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.dataset",
+      "to": "depthdriver.data.refs",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.drift",
+      "to": "depthdriver.data.refs",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.lora",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.lora",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.progression",
+      "to": "depthdriver.config.load",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.progression",
+      "to": "depthdriver.config.schema",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.refs",
+      "to": "depthdriver.catalog.bricks",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.refs",
+      "to": "depthdriver.clip",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.refs",
+      "to": "depthdriver.config.host",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.refs",
+      "to": "depthdriver.config.load",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.refs",
+      "to": "depthdriver.config.schema",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.refs",
+      "to": "depthdriver.yamlio",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.sheet",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.sheet",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.sheetcheck",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.sheetcheck",
+      "to": "depthdriver.data.refs",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.suggest",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.suggest",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.train",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.data.voice",
+      "to": "depthdriver.config.host",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.data.voice",
+      "to": "depthdriver.config.load",
+      "class": "store->machinery"
+    },
+    {
+      "from": "depthdriver.drivers.execute",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store",
+      "note": "DD #2874 exception: the driver run engine's completion registration (register_back), ruled excepted on #2874"
+    },
+    {
+      "from": "depthdriver.drivers.pose_variant",
+      "to": "depthdriver.data.refs",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.drivers.preview_run",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.drivers.preview_run",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.drivers.ref_fill",
+      "to": "depthdriver.data.refs",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.drivers.run",
+      "to": "depthdriver.data",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.drivers.run",
+      "to": "depthdriver.data.refs",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.export.targets",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.glyphs",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.glyphs",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.godot.trial",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store",
+      "note": "DD #2874 exception: the trial's scratch store (_build_game) \u2014 a store a tool builds to throw away"
+    },
+    {
+      "from": "depthdriver.godot.trial",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store",
+      "note": "DD #2874 exception: the trial's scratch store (_build_game) \u2014 a store a tool builds to throw away"
+    },
+    {
+      "from": "depthdriver.godot.trial",
+      "to": "depthdriver.data",
+      "class": "machinery->store",
+      "note": "DD #2874 exception: the trial's scratch store (_build_game) \u2014 a store a tool builds to throw away"
+    },
+    {
+      "from": "depthdriver.mcp.server",
+      "to": "depthdriver.data",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
+    },
+    {
+      "from": "depthdriver.mcp.server",
+      "to": "depthdriver.data.bodyroute",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
+    },
+    {
+      "from": "depthdriver.mcp.server",
+      "to": "depthdriver.data.progression",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
+    },
+    {
+      "from": "depthdriver.mcp.server",
+      "to": "depthdriver.data.voice",
+      "class": "consumer->store",
+      "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
+    },
+    {
+      "from": "depthdriver.smoke.runner",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store",
+      "note": "DD #2874 exceptions: the smoke command case's and op case's scratch-game plants, ruled excepted on #2874"
+    },
+    {
+      "from": "depthdriver.smoke.runner",
+      "to": "depthdriver.core.store",
+      "class": "machinery->store",
+      "note": "DD #2874 exceptions: the smoke command case's and op case's scratch-game plants, ruled excepted on #2874"
+    },
+    {
+      "from": "depthdriver.style.film",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.style.panels",
+      "to": "depthdriver.core.pictures",
+      "class": "machinery->store"
+    },
+    {
+      "from": "depthdriver.style.panels",
+      "to": "depthdriver.data.refs",
+      "class": "machinery->store"
+    }
+  ]
 }

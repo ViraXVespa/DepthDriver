@@ -1,0 +1,55 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/verdicts.py"
+  },
+  "entry": {
+    "path": "depthdriver/smoke/verdicts.py",
+    "bytes": 145067,
+    "raises": [
+      {
+        "from": 126749,
+        "to": 128565,
+        "reason": "the wang join read (issue #2357, slice 2): judge_wang folds the join score into the wang entry in verdicts.py, and the runner's wang branch calls it with the run's recorded kind and tile size",
+        "issue": "#2357"
+      },
+      {
+        "from": 128565,
+        "to": 130378,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
+        "issue": "#2357"
+      },
+      {
+        "from": 130378,
+        "to": 137052,
+        "reason": "the contents read (issue #2340): judge_contents and its recorded verdicts are new measured surface the issue denominates",
+        "issue": "#2340"
+      },
+      {
+        "from": 137052,
+        "to": 137081,
+        "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
+        "issue": "#2954"
+      },
+      {
+        "from": 137081,
+        "to": 143055,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
+      },
+      {
+        "from": 143055,
+        "to": 143057,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 143057,
+        "to": 145067,
+        "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
+        "issue": "#3090"
+      }
+    ]
+  }
+}

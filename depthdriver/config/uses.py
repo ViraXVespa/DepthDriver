@@ -63,7 +63,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import hwprofiles as profiles
 
 ASSET_KINDS = ("characters", "backgrounds", "effects", "sound")

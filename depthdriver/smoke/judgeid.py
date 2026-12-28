@@ -660,7 +660,7 @@ def _review_workflow_parts() -> list[dict]:
     does or loads — identity, kind, file, inputs, native size and the
     model weight files — with the workflow file's bytes hashed."""
     from depthdriver import shared
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     parts = []
     for row in catalog.workflows():
