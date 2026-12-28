@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/buildlist/__init__.py"
+  },
+  "after": [
+    "4c6f093ea7dd5f54eb9fa88cd7006a0c511b6de4c84f3240373a367812b36471"
+  ],
+  "entry": {
+    "path": "depthdriver/buildlist/__init__.py",
+    "bytes": 18401,
+    "raises": [
+      {
+        "from": null,
+        "to": 18363,
+        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
+      },
+      {
+        "from": 18363,
+        "to": 18401,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

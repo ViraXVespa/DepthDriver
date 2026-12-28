@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_jobs.py"
+  },
+  "after": [
+    "c663b47edea6079af1e17b0a18e89cb5813bc7b8e54e751e29bffdf598134023"
+  ],
+  "entry": {
+    "path": "tests/unit/test_jobs.py",
+    "bytes": 14802,
+    "raises": [
+      {
+        "from": null,
+        "to": 14812,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      }
+    ]
+  }
+}

@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 21233,
+    "bytes": 21867,
     "raises": [
       {
         "from": null,
@@ -325,6 +325,30 @@
         "from": 20675,
         "to": 21233,
         "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
+        "issue": "#1794"
+      },
+      {
+        "from": 21233,
+        "to": 21438,
+        "reason": "DD #1794 M4: the family lock stands in the foundation (depthdriver/filelock.py) and the job registry in its own package (depthdriver/jobs); the store's lock import re-points downward and every registry importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21438,
+        "to": 21531,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21531,
+        "to": 21690,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21690,
+        "to": 21867,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
       }
     ]

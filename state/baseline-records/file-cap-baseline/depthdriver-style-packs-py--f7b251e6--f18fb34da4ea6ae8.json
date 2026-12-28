@@ -1,0 +1,58 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/style/packs.py"
+  },
+  "after": [
+    "57eda99e3f7adae7f9a2cda9d4c62973e68729255c584e358b6acfe34e4ea9e3"
+  ],
+  "entry": {
+    "path": "depthdriver/style/packs.py",
+    "bytes": 21852,
+    "raises": [
+      {
+        "from": 11208,
+        "to": 13152,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 13152,
+        "to": 14789,
+        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
+        "issue": "#1905"
+      },
+      {
+        "from": 14789,
+        "to": 16675,
+        "reason": "the negative-composition cure (issue #2574): entry-level dedupe and the cross-register read in style/compose.py; pack_records and register_terms in style/packs.py",
+        "issue": "#2574"
+      },
+      {
+        "from": 16675,
+        "to": 20005,
+        "reason": "the declared local setup (issue #1820): the setup entry's normalization, the setup_for read every consumer shares (the two still kinds one family), the summary's setup field, and validate_pack's setup judgments \u2014 the workflow stands in the catalog and is of the declared kind, the setting names are fill-value names",
+        "issue": "#1820"
+      },
+      {
+        "from": 20005,
+        "to": 21806,
+        "reason": "the look lock (issue #1816): create_pack and the look fields in normalize and summary",
+        "issue": "#1816"
+      },
+      {
+        "from": 21806,
+        "to": 21847,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 21847,
+        "to": 21857,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

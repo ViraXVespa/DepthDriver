@@ -1,0 +1,46 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_uses.py"
+  },
+  "after": [
+    "e416cfcd850898b1d373a2b99b7cbbc23ff172043ef814d49cb418dc395e7e70"
+  ],
+  "entry": {
+    "path": "tests/unit/test_uses.py",
+    "bytes": 17253,
+    "raises": [
+      {
+        "from": null,
+        "to": 13660,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 13660,
+        "to": 17202,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      },
+      {
+        "from": 17202,
+        "to": 17206,
+        "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
+        "issue": "#1794"
+      },
+      {
+        "from": 17206,
+        "to": 17243,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 17243,
+        "to": 17253,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_packs.py"
+  },
+  "after": [
+    "1dc5e465a16ba7716704dc8c5f77c9e4c2902d7670c1064d1288e875887b00d9"
+  ],
+  "entry": {
+    "path": "tests/unit/test_packs.py",
+    "bytes": 33237,
+    "raises": [
+      {
+        "from": null,
+        "to": 28821,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 28821,
+        "to": 31570,
+        "reason": "TestPackSetup (issue #1820): the setup's normalization defaults, the setup_for read, validate_pack's setup judgments, and the summary carrying the setup",
+        "issue": "#1820"
+      },
+      {
+        "from": 31570,
+        "to": 33252,
+        "reason": "the look lock (issue #1816): the pack look and create_pack tests",
+        "issue": "#1816"
+      }
+    ]
+  }
+}
