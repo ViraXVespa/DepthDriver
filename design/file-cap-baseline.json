@@ -2091,7 +2091,7 @@
   },
   {
     "path": "depthdriver/glyphs.py",
-    "bytes": 25842,
+    "bytes": 26102,
     "raises": [
       {
         "from": 25639,
@@ -2104,6 +2104,12 @@
         "to": 25845,
         "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 25842,
+        "to": 26102,
+        "reason": "Glyph text uses the system sans face on macOS and Windows (issue #3030)",
+        "issue": "#3030"
       }
     ]
   },

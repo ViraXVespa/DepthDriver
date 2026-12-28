@@ -1,1 +1,1 @@
-[{"baseline":"design/file-cap-baseline.json","issue":"#3030","path":"depthdriver/glyphs.py","reason":"Glyph text uses the system sans face on macOS and Windows (issue #3030)","to":26102}]
+[{"baseline":"design/file-cap-baseline.json","from":25842,"issue":"#3030","path":"depthdriver/glyphs.py","reason":"Glyph text uses the system sans face on macOS and Windows (issue #3030)","to":26102}]
