@@ -133,6 +133,8 @@ With ComfyUI running, rerun the cases with:
 with `ssd-1b`, or takes `--image PICTURE`, and runs each case three times. It saves the outputs and
 writes each run's check, time and peak memory to `results.jsonl`. `--list` shows the cases, and
 naming cases runs only those. The two depth models inform issue #1062's depth-map workflow.
+Making an OpenPose map from a picture, and checking a frame against it, is
+[pose-map.md](pose-map.md).
 
 Anima Turbo drew well but needed 7 to 8 GB. The fp8 and int8 builds of the larger catalog models
 have no fast path on Metal.

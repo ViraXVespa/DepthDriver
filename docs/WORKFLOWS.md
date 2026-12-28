@@ -104,3 +104,6 @@ model only approximately honours: figures can land off the even grid, spaced wro
 (issue #1014). The studio's flatanim action measures its strip against the grid before slicing
 (`depthdriver.imaging.stripgrid`) and refuses a strip whose figures do not sit on it; a strip taken from a
 bare `dd run frames` carries no such measurement, so check its grid before slicing it by equal cells.
+
+An OpenPose map that steers a pose is made by the saved `sdpose` workflow. The steps, the draw
+settings, and the check that a frame followed the map are in [pose-map.md](pose-map.md).
