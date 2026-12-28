@@ -172,14 +172,14 @@ jobs:
   # No deps job, deliberately (issue #361): `gameright prove deps`
   # proves a machine is set up for the tools — the declared
   # external programs actually installed, this tree's own
-  # deps.toml included (judged merged with the toolsets'
+  # the carried declaration included (judged merged with the toolsets'
   # declarations) — and a stock CI runner is never that
   # machine, so the job would be red from its first run without
   # saying anything about this tree. Run it on a set-up
   # machine instead.
 
   prove:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     # Full history on purpose: the umbrella reads the
     # change set as a three-dot range against
     # origin/<base ref> — a genuine read of git
@@ -216,8 +216,35 @@ jobs:
       - name: Prove the change set under the tree's ruleset
         env:
           BASE_REF: origin/${{ github.base_ref }}
+          BASE_BRANCH: ${{ github.base_ref || github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          gameright prove prove --root . --range "$BASE_REF...HEAD"
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            # The fetch above guarantees the PR form's merge
+            # base, not this range's start: deepen along the
+            # pushed branch until the before stands in the
+            # checkout — the loop, not a number, is the
+            # guarantee (issue #337's doctrine, carried to
+            # the push form). A before that cannot be read
+            # leaves the range unreadable, and the command
+            # below refuses it in plain words — a loud red,
+            # never a silent pass.
+            depth=32
+            while ! git rev-parse --verify "$PUSH_BEFORE^{commit}" >/dev/null 2>&1; do
+              if [ "$(git rev-parse --is-shallow-repository)" != "true" ] || [ "$depth" -gt 8192 ]; then
+                break
+              fi
+              depth=$((depth * 2))
+              git fetch --no-tags --deepen=$depth origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
+            done
+            gameright prove prove --root . --range "$PUSH_BEFORE...HEAD"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            echo "This push names no before — the branch's first push — so the whole tree stands judged."
+            gameright prove prove --root .
+          else
+            gameright prove prove --root . --range "$BASE_REF...HEAD"
+          fi
 
   # No workflows job of its own (issue #738): the generated
   # workflows (.github/workflows/gameright.yml and the sweep
