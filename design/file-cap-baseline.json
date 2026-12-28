@@ -149,7 +149,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68084,
+    "bytes": 68480,
     "raises": [
       {
         "from": 51536,
@@ -354,6 +354,12 @@
         "to": 68084,
         "reason": "DD #2993's per-game ground: the types-drift surface and typedrift's read grew cli/main.py on the merged tree, and typedrift.py with its tests stand as new entries \u2014 the course's deliberate raises, claimed at size on the card",
         "issue": "#2993"
+      },
+      {
+        "from": 68084,
+        "to": 68480,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -485,7 +491,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 37715,
+    "bytes": 38297,
     "raises": [
       {
         "from": 28750,
@@ -510,6 +516,12 @@
         "to": 37715,
         "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
         "issue": "#2928"
+      },
+      {
+        "from": 37715,
+        "to": 38297,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -1823,7 +1835,7 @@
   },
   {
     "path": "depthdriver/drivers/cutout.py",
-    "bytes": 18239,
+    "bytes": 19594,
     "raises": [
       {
         "from": 14122,
@@ -1842,6 +1854,12 @@
         "to": 18239,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 18239,
+        "to": 19594,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -1965,7 +1983,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 59651,
+    "bytes": 60241,
     "raises": [
       {
         "from": 34375,
@@ -2068,6 +2086,12 @@
         "to": 59651,
         "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
         "issue": "#2928"
+      },
+      {
+        "from": 59651,
+        "to": 60241,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -2455,7 +2479,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 236293,
+    "bytes": 239982,
     "raises": [
       {
         "from": 177543,
@@ -2684,6 +2708,12 @@
         "to": 236293,
         "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
         "issue": "#1794"
+      },
+      {
+        "from": 236293,
+        "to": 239982,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -3620,7 +3650,7 @@
   },
   {
     "path": "depthdriver/studio/film.py",
-    "bytes": 16581,
+    "bytes": 16629,
     "raises": [
       {
         "from": null,
@@ -3645,6 +3675,12 @@
         "to": 16581,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 16581,
+        "to": 16629,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -3680,7 +3716,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 23970,
+    "bytes": 24084,
     "raises": [
       {
         "from": 22000,
@@ -3699,12 +3735,18 @@
         "to": 23970,
         "reason": "DD #2894: the panels family's _composite job body \u2014 the flow's studio route, registering the composite as the panel's picture",
         "issue": "#2894"
+      },
+      {
+        "from": 23970,
+        "to": 24084,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 95116,
+    "bytes": 95180,
     "raises": [
       {
         "from": 88940,
@@ -3753,6 +3795,12 @@
         "to": 95116,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 95116,
+        "to": 95180,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -3854,7 +3902,7 @@
   },
   {
     "path": "depthdriver/studio/steps.py",
-    "bytes": 27060,
+    "bytes": 27549,
     "raises": [
       {
         "from": 21244,
@@ -3915,12 +3963,18 @@
         "to": 27063,
         "reason": "DD #2873: the Studio's Api carries the data operations; the route's rule-set tests stand in test_studio",
         "issue": "#2873"
+      },
+      {
+        "from": 27060,
+        "to": 27549,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
   {
     "path": "depthdriver/studio/stills.py",
-    "bytes": 24312,
+    "bytes": 24341,
     "raises": [
       {
         "from": 17201,
@@ -3945,6 +3999,12 @@
         "to": 24315,
         "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
         "issue": "#1785"
+      },
+      {
+        "from": 24312,
+        "to": 24341,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -3968,7 +4028,7 @@
   },
   {
     "path": "depthdriver/studio/tiles.py",
-    "bytes": 50072,
+    "bytes": 50104,
     "raises": [
       {
         "from": 48056,
@@ -3993,12 +4053,18 @@
         "to": 50072,
         "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
         "issue": "#1896"
+      },
+      {
+        "from": 50072,
+        "to": 50104,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
   {
     "path": "depthdriver/style/compose.py",
-    "bytes": 25353,
+    "bytes": 26254,
     "raises": [
       {
         "from": null,
@@ -4047,6 +4113,12 @@
         "to": 25353,
         "reason": "the look lock (issue #1816): the reference-seeding default",
         "issue": "#1816"
+      },
+      {
+        "from": 25353,
+        "to": 26254,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -5020,7 +5092,7 @@
   },
   {
     "path": "tests/unit/test_cutout.py",
-    "bytes": 15967,
+    "bytes": 17085,
     "raises": [
       {
         "from": null,
@@ -5033,6 +5105,12 @@
         "to": 15967,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins, the suite-map row and the test doubles the ask cure re-aimed \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 15967,
+        "to": 17085,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
