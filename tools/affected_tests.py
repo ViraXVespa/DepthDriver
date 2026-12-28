@@ -599,13 +599,13 @@ def select_tests(files: list[str]) -> set[str]:
         elif (f.startswith("depthdriver/catalog/") or f.startswith("workflows/")
               or f.startswith("schemas/")):
             # Catalog data: every test that loads the catalog or the Build list.
-            selected |= _importers("depthdriver.core.catalog")
+            selected |= _importers("depthdriver.shipcatalog")
             selected |= _importers("depthdriver.buildlist")
         elif f == "design/roadmap.yaml":
             # The roadmap source: every test that reads it through the reader.
             selected |= _importers("depthdriver.core.roadmap")
         elif f.startswith("profiles/"):
-            selected |= _importers("depthdriver.core.catalog")
+            selected |= _importers("depthdriver.shipcatalog")
             selected.add("tests.unit.test_profiles")
         elif f.startswith(("docs/design/", "design/")):
             selected.add("tests.unit.test_bricks")  # the grep test reads the design docs

@@ -514,7 +514,7 @@ class Api:
 
     # ---- "Did that work?" ----------------------------------------------------------
     # The finished job states that carry a result worth asking about — a
-    # subset of core.jobs.STATUSES (cancelled and lost jobs are never asked
+    # subset of depthdriver.jobs.STATUSES (cancelled and lost jobs are never asked
     # about), pinned to that vocabulary by a guard test.
     ASK_STATUSES = ("done", "failed", "error")
 

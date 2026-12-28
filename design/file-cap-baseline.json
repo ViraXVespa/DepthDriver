@@ -99,7 +99,7 @@
       },
       {
         "from": 18363,
-        "to": 18401,
+        "to": 18396,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
@@ -416,7 +416,7 @@
         "issue": "#1794"
       },
       {
-        "from": 68501,
+        "from": 68506,
         "to": 68511,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
@@ -639,7 +639,7 @@
       },
       {
         "from": 41517,
-        "to": 41526,
+        "to": 41521,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
@@ -1023,7 +1023,7 @@
       },
       {
         "from": 20459,
-        "to": 20497,
+        "to": 20492,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
@@ -1544,7 +1544,7 @@
         "issue": "#1794"
       },
       {
-        "from": 128446,
+        "from": 128451,
         "to": 128456,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
@@ -2772,7 +2772,7 @@
         "issue": "#1794"
       },
       {
-        "from": 240009,
+        "from": 240014,
         "to": 240046,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
@@ -4017,7 +4017,7 @@
         "issue": "#3041"
       },
       {
-        "from": 95175,
+        "from": 95180,
         "to": 95185,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
@@ -4077,7 +4077,7 @@
         "issue": "#1794"
       },
       {
-        "from": 51259,
+        "from": 51264,
         "to": 51269,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
@@ -4564,7 +4564,7 @@
       },
       {
         "from": 21847,
-        "to": 21857,
+        "to": 21852,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
       }
@@ -6215,7 +6215,7 @@
         "issue": "#1816"
       },
       {
-        "from": 33237,
+        "from": 33242,
         "to": 33331,
         "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
@@ -6963,12 +6963,6 @@
         "to": 472759,
         "reason": "DD #3011: the bounded wait on the studio's hostname lookup and its test",
         "issue": "#3011"
-      },
-      {
-        "from": 472649,
-        "to": 472689,
-        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
-        "issue": "#1794"
       }
     ]
   },
