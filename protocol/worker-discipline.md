@@ -128,7 +128,9 @@ the course then spent two successions on).
   Nobody renumbers an entry by hand; a red changelog check is
   never cured by renaming the file.
 - **Baselines land as claims, chained at landing** (issue #2935;
-  the recomputation form, issue #3053; the growth ledger's
+  the landing-head form, issue #3053, its records half
+  re-formed to the chain-form judgment with the history
+  guard, issue #3069; the growth ledger's
   rendered-at-landing form, issues #2211/#2256, stands within
   it): in a branch, a size-baseline
   change is claims only — the save (`gameright prove baselines
@@ -161,17 +163,21 @@ the course then spent two successions on).
   chain, staging claims on one entry in ascending-`to` order;
   then the render below. The assembly those steps produce is
   the merge act's mechanical production — no part of it is
-  authored: a chained record, an assembled growth record, a
-  materialized JSON or the rendered ledger that differs from
-  the machinery's production over the merged tree is a hand
-  composition, whoever wrote it. The board judges the landing
+  authored: an assembled growth record, a materialized JSON
+  or the rendered ledger that differs from the machinery's
+  production over the merged tree is a hand composition,
+  whoever wrote it. The board judges the landing
   head whole, chained claims, folds and render included, and
-  judges it by recomputation (issue #3053): the pawl
-  recomputes the act's outputs from the base's chain and the
-  change's claims and claims the head's assembly only on
-  exact agreement, naming any record the recomputation does
-  not produce — the landing-head form the changelog's judge
-  carries (GameRight #2325). No landing PR follows a merge.
+  judges it in the landing-head form (issue #3053, re-formed
+  by issue #3069): the pawl recomputes the growth assembly
+  outright from the base's chain and the change's claims and
+  claims it only on exact agreement, and judges the records
+  chain in the machinery's form — the added records a
+  single-after chain from each entry's standing head, in the
+  order they stand, the final record carrying the entry's
+  landed raises steps whole — naming any record that
+  composes over the chain, breaks it, or truncates its
+  history. No landing PR follows a merge.
 - **The growth ledger is rendered at landing, never carried**
   (issues #2211/#2256; the landing-head form, issue #3015): a PR
   carries its size-baseline records as growth records in
