@@ -816,6 +816,43 @@ def judge_depth(before: Path, path: Path, *, expect_size: tuple[int, int] | None
     return _out("fail" if problems else "pass", measurements, problems, DEPTH_NOT_PROVEN)
 
 
+POSE_NOT_PROVEN = [
+    "Whether the skeleton is the pose the frame asked for — the check proves a colored skeleton on black, not that every joint is right.",
+    "Whether a generated frame followed this map — that read belongs to the frames run that drew the frame.",
+]
+
+
+def judge_pose(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+    """The pose-map checks: the map exists, decodes, sits on a black ground,
+    and carries a colored skeleton. A blank field, a photograph, and a map
+    with almost no drawn limbs all fail."""
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no picture was saved at {Path(path).name}"], POSE_NOT_PROVEN)
+    try:
+        with Image.open(path) as im:
+            im.load()
+            rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+            size = (im.size[0], im.size[1])
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the saved file does not decode as a picture ({exc})"], POSE_NOT_PROVEN)
+    lit = rgb.max(axis=2) > 32
+    share = float(lit.mean()) if lit.size else 0.0
+    dark = float((rgb.max(axis=2) <= 32).mean()) if rgb.size else 0.0
+    colored = lit & ((rgb.max(axis=2) - rgb.min(axis=2)) > 40)
+    measurements = {"width": size[0], "height": size[1], "skeleton_share": round(share, 4),
+                    "black_share": round(dark, 4)}
+    problems: list[str] = []
+    if expect_size and size != tuple(expect_size):
+        problems.append(f"the map is {size[0]}x{size[1]}, but {expect_size[0]}x{expect_size[1]} was asked for")
+    if dark < 0.6:
+        problems.append(f"the ground is not black — only {dark:.0%} of the map is dark")
+    if not 0.001 < share < 0.35:
+        problems.append(f"the skeleton covers {share:.1%} of the map")
+    if lit.any() and float(colored.sum() / max(int(lit.sum()), 1)) < 0.5:
+        problems.append("the drawn limbs are not the OpenPose colors")
+    return _out("fail" if problems else "pass", measurements, problems, POSE_NOT_PROVEN)
+
+
 INPAINT_NOT_PROVEN = [
     "Whether the repaint inside the mask looks right, or matches the ask's words — the check proves the change stayed inside the mask, the masked content was replaced, and the fill reads as the covered region's own ground colour within the re-encode distance; it does not prove the words, a seamless texture, or that a keeper the mask crosses survived.",
     "Whether the model honours a mask on a real picture this exactly — the smoke proves the rigging on the test card, whose pixels are known.",
