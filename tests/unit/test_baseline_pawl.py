@@ -96,7 +96,8 @@ def chained(rec, after):
 
 def verdict(fc_base=None, fc_head=None, docs_base=None, docs_head=None,
             base_groups=(), head_groups=None, ledger=None,
-            base_ledger=None, base_text=None, head_text=None):
+            base_ledger=None, base_text=None, head_text=None,
+            tip=False):
     """bp.check over planted banks and growth record groups; by
     default the head growth records are the base's, the base
     ledger is the union of the base growth records, and the
@@ -111,7 +112,8 @@ def verdict(fc_base=None, fc_head=None, docs_base=None, docs_head=None,
     return bp.check(make_banks(fc_base, docs_base),
                     make_banks(fc_head, docs_head),
                     base_groups, head_groups, base_ledger, ledger,
-                    base_ledger_text=base_text, head_ledger_text=head_text)
+                    base_ledger_text=base_text, head_ledger_text=head_text,
+                    head_contains_base=tip)
 
 
 class TheBranchForm(unittest.TestCase):
@@ -944,6 +946,64 @@ class TheParsers(unittest.TestCase):
     def test_no_file_is_a_state_not_a_problem(self):
         self.assertEqual(bp.parse_baseline(None, FC), (None, ""))
         self.assertEqual(bp.parse_records(None, "x.json"), (None, ""))
+
+
+class TheTipJudgment(unittest.TestCase):
+    """Issue #3095, slice 1: a head containing the base ref's
+    tip is judged as a landing head. A change that moves the
+    pawl's surface there stands in the landing form whatever
+    its shape — its claims judged chained and assembled, its
+    ledger the render of its head's records — while the same
+    change short of the tip keeps the branch form exactly,
+    and a change moving nothing in the surface (the render
+    itself included) is judged as before."""
+
+    def claims(self, *, tip):
+        return verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json":
+                                 claim_rec("tools/x.py", 200)}},
+            head_groups=[[gclaim()]], tip=tip)
+
+    def test_claims_at_the_tip_are_judged_in_the_landing_form(self):
+        found = self.claims(tip=True)
+        self.assertTrue(any("unchained" in p for p in found), found)
+        self.assertTrue(any("unassembled" in p for p in found), found)
+
+    def test_the_same_claims_short_of_the_tip_pass_in_branch_form(self):
+        self.assertEqual(self.claims(tip=False), [])
+
+    def landing(self, *, tip, ledger, head_text):
+        form = TheLandingForm()
+        return verdict(fc_base=form.base(), fc_head=form.head(),
+                       base_groups=[[gclaim()]],
+                       head_groups=[[record()]],
+                       ledger=ledger,
+                       base_text=bp._render_text([gclaim()]),
+                       head_text=head_text, tip=tip)
+
+    def test_a_composed_landing_at_the_tip_passes_whole(self):
+        self.assertEqual(
+            self.landing(tip=True, ledger=[record()],
+                         head_text=bp._render_text([record()])), [])
+
+    def test_an_unrendered_ledger_at_the_tip_is_refused(self):
+        found = self.landing(tip=True, ledger=[gclaim()],
+                             head_text=bp._render_text([gclaim()]))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("stands unrendered at the tip", found[0])
+        self.assertIn("baseline_growth.py --write", found[0])
+
+    def test_the_render_only_change_at_the_tip_keeps_its_judgment(self):
+        stood = record()
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = bp.check(make_banks(same), make_banks(same),
+                         [[stood]], [[stood]], [], [stood],
+                         base_ledger_text=bp._render_text([]),
+                         head_ledger_text=bp._render_text([stood]),
+                         head_contains_base=True)
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":
