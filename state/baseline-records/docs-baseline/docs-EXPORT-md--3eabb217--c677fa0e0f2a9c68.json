@@ -1,0 +1,55 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/EXPORT.md"
+  },
+  "entry": {
+    "path": "docs/EXPORT.md",
+    "bytes": 23932,
+    "raises": [
+      {
+        "from": 19554,
+        "to": 20220,
+        "reason": "issue #1952: EXPORT.md documents the data document's dialog lift and the retired dialog facet copy",
+        "issue": "#1952"
+      },
+      {
+        "from": 20220,
+        "to": 21177,
+        "reason": "the decision-name index lands in the data export (#1911): export_decisions and the export's decisions key in depthdriver/data/__init__.py, the export command/tool descriptions naming it, and the docs that state what data.json carries (docs/EXPORT.md, design/dialogue-choices.md, design/story-scenes.md, design/game-data.md, with the MCP inventory and docs index regenerated)",
+        "issue": "#1911"
+      },
+      {
+        "from": 21177,
+        "to": 21339,
+        "reason": "issue #2313: the delivery-target seam \u2014 the code-map row for the target module and the verb-registration exemption for export_send",
+        "issue": "#2313"
+      },
+      {
+        "from": 21339,
+        "to": 22304,
+        "reason": "the timing lift: pack_contract lifts fps, loop and blend beside frames and sheets (DD #2699's G2), and docs/EXPORT.md states the three keys in the contract",
+        "issue": "#2704"
+      },
+      {
+        "from": 22304,
+        "to": 22782,
+        "reason": "the merge-up of origin/main (DD #2704's landing) into the sound slice: the two landings' growth unions on the shared files \u2014 EXPORT.md carries both the class guarantee and the timing lift's contract text; store.py carries both lifts (DD #2702, DD #2703, DD #2704)",
+        "issue": "#2702"
+      },
+      {
+        "from": 22782,
+        "to": 22849,
+        "reason": "the documentation reorientation's project-terms wording grows the reframed docs by the longer words (DD #1790)",
+        "issue": "#1790"
+      },
+      {
+        "from": 22849,
+        "to": 23932,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "issue": "#3044"
+      }
+    ]
+  }
+}

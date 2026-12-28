@@ -1,0 +1,43 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/backend.py"
+  },
+  "entry": {
+    "path": "depthdriver/studio/backend.py",
+    "bytes": 12576,
+    "raises": [
+      {
+        "from": null,
+        "to": 11440,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      },
+      {
+        "from": 11440,
+        "to": 11449,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      },
+      {
+        "from": 11449,
+        "to": 11509,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      },
+      {
+        "from": 11509,
+        "to": 11540,
+        "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
+        "issue": "#1794"
+      },
+      {
+        "from": 11540,
+        "to": 12576,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "issue": "#3044"
+      }
+    ]
+  }
+}
