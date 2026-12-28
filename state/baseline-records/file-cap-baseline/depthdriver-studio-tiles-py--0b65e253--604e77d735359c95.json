@@ -1,0 +1,43 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/studio/tiles.py"
+  },
+  "entry": {
+    "path": "depthdriver/studio/tiles.py",
+    "bytes": 50099,
+    "raises": [
+      {
+        "from": 48056,
+        "to": 48841,
+        "reason": "the guide-redraw loop names a scoreless try in the run's log and compares tries on guidecheck's overlap ordering (#1918)",
+        "issue": "#1918"
+      },
+      {
+        "from": 48841,
+        "to": 48974,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
+      },
+      {
+        "from": 48974,
+        "to": 49065,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      },
+      {
+        "from": 49060,
+        "to": 50072,
+        "reason": "the job-execution pair (issues #1896, #1878): growth declared per path in design/baseline-growth.d/1896-1878-job-execution-pair.json",
+        "issue": "#1896"
+      },
+      {
+        "from": 50072,
+        "to": 50104,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
+      }
+    ]
+  }
+}

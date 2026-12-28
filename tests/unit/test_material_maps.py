@@ -32,7 +32,7 @@ class TestMaterialMapsWiring(TempDirCase):
         return src
 
     def _run(self, backend, doc, args):
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
         job = Job("material-maps", doc["id"], args, gpu=False, simulated=backend.simulated)
         job.step = "art"
         return backend.body_for("material-maps", doc["id"], args)(job)

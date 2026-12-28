@@ -512,7 +512,7 @@ class TestPackStudio(TempDirCase):
             self.backend.set_pack({"pack": "no-such-pack"})
 
     def test_palette_snap_job_needs_a_palette(self):
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         # The minigame style lock names no palette, so the fake job refuses in plain words.
         doc = self.backend.store.create("hero", "Test hero")

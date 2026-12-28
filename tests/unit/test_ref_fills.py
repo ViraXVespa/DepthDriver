@@ -463,7 +463,7 @@ class Studio(FillsBase):
         self.assertEqual(fill["reason"], "she faces front")
 
     def test_the_fills_door_polls_the_run_not_the_subject(self):
-        from depthdriver.core.jobs import Registry
+        from depthdriver.jobs import Registry
         from depthdriver.studio import ref_fills as studio_fills
         from depthdriver.studio.api import Api
 

@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 from depthdriver.config.host import who
 from depthdriver import flow
-from depthdriver.core.jobs import ACTIVE, GpuBusy, Job, Registry
+from depthdriver.jobs import ACTIVE, GpuBusy, Job, Registry
 from depthdriver.status import now_minute
 from depthdriver.data import add_link as data_link
 from depthdriver.data import add_pair_record as data_pair_add

@@ -25,7 +25,7 @@ from depthdriver.core import catalog, roadmap
 from depthdriver import buildlist, flow, hwprofiles as profiles
 from depthdriver import status as status_mod
 from depthdriver.core.check import run_check
-from depthdriver.core.jobs import Registry
+from depthdriver.jobs import Registry
 from depthdriver.data import (all_associations, association_feed,
                               association_words, brick_ref_declaration,
                               cast_types, families_with_origin, find, find_links,

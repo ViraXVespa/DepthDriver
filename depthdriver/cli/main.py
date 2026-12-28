@@ -996,7 +996,7 @@ def _run_via_backend(args, game, kw: dict, backend_name: str) -> int:
     job = execute.start_run(game, store, args.kind, backend_name=backend_name,
                             dest=Path(args.out) if args.out else None, **kw)
     seen = 0
-    from depthdriver.core.jobs import ACTIVE
+    from depthdriver.jobs import ACTIVE
     while job.status in ACTIVE:
         for event in job.events[seen:]:
             seen += 1

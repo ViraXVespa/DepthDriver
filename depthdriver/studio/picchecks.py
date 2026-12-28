@@ -35,7 +35,7 @@ from pathlib import Path
 
 from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.core import catalog
-from depthdriver.core.jobs import Cancelled, Job
+from depthdriver.jobs import Cancelled, Job
 
 
 def _as_sentence(text: str) -> str:
