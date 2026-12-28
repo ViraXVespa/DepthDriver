@@ -134,6 +134,11 @@ lock is neutral; you describe your own look. Each step's prompt comes from the g
   derivation gets the vocabulary's plain rendering. Tuning findings are written into a model's
   derivation file, so what a model has taught its users stays portable. See the
   [derivations design](design/derivations.md).
+- **Model-fitted starter prompts** — a model family that reads short prompts best (SSD-1B) has
+  shorter starter wording in `depthdriver/catalog/model_prompts.yaml`. Its still runs put the
+  subject's words first and swap in that wording for each starter style lock, type style and recipe
+  the project left as shipped. Your own wording stands, and a prompt written for one run composes as
+  usual. A dry run names the swaps under `fitted`.
 - **Subject scoping** — the per-type style and the recipe carry staging written for the type's usual
   subject (one prop, centered, on a plate). A subject whose ask is not that shape declares its own, in
   its step's record, and composition scopes the staging to it: the shared `framing` field

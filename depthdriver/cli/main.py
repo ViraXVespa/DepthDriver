@@ -945,6 +945,8 @@ def cmd_run(args) -> int:
             out["streams_excluded"] = plan.streams_excluded
         if plan.composed.get("scoped"):
             out["scoped"] = plan.composed["scoped"]
+        if plan.composed.get("fitted"):
+            out["fitted"] = plan.composed["fitted"]
         if plan.composed.get("cues"):
             out["cues"] = plan.composed["cues"]
         if plan.refs_used:
@@ -1062,6 +1064,13 @@ def cmd_keyset(args) -> int:
     from depthdriver.imaging.cli import _features
 
     game, _how = _game(args)
+    from depthdriver.core import profiles
+    from depthdriver.drivers.run import LeftOutError
+    profile = profiles.active(load_host())
+    why = profiles.left_out("frames", game.models, profile)
+    if why is not None:
+        print(f"{NAME}: {LeftOutError('frames', profile, why)}")
+        return 1
     try:
         doc = Store(game, Layout.real(game)).load(args.subject)
     except (FileNotFoundError, KeyError, ValueError) as exc:

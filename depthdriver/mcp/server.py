@@ -1664,6 +1664,8 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
         out["streams_excluded"] = plan.streams_excluded
     if plan.composed.get("scoped"):
         out["scoped"] = plan.composed["scoped"]
+    if plan.composed.get("fitted"):
+        out["fitted"] = plan.composed["fitted"]
     if plan.composed.get("cues"):
         out["cues"] = plan.composed["cues"]
     if w.get("kind") == "audio":
@@ -2320,7 +2322,71 @@ def _build_tools() -> list[_Tool]:
         _Tool("roadmap_item", "One roadmap item, whole, as written in design/roadmap.yaml. Not for listing open roadmap items, use roadmap.",
               _args("id", id=_str("the roadmap item, for example pin-move-fixture-regeneration")),
               _h_roadmap_item),
+        _Tool("step_finish", "Finish a subject's step, as the studio's Finish does, so the step after it can begin. A new subject begins at the start step. Refused in plain words while the step still lacks something. Needs --write. Not for seeing what a step still needs, use art_needs; not for approving a picture, use picture_judge.",
+              _args("id", "step", id=_str("the subject id"), step=_str("the step id, such as start or body"),
+                    by=_opt(_str("who finished it"))),
+              _h_step_finish),
+        _Tool("step_reopen", "Reopen a subject's finished step so it can change again. Needs --write. Not for finishing a step, use step_finish.",
+              _args("id", "step", id=_str("the subject id"), step=_str("the finished step's id"),
+                    by=_opt(_str("who reopened it"))),
+              _h_step_reopen),
+        _Tool("picture_judge", "Approve, reject or hide one of a subject's pictures or clips, as the studio does. An approved picture is kept beside the subject's record. Needs --write. Not for approving a reference fill, use refs_fill_approve; not for marking a workflow, use mark.",
+              _args("id", "path", "state", id=_str("the subject id"),
+                    path=_str("the picture's path, as a finished job's pictures or the subject's picture registry names it"),
+                    state={"type": "string", "enum": ["approved", "rejected", "pending", "hidden"],
+                           "description": "the judgement"},
+                    step=_opt(_str("the step to place it on (default: the step it is on)")),
+                    view=_opt(_str("the view it shows: front, side, back or other")),
+                    by=_opt(_str("who judged it"))),
+              _h_picture_judge),
     ]
+
+
+def _gate_words(exc: ApiError) -> ValueError:
+    """A step gate's refusal, naming the step id the caller has to act on."""
+    blocked = exc.extra.get("blocked_by")
+    if exc.extra.get("gate") == "steps" and blocked:
+        return ValueError(f"{exc.message} Finish step {blocked!r} with build step_finish.")
+    if exc.extra.get("gate") == "locked":
+        return ValueError(f"{exc.message} Reopen step {exc.extra['step']!r} with build step_reopen.")
+    return ValueError(exc.message)
+
+
+def _step_act(server: "Server", args: dict, action: str) -> dict:
+    try:
+        out = server.backend.set_step(args["id"], args["step"], {"action": action}, by=_signer(server, args))
+    except ApiError as exc:
+        raise _gate_words(exc) from None
+    keys = ("id", "label", "status", "available", "blocked_by", "can_finish", "finish_message",
+            "done_by", "reopened_by")
+    return {"steps": [{k: row.get(k) for k in keys} for row in out["steps"]]}
+
+
+def _h_step_finish(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return _step_act(server, args, "finish")
+
+
+def _h_step_reopen(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return _step_act(server, args, "reopen")
+
+
+def _h_picture_judge(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    body = {k: args[k] for k in ("path", "state", "step", "view") if args.get(k)}
+    path = Path(body["path"])
+    if path.is_absolute():
+        try:
+            body["path"] = server.backend.rel(path)
+        except ValueError:
+            pass
+    try:
+        return server.backend.set_still_state(args["id"], body, by=_signer(server, args))
+    except ApiError as exc:
+        raise _gate_words(exc) from None
 
 
 def _h_build(server: "Server", args: dict) -> dict:
@@ -2532,7 +2598,10 @@ def _h_job_start(server: "Server", args: dict) -> dict:
     server._need_write()
     body = {"cmd": args["cmd"], "subject": args.get("subject"), "step": args.get("step"),
             "args": args.get("args") or {}, "ack_soft": bool(args.get("ack_soft"))}
-    return {"job": server.api.start_job({}, body)}
+    try:
+        return {"job": server.api.start_job({}, body)}
+    except ApiError as exc:
+        raise _gate_words(exc) from None
 
 
 def _h_job(server: "Server", args: dict) -> dict:

@@ -254,12 +254,12 @@ def _no_workflow_words(kind: str) -> str:
             f"all name no {kind} workflow to run")
 
 
-def video_picture_slots(game, *, recipe_model: str | None = None) -> int:
+def video_picture_slots(game, *, recipe_model: str | None = None, host: dict | None = None) -> int:
     """How many pictures the game's video workflow takes — the route
     fact a first/last-frame feed is decided by (style/film.py's
     frames_for): the local route feeds a segment's last frame only
     when the workflow it would run holds a second picture slot."""
-    w = choose(game, "video", recipe_model=recipe_model)
+    w = choose(game, "video", recipe_model=recipe_model, host=host)
     return len(W.picture_slots(W.load(shared("workflows") / w["file"])))
 
 
@@ -273,7 +273,11 @@ def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | 
         wid, named = str(recipe_model), True
     profile = None
     if wid is None:
-        profile = profiles.active(host or {})
+        if host is None:
+            # A caller that names no host runs on this machine's profile (#3042).
+            from depthdriver.config.host import load_host
+            host = load_host()
+        profile = profiles.active(host)
         setup = packs_mod.setup_for(game.pack, kind)
         tiers = [("game", game.models.get(kind)),
                  ("pack", (setup or {}).get("workflow")),
@@ -433,7 +437,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
          store=None, solo: bool = False, exclude_streams: list[str] | None = None,
          pick: list[str] | None = None, drop: list[str] | None = None,
-         panel: str | None = None, picture_room: int | None = None) -> Plan:
+         panel: str | None = None, picture_room: int | None = None,
+         fit_prompts: bool | None = None) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
@@ -582,10 +587,13 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     if store is not None and subject:
         fields = _voiceless_floor(fields, record=record, game=game, type_id=type_id,
                                   step=step, kind=w["kind"], field_keys=field_keys)
+    if fit_prompts is None:
+        fit_prompts = ((getattr(game, "generation", {}) or {}).get("backend") or "comfyui") == "comfyui"
+    family = w.get("family") if fit_prompts and w["kind"] == "still" and not solo else None
     try:
         composed = compose(game, type_id, step, kind=w["kind"], fields=fields, field_keys=field_keys,
                            adjust=adjust, prompt=prompt, negative=negative, tags_pool=pool,
-                           known_rels=known_rels)
+                           known_rels=known_rels, family=family)
     except ValueError as exc:
         raise RunError(str(exc)) from None
     composed = _pack_tier(composed, game, w["kind"])
@@ -1000,6 +1008,7 @@ def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None,
         # judges it (two or more pictures ask first-last-frame of the
         # declared route, in the backend's own refusal words).
         kw["picture_room"] = len(kw.get("images") or [])
+    kw.setdefault("fit_prompts", getattr(backend, "id", "comfyui") == "comfyui")
     first = plan(game, kind, **kw)
     missing = backend.missing(first)
     if missing:

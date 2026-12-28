@@ -37,11 +37,15 @@ The install needs about 20 GB of free disk.
 . .venv/bin/activate
 dd init ~/my-project --name "My project"
 cd ~/my-project
-dd run still --type item --step art --prompt "a wooden treasure chest"
+dd run still --type item --step art --adjust "a wooden treasure chest"
 ```
 
-`dd run` picks the profile's workflow for each kind. The agent can drive the same runs through
-`dd mcp`.
+`dd run`, the Studio's jobs and the drivers pick the profile's workflow for each kind. The agent can
+drive the same runs through `dd mcp`.
+
+SSD-1B reads short prompts best. Its still runs put the subject's words first and use shorter
+wording wherever the project still has the starter style lock, type style or recipe
+([CONFIG.md](CONFIG.md#the-style-lock)). `--prompt` replaces the recipe and turns this off.
 
 ## The models
 
@@ -67,6 +71,9 @@ follows a reference, name the SD 1.5 workflow:
 ```
 dd run still --workflow sd15 --type item --step art --image reference.png
 ```
+
+The cutout rig on this profile keeps each part's visible pixels: `ssd-1b-edit` repaints a picture
+and cannot redraw the hidden stretch of a part.
 
 Licenses are in [MODELS.md](MODELS.md).
 

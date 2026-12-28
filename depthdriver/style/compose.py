@@ -338,7 +338,8 @@ def spoken_keys(game, type_id: str, step: str, fields: dict | None) -> list[str]
 def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict | None = None,
             field_keys: list[str] | None = None, adjust: str = "", prompt: str | None = None,
             negative: str | None = None, use_refs: bool | None = None,
-            tags_pool: list[dict] | None = None, known_rels: set[str] | None = None) -> dict:
+            tags_pool: list[dict] | None = None, known_rels: set[str] | None = None,
+            family: str | None = None) -> dict:
     """{prompt, negative, refs, palette, model, role, loras} for one run.
 
     `prompt` / `negative` replace the recipe text (the adjust panel's "write my own"), never the style lock.
@@ -380,7 +381,12 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     Tag-pool names (`{tags}`, `{tags: <relation>}`) in the recipe text — or in a `prompt` /
     `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
     `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
-    recipes and are never expanded."""
+    recipes and are never expanded.
+
+    `family` is the model family that draws the run. A family with fitted starter prompts
+    (style/model_prompts.py, issue #3050) gets the subject's words first and those prompts in
+    place of the starter texts the project left as shipped, named under `fitted`. A caller's
+    own `prompt` composes as before."""
     style = game.style_for(type_id)
     recipe = game.recipe(type_id, step) or {}
     if field_keys is None:
@@ -403,8 +409,14 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     # are the game's art style and stay. Refs, palette and LoRAs still read
     # the full style — they are look machinery, not staging words.
     words = game.style_for(type_id, include_type=False) if full else style
+    fitted = None
+    if family and prompt is None and locked:
+        from depthdriver.style import model_prompts
+
+        fitted = model_prompts.fit(game, family, type_id, step, words, recipe, include_type=not full)
     body = "" if full and prompt is None else expand_tags(
-        prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
+        prompt if prompt is not None else fitted["recipe"] if fitted else recipe.get("prompt"),
+        tags_pool, known_rels)
     # The subject's view stands down the recipe's (issue #2493, see the module
     # note): only the recipe's own text is staging — a caller's prompt given
     # for this run is the caller's ask and stands.
@@ -434,8 +446,13 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
         refs_on = kind in PICTURE_KINDS
     refs_on = refs_on if locked else False
     refs = [str((game.content / r).resolve()) if not Path(r).is_absolute() else r for r in style.get("refs") or []] if refs_on else []
+    subject = subject_words(fields, field_keys)
+    if fitted:
+        text = _join(subject.rstrip(".") + "." if subject else "", fitted["style"], body, adjust)
+    else:
+        text = _join(words.get("prompt") if locked else "", body, subject, adjust)
     out = {
-        "prompt": _join(words.get("prompt") if locked else "", body, subject_words(fields, field_keys), adjust),
+        "prompt": text,
         "negative": negative,
         "refs": refs,
         "palette": style.get("palette") or "",
@@ -453,6 +470,8 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
         if view_swap:
             scoped.update({"view": view_swap})
         out["scoped"] = scoped
+    if fitted:
+        out["fitted"] = {"family": fitted["family"], "order": "subject first", "swapped": fitted["swapped"]}
     if cross:
         out["cross_register"] = cross
     duplicated: dict[str, dict] = {}
