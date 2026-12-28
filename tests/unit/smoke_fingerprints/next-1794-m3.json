@@ -4,7 +4,7 @@
   ],
   "note": "DD #1794's M3 stage: core/'s machinery pieces stand in their own packages (the Build list, the step flow, hardware profiles, the not-proven vocabulary, the skills read, the marks, the type-drift read) and every importer re-points \u2014 among them the derivation paths the action cases are assembled through (the step flow's plan, the Build list's rows, the marks the cases read). The derivation's composition moved, so the action cases' fingerprints moved with it; no case's judged content changed. Entries recorded under the old values read stale and are owed one re-run under the new. Re-recorded on the merged tree in the landing course: main's own moves (#3035, #3041) had moved the fold since the record was first drafted.",
   "pin": "PRE_1794_M3_ACTION_FINGERPRINTS",
-  "seq": 145,
+  "seq": null,
   "supersedes": {
     "action:body": "793e2470cdbea370",
     "action:correct": "dcc010b45a2015e7",
