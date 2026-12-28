@@ -4,10 +4,15 @@
 dd.py / dd (console script)      depthdriver/cli/main.py plus the data, smoke and scenario modules: every dd command
                                  (docs/CLI.md is the full list, generated from the parser)
 depthdriver/config/              find.py (which project), host.py (this machine), load.py (Game), schema.py (validator)
-depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
-                                 jobs.py (job registry), catalog.py (actions, workflows, field presets),
-                                 status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md),
-                                 profiles.py (hardware profiles: which workflow per kind, how each fits)
+depthdriver/core/                store.py (subjects, links, flags, export, lock),
+                                 jobs.py (job registry), catalog.py (actions, workflows, field presets)
+depthdriver/buildlist/           BUILD.md, ROADMAP.md
+depthdriver/flow/                step gates
+depthdriver/hwprofiles/          hardware profiles: which workflow per kind, how each fits
+depthdriver/notproven/           the not-proven vocabulary
+depthdriver/skills/              the skills read
+depthdriver/status/              Working / Broken marks and notes
+depthdriver/typedrift/           the type-drift read
 depthdriver/imaging/             built-in image tools (crop, stack, compare, key, palette, ...), cli.py is `dd img`;
                                  non-generative only, see TOOLS.md; filters.py (review filters), wang.py, ocr.py
 depthdriver/clip/                ffmpeg clip tools (`dd clip`); ffmpeg is optional and found at run time
@@ -32,7 +37,10 @@ depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend
                                  sim.py + fakes.py (practice mode), web/ (the phone page, no build step)
 depthdriver/templates/project/      what dd init copies
 workflows/                       catalog.yaml and the saved ComfyUI workflows (still/, edit/, review/, mesh/, refine/, tile/, audio/)
-profiles/                        hardware profiles (8gb, 12gb, 16gb reference, 24gb); see VRAM.md
+depthdriver/setup/               dd setup and dd doctor: GPU poll, profile pick, model downloads; managed.py installs
+                                 the ComfyUI a profile carries (macos-setup.md)
+comfy_nodes/                     ComfyUI packs DepthDriver ships: dd_seamless_tile, dd_mps
+profiles/                        hardware profiles (macos-6gb, 8gb, 12gb, 16gb reference, 24gb); see VRAM.md
 schemas/                         JSON Schema for every file DepthDriver reads or writes
 docs/design/part-b.md             index of the design docs (DRAFT; not built)
 docs/design/*.md                  signposts: the designs live in design/ (promoted #589); these are pointers, plus part-b, design-questions, inspirations (see docs/design/README.md)

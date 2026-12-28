@@ -1,7 +1,19 @@
 [
   {
+    "path": "AGENTS.md",
+    "bytes": 8145,
+    "raises": [
+      {
+        "from": null,
+        "to": 8145,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  },
+  {
     "path": "CONTRIBUTING.md",
-    "bytes": 37019,
+    "bytes": 37175,
     "raises": [
       {
         "from": 33873,
@@ -62,12 +74,18 @@
         "to": 37019,
         "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
         "issue": "#2937"
+      },
+      {
+        "from": 37019,
+        "to": 37175,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
   {
     "path": "README.md",
-    "bytes": 27512,
+    "bytes": 27876,
     "raises": [
       {
         "from": 28376,
@@ -140,6 +158,12 @@
         "to": 30730,
         "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
         "issue": "#2893"
+      },
+      {
+        "from": 27512,
+        "to": 27876,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -253,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 20675,
+    "bytes": 20785,
     "raises": [
       {
         "from": null,
@@ -278,6 +302,18 @@
         "to": 20675,
         "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
         "issue": "#3029"
+      },
+      {
+        "from": 20675,
+        "to": 20772,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 20772,
+        "to": 20785,
+        "reason": "DD #3051: the MCP shell client",
+        "issue": "#3051"
       }
     ]
   },
@@ -439,7 +475,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 81603,
+    "bytes": 81938,
     "raises": [
       {
         "from": 99404,
@@ -668,6 +704,12 @@
         "to": 138855,
         "reason": "the effects layer class (issue #2897): the gate's in-course cures \u2014 the MCP doc's effects prose and the layer reroute \u2014 restated at their landed sizes",
         "issue": "#2897"
+      },
+      {
+        "from": 81603,
+        "to": 81938,
+        "reason": "DD #3051: the MCP shell client",
+        "issue": "#3051"
       }
     ]
   },
@@ -857,7 +899,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21007,
+    "bytes": 21211,
     "raises": [
       {
         "from": null,
@@ -1128,12 +1170,24 @@
         "to": 21007,
         "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
         "issue": "#3029"
+      },
+      {
+        "from": 21007,
+        "to": 21144,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 21144,
+        "to": 21211,
+        "reason": "DD #3051: the MCP shell client",
+        "issue": "#3051"
       }
     ]
   },
   {
     "path": "docs/ARCHITECTURE.md",
-    "bytes": 9094,
+    "bytes": 9394,
     "raises": [
       {
         "from": 9088,
@@ -1146,16 +1200,30 @@
         "to": 9094,
         "reason": "the documentation reorientation's project-terms wording grows the reframed docs by the longer words (DD #1790)",
         "issue": "#1790"
+      },
+      {
+        "from": 9094,
+        "to": 9394,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
   {
     "path": "docs/BENCHMARKS.md",
-    "bytes": 8510
+    "bytes": 8560,
+    "raises": [
+      {
+        "from": 8510,
+        "to": 8560,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 27903,
+    "bytes": 28101,
     "raises": [
       {
         "from": 16885,
@@ -1258,6 +1326,12 @@
         "to": 27903,
         "reason": "the [style] row names the look's track and camera keys and the reference-seeding default (issue #1816)",
         "issue": "#1816"
+      },
+      {
+        "from": 27903,
+        "to": 28101,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -1339,7 +1413,7 @@
   },
   {
     "path": "docs/SETUP.md",
-    "bytes": 8919,
+    "bytes": 9548,
     "raises": [
       {
         "from": null,
@@ -1352,6 +1426,12 @@
         "to": 8919,
         "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
         "issue": "#1820"
+      },
+      {
+        "from": 8919,
+        "to": 9548,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -1361,7 +1441,7 @@
   },
   {
     "path": "docs/SMOKE.md",
-    "bytes": 55907,
+    "bytes": 55969,
     "raises": [
       {
         "from": 53412,
@@ -1398,6 +1478,12 @@
         "to": 55907,
         "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
         "issue": "#1781"
+      },
+      {
+        "from": 55907,
+        "to": 55969,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -1481,7 +1567,7 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 9558,
+    "bytes": 10417,
     "raises": [
       {
         "from": 8744,
@@ -1494,6 +1580,12 @@
         "to": 9558,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
+      },
+      {
+        "from": 9558,
+        "to": 10417,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
