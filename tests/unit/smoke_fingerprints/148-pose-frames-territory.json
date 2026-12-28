@@ -5,7 +5,7 @@
   ],
   "note": "The pose-frames build (issues #3089, #3090) adds the pose judge and its runner branch, so the territory action cases' fingerprints move with the shared run path. Entries recorded under the old values read stale and are owed one re-run under the new. Re-recorded on the merged tree: main's #1794 M3 move had moved the fold since the record was first drafted.",
   "pin": "PRE_POSE_FRAMES_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 148,
   "supersedes": {
     "action:animate": "6bcb31ae25f6dd43",
     "action:body@boss/model": "f4116632c47d4889",

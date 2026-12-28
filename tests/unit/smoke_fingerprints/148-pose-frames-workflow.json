@@ -5,7 +5,7 @@
   ],
   "note": "The pose-frames build (issues #3089, #3090) adds sdpose, pose-draw and sd15-pose-frames to the catalog, so the standing workflow cases' fingerprints move with the catalog they are derived against. Entries recorded under the old values read stale and are owed one re-run under the new. Re-recorded on the merged tree: main's #1794 M3 move had moved the fold since the record was first drafted.",
   "pin": "PRE_POSE_FRAMES_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 148,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "f22b62d4e703a4de",
     "workflow:direct3d-v3-1536": "b4503cbd5dec3b0e",
