@@ -1793,7 +1793,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 15836,
+    "bytes": 16466,
     "raises": [
       {
         "from": null,
@@ -1824,6 +1824,12 @@
         "to": 15836,
         "issue": "#2935",
         "reason": "this change's baselines sequence (+1498 over the merged landings' size), recorded at the merge-up"
+      },
+      {
+        "from": 15836,
+        "to": 16466,
+        "reason": "protocol/worker-discipline.md restated to the landing-head form (DD #3015): the changelog, baselines and render bullets state the assignment and render at the landing head; the replacement text is longer than the successor-PR text it retires",
+        "issue": "#3015"
       }
     ]
   },
