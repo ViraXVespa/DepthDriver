@@ -1310,8 +1310,12 @@ class PictureChecksMixin:
         try:
             frames_workflow = runner.choose(self.game, "frames")["id"]
             if frames_workflow == "sd15-pose-frames":
+                # One pose frame is not a strip. The strip sentence asks for
+                # a row of figures, and the step recipe asks for a stand.
+                pose_prompt = user_prompt or (
+                    f"{description} {clip}, facing forward, full body, mid-stride".strip())
                 return self._pose_frames(job, subject_id, doc, key_path, clip, count, folder, fw, fh,
-                                         user_prompt or body, run_negative)
+                                         pose_prompt, run_negative)
             plan = runner.run(self.game, "frames", workflow=frames_workflow, client=self.comfy_client,
                               dest=folder, type_id=doc["type"], step=step, subject=subject_id,
                               # field_keys=[]: the body above already carries the
@@ -1414,7 +1418,11 @@ class PictureChecksMixin:
                     client=self.comfy_client)
                 read = poseframes.read_pose(self.game, drawn, work, client=self.comfy_client)
                 last_overlap = poseframes.pose_overlap(control, read)
-                job.emit("log", f"flatanim: frame {i + 1} pose overlap {last_overlap:.2f}")
+                lifted = poseframes.lift_holds(control, read)
+                faced = poseframes.facing_holds(control, read)
+                job.emit("log", f"flatanim: frame {i + 1} pose overlap {last_overlap:.2f}"
+                                f"{'' if lifted else ', foot not lifted'}"
+                                f"{'' if faced else ', turned from the map'}")
                 if poseframes.pose_holds(control, read):
                     held = drawn
                     break

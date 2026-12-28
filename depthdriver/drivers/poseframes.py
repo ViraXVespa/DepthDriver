@@ -18,6 +18,15 @@ from PIL import Image
 # 0.20 of the walk map's legs, and a walking read covered 0.68.
 POSE_OVERLAP_MIN = 0.45
 POSE_TRIES = 3
+# A passing map lifts one foot. A standing read keeps both feet down
+# and can still cover the map (issue #3094): on the front passing map
+# the two foot lows differed by 66 px, and a standing read of that
+# frame differed by 2 px while the leg overlap read 0.74.
+LIFT_MAP_MIN = 30
+LIFT_READ_MIN = 24
+# A front map's shoulders stay apart. A side read collapses them
+# (issue #3099): front reads spanned 74–118 px, side reads 29–36 px.
+SHOULDER_SPAN_MIN = 55
 
 # A pose frame asked only for a "plain background" still painted a room
 # (issue #3091). These words are the ask that kept the ground plain.
@@ -39,11 +48,12 @@ _WALK = (
      (244, 248), (286, 332), (328, 418),
      (276, 250), (232, 338), (188, 426),
      (258, 78), (276, 78), (248, 86), (286, 84)),
-    # passing
-    ((262, 84), (258, 122), (226, 130), (214, 186), (206, 238),
-     (288, 128), (306, 178), (318, 222),
-     (242, 246), (250, 334), (246, 422),
-     (272, 248), (268, 332), (274, 420),
+    # passing: the left leg holds the body, the right knee bends and its foot lifts.
+    # Shoulders and feet stay on their own sides so the map reads front, not profile.
+    ((262, 84), (258, 122), (228, 132), (206, 184), (194, 228),
+     (292, 130), (314, 176), (328, 218),
+     (244, 248), (220, 278), (216, 332),
+     (276, 250), (278, 336), (280, 424),
      (252, 76), (270, 76), (242, 84), (280, 82)),
     # contact: the figure's right foot forward, left foot back
     ((268, 86), (262, 124), (228, 132), (198, 176), (176, 214),
@@ -51,11 +61,11 @@ _WALK = (
      (244, 248), (214, 334), (176, 422),
      (276, 250), (314, 336), (352, 418),
      (258, 78), (276, 78), (248, 86), (286, 84)),
-    # passing, other side
-    ((262, 84), (258, 122), (226, 130), (208, 184), (198, 232),
-     (288, 128), (308, 180), (322, 224),
-     (242, 246), (236, 332), (228, 420),
-     (272, 248), (286, 334), (294, 422),
+    # passing, other side: the right leg holds, the left knee bends and its foot lifts
+    ((262, 84), (258, 122), (228, 132), (210, 176), (198, 218),
+     (292, 130), (318, 184), (330, 228),
+     (244, 250), (242, 336), (240, 424),
+     (276, 248), (300, 278), (304, 332),
      (252, 76), (270, 76), (242, 84), (280, 82)),
 )
 
@@ -126,8 +136,65 @@ def pose_overlap(control: Path, read: Path) -> float:
     return float((a & grown).sum() / want)
 
 
+def _foot_lows(path: Path) -> tuple[int, int] | None:
+    """Lowest lit pixel on each side of the figure, in the lower body."""
+    mask = _skeleton(path)
+    cols = np.where(mask.any(0))[0]
+    if len(cols) == 0:
+        return None
+    mid = int((int(cols[0]) + int(cols[-1])) / 2)
+    lower = mask[int(mask.shape[0] * 0.55):]
+
+    def lowest(side: np.ndarray) -> int | None:
+        ys = np.where(side)[0]
+        return int(ys.max()) if len(ys) else None
+
+    left, right = lowest(lower[:, :mid]), lowest(lower[:, mid:])
+    if left is None or right is None:
+        return None
+    return left, right
+
+
+def lift_holds(control: Path, read: Path) -> bool:
+    """A map that lifts one foot is held only when the read lifts one too."""
+    want = _foot_lows(control)
+    got = _foot_lows(read)
+    if want is None or got is None:
+        return False
+    if abs(want[0] - want[1]) < LIFT_MAP_MIN:
+        return True
+    return abs(got[0] - got[1]) >= LIFT_READ_MIN
+
+
+def _shoulder_span(path: Path) -> float | None:
+    """Distance between the right-shoulder and left-shoulder joint colors."""
+    with Image.open(path) as im:
+        rgb = np.asarray(im.convert("RGB"), dtype=np.int16)
+    def joint_x(color: tuple[int, int, int]) -> float | None:
+        hit = np.abs(rgb - np.array(color, dtype=np.int16)).sum(2) < 40
+        xs = np.where(hit)[1]
+        return float(xs.mean()) if len(xs) else None
+    right, left = joint_x((255, 170, 0)), joint_x((85, 255, 0))
+    if right is None or left is None:
+        return None
+    return abs(left - right)
+
+
+def facing_holds(control: Path, read: Path) -> bool:
+    """A front map is held only when the read's shoulders stay apart."""
+    want = _shoulder_span(control)
+    got = _shoulder_span(read)
+    if want is None or got is None:
+        return False
+    if want < SHOULDER_SPAN_MIN:
+        return True
+    return got >= SHOULDER_SPAN_MIN
+
+
 def pose_holds(control: Path, read: Path) -> bool:
-    return pose_overlap(control, read) >= POSE_OVERLAP_MIN
+    return (pose_overlap(control, read) >= POSE_OVERLAP_MIN
+            and lift_holds(control, read)
+            and facing_holds(control, read))
 
 
 def plain_prompt(prompt: str) -> str:
@@ -190,11 +257,13 @@ def composite_plain(frame: Path, mask: Path, dest: Path) -> Path:
     if alpha.size != picture.size:
         alpha = alpha.resize(picture.size, Image.NEAREST)
     arr = np.asarray(alpha)
+    # Growing the mask kept the generated rim, a pale fringe on the
+    # plain ground. Shrinking one pixel drops that rim.
     grown = arr.copy()
-    grown[1:, :] = np.maximum(grown[1:, :], arr[:-1, :])
-    grown[:-1, :] = np.maximum(grown[:-1, :], arr[1:, :])
-    grown[:, 1:] = np.maximum(grown[:, 1:], arr[:, :-1])
-    grown[:, :-1] = np.maximum(grown[:, :-1], arr[:, 1:])
+    grown[1:, :] = np.minimum(grown[1:, :], arr[:-1, :])
+    grown[:-1, :] = np.minimum(grown[:-1, :], arr[1:, :])
+    grown[:, 1:] = np.minimum(grown[:, 1:], arr[:, :-1])
+    grown[:, :-1] = np.minimum(grown[:, :-1], arr[:, 1:])
     share = float((arr > 127).mean())
     if share < 0.02 or share > 0.85:
         raise RuntimeError("the character mask did not cover the figure")

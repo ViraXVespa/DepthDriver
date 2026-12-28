@@ -75,7 +75,9 @@ Run the same workflow on the generated frame. The frame's map should
 show the pose the control map asked for: the same stride, the same arm
 swing, the feet where the control map put them. A frame whose map is
 still a stand, when the control map was a walk, missed the pose and is
-drawn again.
+drawn again. A passing map lifts one foot; a read whose feet stay level
+missed that lift. A front map keeps the shoulders apart; a read whose
+shoulders collapse turned to a side view. Either miss is drawn again.
 
 The pose map steers the pose. The clothes come from the prompt and the
 reference picture. A frame asked only for a plain background still

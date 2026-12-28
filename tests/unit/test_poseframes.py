@@ -30,6 +30,62 @@ class PlainGroundAsk(unittest.TestCase):
         self.assertNotIn("scarf", kept)
         self.assertIn("cape", kept)
 
+    def test_a_passing_walk_pose_lifts_the_swing_foot(self):
+        # A passing map whose legs hang straight reads as a stand, and a
+        # standing frame then covers the map (issue #3094).
+        for index, swing, stance in ((1, 10, 13), (3, 13, 10)):
+            body = poseframes.walk_pose(index)["people"][0]["pose_keypoints_2d"]
+            swing_y = body[swing * 3 + 1]
+            stance_y = body[stance * 3 + 1]
+            self.assertLess(swing_y, stance_y - 30)
+            # A passing map whose feet stack on the midline draws as a
+            # profile, and the frame then turns side-on (issue #3099).
+            swing_x = body[swing * 3]
+            stance_x = body[stance * 3]
+            self.assertGreater(abs(swing_x - stance_x), 30)
+            right_shoulder = body[2 * 3]
+            left_shoulder = body[5 * 3]
+            self.assertGreater(left_shoulder - right_shoulder, 50)
+
+    def test_a_standing_read_does_not_hold_a_lifted_foot(self):
+        # A stand can cover a passing map's legs (issue #3094). The lift
+        # check reads the feet, not the overlap.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            control = root / "map.png"
+            stand = root / "stand.png"
+            lifted = root / "lift.png"
+            self._skeleton(control, lift=True)
+            self._skeleton(stand, lift=False)
+            self._skeleton(lifted, lift=True)
+            self.assertFalse(poseframes.lift_holds(control, stand))
+            self.assertTrue(poseframes.lift_holds(control, lifted))
+
+    def test_a_side_read_does_not_hold_a_front_map(self):
+        # Side reads collapse the shoulders (issue #3099).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            control = root / "map.png"
+            side = root / "side.png"
+            front = root / "front.png"
+            self._skeleton(control, shoulders=80)
+            self._skeleton(side, shoulders=30)
+            self._skeleton(front, shoulders=80)
+            self.assertFalse(poseframes.facing_holds(control, side))
+            self.assertTrue(poseframes.facing_holds(control, front))
+
+    def _skeleton(self, path: Path, *, lift: bool = False, shoulders: int = 80) -> None:
+        im = Image.new("RGB", (128, 128), (0, 0, 0))
+        mid = 64
+        half = shoulders // 2
+        im.putpixel((mid - half, 36), (255, 170, 0))
+        im.putpixel((mid + half, 36), (85, 255, 0))
+        for y in range(70, 120):
+            im.putpixel((48, y), (0, 255, 0))
+            if not lift or y < 80:
+                im.putpixel((80, y), (0, 0, 255))
+        im.save(path)
+
     def test_the_mask_places_the_figure_on_plain_ground(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

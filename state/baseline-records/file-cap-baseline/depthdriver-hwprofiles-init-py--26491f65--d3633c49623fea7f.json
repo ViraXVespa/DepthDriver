@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/hwprofiles/__init__.py"
+  },
+  "after": [
+    "5535c1cc6786f6e6278d16159d613b794af7e1c67b9653eac556e27a915d7a4f"
+  ],
+  "entry": {
+    "path": "depthdriver/hwprofiles/__init__.py",
+    "bytes": 17406,
+    "raises": [
+      {
+        "from": null,
+        "to": 17398,
+        "reason": "DD #1794 M3: the hardware-profiles module stands as its own package, banked at its merged measure \u2014 main's evolution of the module (the macos-6gb profile, the generic() rename, installs, and the depth build's growth) carried whole into the package, its importers composed at their standing sizes",
+        "issue": "#1794"
+      },
+      {
+        "from": 17398,
+        "to": 17406,
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
+        "issue": "#3090"
+      }
+    ]
+  }
+}
