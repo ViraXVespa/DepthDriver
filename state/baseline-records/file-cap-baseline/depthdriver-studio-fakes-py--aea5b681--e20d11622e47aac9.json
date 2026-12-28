@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/studio/fakes.py"
+  },
+  "entry": {
+    "path": "depthdriver/studio/fakes.py",
+    "bytes": 16770
+  }
+}

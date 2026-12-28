@@ -1,0 +1,25 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/setup/doctor.py"
+  },
+  "entry": {
+    "path": "depthdriver/setup/doctor.py",
+    "bytes": 30658,
+    "raises": [
+      {
+        "from": null,
+        "to": 30621,
+        "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
+        "issue": "#1794"
+      },
+      {
+        "from": 30621,
+        "to": 30658,
+        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

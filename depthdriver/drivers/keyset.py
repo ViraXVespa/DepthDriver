@@ -166,7 +166,7 @@ import numpy as np
 from PIL import Image
 
 from depthdriver.comfy.client import ComfyCancelled, ComfyError
-from depthdriver.core.notproven import (KEYSET_COMPOSE_NOT_PROVEN,
+from depthdriver.notproven import (KEYSET_COMPOSE_NOT_PROVEN,
                                         KEYSET_NOT_PROVEN, not_proven)
 from depthdriver.imaging import guidecheck, keyreg
 

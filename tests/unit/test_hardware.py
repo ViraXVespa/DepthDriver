@@ -17,7 +17,7 @@ from unittest import mock
 from tests.helpers import GameCase, cleanup, fresh_game
 
 from depthdriver.config.load import load_game
-from depthdriver.core import profiles
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup import core as setup_core
 from depthdriver.studio.backend import ApiError, Backend
 from depthdriver.studio.server import make_api

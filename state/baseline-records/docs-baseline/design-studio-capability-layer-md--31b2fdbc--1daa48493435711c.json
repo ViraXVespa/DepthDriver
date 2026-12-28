@@ -1,0 +1,25 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/studio-capability-layer.md"
+  },
+  "entry": {
+    "path": "design/studio-capability-layer.md",
+    "bytes": 16561,
+    "raises": [
+      {
+        "from": null,
+        "to": 16557,
+        "reason": "the capability layer's design record and its index row (issue #2875)",
+        "issue": "#2875"
+      },
+      {
+        "from": 16557,
+        "to": 16561,
+        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

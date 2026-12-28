@@ -166,4 +166,4 @@ A step's output-spec checks (size, alpha, key colour, count — #1808
 step 5) are route-neutral by construction: they read the artifact,
 not the route. What this build does not add is a new check layer; a
 check that does not exist yet is named "not proven" in the step
-record's terms (core/notproven.py) rather than implied.
+record's terms (depthdriver/notproven/__init__.py) rather than implied.

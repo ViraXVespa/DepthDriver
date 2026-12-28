@@ -129,7 +129,7 @@ child uses its contract), then #1809, then the rest in any order;
   drift, stray islands, collage detection, game-scale
   readability.
 - `imaging/gridfix.py` — grid confidence. `imaging/seamproof.py`
-  — tile seams. `core/notproven.py` — what was not proven.
+  — tile seams. `depthdriver/notproven/__init__.py` — what was not proven.
 - `drivers/ref_fill.py` — fills judged before entering the pool;
   identity waits for a person.
 

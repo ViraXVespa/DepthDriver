@@ -95,11 +95,6 @@
    "class": "store->machinery"
   },
   {
-   "from": "depthdriver.core.status",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
    "from": "depthdriver.core.store",
    "to": "depthdriver.config.host",
    "class": "store->machinery"

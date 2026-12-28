@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/markergate.py"
+  },
+  "entry": {
+    "path": "depthdriver/imaging/markergate.py",
+    "bytes": 19560
+  }
+}

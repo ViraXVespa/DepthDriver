@@ -1,0 +1,202 @@
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/code-map-rows.md",
+  "from": 20654,
+  "to": 21082,
+  "reason": "the code map gains the Core machinery packages system row and its layer line for the seven packages the stage stands up (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/studio-capability-layer.md",
+  "from": 16557,
+  "to": 16561,
+  "reason": "the skills module's path re-points to its own package, depthdriver/skills/__init__.py (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "path": "design/style-packs.md",
+  "from": 14773,
+  "to": 14789,
+  "reason": "the not-proven module's path re-points to its own package, depthdriver/notproven/__init__.py (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/buildlist/__init__.py",
+  "from": 18325,
+  "to": 18363,
+  "reason": "the Build list module stands as its own package (issue #1794 M3), moved from depthdriver/core/buildlist.py; the growth is its flow import split to name depthdriver.flow's new home",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/catalog/scenarios.py",
+  "from": 40992,
+  "to": 41029,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/config/uses.py",
+  "from": 18872,
+  "to": 18909,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/drivers/run.py",
+  "from": 59651,
+  "to": 59688,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/setup/cli.py",
+  "from": 24496,
+  "to": 24533,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/setup/core.py",
+  "from": 11368,
+  "to": 11405,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/setup/doctor.py",
+  "from": 30621,
+  "to": 30658,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/studio/hardware.py",
+  "from": 17124,
+  "to": 17161,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tests/unit/test_profiles.py",
+  "from": 17246,
+  "to": 17283,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tests/unit/test_setup.py",
+  "from": 46032,
+  "to": 46069,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tests/unit/test_uses.py",
+  "from": 17206,
+  "to": 17243,
+  "reason": "an importer of the moved hardware-profiles module: the import re-points to depthdriver.hwprofiles (bound as profiles), a longer line than the core import it replaces (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/mcp/server.py",
+  "from": 236293,
+  "to": 236325,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/studio/backend.py",
+  "from": 11540,
+  "to": 11572,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/studio/steps.py",
+  "from": 27060,
+  "to": 27083,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/style/packs.py",
+  "from": 21806,
+  "to": 21847,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tests/unit/test_body_route.py",
+  "from": 15438,
+  "to": 15461,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tests/unit/test_building_views.py",
+  "from": 16086,
+  "to": 16109,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/smoke/ledger.py",
+  "from": 10645,
+  "to": 10654,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/smoke/runner.py",
+  "from": 94644,
+  "to": 94694,
+  "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "depthdriver/smoke/verdicts.py",
+  "from": 137081,
+  "to": 137083,
+  "reason": "the docstring's module path re-points to depthdriver/notproven (issue #1794 M3)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tests/unit/test_smoke.py",
+  "from": 786621,
+  "to": 786701,
+  "reason": "the M3 fingerprint move's pin attribute (PRE_1794_M3_ACTION_FINGERPRINTS) joins TerritoryCaseTests (issue #1794)",
+  "issue": "#1794"
+ },
+ {
+  "baseline": "design/file-cap-baseline.json",
+  "path": "tools/affected_tests.py",
+  "from": 42580,
+  "to": 43166,
+  "reason": "the guard table's paths re-point at the moved modules, and the importers scan's parent form is scoped to the one import statement \u2014 its [^#]* reached across lines and read a later statement's names as the import's own (issue #1794)",
+  "issue": "#1794"
+ }
+]

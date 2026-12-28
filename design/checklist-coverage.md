@@ -91,7 +91,7 @@ which `docs_check` already holds.
 
 ## What a passing review did not prove
 
-`REVIEW_NOT_PROVEN` in `depthdriver/core/notproven.py` says a passing
+`REVIEW_NOT_PROVEN` in `depthdriver/notproven/__init__.py` says a passing
 review did not establish whether the picture matches the pictures
 around it. That line stays for views, frames, and neighbouring
 subjects. When these two checks were not asked, the result adds one

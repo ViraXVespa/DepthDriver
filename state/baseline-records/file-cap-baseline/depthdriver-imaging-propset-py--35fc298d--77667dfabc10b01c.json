@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/propset.py"
+  },
+  "entry": {
+    "path": "depthdriver/imaging/propset.py",
+    "bytes": 17884
+  }
+}

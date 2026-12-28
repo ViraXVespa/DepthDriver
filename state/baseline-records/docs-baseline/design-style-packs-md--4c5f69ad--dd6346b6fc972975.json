@@ -1,0 +1,37 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/style-packs.md"
+  },
+  "entry": {
+    "path": "design/style-packs.md",
+    "bytes": 14789,
+    "raises": [
+      {
+        "from": null,
+        "to": 12430,
+        "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
+        "issue": "#1820"
+      },
+      {
+        "from": 12430,
+        "to": 12703,
+        "reason": "the design record's declared-setup section (issue #1820): the ladder, the stack, the doctor and setup reads, the missing-download setting, the agent-route clause \u2014 and the pack example gains its setup lines",
+        "issue": "#1820"
+      },
+      {
+        "from": 12703,
+        "to": 14773,
+        "reason": "the design record's look-record section (issue #1816): the resolved record, the reference-seeding default, the OKLab weighing, the not-proven set-level gap, pack creation",
+        "issue": "#1816"
+      },
+      {
+        "from": 14773,
+        "to": 14789,
+        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

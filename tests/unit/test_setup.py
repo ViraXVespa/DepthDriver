@@ -15,7 +15,8 @@ from urllib.error import URLError
 
 from depthdriver.cli.main import main
 from depthdriver.config.host import load_host, update_host
-from depthdriver.core import catalog, profiles
+from depthdriver.core import catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup import cli, core
 
 

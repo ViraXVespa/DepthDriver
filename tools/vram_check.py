@@ -45,7 +45,7 @@ hand. What the write owns, and what stays prose:
 - The VRAM.md table's Fits cells are the one derived verdict on the page:
   docs/VRAM.md is the 16 GB page, so the cell after a row's peak figure must
   read as profiles/16gb.toml's fit for that setup, computed by
-  depthdriver.core.profiles.fit — the runner's own computation, whose
+  depthdriver.hwprofiles.fit — the runner's own computation, whose
   TIGHT_SHARE exists to reproduce this table's labels (fits -> "Yes",
   tight -> "Yes, tight", too_big -> "No"). A fit state with no word in the
   table (a profile override naming one) exempts its row: the override is
@@ -251,7 +251,7 @@ def _fits_expectation(line: str, numbers: dict[str, int | None],
     wid = _setup_lookup(line, table)(m.start())
     if wid is None or numbers.get(wid) is None:
         return None
-    from depthdriver.core import profiles as profile_mod
+    from depthdriver import hwprofiles as profile_mod
 
     word = FIT_CELLS.get(profile_mod.fit(profile, rows[wid])["state"])
     if word is None:

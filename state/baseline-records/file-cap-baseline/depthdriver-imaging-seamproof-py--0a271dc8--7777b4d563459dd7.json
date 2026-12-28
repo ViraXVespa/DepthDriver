@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/seamproof.py"
+  },
+  "entry": {
+    "path": "depthdriver/imaging/seamproof.py",
+    "bytes": 18629
+  }
+}

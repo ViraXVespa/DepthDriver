@@ -1,0 +1,37 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/drivers/review.py"
+  },
+  "entry": {
+    "path": "depthdriver/drivers/review.py",
+    "bytes": 35588,
+    "raises": [
+      {
+        "from": 30753,
+        "to": 32984,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      },
+      {
+        "from": 32954,
+        "to": 34348,
+        "reason": "prompt repair matches a whole tag or whole words instead of a raw substring, so a fix inside a longer word or tag is still added",
+        "issue": "#1884"
+      },
+      {
+        "from": 34348,
+        "to": 34728,
+        "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
+        "issue": "#2916"
+      },
+      {
+        "from": 34728,
+        "to": 35593,
+        "reason": "issue #2916: review.py grows by the ask's clearing helper (a seam without the act never fails a landed ask); test_smoke.py by the fingerprint move's three PRE_2916 pin lines",
+        "issue": "#2916"
+      }
+    ]
+  }
+}

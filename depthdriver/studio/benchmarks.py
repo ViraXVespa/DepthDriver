@@ -15,7 +15,7 @@ import logging
 import threading
 from pathlib import Path
 
-from depthdriver.core import profiles
+from depthdriver import hwprofiles as profiles
 
 # Pairs each batch state's lock with the state on first use, so two
 # requests share one lock even when both arrive before the state exists.

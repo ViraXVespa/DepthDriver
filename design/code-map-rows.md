@@ -41,7 +41,8 @@ Two recorded calls (issue #590):
 | --- | --- |
 | Package shell | `depthdriver/__init__.py` + `__main__.py`, `glyphs.py`, `ingest.py`, `telemetry.py`, `video_ingest.py`, `video_batch.py`, `video_text.py`, `video_transcribe.py`, `yamlio.py`, `audio_ingest.py`, `audio_measures.py`, `audio_transcribe.py`, `audio_diarize.py`, `audio_batch.py`, `dialog.py`, `voice_embed.py`, `voicecal.py`, `brand.py`, `sound_classes.py`, `sound_finish.py` — the package root: version and entry point, plus the loose shared modules (glyph art, sheet ingest, video ingest as citable source material, telemetry client, YAML in/out) |
 | Foundation | `depthdriver/grammar.py` — the record grammar: ids from names, the record timestamp, the moment and citation words. Pure functions, no state, no I/O; every layer may import it, and it imports no layered module |
-| Core store & flow | `depthdriver/core/__init__.py` + `backends.py`, `buildlist.py`, `catalog.py`, `chain.py`, `check.py`, `flow.py`, `jobs.py`, `notproven.py`, `profiles.py`, `status.py`, `store.py`, `subjectschema.py`, `roadmap.py`, `compat.py`, `migrations.py`, `bodyroute.py`, `pictures.py`, `skills.py`, `typedrift.py` — subjects, links, flags and export in the store; the store-owned picture registry every surface writes and the export reads; each record swept against the published subject schema; step gates; the job registry; the action/workflow catalog; Working/Broken marks; the Build list; hardware profiles |
+| Core store & flow | `depthdriver/core/__init__.py` + `backends.py`, `catalog.py`, `chain.py`, `check.py`, `jobs.py`, `store.py`, `subjectschema.py`, `roadmap.py`, `compat.py`, `migrations.py`, `bodyroute.py`, `pictures.py` — subjects, links, flags and export in the store; the store-owned picture registry every surface writes and the export reads; each record swept against the published subject schema; the job registry; the action/workflow catalog |
+| Core machinery packages | `depthdriver/buildlist/__init__.py`; `depthdriver/flow/__init__.py`; `depthdriver/hwprofiles/__init__.py`; `depthdriver/notproven/__init__.py`; `depthdriver/skills/__init__.py`; `depthdriver/status/__init__.py`; `depthdriver/typedrift/__init__.py` — core/'s machinery pieces in their own packages (issue #1794): the Build list; the step flow and its gates; hardware profiles; the not-proven vocabulary; the skills read; Working/Broken marks (the store handed in against the module's stated seam); the type-drift read against the demo template |
 | Config & host | `depthdriver/config/__init__.py` + `find.py`, `host.py`, `load.py`, `schema.py`, `uses.py` — which game, this machine, the loaded Game, the config validator |
 | Catalog | `depthdriver/catalog/__init__.py` + `bricks.py`, `scenarios.py` — the catalog data files' Python side: bricks naming and scenario routing |
 | CLI | `depthdriver/cli/__init__.py` + `main.py`, `runner.py`, `scenarios.py`, `init_walk.py` — the dd command surface and its shared runner plumbing |
@@ -90,6 +91,7 @@ System layers:
 - System: Package shell — Layer: machinery
 - System: Foundation — Layer: foundation
 - System: Core store & flow — Layer: store (by named assignment)
+- System: Core machinery packages — Layer: machinery
 - System: Config & host — Layer: machinery
 - System: Catalog — Layer: machinery
 - System: CLI — Layer: consumer
@@ -119,23 +121,23 @@ Named module assignments (the straddling systems):
 - Module: depthdriver.core — Layer: store
 - Module: depthdriver.core.backends — Layer: store
 - Module: depthdriver.core.bodyroute — Layer: machinery
-- Module: depthdriver.core.buildlist — Layer: machinery
+- Module: depthdriver.buildlist — Layer: machinery
 - Module: depthdriver.core.catalog — Layer: machinery
 - Module: depthdriver.core.chain — Layer: machinery
 - Module: depthdriver.core.check — Layer: machinery
 - Module: depthdriver.core.compat — Layer: store
-- Module: depthdriver.core.flow — Layer: machinery
+- Module: depthdriver.flow — Layer: machinery
 - Module: depthdriver.core.jobs — Layer: machinery
 - Module: depthdriver.core.migrations — Layer: store
-- Module: depthdriver.core.notproven — Layer: machinery
+- Module: depthdriver.notproven — Layer: machinery
 - Module: depthdriver.core.pictures — Layer: store
-- Module: depthdriver.core.profiles — Layer: machinery
+- Module: depthdriver.hwprofiles — Layer: machinery
 - Module: depthdriver.core.roadmap — Layer: machinery
-- Module: depthdriver.core.skills — Layer: machinery
-- Module: depthdriver.core.status — Layer: machinery
+- Module: depthdriver.skills — Layer: machinery
+- Module: depthdriver.status — Layer: machinery
 - Module: depthdriver.core.store — Layer: store
 - Module: depthdriver.core.subjectschema — Layer: store
-- Module: depthdriver.core.typedrift — Layer: machinery
+- Module: depthdriver.typedrift — Layer: machinery
 - Module: depthdriver.data — Layer: store
 - Module: depthdriver.data.bodyroute — Layer: store
 - Module: depthdriver.data.changelog — Layer: store

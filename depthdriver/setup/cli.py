@@ -37,7 +37,8 @@ from urllib.error import HTTPError, URLError
 from depthdriver import NAME
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.host import host_path, load_host, update_host
-from depthdriver.core import catalog, profiles
+from depthdriver.core import catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup import core
 
 

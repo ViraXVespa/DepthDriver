@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/figurekey.py"
+  },
+  "entry": {
+    "path": "depthdriver/imaging/figurekey.py",
+    "bytes": 54784
+  }
+}

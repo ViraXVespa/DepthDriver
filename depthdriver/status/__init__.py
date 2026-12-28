@@ -23,12 +23,33 @@ ledger. Things with no mark stay runnable; the studio asks "Did that work?" afte
 """
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Protocol
+
 from depthdriver.config.load import Game
 from depthdriver.config.schema import schema as _schema_doc
 from depthdriver.config.schema import validate
-from depthdriver.core.store import Store
+from depthdriver import flow
+from depthdriver.core import catalog, chain
 
-from . import catalog, chain, flow
+
+class MarksLayout(Protocol):
+    """The one layout member the marks read: the marks document's file home."""
+
+    status: Path
+
+
+class MarksStore(Protocol):
+    """The store seam the marks live behind, stated as the shape this
+    module needs: the layout's marks home and the document's two moves.
+    The store is handed in by the caller (the CLI, the MCP server, the
+    check composition); this module imports nothing of the store's own
+    modules for it (issue #1794)."""
+
+    lay: MarksLayout
+
+    def load_marks(self) -> dict | None: ...
+    def save_marks(self, doc: dict) -> None: ...
 
 SCHEMA = "dd.status/1"
 # The marks document's scopes are the status schema's own property set,
@@ -51,7 +72,7 @@ def now_minute() -> str:
 
 
 class Status:
-    def __init__(self, game: Game, store: Store) -> None:
+    def __init__(self, game: Game, store: MarksStore) -> None:
         self.game = game
         self.store = store
         # The marks document's file home: where the files backend keeps it,
@@ -154,7 +175,7 @@ class Status:
         return row
 
 
-def migrate_pixel_marks(game: Game, store: Store) -> list[str]:
+def migrate_pixel_marks(game: Game, store: MarksStore) -> list[str]:
     """Move old ``type/step/pixel`` action marks to the ``pixelate`` kind mark (S3): pixelate
     sits at the end of Finish, and the old marks counted as kind marks too. A kind mark that
     already has a state keeps it; the old row's notes are appended either way. Returns what
