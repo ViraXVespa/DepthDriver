@@ -7400,7 +7400,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 43317,
+    "bytes": 43298,
     "raises": [
       {
         "from": 25726,

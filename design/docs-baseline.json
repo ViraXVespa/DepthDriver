@@ -965,7 +965,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21539,
+    "bytes": 21614,
     "raises": [
       {
         "from": null,
@@ -1266,6 +1266,12 @@
         "to": 21539,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 21539,
+        "to": 21614,
+        "reason": "the suite record names test_roadmap_board, the test for the roadmap check's batched GitHub reads",
+        "issue": "#2022"
       }
     ]
   },
