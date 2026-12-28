@@ -1,8 +1,8 @@
 # Test righting course — DepthDriver staging (the repo's driving record)
 
-Homed in the DepthDriver repo 2026-12-27 under DD #3014, from the DepthDriver desk's goal workspace, where this staging was authored on 2026-12-26. This file is the course's driving record — the read Grok Build's course 1 (GameRight #2249) opens with. The text below stands as authored; nothing in it was re-derived for the homing.
+Homed in the DepthDriver repo 2026-12-27 under DD #3014, from the DepthDriver desk's goal workspace, where this staging was authored on 2026-12-26. This file is the course's driving record — the read the feed's course 1 (GameRight #2249) opens with. The text below stands as authored; nothing in it was re-derived for the homing.
 
-One statement corrected on the record, not in silence: the opening condition the text names — Grok Bot's last GameRight PR (#2004) landing — stands discharged (GR #2004 landed; Grok Build stands on course 1), so the course is open. The drift figures bind the anchor tree they name (origin/main `50d170d4`) as authored.
+One statement corrected on the record, not in silence: the opening condition the text names — Grok Bot's last GameRight PR (#2004) landing — stands discharged (GR #2004 landed; the Build seat stands on course 1), so the course is open. The drift figures bind the anchor tree they name (origin/main `50d170d4`) as authored.
 
 ---
 
