@@ -1,0 +1,25 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/candidateset.py"
+  },
+  "entry": {
+    "path": "tools/candidateset.py",
+    "bytes": 12438,
+    "raises": [
+      {
+        "from": null,
+        "to": 12387,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 12387,
+        "to": 12438,
+        "reason": "DD #1794 M3: the profiles import re-pointed in the files main's macOS course added (cli/main.py's keyset gate, tools/candidateset.py) \u2014 the split import lines run longer than the core import they replace",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

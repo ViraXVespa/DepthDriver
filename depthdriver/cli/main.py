@@ -1065,7 +1065,7 @@ def cmd_keyset(args) -> int:
     from depthdriver.imaging.cli import _features
 
     game, _how = _game(args)
-    from depthdriver.core import profiles
+    from depthdriver import hwprofiles as profiles
     from depthdriver.drivers.run import LeftOutError
     profile = profiles.active(load_host())
     why = profiles.left_out("frames", game.models, profile)
