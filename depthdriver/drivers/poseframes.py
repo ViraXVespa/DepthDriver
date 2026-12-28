@@ -27,6 +27,9 @@ PLAIN_NEGATIVE = (
     "detailed background, scenery, landscape"
 )
 PLAIN_RGB = (168, 168, 168)
+# Walk frames added a scarf, a cape and a bare midriff the reference
+# does not wear (issue #3097). A garment the prompt names stays allowed.
+GARMENT_AVOID = ("scarf", "cape", "staff", "weapon", "bare midriff")
 
 # OpenPose body order, canvas 512. Each row is x, y. Scores are 1.
 _WALK = (
@@ -135,14 +138,16 @@ def plain_prompt(prompt: str) -> str:
     return f"{text} {PLAIN_GROUND}".strip()
 
 
-def plain_negative(negative: str | None) -> str:
-    """The avoid-list, with the room words the plain ground needs."""
+def plain_negative(negative: str | None, prompt: str = "") -> str:
+    """The avoid-list, with the room words and the garments the prompt did not ask for."""
     text = (negative or "").strip()
-    if PLAIN_NEGATIVE in text:
-        return text
-    if text:
-        return f"{text}, {PLAIN_NEGATIVE}"
-    return PLAIN_NEGATIVE
+    if PLAIN_NEGATIVE not in text:
+        text = f"{text}, {PLAIN_NEGATIVE}" if text else PLAIN_NEGATIVE
+    named = (prompt or "").lower()
+    extras = [word for word in GARMENT_AVOID if word not in named and word not in text]
+    if extras:
+        text = f"{text}, {', '.join(extras)}"
+    return text
 
 
 def _saved(plan) -> Path:
@@ -227,6 +232,6 @@ def draw_frame(game, reference: Path, pose_map: Path, dest: Path, *, prompt: str
         game, "frames", workflow="sd15-pose-frames", client=client, dest=dest,
         type_id="character", step="animation",
         images=[reference, pose_map], prompt=plain_prompt(prompt),
-        negative=plain_negative(negative), seed=seed, size=(width, height),
+        negative=plain_negative(negative, prompt), seed=seed, size=(width, height),
     )
     return _saved(plan)

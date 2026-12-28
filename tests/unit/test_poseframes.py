@@ -24,7 +24,11 @@ class PlainGroundAsk(unittest.TestCase):
         self.assertTrue(avoid.startswith("blurry, "))
         self.assertIn("room", avoid)
         self.assertIn("columns", avoid)
+        self.assertIn("scarf", avoid)
         self.assertEqual(poseframes.plain_negative(avoid), avoid)
+        kept = poseframes.plain_negative(None, "a blue scarf and brown boots")
+        self.assertNotIn("scarf", kept)
+        self.assertIn("cape", kept)
 
     def test_the_mask_places_the_figure_on_plain_ground(self):
         with tempfile.TemporaryDirectory() as tmp:

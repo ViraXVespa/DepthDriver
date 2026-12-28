@@ -13,4 +13,6 @@ already cleared draws again and saves a new file. A pose frame
 asked for plain ground is drawn with that ask and an avoid-list
 for rooms and scenery. After the pose holds, the figure is cut
 with sam3-segment and placed on plain gray ground. That segment
-run peaked at 3,985 MiB on the macos-6gb machine.
+run peaked at 3,985 MiB on the macos-6gb machine. The frames draw
+also avoids a scarf, cape, staff, weapon and bare midriff unless
+the prompt names that garment.

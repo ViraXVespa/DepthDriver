@@ -90,6 +90,8 @@ painted a room, and a walk frame still painted a banner. The frames
 draw asks for "plain flat medium gray background, empty studio
 backdrop, no scenery" and avoids interior, room, window, columns,
 stone hall, furniture, detailed background, scenery and landscape.
+It also avoids a scarf, cape, staff, weapon and bare midriff unless
+the prompt names that garment.
 After the pose holds, the saved `sam3-segment` workflow finds the
 character and the figure is placed on plain gray ground. Check that
 the ground behind the figure is that plain ground.
