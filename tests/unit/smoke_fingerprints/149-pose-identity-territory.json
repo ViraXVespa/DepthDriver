@@ -1,11 +1,11 @@
 {
   "issues": [
-    "#3089",
-    "#3090"
+    "#3101",
+    "#3103"
   ],
-  "note": "The pose-frames build (issues #3089, #3090) adds the pose judge and its runner branch, so the territory action cases' fingerprints move with the shared run path. Entries recorded under the old values read stale and are owed one re-run under the new. Re-recorded on the merged tree against main after #3088.",
-  "pin": "PRE_POSE_FRAMES_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "note": "The pose-frame identity draw changes the shared frames path, so the territory action cases' fingerprints move with it. Entries recorded under the old values read stale and are owed one re-run under the new. Re-recorded on the merged tree against main after #3088.",
+  "pin": "PRE_POSE_IDENTITY_TERRITORY_ACTION_FINGERPRINTS",
+  "seq": 149,
   "supersedes": {
     "action:animate": "04dd5c318622d2b6",
     "action:body@boss/model": "ccce8adeb4767884",

@@ -1,11 +1,11 @@
 {
   "issues": [
-    "#3101",
-    "#3103"
+    "#3089",
+    "#3090"
   ],
-  "note": "The pose-frame draw moves to denoise 1.0, IP-Adapter weight 0.95 and ControlNet strength 1.4, so a passing walk frame can lift its foot while the approved picture still steers identity. The standing workflow cases' fingerprints move with that saved graph. Re-recorded on the merged tree against main after #3088.",
-  "pin": "PRE_POSE_IDENTITY_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "note": "The pose-frames build (issues #3089, #3090) adds sdpose, pose-draw and sd15-pose-frames to the catalog, so the standing workflow cases' fingerprints move with the catalog they are derived against. Entries recorded under the old values read stale and are owed one re-run under the new. Re-recorded on the merged tree against main after #3088.",
+  "pin": "PRE_POSE_FRAMES_WORKFLOW_FINGERPRINTS",
+  "seq": 148,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "c907c28d0d7feea0",
     "workflow:birefnet-v2": "a104b41da86fef17",
