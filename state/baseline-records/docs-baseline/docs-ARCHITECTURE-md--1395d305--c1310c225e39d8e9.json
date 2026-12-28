@@ -4,6 +4,9 @@
   "key": {
     "path": "docs/ARCHITECTURE.md"
   },
+  "after": [
+    "84a9a63c0b1438ae776074014471d147af9170e10275240c71c15cc327a7487c"
+  ],
   "entry": {
     "path": "docs/ARCHITECTURE.md",
     "bytes": 9879,

@@ -7262,7 +7262,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 43309,
+    "bytes": 43317,
     "raises": [
       {
         "from": 25726,
@@ -7358,6 +7358,12 @@
         "from": 42725,
         "to": 43311,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 43309,
+        "to": 43317,
+        "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
         "issue": "#1794"
       }
     ]

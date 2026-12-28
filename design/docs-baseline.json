@@ -1253,7 +1253,7 @@
   },
   {
     "path": "docs/ARCHITECTURE.md",
-    "bytes": 9566,
+    "bytes": 9879,
     "raises": [
       {
         "from": 9088,
@@ -1277,6 +1277,12 @@
         "from": 9094,
         "to": 9566,
         "reason": "DD #1794 M3, on the merged tree: ARCHITECTURE re-pointed at the seven packages with main's tail carried whole, the code map's Core machinery packages row, and affected_tests' guard inputs standing over the stage's earlier claims",
+        "issue": "#1794"
+      },
+      {
+        "from": 9566,
+        "to": 9879,
+        "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
         "issue": "#1794"
       }
     ]
