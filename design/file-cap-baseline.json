@@ -3806,7 +3806,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 98556,
+    "bytes": 98574,
     "raises": [
       {
         "from": 88940,
@@ -3867,6 +3867,12 @@
         "to": 98556,
         "reason": "pose frames workflows, the pose judge, and the code-map row",
         "issue": "#3090"
+      },
+      {
+        "from": 98556,
+        "to": 98574,
+        "reason": "flatanim passes the frame negative through to the pose draw",
+        "issue": "#3091"
       }
     ]
   },
