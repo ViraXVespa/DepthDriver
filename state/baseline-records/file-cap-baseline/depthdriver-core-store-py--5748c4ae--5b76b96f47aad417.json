@@ -1,0 +1,148 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/core/store.py"
+  },
+  "after": [
+    "72fa87790a5b8fd8e5d3d2a3f12a6ad40cefafbac401bdc554b5f7b8409a89ba"
+  ],
+  "entry": {
+    "path": "depthdriver/core/store.py",
+    "bytes": 94203,
+    "raises": [
+      {
+        "from": 46812,
+        "to": 47478,
+        "reason": "subject names fold to an id through NFKD so accented letters keep a readable slug",
+        "issue": "#1837"
+      },
+      {
+        "from": 47478,
+        "to": 50919,
+        "reason": "the refresh partitions redo-flagged subjects before the batch export (issue #1963)",
+        "issue": "#1963"
+      },
+      {
+        "from": 50919,
+        "to": 55194,
+        "reason": "issue #1960's single-pass check: store.py gains the snapshot machinery (the bulk read_all routing, the once-validated load cache, the degradable fill) and check.py gains the snapshot with-block around its fourteen sweeps",
+        "issue": "#1960"
+      },
+      {
+        "from": 55194,
+        "to": 55843,
+        "reason": "issue #1960's single-pass check: store.py's snapshot hand-out copies records with a JSON-shaped copier instead of copy.deepcopy, whose general machinery cost more than the reads it saved on the SQLite backend",
+        "issue": "#1960"
+      },
+      {
+        "from": 55843,
+        "to": 56144,
+        "reason": "the lookups answer from the index: the derived tag table and tag index on the SQLite backend, tags on the files index rows, and the index-row name comparison in find and resolve_subject (issue #1962)",
+        "issue": "#1962"
+      },
+      {
+        "from": 56144,
+        "to": 56341,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 56001,
+        "to": 56198,
+        "reason": "Store.blank stamps the game's fixed project id; validate's project wording follows (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 56198,
+        "to": 68758,
+        "reason": "the cross-process concurrency contract (issue #1947): records carry a revision, saves reconcile against the stored record, and the backends compare the revision inside the write's lock or transaction",
+        "issue": "#1947"
+      },
+      {
+        "from": 68758,
+        "to": 69280,
+        "reason": "the files store's index sweep and type-change move (issue #1957), composed on current main at the finishing pass",
+        "issue": "#1957"
+      },
+      {
+        "from": 69280,
+        "to": 69914,
+        "reason": "Store.remove: the record removal the data layer's remove_subject builds on",
+        "issue": "#1954"
+      },
+      {
+        "from": 69914,
+        "to": 73717,
+        "reason": "issue #1955's export-staleness judgment: the store judges a sent subject's export against its record (core/store.py) and dd check composes the store's stale-export problems beside the data export's own (core/check.py)",
+        "issue": "#1955"
+      },
+      {
+        "from": 73717,
+        "to": 80316,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
+      },
+      {
+        "from": 80316,
+        "to": 87095,
+        "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
+        "issue": "#2531"
+      },
+      {
+        "from": 87095,
+        "to": 87679,
+        "reason": "approval keeps at save and the export's standing check (issue #2531): the keep fold and its picture resolution in core/store.py; the travel bundle's panel/view naming in data/travel.py",
+        "issue": "#2531"
+      },
+      {
+        "from": 87679,
+        "to": 88771,
+        "reason": "the timing lift: pack_contract lifts fps, loop and blend beside frames and sheets (DD #2699's G2), and docs/EXPORT.md states the three keys in the contract",
+        "issue": "#2704"
+      },
+      {
+        "from": 88771,
+        "to": 89470,
+        "reason": "the merge-up of origin/main (DD #2704's landing) into the sound slice: the two landings' growth unions on the shared files \u2014 EXPORT.md carries both the class guarantee and the timing lift's contract text; store.py carries both lifts (DD #2702, DD #2703, DD #2704)",
+        "issue": "#2702"
+      },
+      {
+        "from": 89470,
+        "to": 89719,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 89719,
+        "to": 92289,
+        "reason": "DD #2547: subject creation provenance \u2014 the stamp in Store.create, its by plumbing through the data layer, the MCP create tool and the CLI, and the design record's statement of the pair",
+        "issue": "#2547"
+      },
+      {
+        "from": 92289,
+        "to": 92423,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
+      },
+      {
+        "from": 91019,
+        "to": 91402,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 91019,
+        "to": 93820,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 93820,
+        "to": 94203,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      }
+    ]
+  }
+}
