@@ -4840,7 +4840,7 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 108498,
+    "bytes": 109004,
     "raises": [
       {
         "from": null,
@@ -4871,6 +4871,12 @@
         "to": 108498,
         "reason": "DD #2907: verify_join's boundary window bounded by the parts' own spans; the short-part tests",
         "issue": "#2907"
+      },
+      {
+        "from": 108498,
+        "to": 109004,
+        "reason": "Clip audiocheck and signature scan tests hold across ffmpeg builds (issue #3033)",
+        "issue": "#3033"
       }
     ]
   },

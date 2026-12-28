@@ -33,7 +33,6 @@ cases:
   clip:
     covers: [clip]
     why: "dd clip edits work with this platform's ffmpeg"
-    known: ["macos=ViraXVespa/DepthDriver#3033"]
     needs: [ffmpeg]
     tests:
       - tests/unit/test_clip.py
@@ -76,6 +75,5 @@ cases:
   encoding:
     covers: [game-data]
     why: "the training job script gives its Python children a UTF-8 environment (#2684)"
-    known: ["macos=ViraXVespa/DepthDriver#3032"]
     tests:
       - tests/unit/test_train.py
