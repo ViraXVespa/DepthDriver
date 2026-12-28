@@ -599,7 +599,6 @@ actions:
     - name: parts
       kind: text
       label: Parts, back to front (comma separated)
-      placeholder: boot:2, pants, torso, head
       required: true
   i2v:
     label: Prepare a video seed
