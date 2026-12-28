@@ -35,11 +35,6 @@
       "note": "DD #2873's landed form (PR #2906): the read imports stand \u2014 the Studio carries no value-returning read operations for these, the one-writer law is a write law, and the surfaces' store access stands for reads only"
     },
     {
-      "from": "depthdriver.core.bodyroute",
-      "to": "depthdriver.core.pictures",
-      "class": "machinery->store"
-    },
-    {
       "from": "depthdriver.core.check",
       "to": "depthdriver.core.migrations",
       "class": "machinery->store"
@@ -167,11 +162,6 @@
     {
       "from": "depthdriver.data.bodyroute",
       "to": "depthdriver.config.host",
-      "class": "store->machinery"
-    },
-    {
-      "from": "depthdriver.data.bodyroute",
-      "to": "depthdriver.core.bodyroute",
       "class": "store->machinery"
     },
     {

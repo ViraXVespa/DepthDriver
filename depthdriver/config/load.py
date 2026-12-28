@@ -18,6 +18,7 @@ from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
+from depthdriver import bodyroute
 from depthdriver import shipcatalog as catalog
 from depthdriver import chain
 from depthdriver.style import packs as packs_mod
@@ -70,6 +71,13 @@ class Game:
     # into the machinery's chain module. None on a game that never
     # came through load_game; the store refuses in plain words then.
     chain_edits: object | None = None
+    # The body routes module (depthdriver.bodyroute: the route
+    # vocabulary, the stored read's shape and its fingerprint),
+    # handed in by load_game at the load (issue #1794): the data
+    # layer's sprite-read act works through it, and that layer may
+    # not import the machinery's package. None on a game that never
+    # came through load_game; the data layer refuses in plain words.
+    body_routes: object | None = None
 
     # ---- paths ---------------------------------------------------------------
     def _path(self, key: str, default: str) -> Path:
@@ -857,6 +865,7 @@ def load_game(root: Path) -> Game:
     game.shipped_workflows = catalog.workflows()
     game.shipped_kind_words = catalog.KIND_WORDS
     game.chain_edits = chain.apply_edits
+    game.body_routes = bodyroute
     ref = style.get("pack")
     if ref is not None:
         try:

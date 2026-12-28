@@ -21,6 +21,7 @@ family's other names (flow, now) come from their true homes.
 from __future__ import annotations
 
 from depthdriver import flow
+from depthdriver.core import pictures as picreg
 from depthdriver.grammar import now
 
 
@@ -73,7 +74,7 @@ class JobsMixin:
         stills = stills if stills is not None else self.stills(doc)
         front = self._missing_front(stills)
         mesh = self._missing_mesh(stills)
-        open_steps = [s["label"] for s in flow.states(self.game, doc, stills)
+        open_steps = [s["label"] for s in flow.states(self.game, doc, stills, pictures=picreg)
                       if s["id"] != "export" and s["status"] != "done" and not s.get("bypassed")]
         return {"body": {"ok": not front, "needed": ["front"], "missing": front},
                 "mesh": {"ok": not mesh, "needed": ["mesh"], "missing": mesh},

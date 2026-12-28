@@ -87,8 +87,10 @@ class StepsMixin:
     this surface's methods live in their own module, unchanged."""
 
     def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
+        from depthdriver.core import pictures as picreg
         from depthdriver.studio.backend import UI_KEY
-        rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy)
+        rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy,
+                           pictures=picreg)
         hidden = self.hidden_actions()
         for row in rows:
             # Use gating (issue #1780): a hidden action is absent from

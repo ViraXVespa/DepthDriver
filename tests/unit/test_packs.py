@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver import yamlio
+from depthdriver.core import pictures as picreg
 from depthdriver.config.load import load_game, set_style_pack
 from depthdriver import chain
 from depthdriver.style import packs
@@ -435,14 +436,14 @@ class TestPackStepsInThePlan(TempDirCase):
 
         store = Store(self.game, Layout.sim(self.game))
         doc = store.create("slime", "Packy")
-        rows = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        rows = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}
         self.assertEqual(rows["pack:finish:palette-snap"]["blocked_by"], "start")
         self.assertFalse(rows["pack:finish:palette-snap"]["available"])
         # With everything before them approved, the pack steps gate each other in
         # order — and nothing else holds them: no fields, no pictures needed.
         done = {sid: {"done_at": "2026-01-01 00:00"} for sid in ("start", "details", "look", "small", "big")}
         doc["studio"] = {"steps": done}
-        rows = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        rows = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}
         pixel = rows["pack:finish:pixelate"]
         self.assertTrue(pixel["available"])
         self.assertTrue(pixel["can_finish"])
@@ -450,7 +451,7 @@ class TestPackStepsInThePlan(TempDirCase):
         self.assertEqual(snap["blocked_by"], "pack:finish:pixelate")
         self.assertEqual(snap["blocked_by_label"], "Turn into pixel art")
         done["pack:finish:pixelate"] = {"done_at": "2026-01-01 00:01"}
-        rows = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        rows = {r["id"]: r for r in flow.states(self.game, doc, [], pictures=picreg)}
         self.assertTrue(rows["pack:finish:palette-snap"]["can_finish"])
         self.assertTrue(rows["export"]["available"] is False)  # export waits for the snap
 

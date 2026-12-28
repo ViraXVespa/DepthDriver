@@ -1,0 +1,31 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_body_route.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_body_route.py",
+    "bytes": 15538,
+    "raises": [
+      {
+        "from": null,
+        "to": 15438,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 15438,
+        "to": 15461,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 15461,
+        "to": 15538,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

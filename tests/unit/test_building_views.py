@@ -21,6 +21,7 @@ from pathlib import Path
 from depthdriver.config.load import load_game
 from depthdriver import shipcatalog as catalog
 from depthdriver import flow
+from depthdriver.core import pictures as picreg
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api
 from tests.helpers import REPO, RootCase, cleanup, template_game
@@ -107,7 +108,7 @@ class ViewSetFlow(RootCase):
         self.doc["sections"]["views"]["data"] = {"views": VIEWS, "entries": ENTRIES}
 
     def row(self, stills):
-        return {r["id"]: r for r in flow.states(self.game, self.doc, stills)}["views"]
+        return {r["id"]: r for r in flow.states(self.game, self.doc, stills, pictures=picreg)}["views"]
 
     def test_all_views_missing_at_first(self):
         row = self.row([])
