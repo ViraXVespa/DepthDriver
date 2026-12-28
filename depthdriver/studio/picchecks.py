@@ -913,7 +913,10 @@ class PictureChecksMixin:
             job.emit("log", "skipped clips with no frames: " + ", ".join(skipped))
         job.emit("log", f"packed {len(made)} sheet(s): " + ", ".join(sorted(sheets)))
         job.check_cancel()  # a cancel asked during the work keeps the sheets unregistered
-        return {"ok": True, "sheets": sheets, "frames": frames_meta, "added": self.register(subject_id, made, job)}
+        added = self.register(subject_id, made, job)
+        self._keep_sheets(job, subject_id, sheets, frames_meta)
+        return {"ok": True, "sheets": sheets, "frames": frames_meta,
+                "added": [dict(row, state="approved") for row in added]}
 
     def _sound(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make one cue's sound through the audio workflow and register what comes back.
@@ -1183,6 +1186,8 @@ class PictureChecksMixin:
         blend_dir = self.wip() / "blend"
         posed = (blend_dir / f"{subject_id}.blend").is_file() \
             or (blend_dir / f"{subject_id}-idle.blend").is_file()
+        if not posed and not args.get("mannequin") and self.sprite_subject(doc):
+            return self._sprite_animate(job, subject_id, doc, clip)
         model = "subject"
         if not posed:
             if not args.get("mannequin"):
@@ -1539,7 +1544,8 @@ class PictureChecksMixin:
         if args.get("image"):
             src = self.resolve_file(str(args["image"]))
         else:
-            row = (self._approved_row(doc, "still", "front") or self._approved_row(doc, "still", "side")
+            row = (self._body_picture(doc) or self._approved_row(doc, "still", "front")
+                   or self._approved_row(doc, "still", "side")
                    or self._approved_row(doc, "still", "back") or self._approved_row(doc, "still"))
             if row is None:
                 raise ApiError(409, "Approve a picture first.", gate="approvals",
@@ -1727,7 +1733,10 @@ class PictureChecksMixin:
         """Hold the shared model slot. None when the command loads no model family, or in practice mode."""
         from depthdriver.studio.backend import ApiError
         family = self.commands.get(cmd, {}).get("family")
-        if self.simulated or not family or not self.commands[cmd].get("gpu"):
+        gpu = self.commands[cmd].get("gpu")
+        if cmd == "frame" and (args or {}).get("remove_background"):
+            family, gpu = "birefnet", True  # background removal runs BiRefNet (#3087)
+        if self.simulated or not family or not gpu:
             return None
         try:
             self.store.acquire_lock(family, holder)

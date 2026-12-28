@@ -1,6 +1,6 @@
 {
   "baseline": "design/docs-baseline.json",
-  "kind": "shrink",
+  "kind": "raise",
   "key": {
     "path": "docs/VRAM.md"
   },
@@ -9,7 +9,7 @@
   ],
   "entry": {
     "path": "docs/VRAM.md",
-    "bytes": 10379,
+    "bytes": 10430,
     "raises": [
       {
         "from": 8744,
@@ -28,6 +28,12 @@
         "to": 10417,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 10417,
+        "to": 10430,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   }

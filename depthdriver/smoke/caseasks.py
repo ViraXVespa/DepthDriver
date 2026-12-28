@@ -55,6 +55,7 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 # — the run plan then fills the scratch game's default item recipe, a
 # placeholder that describes a different picture entirely (issue #1765).
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
+                 "birefnet-v2": None,
                  "guide-redraw-img2img": GUIDE_REDRAW_PROMPT,
                  "ace-step-1.5-turbo": MUSIC_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
@@ -100,6 +101,7 @@ _WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 # passed (issue #1767).
 _WORKFLOW_JUDGE = {"frames-2d": "frames",
                    "sd15-pose-frames": "picture",
+                   "birefnet-v2": "matte",
                    **{wid: "card" for wid in REPAINT_EDITS},
                    **{wid: "card" for wid in CARD_SIZED_EDITS},
                    "krea2-turbo-edit": "figure",

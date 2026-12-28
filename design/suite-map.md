@@ -120,6 +120,7 @@ line.
 | test_genacct | Smoke | `tests/unit/test_genacct.py` |
 | test_geometric_judges | Smoke | `tests/unit/test_geometric_judges.py` |
 | test_glyphs | Package shell | `tests/unit/test_glyphs.py` |
+| test_godot_subjects | Studio + Export + Godot delivery | `tests/unit/test_godot_subjects.py` |
 | test_godot_testbed | Godot delivery | `tests/unit/test_godot_testbed.py` |
 | test_godot_trial | Godot delivery | `tests/unit/test_godot_trial.py` |
 | test_golden | Golden live runs | `tests/unit/test_golden.py` |

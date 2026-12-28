@@ -107,6 +107,10 @@ _WORKFLOW_SCENARIO = {
     # The segmentation foundation case (issue #1076): the sweep found
     # it reviewed against the generic scenario instead of a written
     # standard of its own.
+    "birefnet-v2": ("A background-removal test: the setup was given the attached silhouette "
+                    "— a solid standing figure on a plain magenta background. A successful "
+                    "result is a mask whose white region covers that whole figure, in the "
+                    "same place and shape, and whose ground is black."),
     "sam3-segment": ("A segmentation test: the setup was given the attached silhouette "
                      "— a solid standing figure on a plain magenta background — and "
                      "the words below, naming the part to cut out: the head. A "

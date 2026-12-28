@@ -9,7 +9,7 @@
   ],
   "entry": {
     "path": "depthdriver/hwprofiles/__init__.py",
-    "bytes": 17416,
+    "bytes": 17772,
     "raises": [
       {
         "from": null,
@@ -25,9 +25,9 @@
       },
       {
         "from": 17408,
-        "to": 17416,
-        "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
-        "issue": "#3090"
+        "to": 17772,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   }

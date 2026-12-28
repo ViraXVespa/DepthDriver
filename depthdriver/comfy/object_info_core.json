@@ -739,7 +739,9 @@
       }
     },
     "RemoveBackground": {
-      "optional": {},
+      "optional": {
+        "resolution": "INT"
+      },
       "outputs": [
         "MASK"
       ],

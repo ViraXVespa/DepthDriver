@@ -9,7 +9,7 @@
   ],
   "entry": {
     "path": "design/suite-map.md",
-    "bytes": 21506,
+    "bytes": 21539,
     "raises": [
       {
         "from": null,
@@ -307,9 +307,9 @@
       },
       {
         "from": 21442,
-        "to": 21506,
-        "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
-        "issue": "#3090"
+        "to": 21539,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   }

@@ -9,7 +9,7 @@
   ],
   "entry": {
     "path": "tools/docs_check.py",
-    "bytes": 29223,
+    "bytes": 29200,
     "raises": [
       {
         "from": 15793,
@@ -61,9 +61,9 @@
       },
       {
         "from": 29169,
-        "to": 29223,
-        "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
-        "issue": "#3090"
+        "to": 29200,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   }

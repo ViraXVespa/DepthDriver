@@ -82,7 +82,7 @@ and downloaded files stay.
 |---|---|---|
 | `media` | `local`, `agent`, `mixed` | Where pictures and other media come from: this machine's ComfyUI, an agent's own tools (nothing installed), or a mix read from `[uses.media_for]`. Silent, it follows the `[generation]` route: the agent backend reads `agent`, anything else `local` |
 | `review` | on / off | Should an AI reviewer check pictures and auto-tune them? Off, the review kind is not downloaded or checked |
-| `bodies` | `2d`, `3d`, `both` | Do characters and creatures get 3D models? `2d` is the raw 2D pipeline: no mesh or refine downloads, and a missing Blender is a note in `dd doctor`, not a fix |
+| `bodies` | `2d`, `3d`, `both` | Do characters and creatures get 3D models? `2d` is the raw 2D pipeline: no mesh or refine downloads, and a missing Blender is a note in `dd doctor`, not a fix. Body steps take the sprite route and `animate` makes 2D clips from the body picture. Unset, a hardware profile that leaves meshes out does the same |
 | `animation` | any of `cutout`, `rig3d`, `frames`, `imported` | How things move: cut-out 2D parts, a 3D rig in Blender, AI-drawn frames, or sprite sheets made elsewhere. An empty list means nothing moves. `rig3d` asks for Blender like a 3D body does |
 | `video` | on / off | Short video clips? Off, the video kind is not downloaded or checked |
 | `sound` | on / off | Sound effects and music? |
@@ -137,8 +137,13 @@ lock is neutral; you describe your own look. Each step's prompt comes from the g
 - **Model-fitted starter prompts** — a model family that reads short prompts best (SSD-1B) has
   shorter starter wording in `depthdriver/catalog/model_prompts.yaml`. Its still runs put the
   subject's words first and swap in that wording for each starter style lock, type style and recipe
-  the project left as shipped. Your own wording stands, and a prompt written for one run composes as
+  the project left as shipped. Edit runs use the same fitted wording. Your own wording stands, and a prompt written for one run composes as
   usual. A dry run names the swaps under `fitted`.
+- **Carried description** — a still step whose recipe role is `isolated` or `place` and that declares
+  no `look`, `shape` or `notes` field (an overview, a portrait, an interior) carries the subject's
+  description from an earlier step: the latest `look`, `shape` or `notes`, else the lore
+  description, else the details step's `summary` and `mood`. The `music` and `voice` fields stay
+  out of picture prompts.
 - **Subject scoping** — the per-type style and the recipe carry staging written for the type's usual
   subject (one prop, centered, on a plate). A subject whose ask is not that shape declares its own, in
   its step's record, and composition scopes the staging to it: the shared `framing` field

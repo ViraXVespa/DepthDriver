@@ -9,7 +9,7 @@
   ],
   "entry": {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 36666,
+    "bytes": 36671,
     "raises": [
       {
         "from": 34503,
@@ -37,9 +37,9 @@
       },
       {
         "from": 36478,
-        "to": 36666,
-        "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
-        "issue": "#3090"
+        "to": 36671,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   }

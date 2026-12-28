@@ -9,7 +9,7 @@
   ],
   "entry": {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 99384,
+    "bytes": 95697,
     "raises": [
       {
         "from": 88940,
@@ -73,9 +73,9 @@
       },
       {
         "from": 95185,
-        "to": 99384,
-        "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
-        "issue": "#3090"
+        "to": 95697,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   }
