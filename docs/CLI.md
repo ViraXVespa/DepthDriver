@@ -6,7 +6,8 @@ stands; the PR checks fail when the table cannot render from the parser, so what
 published page shows is what the installed `dd` actually offers. The quick start in the README shows
 the first five. Subcommands (`dd data …`, `dd smoke …`, `dd img …`) are listed by each
 command's own `--help`; the bigger ones have feature docs too
-([STORAGE.md](STORAGE.md) for `dd data`, [SMOKE.md](SMOKE.md) for `dd smoke`).
+([STORAGE.md](STORAGE.md) for `dd data`, [SMOKE.md](SMOKE.md) for `dd smoke`, [SETUP.md](SETUP.md)
+and [macos-setup.md](macos-setup.md) for `dd setup`).
 
 `dd` is the entry point: the installed `dd` command, or `python dd.py` from a checkout
 (`python tools/depthdriver/dd.py` when DepthDriver is a submodule of the game). When `dd`

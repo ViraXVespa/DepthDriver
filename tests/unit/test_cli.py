@@ -549,7 +549,8 @@ class Cli(unittest.TestCase):
                 "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
             }):
                 (Path(tmp) / "host.toml").write_text('[me]\nname = "Vira"\n')
-                with mock.patch("depthdriver.setup.doctor._blender", return_value="/opt/blender/blender"):
+                with mock.patch("depthdriver.setup.doctor._blender", return_value="/opt/blender/blender"), \
+                        mock.patch("depthdriver.setup.core.poll_gpu", return_value=None):
                     code, out = run("doctor", "--game", str(game))
         finally:
             cleanup(game)
@@ -657,7 +658,8 @@ class Cli(unittest.TestCase):
                 "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
             }):
                 (Path(tmp) / "host.toml").write_text('[me]\nname = "Vira"\n')
-                with mock.patch("depthdriver.setup.doctor._blender", return_value=None):
+                with mock.patch("depthdriver.setup.doctor._blender", return_value=None), \
+                        mock.patch("depthdriver.setup.core.poll_gpu", return_value=None):
                     code, out = run("doctor", "--game", str(game))
         finally:
             cleanup(game)

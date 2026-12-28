@@ -70,6 +70,7 @@ def render() -> str:
         "- Commands, with the prose around the table: [CLI.md](CLI.md)",
         "- The feature tour, with screenshots: [FEATURES.md](FEATURES.md)",
         "- MCP tools, with arguments and return values: [mcp-server.md](../design/mcp-server.md)",
+        "- One-step setup on a macOS cloud machine: [macos-setup.md](macos-setup.md)",
         "- Attaching the server to Grok Build: [grok-build.md](grok-build.md) <!-- release-check: allow (the tool's own name; the page it names is DD #2650's subject) -->",
         "",
         "## Commands",
@@ -102,6 +103,7 @@ The longer references, which this page does not replace:
 - Commands, with the prose around the table: [CLI.md](CLI.md)
 - The feature tour, with screenshots: [FEATURES.md](FEATURES.md)
 - MCP tools, with arguments and return values: [mcp-server.md](../design/mcp-server.md)
+- One-step setup on a macOS cloud machine: [macos-setup.md](macos-setup.md)
 """
 
 

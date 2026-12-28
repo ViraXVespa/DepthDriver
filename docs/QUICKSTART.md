@@ -7,7 +7,8 @@ document (issue #534). The guides now live at their own names:
 - **Using DepthDriver:** the [README](../README.md) quick start walks
   the first run (install, `dd init`, `dd check`, `dd doctor`, the
   studio in practice mode). Then [SETUP.md](SETUP.md) for putting
-  models on a real machine, [CLI.md](CLI.md) for every command,
+  models on a real machine ([macos-setup.md](macos-setup.md) for a macOS
+  cloud machine), [CLI.md](CLI.md) for every command,
   [CONFIG.md](CONFIG.md) for the files, and [TRIAL.md](TRIAL.md) for
   the Godot trial.
 - **Contributing, or sending your agent to contribute:**

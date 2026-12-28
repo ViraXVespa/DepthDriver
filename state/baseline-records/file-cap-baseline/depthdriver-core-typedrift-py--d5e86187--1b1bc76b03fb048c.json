@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "restate",
+  "key": {
+    "path": "depthdriver/core/typedrift.py"
+  },
+  "after": [
+    "12ac08d0416d5ace23a4331a025e70bbf49e7b50b99a8b262407cda8066dfa91"
+  ],
+  "entry": {
+    "path": "depthdriver/core/typedrift.py",
+    "bytes": 20732,
+    "raises": [
+      {
+        "from": null,
+        "to": 20732,
+        "reason": "DD #2993's per-game ground: the types-drift surface and typedrift's read grew cli/main.py on the merged tree, and typedrift.py with its tests stand as new entries \u2014 the course's deliberate raises, claimed at size on the card",
+        "issue": "#2993"
+      }
+    ]
+  }
+}

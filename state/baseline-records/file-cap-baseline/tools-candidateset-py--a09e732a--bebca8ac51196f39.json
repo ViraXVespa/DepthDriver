@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tools/candidateset.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tools/candidateset.py",
+    "bytes": 12387,
+    "raises": [
+      {
+        "from": null,
+        "to": 12387,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  }
+}

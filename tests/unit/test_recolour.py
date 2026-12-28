@@ -149,7 +149,7 @@ class SignatureTests(unittest.TestCase):
                  if (w.get("kind") or "").endswith("edit") or w["id"].endswith("-edit")}
         self.assertGreaterEqual(len(edits), 8)
         for wid, w in edits.items():
-            self.assertEqual(runner.is_sd_repaint(w), wid in {"sdxl-edit", "sd15-edit", "sd3-edit"}, wid)
+            self.assertEqual(runner.is_sd_repaint(w), wid in {"sdxl-edit", "sd15-edit", "sd3-edit", "ssd-1b-edit"}, wid)
 
     def test_an_unsaved_workflow_is_not_a_repaint(self):
         self.assertFalse(runner.is_sd_repaint({"id": "x", "file": None}))

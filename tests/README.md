@@ -45,3 +45,15 @@ Author's ruling on issue #1846 (2026-12-14) — is in
 
 22. CI is the judge of record; a local run is the same checks consumed early, never a competing verdict.
 23. Coverage reaches the promised floor: the floor leg runs at PR time, the nightly as the wider net behind it.
+
+## The platform sweep
+
+`design/platform_cases.yaml` declares the on-demand cross-platform
+sweep. Unit modules listed there leave the per-PR selection and run
+only in the sweep:
+
+```
+gameright prove platform --root . --python .venv/bin/python
+```
+
+The command is GameRight's; `--python` names this repo's interpreter.

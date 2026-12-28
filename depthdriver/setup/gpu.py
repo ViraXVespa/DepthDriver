@@ -165,7 +165,27 @@ def apple_cards(runner=subprocess.run) -> list[dict]:
                 continue
         vendor = vendor_of(name)
         cards.append(_card(name, mib, vendor, unified=vendor == "apple"))
+    if not cards and not items:
+        cards = _headless_apple(runner)
     return cards
+
+
+def _headless_apple(runner) -> list[dict]:
+    """An Apple silicon machine whose system report lists no display — a
+    macOS virtual machine (issue #3035). Its GPU is the chip's own, so
+    sysctl's chip name and memory name the card."""
+    sysctl = shutil.which("sysctl")
+    if not sysctl:
+        return []
+    try:
+        chip = runner([sysctl, "-n", "machdep.cpu.brand_string"],
+                      capture_output=True, text=True, timeout=5).stdout.strip()
+        if not chip.startswith("Apple"):
+            return []
+        mem = runner([sysctl, "-n", "hw.memsize"], capture_output=True, text=True, timeout=5).stdout.strip()
+        return [_card(chip, int(mem) // (1024 * 1024), "apple", unified=True)]
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+        return []
 
 
 def driver_version(runner=subprocess.run) -> str | None:

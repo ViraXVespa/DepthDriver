@@ -204,6 +204,13 @@
                   ],
                   "additionalProperties": false,
                   "properties": {
+                    "host": {
+                      "enum": [
+                        "huggingface",
+                        "github"
+                      ],
+                      "description": "Where the file is published. huggingface (the default) reads repo + path from Hugging Face; github reads repo + path as <release tag>/<asset> from a GitHub release."
+                    },
                     "repo": {
                       "type": "string"
                     },
@@ -286,6 +293,11 @@
               "integer",
               "null"
             ]
+          },
+          "mps_mib": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Measured peak of the whole ComfyUI process on Apple Metal (MPS) with unified memory. A profile with peaks = \"mps\" judges fit by this figure."
           },
           "vram_est_mib": {
             "type": [
