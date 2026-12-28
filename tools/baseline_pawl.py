@@ -88,6 +88,13 @@ form) judges the records surface of a change:
   growth records, nothing else in the surface moved — is
   accepted exactly, as before (issue #2256).
 
+The change read also takes the tip fact (issue #3095,
+slice 1): a head containing the base ref's tip is judged
+as a landing head — a change that moves the surface there
+stands in the landing form whatever its shape, and a
+landing there that moves growth records carries the
+ledger as the render of its head's records.
+
 The landed read (--landed, issue #2187's blind-side cure)
 judges the tree as it stands: the folds stand whole, the
 JSONs are their folds' materialized text, no claim stands
@@ -555,7 +562,8 @@ def check(base_banks: dict[str, Bank], head_banks: dict[str, Bank],
           base_groups: list[list[dict]], head_groups: list[list[dict]],
           base_ledger: list[dict], head_ledger: list[dict],
           *, base_ledger_text: str | None = None,
-          head_ledger_text: str | None = None) -> list[str]:
+          head_ledger_text: str | None = None,
+          head_contains_base: bool = False) -> list[str]:
     """The pawl's verdict on one change, as problem lines
     (empty is a pass). The banks carry each baseline's two
     states; the group args are each side's growth record
@@ -608,6 +616,24 @@ def check(base_banks: dict[str, Bank], head_banks: dict[str, Bank],
                 _growth_claim_key(by_canon[c]) for c in base_claim_canons}:
             landing = True
 
+    # The tip fact (issue #3095, slice 1): a head containing
+    # the base ref's tip is judged as a landing head, so a
+    # change that moves the pawl's surface there stands in
+    # the landing form whatever its shape — its claims judged
+    # chained and assembled by the landing form's own
+    # recomputation, which names the compositions owed. A
+    # change that moves nothing in the surface is judged
+    # exactly as before, and the ledger-only change keeps its
+    # standing judgment below: the render is a composition,
+    # not a claims head.
+    surface_moved = any(
+        base_banks[rel].files != head_banks[rel].files
+        or base_banks[rel].json_text != head_banks[rel].json_text
+        for rel in BASELINES
+    ) or head_records != base_records
+    if head_contains_base and surface_moved:
+        landing = True
+
     if not landing:
         problems.extend(_check_branch(base_banks, head_banks,
                                       base_records, head_records,
@@ -653,14 +679,20 @@ def check(base_banks: dict[str, Bank], head_banks: dict[str, Bank],
                     "and carry nothing else in the surface")
         elif landing and head_ledger_text is not None:
             if head_ledger_text != _render_text(head_records):
+                tail = (
+                    ": at the tip the render is the landing's own "
+                    "output, carried in the change — no standing "
+                    "form carries it past the merge"
+                    if head_contains_base else
+                    ", or leaves it standing for the render "
+                    "step's own pull request")
                 problems.append(
                     f"{LEDGER}: the ledger this landing carries is "
                     "not the exact render of the growth records "
                     f"standing at the head in {GROWTH_RECORD_DIR}/ — "
                     "a landing that moves the ledger renders it "
                     "(`python tools/baseline_growth.py --write` on "
-                    "the landed tree), or leaves it standing for "
-                    "the render step's own pull request")
+                    f"the landed tree){tail}")
         else:
             problems.append(
                 f"{LEDGER}: the ledger in this change differs from the "
@@ -673,6 +705,29 @@ def check(base_banks: dict[str, Bank], head_banks: dict[str, Bank],
                 "at the base. The ledger a pull request may "
                 "carry is the render itself (issue #2256) or a "
                 "landing's render of its head's records")
+    elif head_contains_base and landing and head_records != base_records:
+        # The tip's ledger rule (issue #3095, slice 1): a
+        # landing head that moves growth records carries the
+        # ledger as the render of the head's records. The
+        # leave-it-standing the off-tip form permits would
+        # strand the render past the merge — the successor
+        # shape the settled form retires.
+        rendered = (
+            head_ledger_text == _render_text(head_records)
+            if head_ledger_text is not None
+            else head_ledger == head_records)
+        if not rendered:
+            problems.append(
+                f"{LEDGER}: this change stands at its landing "
+                "head — its head contains the base ref's tip — "
+                "and moves growth records, so the ledger it "
+                "lands is the render of the head's growth "
+                "records: the ledger stands unrendered at the "
+                "tip, a landing not performed. Render it "
+                "(`python tools/baseline_growth.py --write` on "
+                "the landing head's tree) and carry the render "
+                "in the change: the render is the machinery's "
+                "output, verified here by recomputation")
     return problems
 
 
@@ -1474,10 +1529,15 @@ def main(argv: list[str] | None = None) -> int:
         problems.append(problem)
     base_ledger_text = _show_exact(base, LEDGER)
     head_ledger_text = _head_exact(LEDGER)
+    tip_ref = args.base if args.base is not None else "origin/main"
+    r = subprocess.run(["git", "merge-base", "--is-ancestor",
+                        tip_ref, "HEAD"],
+                       cwd=REPO, capture_output=True, text=True)
     problems.extend(check(base_banks, head_banks, base_groups, head_groups,
                           base_ledger or [], head_ledger or [],
                           base_ledger_text=base_ledger_text,
-                          head_ledger_text=head_ledger_text))
+                          head_ledger_text=head_ledger_text,
+                          head_contains_base=r.returncode == 0))
     if problems:
         for problem in problems:
             print(f"baseline_pawl: {problem}")
