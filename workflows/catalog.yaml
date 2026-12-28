@@ -610,4 +610,4 @@ workflows:
   inputs: [DD:height, DD:image, DD:image2, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   nodes:
     - {pack: ComfyUI_IPAdapter_plus, repo: "https://github.com/cubiq/ComfyUI_IPAdapter_plus", rev: a0f451a5113cf9becb0847b92884cb10cbdec0ef, license: GPL-3.0, classes: [IPAdapterAdvanced, IPAdapterModelLoader]}
-  note: "One frame. DD:image is the approved picture, scaled to the frame, VAE-encoded as the starting latent, and steers identity through the SD 1.5 IP-Adapter at weight 0.7. DD:image2 is the OpenPose map and steers the pose through control_v11p_sd15_openpose at strength 1.2. Denoise 0.92 keeps the reference clothes while the map moves the pose."
+  note: "One frame. DD:image is the approved picture and steers identity through the SD 1.5 IP-Adapter at weight 0.95. DD:image2 is the OpenPose map and steers the pose through control_v11p_sd15_openpose at strength 1.4. Denoise 1.0 lets the map move the figure, including a passing step's lifted foot. The picture is also scaled and VAE-encoded as the starting latent, for a run that asks a lower denoise."

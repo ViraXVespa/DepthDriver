@@ -61,6 +61,15 @@ class PlainGroundAsk(unittest.TestCase):
             self._skeleton(lifted, lift=True)
             self.assertFalse(poseframes.lift_holds(control, stand))
             self.assertTrue(poseframes.lift_holds(control, lifted))
+            # A stray foot dot below the lifted foot is not the foot
+            # (the pose read left one on a passing frame).
+            stray = root / "stray.png"
+            self._skeleton(stray, lift=True)
+            with Image.open(stray) as im:
+                dotted = im.convert("RGB")
+            dotted.putpixel((80, 118), (0, 0, 255))
+            dotted.save(stray)
+            self.assertTrue(poseframes.lift_holds(control, stray))
 
     def test_a_side_read_does_not_hold_a_front_map(self):
         # Side reads collapse the shoulders (issue #3099).
@@ -74,13 +83,23 @@ class PlainGroundAsk(unittest.TestCase):
             self._skeleton(front, shoulders=80)
             self.assertFalse(poseframes.facing_holds(control, side))
             self.assertTrue(poseframes.facing_holds(control, front))
+            # A back view keeps the shoulders apart and drops the face
+            # points (issue #3105).
+            back = root / "back.png"
+            self._skeleton(back, shoulders=80, face=False)
+            self.assertFalse(poseframes.facing_holds(control, back))
 
-    def _skeleton(self, path: Path, *, lift: bool = False, shoulders: int = 80) -> None:
+    def _skeleton(self, path: Path, *, lift: bool = False, shoulders: int = 80,
+                  face: bool = True) -> None:
         im = Image.new("RGB", (128, 128), (0, 0, 0))
         mid = 64
         half = shoulders // 2
         im.putpixel((mid - half, 36), (255, 170, 0))
         im.putpixel((mid + half, 36), (85, 255, 0))
+        if face:
+            for y in range(8, 28):
+                for x in range(54, 74):
+                    im.putpixel((x, y), (255, 255, 255))
         for y in range(70, 120):
             im.putpixel((48, y), (0, 255, 0))
             if not lift or y < 80:
@@ -107,16 +126,38 @@ class PlainGroundAsk(unittest.TestCase):
                 self.assertEqual(placed.getpixel((1, 1)), poseframes.PLAIN_RGB)
                 self.assertEqual(placed.getpixel((16, 16)), (200, 40, 40))
 
+    def test_the_identity_picture_is_the_figure_on_the_frame_ground(self):
+        # A framed sprite's empty margins fill the identity picture, and
+        # the walk leaves the plate (issue #3106).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            framed = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+            for y in range(8, 56):
+                for x in range(24, 40):
+                    framed.putpixel((x, y), (40, 80, 180, 255))
+            src = root / "framed.png"
+            framed.save(src)
+            out = poseframes.prepare_reference(src, root / "reference.png", width=128, height=128)
+            with Image.open(out) as placed:
+                rgb = placed.convert("RGB")
+                self.assertEqual(rgb.size, (128, 128))
+                self.assertEqual(rgb.getpixel((2, 2)), poseframes.PLAIN_RGB)
+                ink = [y for y in range(128) if rgb.getpixel((64, y)) != poseframes.PLAIN_RGB]
+                self.assertGreaterEqual(ink[-1] - ink[0], 90)
+
     def test_the_pose_frame_starts_from_the_approved_picture(self):
-        # An empty latent let each frame invent clothes (issue #3097).
-        # The saved workflow scales the approved picture and encodes it
-        # as the starting latent, at a denoise that still lets the map move the pose.
+        # Denoise 0.92 kept the standing plate and left a passing
+        # frame standing (issue #3103). Denoise 1.0 lets the map
+        # move the figure. The picture still steers identity through
+        # the IP-Adapter, and stays encoded for a lower denoise.
         root = Path(__file__).resolve().parents[2]
         ui = json.loads((root / "workflows/frames/sd15-pose-frames.json").read_text())
         kinds = {node["id"]: node["type"] for node in ui["nodes"]}
         self.assertEqual(kinds[11], "VAEEncode")
         self.assertEqual(kinds[16], "ImageScale")
         sampler = next(node for node in ui["nodes"] if node["id"] == 12)
-        self.assertEqual(sampler["widgets_values"][-1], 0.92)
+        self.assertEqual(sampler["widgets_values"][-1], 1.0)
         control = next(node for node in ui["nodes"] if node["type"] == "ControlNetApplyAdvanced")
-        self.assertEqual(control["widgets_values"][0], 1.2)
+        self.assertEqual(control["widgets_values"][0], 1.4)
+        adapter = next(node for node in ui["nodes"] if node["type"] == "IPAdapterAdvanced")
+        self.assertEqual(adapter["widgets_values"][0], 0.95)

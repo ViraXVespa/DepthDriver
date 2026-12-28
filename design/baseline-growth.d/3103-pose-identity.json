@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","issue":"#3103","path":"tests/unit/test_smoke.py","reason":"the pose-identity fingerprint pin joins the smoke pin views","to":787971}]

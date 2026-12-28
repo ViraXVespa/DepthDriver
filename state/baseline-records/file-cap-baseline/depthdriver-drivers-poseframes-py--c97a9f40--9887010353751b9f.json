@@ -1,0 +1,25 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/poseframes.py"
+  },
+  "entry": {
+    "path": "depthdriver/drivers/poseframes.py",
+    "bytes": 12705,
+    "raises": [
+      {
+        "from": null,
+        "to": 12054,
+        "reason": "the pose-frame driver holds the walk maps, the lift check, the facing check and the plain-ground cut",
+        "issue": "#3094"
+      },
+      {
+        "from": 12054,
+        "to": 12705,
+        "reason": "the lift check reads each side's main leg so a stray foot dot does not hide a lifted foot",
+        "issue": "#3100"
+      }
+    ]
+  }
+}

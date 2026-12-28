@@ -76,12 +76,22 @@ show the pose the control map asked for: the same stride, the same arm
 swing, the feet where the control map put them. A frame whose map is
 still a stand, when the control map was a walk, missed the pose and is
 drawn again. A passing map lifts one foot; a read whose feet stay level
-missed that lift. A front map keeps the shoulders apart; a read whose
-shoulders collapse turned to a side view. Either miss is drawn again.
+missed that lift. The lift reads each side's main leg, so a stray foot
+dot below a lifted foot does not count as the foot on the ground. A front map keeps the shoulders apart; a read whose
+shoulders collapse turned to a side view. A back view can keep the
+shoulders apart and drop the face points, so a front map also asks the
+read for those points. Either miss is drawn again.
 
-The pose map steers the pose. The frame starts from the approved
-picture, so the clothes stay the reference character's, including a
-scarf the picture wears and the prompt does not name. A frame asked
+The pose map steers the pose. Denoise 1.0 lets that map move the
+figure, including a passing step's lifted foot. The approved picture
+steers identity through the IP-Adapter at weight 0.95, so the clothes
+stay the reference character's, including a scarf the picture wears
+and the prompt does not name. A framed sprite keeps empty margins
+around the figure. The frame draw crops that figure and places it
+large on the plain gray ground before the adapter sees it. Passed
+whole, the margins fill the identity picture and the walk leaves the
+plate. The picture is also encoded as the starting latent, for a run
+that asks a lower denoise. A frame asked
 only for a plain background still painted a room, and a walk frame
 still painted a banner. The frames draw asks for "plain flat medium
 gray background, empty studio backdrop, no scenery" and avoids

@@ -27,6 +27,17 @@ LIFT_READ_MIN = 24
 # A front map's shoulders stay apart. A side read collapses them
 # (issue #3099): front reads spanned 74–118 px, side reads 29–36 px.
 SHOULDER_SPAN_MIN = 55
+# A back-turned read keeps the shoulders apart and drops the face
+# points (issue #3105). Front reads of the walk carried 655–717 white
+# face pixels in the upper picture; the back read carried 50.
+FACE_WHITE_MIN = 200
+# A framed sprite keeps empty margins around the figure. Passed whole,
+# those margins fill the identity picture (issue #3106): the walk left
+# the plate, and the contact read covered 0.35 of the map. The same
+# figure, cropped and placed large on the plain ground, held the map
+# at 0.69–0.72 and kept the plate's person.
+REFERENCE_MARGIN = 16
+GROUND_DELTA = 48
 
 # A pose frame asked only for a "plain background" still painted a room
 # (issue #3091). These words are the ask that kept the ground plain.
@@ -134,7 +145,11 @@ def pose_overlap(control: Path, read: Path) -> float:
 
 
 def _foot_lows(path: Path) -> tuple[int, int] | None:
-    """Lowest lit pixel on each side of the figure, in the lower body."""
+    """Lowest pixel of each side's main leg, in the lower body.
+
+    A pose read can leave a stray foot dot below a lifted foot. The
+    lowest lit pixel then sits on the ground and a real lift is
+    rejected. The main leg is the largest connected blob on that side."""
     mask = _skeleton(path)
     cols = np.where(mask.any(0))[0]
     if len(cols) == 0:
@@ -143,8 +158,28 @@ def _foot_lows(path: Path) -> tuple[int, int] | None:
     lower = mask[int(mask.shape[0] * 0.55):]
 
     def lowest(side: np.ndarray) -> int | None:
-        ys = np.where(side)[0]
-        return int(ys.max()) if len(ys) else None
+        seen = np.zeros(side.shape, dtype=bool)
+        best_n, best_low = 0, None
+        height, width = side.shape
+        for y in range(height):
+            for x in range(width):
+                if not side[y, x] or seen[y, x]:
+                    continue
+                stack = [(y, x)]
+                seen[y, x] = True
+                count, low = 0, y
+                while stack:
+                    cy, cx = stack.pop()
+                    count += 1
+                    if cy > low:
+                        low = cy
+                    for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+                        if 0 <= ny < height and 0 <= nx < width and side[ny, nx] and not seen[ny, nx]:
+                            seen[ny, nx] = True
+                            stack.append((ny, nx))
+                if count > best_n:
+                    best_n, best_low = count, low
+        return best_low
 
     left, right = lowest(lower[:, :mid]), lowest(lower[:, mid:])
     if left is None or right is None:
@@ -177,21 +212,76 @@ def _shoulder_span(path: Path) -> float | None:
     return abs(left - right)
 
 
+def _face_white(path: Path) -> int:
+    """White face-point pixels in the upper part of a pose read."""
+    with Image.open(path) as im:
+        rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+    top = rgb[: int(rgb.shape[0] * 0.30)]
+    white = (top[:, :, 0] > 200) & (top[:, :, 1] > 200) & (top[:, :, 2] > 200)
+    return int(white.sum())
+
+
 def facing_holds(control: Path, read: Path) -> bool:
-    """A front map is held only when the read's shoulders stay apart."""
+    """A front map is held only when the read still faces front.
+
+    Shoulders that stay apart reject a side view. A back view can keep
+    the shoulders apart and drop the face points, so a front map also
+    asks the read for those points."""
     want = _shoulder_span(control)
     got = _shoulder_span(read)
     if want is None or got is None:
         return False
     if want < SHOULDER_SPAN_MIN:
         return True
-    return got >= SHOULDER_SPAN_MIN
+    return got >= SHOULDER_SPAN_MIN and _face_white(read) >= FACE_WHITE_MIN
 
 
 def pose_holds(control: Path, read: Path) -> bool:
     return (pose_overlap(control, read) >= POSE_OVERLAP_MIN
             and lift_holds(control, read)
             and facing_holds(control, read))
+
+
+def _figure_mask(picture: Image.Image) -> np.ndarray:
+    """The figure, apart from a transparent or flat corner ground."""
+    rgba = picture.convert("RGBA")
+    arr = np.asarray(rgba)
+    alpha = arr[:, :, 3]
+    if int(alpha.min()) < 250:
+        return alpha > 16
+    rgb = arr[:, :, :3].astype(np.int16)
+    corners = np.concatenate([
+        rgb[:8, :8].reshape(-1, 3),
+        rgb[:8, -8:].reshape(-1, 3),
+        rgb[-8:, :8].reshape(-1, 3),
+        rgb[-8:, -8:].reshape(-1, 3),
+    ])
+    ground = np.median(corners, axis=0)
+    return np.abs(rgb - ground).sum(axis=2) > GROUND_DELTA
+
+
+def prepare_reference(path: Path, dest: Path, *, width: int, height: int) -> Path:
+    """The approved figure, cropped and placed large on the frame ground.
+
+    A framed sprite's empty margins otherwise fill the identity picture,
+    and the walk leaves the plate (issue #3106)."""
+    with Image.open(path) as im:
+        rgba = im.convert("RGBA")
+    mask = _figure_mask(rgba)
+    ys, xs = np.where(mask)
+    if len(xs) == 0:
+        raise RuntimeError("the approved picture has no figure to steer the frame")
+    crop = rgba.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+    room_w = max(1, width - 2 * REFERENCE_MARGIN)
+    room_h = max(1, height - 2 * REFERENCE_MARGIN)
+    scale = min(room_w / crop.width, room_h / crop.height)
+    size = (max(1, round(crop.width * scale)), max(1, round(crop.height * scale)))
+    figure = crop.resize(size, Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (width, height), PLAIN_RGB + (255,))
+    canvas.alpha_composite(figure, ((width - figure.width) // 2, height - figure.height - REFERENCE_MARGIN))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(dest)
+    return dest
 
 
 def plain_prompt(prompt: str) -> str:
@@ -290,10 +380,11 @@ def draw_frame(game, reference: Path, pose_map: Path, dest: Path, *, prompt: str
     from depthdriver.drivers import run as runner
 
     dest.mkdir(parents=True, exist_ok=True)
+    prepared = prepare_reference(reference, dest / "reference.png", width=width, height=height)
     plan = runner.run(
         game, "frames", workflow="sd15-pose-frames", client=client, dest=dest,
         type_id="character", step="animation",
-        images=[reference, pose_map], prompt=plain_prompt(prompt),
+        images=[prepared, pose_map], prompt=plain_prompt(prompt),
         negative=plain_negative(negative, prompt), seed=seed, size=(width, height),
     )
     return _saved(plan)

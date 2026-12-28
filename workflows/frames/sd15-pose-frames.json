@@ -354,7 +354,7 @@
     ]
    },
    "widgets_values": [
-    1.2,
+    1.4,
     0.0,
     1.0
    ]
@@ -604,7 +604,7 @@
     ]
    },
    "widgets_values": [
-    0.7,
+    0.95,
     "linear",
     "concat",
     0.0,
@@ -773,7 +773,7 @@
     7.0,
     "euler",
     "normal",
-    0.92
+    1.0
    ]
   },
   {
@@ -884,7 +884,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "One frame from a reference picture and an OpenPose map. DD:image is the approved picture, scaled to DD:width by DD:height, VAE-encoded as the starting latent, and steers identity through the SD 1.5 IP-Adapter at weight 0.7. DD:image2 is the OpenPose map and steers the pose through the OpenPose ControlNet at strength 1.2. Denoise 0.92 keeps the reference clothes while the map moves the pose. Saved at 512 by 512."
+    "One frame from a reference picture and an OpenPose map. DD:image is the approved picture and steers identity through the SD 1.5 IP-Adapter at weight 0.95. DD:image2 is the OpenPose map and steers the pose through the OpenPose ControlNet at strength 1.4. Denoise 1.0 lets the map move the figure, including a passing step's lifted foot. The picture is also scaled and VAE-encoded as the starting latent, for a run that asks a lower denoise. Saved at 512 by 512."
    ]
   },
   {
