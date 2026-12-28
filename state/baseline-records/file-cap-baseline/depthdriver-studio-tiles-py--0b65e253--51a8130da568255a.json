@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/studio/tiles.py"
   },
-  "after": [
-    "fee1083ee64f1e24807201a0aa52b51474a99d2bf1aba132ec90dd4e76a49a5a"
-  ],
   "entry": {
     "path": "depthdriver/studio/tiles.py",
     "bytes": 50332,
@@ -44,7 +41,7 @@
       {
         "from": 50104,
         "to": 50332,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

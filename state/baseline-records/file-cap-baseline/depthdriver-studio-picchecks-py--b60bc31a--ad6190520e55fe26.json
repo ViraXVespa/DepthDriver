@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/studio/picchecks.py"
   },
-  "after": [
-    "ea110d1a02d8d9562506792cc2e8f30105bdbef74e2a53324372619570513dd1"
-  ],
   "entry": {
     "path": "depthdriver/studio/picchecks.py",
     "bytes": 95692,
@@ -68,7 +65,7 @@
       {
         "from": 95180,
         "to": 95692,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

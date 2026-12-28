@@ -4,12 +4,9 @@
   "key": {
     "path": "depthdriver/core/profiles.py"
   },
-  "after": [
-    "59e334d7483cd8d763a71497127b92b68c7b9aa0c608488cb873bc67ee562112"
-  ],
   "entry": {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 17753,
+    "bytes": 17762,
     "raises": [
       {
         "from": 11702,
@@ -43,8 +40,14 @@
       },
       {
         "from": 17389,
-        "to": 17753,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "to": 17398,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
+      },
+      {
+        "from": 17398,
+        "to": 17762,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

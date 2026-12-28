@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/core/store.py"
   },
-  "after": [
-    "91b92722587958db4ae625e3d196c7f831772a7ca5352a5b0ecae752f4250add"
-  ],
   "entry": {
     "path": "depthdriver/core/store.py",
     "bytes": 93820,
@@ -128,7 +125,7 @@
       {
         "from": 91019,
         "to": 93820,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

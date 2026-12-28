@@ -4,9 +4,6 @@
   "key": {
     "path": "docs/CONFIG.md"
   },
-  "after": [
-    "149f77c8fcecbb7be9f57e7ab69ef2166b589a7b1495f9beb799221a2a6f719c"
-  ],
   "entry": {
     "path": "docs/CONFIG.md",
     "bytes": 29147,
@@ -128,7 +125,7 @@
       {
         "from": 28544,
         "to": 29147,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

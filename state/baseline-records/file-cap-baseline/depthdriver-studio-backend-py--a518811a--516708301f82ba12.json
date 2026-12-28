@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/studio/backend.py"
   },
-  "after": [
-    "516d8cdd75f2da3461ae040c4ca2ff96fc28959f1e85dde19a349ac47861ced3"
-  ],
   "entry": {
     "path": "depthdriver/studio/backend.py",
     "bytes": 12576,
@@ -38,7 +35,7 @@
       {
         "from": 11540,
         "to": 12576,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

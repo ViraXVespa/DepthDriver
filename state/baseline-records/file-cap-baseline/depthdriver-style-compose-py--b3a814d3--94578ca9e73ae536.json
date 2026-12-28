@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/style/compose.py"
   },
-  "after": [
-    "d5e611228723bcbe2651259c5b5c916aa5faea2b0f3bc563cf6e913a600c8c2d"
-  ],
   "entry": {
     "path": "depthdriver/style/compose.py",
     "bytes": 26677,
@@ -68,7 +65,7 @@
       {
         "from": 26254,
         "to": 26677,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

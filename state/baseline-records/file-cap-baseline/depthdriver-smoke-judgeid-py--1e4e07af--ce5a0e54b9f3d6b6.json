@@ -4,12 +4,9 @@
   "key": {
     "path": "depthdriver/smoke/judgeid.py"
   },
-  "after": [
-    "263e6ed61aa4a5fc873373db18bb8a7c67baeb5ef6eec37aa0b89c682b8082f1"
-  ],
   "entry": {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 36281,
+    "bytes": 36661,
     "raises": [
       {
         "from": 34503,
@@ -25,8 +22,14 @@
       },
       {
         "from": 36088,
-        "to": 36281,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "to": 36468,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
+      },
+      {
+        "from": 36468,
+        "to": 36661,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

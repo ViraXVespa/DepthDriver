@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/ops/chains.py"
   },
-  "after": [
-    "2f34b18bcabd62a8e72ff8e3e0eb1571438d0716a1f57504e9a1ff28c55ee420"
-  ],
   "entry": {
     "path": "depthdriver/ops/chains.py",
     "bytes": 17368,
@@ -26,7 +23,7 @@
       {
         "from": 16175,
         "to": 17368,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

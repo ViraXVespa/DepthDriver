@@ -4,12 +4,9 @@
   "key": {
     "path": "tools/docs_check.py"
   },
-  "after": [
-    "a1ada9f1a1e35df4cdb91382c382847138666239aac7d07e931c8afd68f40474"
-  ],
   "entry": {
     "path": "tools/docs_check.py",
-    "bytes": 29178,
+    "bytes": 29200,
     "raises": [
       {
         "from": 15793,
@@ -55,8 +52,14 @@
       },
       {
         "from": 29147,
-        "to": 29178,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "to": 29169,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
+      },
+      {
+        "from": 29169,
+        "to": 29200,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]

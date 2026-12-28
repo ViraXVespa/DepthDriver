@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/studio/steps.py"
   },
-  "after": [
-    "45c277770070ce1e1106a7106fda9127409d2b444341086fc723c31db7fac6d3"
-  ],
   "entry": {
     "path": "depthdriver/studio/steps.py",
     "bytes": 27642,
@@ -80,7 +77,7 @@
       {
         "from": 27549,
         "to": 27642,
-        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed",
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
       }
     ]
