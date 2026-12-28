@@ -1,0 +1,46 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/fastapi_server.py"
+  },
+  "after": [
+    "b80f8a19cf53125fc7d57c23a78a2b6b223bf2061fdbebab260d7677fd75f3f2"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/fastapi_server.py",
+    "bytes": 43753,
+    "raises": [
+      {
+        "from": 32802,
+        "to": 37785,
+        "reason": "the #1841 transport boundary lands in the shell: the _OwnOrigin middleware, the served-hosts derivation and its docstring, and the module docstring's paragraph naming the deliberate break",
+        "issue": "#1841"
+      },
+      {
+        "from": 37785,
+        "to": 42822,
+        "reason": "the PIN login attempt limit (#1842): the per-address throttle, its plain-words waits and the login handler's pause refusal live in the studio's FastAPI shell",
+        "issue": "#1842"
+      },
+      {
+        "from": 42822,
+        "to": 43633,
+        "reason": "the chunked-body read (#1844): the streamed body read with its running-total cap lives in body_of in the studio's FastAPI shell",
+        "issue": "#1844"
+      },
+      {
+        "from": 43633,
+        "to": 44301,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      },
+      {
+        "from": 42813,
+        "to": 43753,
+        "reason": "DD #3009, #3010, #3011: the macOS setup fixes \u2014 the studio's background hostname lookup, the macOS Playwright cache root, and their tests",
+        "issue": "#3009"
+      }
+    ]
+  }
+}

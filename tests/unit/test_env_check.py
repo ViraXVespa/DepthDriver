@@ -85,6 +85,12 @@ class EnvCheckWorld(unittest.TestCase):
         self.assertEqual(item.status, "fail")
         self.assertIn("playwright install chromium", item.fix)
 
+    def test_playwright_in_the_macos_cache_is_found(self):
+        (self.world.home / ".cache" / "ms-playwright" / "chromium-1255").rmdir()
+        (self.world.home / "Library" / "Caches" / "ms-playwright" / "chromium-1255").mkdir(parents=True)
+        item = self.world.item(self.world.collect(), "Playwright")
+        self.assertEqual(item.status, "ok")
+
     def test_working_in_the_shared_checkout_is_named(self):
         items = self.world.collect(cwd=self.world.main)
         item = self.world.item(items, "Worktree")
