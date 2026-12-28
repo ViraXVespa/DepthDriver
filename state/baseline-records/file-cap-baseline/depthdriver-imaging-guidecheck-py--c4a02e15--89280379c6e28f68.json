@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/guidecheck.py"
+  },
+  "after": [
+    "b0b85dcc4ff9d608203d13ece79adcd373fdb802dde5919bcd103e86de330f8c"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/guidecheck.py",
+    "bytes": 15954,
+    "raises": [
+      {
+        "from": 13564,
+        "to": 15959,
+        "reason": "issue #1916: the guide checker refuses a different-aspect frame instead of squeezing it, and the Studio loop's scoreless-try log names the outcome without asserting emptiness",
+        "issue": "#1916"
+      }
+    ]
+  }
+}
