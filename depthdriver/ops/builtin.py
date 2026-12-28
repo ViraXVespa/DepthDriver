@@ -703,7 +703,7 @@ def _colours(ctx, ims, colours):
     P("prop", "text", None, "the held prop's colour as JSON, for the contact point (default: unnamed — the contact reads absent)")], takes="pictures", makes="data", cli="dd img anchors")
 def _anchors(ctx, ims, skin, prop):
     import json as _json
-    from depthdriver.core.notproven import ANCHORS_NOT_PROVEN, not_proven
+    from depthdriver.notproven import ANCHORS_NOT_PROVEN, not_proven
     from depthdriver.imaging import anchors
     try:
         skin_spec = _json.loads(skin) if skin else None

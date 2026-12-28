@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/notproven/__init__.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/notproven/__init__.py",
+    "bytes": 26875,
+    "raises": [
+      {
+        "from": null,
+        "to": 26875,
+        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

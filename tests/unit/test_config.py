@@ -120,7 +120,7 @@ class Loading(unittest.TestCase):
         # The starter template must ship every such recipe — no exceptions:
         # #323 made character's traits step declaration-only (no recipe-reading
         # actions) and gave customization its piece recipe, emptying this pin.
-        from depthdriver.core import flow
+        from depthdriver import flow
         game = fresh_game(TEMPLATE)
         try:
             cfg = game / "depthdriver.toml"
@@ -176,7 +176,7 @@ class Loading(unittest.TestCase):
         # views compose into the four body pictures — #278: the enemy, boss
         # and sub-boss model recipes shipped without a block, so smooth
         # could never run for those types in a fresh game.
-        from depthdriver.core import flow
+        from depthdriver import flow
         from depthdriver.drivers import views
         game = fresh_game(TEMPLATE)
         try:
@@ -211,7 +211,8 @@ class Loading(unittest.TestCase):
         # here as deliberately step-less. #286: guide-redraw was wired but
         # offered on no starter step, so the guide loop's redraw half was
         # unreachable out of the box.
-        from depthdriver.core import chain, flow
+        from depthdriver.core import chain
+        from depthdriver import flow
         game = fresh_game(TEMPLATE)
         try:
             cfg = game / "depthdriver.toml"
@@ -681,7 +682,7 @@ class StarterShapes(unittest.TestCase):
         # The audit's truck, end to end on the data layer: its portrait
         # crop is the whole vehicle, and its animation step is complete
         # with no walk clip in sight — it rolls.
-        from depthdriver.core import flow
+        from depthdriver import flow
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import set_field
         game = template_game("T")
@@ -764,7 +765,7 @@ class StarterOptionalStats(unittest.TestCase):
         return store.load("jenkins")
 
     def test_narrative_boss_finishes_and_exports_with_no_stats(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
         from depthdriver.core.store import Layout, Store
         game = template_game("T")
         try:
@@ -799,7 +800,7 @@ class StarterOptionalStats(unittest.TestCase):
             cleanup(game)
 
     def test_statted_boss_is_unchanged(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import set_section_field
         game = template_game("T")
@@ -823,7 +824,7 @@ class StarterOptionalStats(unittest.TestCase):
             cleanup(game)
 
     def test_narrative_equipment_needs_no_main_stat(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
         from depthdriver.core.store import Layout, Store
         game = template_game("T")
         try:
@@ -1078,7 +1079,7 @@ class Catalogs(unittest.TestCase):
                 roadmap.items(bad)
 
     def test_every_catalog_entry_carries_a_hardware_need(self):
-        from depthdriver.core import buildlist
+        from depthdriver import buildlist
 
         # Every workflow runs a model in ComfyUI, so every one needs a card to run or confirm.
         for w in catalog.workflows():

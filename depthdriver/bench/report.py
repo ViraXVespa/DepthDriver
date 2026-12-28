@@ -11,7 +11,8 @@ measured peak into the catalog stays a deliberate one-line edit, the way
 """
 from __future__ import annotations
 
-from depthdriver.core import catalog, profiles
+from depthdriver.core import catalog
+from depthdriver import hwprofiles as profiles
 
 
 def fit_for(peak_mib: int | None) -> dict | None:

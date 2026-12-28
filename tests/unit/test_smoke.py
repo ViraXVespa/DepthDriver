@@ -3997,6 +3997,9 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_1794_FOUNDATION_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_FOUNDATION_ACTION_FINGERPRINTS"]
     PRE_1794_FOUNDATION_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_FOUNDATION_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_1794_FOUNDATION_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1794_FOUNDATION_WORKFLOW_FINGERPRINTS"]
+    PRE_1794_M3_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_M3_ACTION_FINGERPRINTS"]
+    PRE_1794_M3_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_1794_M3_TERRITORY_ACTION_FINGERPRINTS"]
+    PRE_1794_M3_WORKFLOW_FINGERPRINTS = _PRE_PINS["PRE_1794_M3_WORKFLOW_FINGERPRINTS"]
     PRE_2954_2955_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2954_2955_ACTION_FINGERPRINTS"]
     PRE_2954_2955_TERRITORY_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2954_2955_TERRITORY_ACTION_FINGERPRINTS"]
     PRE_2928_ACTION_FINGERPRINTS = _PRE_PINS["PRE_2928_ACTION_FINGERPRINTS"]
@@ -6429,7 +6432,7 @@ class SetupBlockedTests(TempDirCase):
         Planted at the action runner in the refusal's own shape —
         the classifier is what run_cases owns: blocked with the
         profile's words, no ledger entry, never a fail."""
-        from depthdriver.core import profiles as profiles_mod
+        from depthdriver import hwprofiles as profiles_mod
         from depthdriver.drivers.run import LeftOutError
 
         p12 = profiles_mod.all_profiles()["12gb"]

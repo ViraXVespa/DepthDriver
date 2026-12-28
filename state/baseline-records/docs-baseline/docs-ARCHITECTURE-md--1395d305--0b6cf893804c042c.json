@@ -1,0 +1,34 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/ARCHITECTURE.md"
+  },
+  "after": [
+    "11eb2448dc2cd9e254c1a6f4b1914b1346b0ebab42a40269bae132a1f3182bf9"
+  ],
+  "entry": {
+    "path": "docs/ARCHITECTURE.md",
+    "bytes": 9566,
+    "raises": [
+      {
+        "from": 9088,
+        "to": 9091,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      },
+      {
+        "from": 9091,
+        "to": 9094,
+        "reason": "the documentation reorientation's project-terms wording grows the reframed docs by the longer words (DD #1790)",
+        "issue": "#1790"
+      },
+      {
+        "from": 9094,
+        "to": 9566,
+        "reason": "DD #1794 M3, on the merged tree: ARCHITECTURE re-pointed at the seven packages with main's tail carried whole, the code map's Core machinery packages row, and affected_tests' guard inputs standing over the stage's earlier claims",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

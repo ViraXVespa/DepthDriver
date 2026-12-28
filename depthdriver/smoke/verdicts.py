@@ -4,7 +4,7 @@ Every judge returns the same shape: {verdict, measurements, problems,
 notProven}. Verdicts are `pass`, `fail`, or `unjudged` — a kind no automatic
 check judges yet (sound) says `unjudged` rather than dressing an existence
 check up as a pass. A smoke pass proves the rigging works; each judge's
-`notProven` says what it does not prove, in the house style (core/notproven).
+`notProven` says what it does not prove, in the house style (depthdriver/notproven).
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, GENERIC, not_proven
+from depthdriver.notproven import ANIM_QA_NOT_PROVEN, GENERIC, not_proven
 
 # The judges that read a handler's result rather than a picture live
 # in result_verdicts.py (split along the family's seam, issue #913's

@@ -1638,7 +1638,8 @@ def _setup_fit(case, uses, profile, game_models) -> str | None:
     is plain words: the profile's own why for a left-out kind, the
     [uses] line's why for a closed gate. Op and command cases
     exercise no kind and no gated action: they always fit."""
-    from depthdriver.core import catalog, profiles
+    from depthdriver.core import catalog
+    from depthdriver import hwprofiles as profiles
 
     if case.kind == "workflow":
         for wid in case.workflows:
@@ -1702,7 +1703,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     from depthdriver.comfy.client import Client, ComfyCancelled, ComfyTimeout
     from depthdriver.config.host import load_host
     from depthdriver.config.uses import effective_uses
-    from depthdriver.core import profiles
+    from depthdriver import hwprofiles as profiles
 
     host = load_host()
     base = scratch_base or (ledger_mod.ledger_path().parent / "smoke-run")

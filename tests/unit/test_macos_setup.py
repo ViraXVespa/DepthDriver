@@ -12,7 +12,8 @@ from unittest import mock
 
 from depthdriver.cli.main import main
 from depthdriver.config.host import load_host
-from depthdriver.core import catalog, profiles
+from depthdriver.core import catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup import core, gpu, managed
 
 ROOT = Path(__file__).resolve().parents[2]

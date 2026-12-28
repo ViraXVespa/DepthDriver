@@ -57,7 +57,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import PROPSET_NOT_PROVEN, not_proven
+from depthdriver.notproven import PROPSET_NOT_PROVEN, not_proven
 
 from . import color as _color
 from .guidecheck import _mask

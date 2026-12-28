@@ -19,7 +19,8 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog, flow
+from depthdriver.core import catalog
+from depthdriver import flow
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api
 from tests.helpers import REPO, RootCase, cleanup, template_game

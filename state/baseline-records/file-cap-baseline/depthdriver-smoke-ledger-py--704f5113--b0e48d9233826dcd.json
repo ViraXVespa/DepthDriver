@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/ledger.py"
+  },
+  "after": [
+    "25fb2f48d49de6d6c2f80d109a30362245689f53d5a151ea4dbf9a6b69922572"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/ledger.py",
+    "bytes": 10654,
+    "raises": [
+      {
+        "from": 10645,
+        "to": 10654,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

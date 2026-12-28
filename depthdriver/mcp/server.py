@@ -21,8 +21,9 @@ from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 from depthdriver.config.host import who
-from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
-from depthdriver.core import status as status_mod
+from depthdriver.core import catalog, roadmap
+from depthdriver import buildlist, flow, hwprofiles as profiles
+from depthdriver import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
 from depthdriver.data import (all_associations, association_feed,

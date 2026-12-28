@@ -148,6 +148,24 @@ checks:
       # (issue #2387).
       - "tests/unit/smoke_fingerprints/092-seam-1808-territory.json|next-seam-1808.json"
       - "tests/unit/smoke_fingerprints/092-seam-1808-workflow.json|next-seam-1808.json"
+      # The layering stage M3 (issue #1794) removed
+      # depthdriver/core/profiles.py — the hardware-profiles
+      # module stands as its own package now,
+      # depthdriver/hwprofiles. Its name survives only in
+      # the append-only records that recorded its standing:
+      # the depth build's growth record for the module
+      # itself (issue #1062), and the file-cap baseline's
+      # raises histories, where the depth build's step
+      # names the files it grew — where it names what was
+      # true then, not a module anything still imports.
+      # Those surviving namings are confessed here, file
+      # by file — this ruleset's own naming of it, in this
+      # confession, included; any other naming of the
+      # removed module is drift and fails.
+      - "design/baseline-growth.d/1062-depth-build.json|depthdriver/core/profiles.py"
+      - "design/file-cap-baseline.json|profiles.py"
+      - "design/prove_rules.yaml|profiles.py"
+      - "design/prove_rules.yaml|depthdriver/core/profiles.py"
       - "design/prove_rules.yaml|next-seam-1808.json"
       # The numbering of the BOM-tolerance fingerprint move
       # (issue #1855, record 094) removed the move's in-flight
@@ -242,6 +260,88 @@ checks:
       - "design/baseline-growth.d/1911-1911-decision-index.json|--write"
       - "design/baseline-growth.json|--write"
       - "design/prove_rules.yaml|--write"
+      # The layer course's third stage (issue #1794) removed
+      # depthdriver/core/typedrift.py — the type-drift read
+      # stands in its own package now. Its name survives in
+      # the append-only growth record of issue #2993 that
+      # recorded the file's growth, in the ledger that
+      # record renders, and in the file-cap baseline's
+      # standing entry for the file and the #2993 reasons
+      # recorded on other entries, where it names what was
+      # true then, not a module anything still imports.
+      # Those surviving namings are confessed here, file by
+      # file — this ruleset's own naming of it, in this
+      # confession, included; any other naming of the
+      # removed module is drift and fails.
+      - "design/baseline-growth.d/2993-per-game-ground.json|depthdriver/core/typedrift.py"
+      - "design/baseline-growth.json|depthdriver/core/typedrift.py"
+      - "design/file-cap-baseline.json|depthdriver/core/typedrift.py"
+      - "design/file-cap-baseline.json|typedrift.py"
+      - "design/prove_rules.yaml|depthdriver/core/typedrift.py"
+      # The same stage removed depthdriver/core/profiles.py
+      # — the hardware profiles stand in their own package
+      # now. Its name survives in the file-cap baseline's
+      # standing entry for the file and the reasons recorded
+      # on it and on other entries, in the append-only
+      # growth records that recorded the file's growth
+      # (issues #1775, #1820, #1855, #1950, #3035) and the
+      # ledger they render, where it names what was true
+      # then, not a module anything still imports. Those
+      # surviving namings are confessed here, file by
+      # file — this ruleset's own naming of it, in this
+      # confession, included; any other naming of the
+      # removed module is drift and fails.
+      - "design/baseline-growth.d/1775-left-out-kind.json|depthdriver/core/profiles.py"
+      - "design/baseline-growth.d/1820-pack-setup.json|depthdriver/core/profiles.py"
+      - "design/baseline-growth.d/1855-1855-bom-encoding.json|depthdriver/core/profiles.py"
+      - "design/baseline-growth.d/1950-gpu-vendor-scope.json|depthdriver/core/profiles.py"
+      - "design/baseline-growth.d/3035-macos-setup.json|depthdriver/core/profiles.py"
+      - "design/baseline-growth.json|depthdriver/core/profiles.py"
+      - "design/file-cap-baseline.json|depthdriver/core/profiles.py"
+      - "design/prove_rules.yaml|depthdriver/core/profiles.py"
+      # The same stage removed depthdriver/core/buildlist.py,
+      # depthdriver/core/flow.py and
+      # depthdriver/core/notproven.py — the build list, the
+      # step gates and the not-proven vocabulary stand in
+      # their own packages now. Their names survive in the
+      # append-only growth records that recorded the files'
+      # growth and in the ledger those records render, in
+      # the file-cap baseline's standing entries and
+      # reasons, in this stage's own growth record (which
+      # names the build list's source), and — for the
+      # not-proven vocabulary — in the fingerprint records'
+      # notes of the GAP write-down (issues #1809, #1811),
+      # where they name what was true then, not modules
+      # anything still imports. Those surviving namings are
+      # confessed here, file by file — this ruleset's own
+      # naming of them, in this confession, included; any
+      # other naming of the removed modules is drift and
+      # fails.
+      - "design/baseline-growth.d/1785-studio-copy.json|depthdriver/core/buildlist.py"
+      - "design/baseline-growth.d/1914-brick-requires.json|depthdriver/core/buildlist.py"
+      - "design/baseline-growth.d/1794-m3-packages.json|depthdriver/core/buildlist.py"
+      - "design/baseline-growth.json|depthdriver/core/buildlist.py"
+      - "design/file-cap-baseline.json|depthdriver/core/buildlist.py"
+      - "design/baseline-growth.d/0000-ledger.json|depthdriver/core/flow.py"
+      - "design/baseline-growth.d/1785-studio-copy.json|depthdriver/core/flow.py"
+      - "design/baseline-growth.d/1946-flow-actor.json|depthdriver/core/flow.py"
+      - "design/baseline-growth.d/2542-2542-flow-counting.json|depthdriver/core/flow.py"
+      - "design/baseline-growth.json|depthdriver/core/flow.py"
+      - "design/file-cap-baseline.json|depthdriver/core/flow.py"
+      - "design/baseline-growth.d/0000-ledger.json|depthdriver/core/notproven.py"
+      - "design/baseline-growth.d/1698-1698-composition-entry.json|depthdriver/core/notproven.py"
+      - "design/baseline-growth.d/1809-gap-notproven.json|depthdriver/core/notproven.py"
+      - "design/baseline-growth.d/1810-1810-gap-dispositions.json|depthdriver/core/notproven.py"
+      - "design/baseline-growth.d/1815-review-continuity-gap.json|depthdriver/core/notproven.py"
+      - "design/baseline-growth.d/1817-asset-plan-gaps.json|depthdriver/core/notproven.py"
+      - "design/baseline-growth.d/2403-remaining-code-rename.json|depthdriver/core/notproven.py"
+      - "design/baseline-growth.json|depthdriver/core/notproven.py"
+      - "design/file-cap-baseline.json|depthdriver/core/notproven.py"
+      - "tests/unit/smoke_fingerprints/129-gaps.json|depthdriver/core/notproven.py"
+      - "tests/unit/smoke_fingerprints/129-gaps-territory.json|depthdriver/core/notproven.py"
+      - "design/prove_rules.yaml|depthdriver/core/buildlist.py"
+      - "design/prove_rules.yaml|depthdriver/core/flow.py"
+      - "design/prove_rules.yaml|depthdriver/core/notproven.py"
   docs-size:
     # The sweep limit stands declared here deliberately:
     # the docs-size check reads the limit from this file
