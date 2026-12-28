@@ -186,6 +186,21 @@ checks:
       - "design/baseline-growth.d/1903-seen-stamp.json|depthdriver/core/jobs.py"
       - "design/baseline-growth.json|depthdriver/core/jobs.py"
       - "design/prove_rules.yaml|depthdriver/core/jobs.py"
+      # The same stage removed depthdriver/core/chain.py —
+      # the step chain and its edits stand as their own
+      # package now, depthdriver/chain. Its name survives
+      # only in the append-only records that recorded its
+      # standing: issue #1905's growth record for the pack
+      # step it grew, and the ledger that record renders —
+      # where it names what was true then, not a module
+      # anything still imports. Those surviving namings
+      # are confessed here, file by file — this ruleset's
+      # own naming of it, in this confession, included;
+      # any other naming of the removed module is drift
+      # and fails.
+      - "design/baseline-growth.d/1905-pack-second-step.json|depthdriver/core/chain.py"
+      - "design/baseline-growth.json|depthdriver/core/chain.py"
+      - "design/prove_rules.yaml|depthdriver/core/chain.py"
       # The numbering of the BOM-tolerance fingerprint move
       # (issue #1855, record 094) removed the move's in-flight
       # record, tests/unit/smoke_fingerprints/

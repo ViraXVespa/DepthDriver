@@ -4,7 +4,7 @@ and the body, mesh and export gates), and the dispatch that hands
 each command its job body. The bodies themselves (the per-command
 runners further down backend.py) stay where they live; this module
 holds only the span the jobs banner held. Not the job store either:
-depthdriver/core/jobs.py is the queue and the Job record, a
+depthdriver/jobs is the queue and the Job record, a
 different thing that happens to share the name.
 
 The methods live on JobsMixin and Backend composes it, so the
