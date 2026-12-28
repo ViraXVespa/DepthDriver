@@ -1403,6 +1403,11 @@ class PictureChecksMixin:
         frames = []
         work = folder / "pose"
         work.mkdir(parents=True, exist_ok=True)
+        # The plate's own pose places the upper arms the garment check reads.
+        plate = poseframes.prepare_reference(
+            key_path, work / "plate.png", width=side_w, height=side_h)
+        plate_pose = poseframes.read_pose(
+            self.game, plate, work / "plate-pose", client=self.comfy_client)
         for i in range(count):
             job.check_cancel()
             job.emit("stage", f"Drawing frame {i + 1} of {count}", 20 + int(50 * i / count))
@@ -1420,15 +1425,17 @@ class PictureChecksMixin:
                 last_overlap = poseframes.pose_overlap(control, read)
                 lifted = poseframes.lift_holds(control, read)
                 faced = poseframes.facing_holds(control, read)
+                clothed = poseframes.garment_holds(plate, plate_pose, drawn, control)
                 job.emit("log", f"flatanim: frame {i + 1} pose overlap {last_overlap:.2f}"
                                 f"{'' if lifted else ', foot not lifted'}"
-                                f"{'' if faced else ', turned from the map'}")
-                if poseframes.pose_holds(control, read):
+                                f"{'' if faced else ', turned from the map'}"
+                                f"{'' if clothed else ', clothes left the plate'}")
+                if poseframes.pose_holds(control, read) and clothed:
                     held = drawn
                     break
             if held is None:
-                raise ApiError(502, f"frame {i + 1} missed its pose map after {poseframes.POSE_TRIES} draws "
-                                    f"(overlap {last_overlap:.2f})")
+                raise ApiError(502, f"frame {i + 1} missed its pose map or left the plate's clothes "
+                                    f"after {poseframes.POSE_TRIES} draws (overlap {last_overlap:.2f})")
             try:
                 held = poseframes.cut_to_plain(
                     self.game, held, work / f"plain-{i}", client=self.comfy_client)

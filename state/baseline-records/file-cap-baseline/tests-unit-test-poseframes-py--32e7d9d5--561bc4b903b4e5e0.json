@@ -1,0 +1,26 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_poseframes.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "tests/unit/test_poseframes.py",
+    "bytes": 10266,
+    "raises": [
+      {
+        "from": null,
+        "to": 10014,
+        "reason": "the garment check grows the pose-frame driver, the studio retry, and the pose-frame tests",
+        "issue": "#3097"
+      },
+      {
+        "from": 10014,
+        "to": 10266,
+        "reason": "the garment check grows the pose-frame driver and its tests",
+        "issue": "#3097"
+      }
+    ]
+  }
+}

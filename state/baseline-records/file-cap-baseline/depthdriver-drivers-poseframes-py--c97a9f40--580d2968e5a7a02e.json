@@ -1,0 +1,52 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/poseframes.py"
+  },
+  "after": [
+    "c04c5d80e9bdb75448fdf3b152db8c6c8e2f15815efdd273cc03cca2047f2f64"
+  ],
+  "entry": {
+    "path": "depthdriver/drivers/poseframes.py",
+    "bytes": 20821,
+    "raises": [
+      {
+        "from": null,
+        "to": 12054,
+        "reason": "the pose-frame driver holds the walk maps, the lift check, the facing check and the plain-ground cut",
+        "issue": "#3094"
+      },
+      {
+        "from": 12054,
+        "to": 12705,
+        "reason": "the lift check reads each side's main leg so a stray foot dot does not hide a lifted foot",
+        "issue": "#3100"
+      },
+      {
+        "from": 12705,
+        "to": 13487,
+        "reason": "a front map also asks the pose read for face points, so a back view fails the facing check",
+        "issue": "#3105"
+      },
+      {
+        "from": 13487,
+        "to": 15730,
+        "reason": "the frame draw crops the approved figure and places it large on the plain ground",
+        "issue": "#3106"
+      },
+      {
+        "from": 15730,
+        "to": 20050,
+        "reason": "the garment check grows the pose-frame driver, the studio retry, and the pose-frame tests",
+        "issue": "#3097"
+      },
+      {
+        "from": 20050,
+        "to": 20821,
+        "reason": "the garment check grows the pose-frame driver and its tests",
+        "issue": "#3097"
+      }
+    ]
+  }
+}

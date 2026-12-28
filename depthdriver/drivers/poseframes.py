@@ -17,7 +17,9 @@ from PIL import Image
 # map. Measured on the macos-6gb walk pair: a standing read covered
 # 0.20 of the walk map's legs, and a walking read covered 0.68.
 POSE_OVERLAP_MIN = 0.45
-POSE_TRIES = 3
+# Passing frame 1's first three product seeds held the pose and left
+# the plate's sleeves (1017, 1018, 1019). Seed 1023 held both.
+POSE_TRIES = 8
 # A passing map lifts one foot. A standing read keeps both feet down
 # and can still cover the map (issue #3094): on the front passing map
 # the two foot lows differed by 66 px, and a standing read of that
@@ -31,6 +33,20 @@ SHOULDER_SPAN_MIN = 55
 # points (issue #3105). Front reads of the walk carried 655–717 white
 # face pixels in the upper picture; the back read carried 50.
 FACE_WHITE_MIN = 200
+# A walk frame can hold the pose and drop the plate's sleeves
+# (issue #3097). On the near upper arm, the plate's skin share read
+# 0.08 and 0.35; a contact frame that kept short sleeves read 0.40 on
+# one arm; the frame that turned the tunic into a vest read 0.51–0.79.
+# A retry kept the arms covered and painted the sleeves magenta, 0.77
+# of the right upper arm, where the plate's sleeves read 0.00.
+ARM_BARE_MIN = 0.45
+ARM_BARE_OVER = 0.15
+ARM_MAGENTA_MIN = 0.45
+ARM_MAGENTA_OVER = 0.25
+# OpenPose joint colors on the map the ControlNet reads.
+_NECK = (255, 85, 0)
+_SHOULDER = {"R": (255, 170, 0), "L": (85, 255, 0)}
+_ELBOW = {"R": (255, 255, 0), "L": (0, 255, 0)}
 # A framed sprite keeps empty margins around the figure. Passed whole,
 # those margins fill the identity picture (issue #3106): the walk left
 # the plate, and the contact read covered 0.35 of the map. The same
@@ -240,6 +256,108 @@ def pose_holds(control: Path, read: Path) -> bool:
     return (pose_overlap(control, read) >= POSE_OVERLAP_MIN
             and lift_holds(control, read)
             and facing_holds(control, read))
+
+
+def _pose_rgb(path: Path) -> np.ndarray:
+    with Image.open(path) as im:
+        return np.asarray(im.convert("RGB"), dtype=np.int16)
+
+
+def _joint(pose: np.ndarray, color: tuple[int, int, int], *,
+           y0: int, y1: int, x0: int, x1: int) -> tuple[float, float] | None:
+    """Median of one joint color inside a window. Limb lines share the color."""
+    hit = np.abs(pose - np.array(color, dtype=np.int16)).sum(2) < 40
+    hit[: max(0, y0)] = False
+    hit[max(0, y1) :] = False
+    hit[:, : max(0, x0)] = False
+    hit[:, max(0, x1) :] = False
+    ys, xs = np.where(hit)
+    if len(xs) == 0:
+        return None
+    return float(np.median(xs)), float(np.median(ys))
+
+
+def _arms(pose: np.ndarray) -> dict[str, tuple[tuple[float, float], tuple[float, float]] | None]:
+    neck_hit = np.abs(pose - np.array(_NECK, dtype=np.int16)).sum(2) < 40
+    ys, xs = np.where(neck_hit)
+    if len(xs) == 0:
+        return {"R": None, "L": None}
+    upper = ys < pose.shape[0] * 0.45
+    if not upper.any():
+        return {"R": None, "L": None}
+    nx = float(np.median(xs[upper]))
+    ny = float(np.median(ys[upper]))
+    found: dict[str, tuple[tuple[float, float], tuple[float, float]] | None] = {}
+    height, width = pose.shape[:2]
+    for side, x0, x1 in (("R", 0, int(nx)), ("L", int(nx) + 1, width)):
+        sho = _joint(pose, _SHOULDER[side], y0=int(ny) - 16, y1=int(ny) + 28, x0=x0, x1=x1)
+        if sho is None:
+            found[side] = None
+            continue
+        elb = _joint(pose, _ELBOW[side], y0=int(sho[1]) + 4, y1=int(sho[1]) + 80, x0=x0, x1=x1)
+        found[side] = None if elb is None else (sho, elb)
+    return found
+
+
+def _arm_skin(picture: np.ndarray, sho: tuple[float, float], elb: tuple[float, float]) -> float | None:
+    """Skin share on the near upper arm, from the shoulder toward the elbow."""
+    corners = np.concatenate([
+        picture[:8, :8].reshape(-1, 3),
+        picture[:8, -8:].reshape(-1, 3),
+        picture[-8:, :8].reshape(-1, 3),
+        picture[-8:, -8:].reshape(-1, 3),
+    ])
+    ground = np.median(corners, axis=0)
+    pix = []
+    for t in np.linspace(0.05, 0.30, 8):
+        cx = sho[0] + (elb[0] - sho[0]) * t
+        cy = sho[1] + (elb[1] - sho[1]) * t
+        x0, x1 = max(0, int(cx - 12)), min(picture.shape[1], int(cx + 13))
+        y0, y1 = max(0, int(cy - 12)), min(picture.shape[0], int(cy + 13))
+        patch = picture[y0:y1, x0:x1]
+        mask = np.abs(patch - ground).sum(2) > GROUND_DELTA
+        if mask.any():
+            pix.append(patch[mask])
+    if not pix:
+        return None
+    pix = np.concatenate(pix)
+    skin = (pix[:, 0] > 150) & (pix[:, 0] > pix[:, 2] + 20) & (pix[:, 1] > pix[:, 2])
+    magenta = (pix[:, 0] > 120) & (pix[:, 0] > pix[:, 1] + 30) & (pix[:, 2] > pix[:, 1] + 10)
+    return float(skin.mean()), float(magenta.mean())
+
+
+def _picture_rgb(path: Path) -> np.ndarray:
+    with Image.open(path) as im:
+        return np.asarray(im.convert("RGB"), dtype=np.int16)
+
+
+def garment_holds(reference: Path, reference_pose: Path, frame: Path, control: Path) -> bool:
+    """The frame keeps the plate's covering on the upper arms.
+
+    A pose-locked frame can still turn a tunic into a vest, or paint
+    the sleeves a color the plate does not wear (issue #3097). The near
+    upper arm misses when its skin share clears ARM_BARE_MIN, or its
+    magenta share clears ARM_MAGENTA_MIN, and that share rises above
+    the same arm on the approved picture."""
+    plate = _picture_rgb(reference)
+    drawn = _picture_rgb(frame)
+    plate_arms = _arms(_pose_rgb(reference_pose))
+    frame_arms = _arms(_pose_rgb(control))
+    for side in ("R", "L"):
+        want, got = plate_arms[side], frame_arms[side]
+        if want is None or got is None:
+            return False
+        plate_share = _arm_skin(plate, want[0], want[1])
+        frame_share = _arm_skin(drawn, got[0], got[1])
+        if plate_share is None or frame_share is None:
+            return False
+        plate_skin, plate_magenta = plate_share
+        frame_skin, frame_magenta = frame_share
+        if frame_skin >= ARM_BARE_MIN and frame_skin > plate_skin + ARM_BARE_OVER:
+            return False
+        if frame_magenta >= ARM_MAGENTA_MIN and frame_magenta > plate_magenta + ARM_MAGENTA_OVER:
+            return False
+    return True
 
 
 def _figure_mask(picture: Image.Image) -> np.ndarray:

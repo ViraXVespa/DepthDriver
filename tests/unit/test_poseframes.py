@@ -145,6 +145,51 @@ class PlainGroundAsk(unittest.TestCase):
                 ink = [y for y in range(128) if rgb.getpixel((64, y)) != poseframes.PLAIN_RGB]
                 self.assertGreaterEqual(ink[-1] - ink[0], 90)
 
+    def test_a_vest_does_not_hold_the_plate_sleeves(self):
+        # A pose-locked frame can turn the tunic into a vest (issue #3097).
+        # The near upper arm is bare when its skin share clears the plate's.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plate_pose = root / "plate-pose.png"
+            control = root / "control.png"
+            plate = root / "plate.png"
+            sleeved = root / "sleeved.png"
+            vest = root / "vest.png"
+            self._arms_map(plate_pose, standing=True)
+            self._arms_map(control, standing=False)
+            self._figure(plate, sleeves=True, standing=True)
+            self._figure(sleeved, sleeves=True, standing=False)
+            self._figure(vest, sleeves=False, standing=False)
+            magenta = root / "magenta.png"
+            self._figure(magenta, sleeves=True, standing=False, cloth=(210, 40, 170))
+            self.assertTrue(poseframes.garment_holds(plate, plate_pose, sleeved, control))
+            self.assertFalse(poseframes.garment_holds(plate, plate_pose, vest, control))
+            self.assertFalse(poseframes.garment_holds(plate, plate_pose, magenta, control))
+
+    def _arms_map(self, path: Path, *, standing: bool) -> None:
+        im = Image.new("RGB", (128, 128), (0, 0, 0))
+        im.putpixel((64, 28), (255, 85, 0))
+        # Right arm on the image left, left arm on the image right.
+        r_sho, l_sho = ((48, 36), (80, 36)) if standing else ((46, 40), (82, 38))
+        r_elb, l_elb = ((44, 62), (84, 62)) if standing else ((40, 66), (88, 64))
+        im.putpixel(r_sho, (255, 170, 0))
+        im.putpixel(l_sho, (85, 255, 0))
+        im.putpixel(r_elb, (255, 255, 0))
+        im.putpixel(l_elb, (0, 255, 0))
+        im.save(path)
+
+    def _figure(self, path: Path, *, sleeves: bool, standing: bool,
+                cloth: tuple[int, int, int] = (30, 90, 180)) -> None:
+        im = Image.new("RGB", (128, 128), poseframes.PLAIN_RGB)
+        skin = (220, 170, 130)
+        # Upper arms sit just below the shoulders the map names.
+        bands = ((40, 58), (76, 94)) if standing else ((36, 56), (78, 98))
+        for x0, x1 in bands:
+            for y in range(40, 58):
+                for x in range(x0, x1):
+                    im.putpixel((x, y), cloth if sleeves else skin)
+        im.save(path)
+
     def test_the_pose_frame_starts_from_the_approved_picture(self):
         # Denoise 0.92 kept the standing plate and left a passing
         # frame standing (issue #3103). Denoise 1.0 lets the map

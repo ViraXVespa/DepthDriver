@@ -80,7 +80,12 @@ missed that lift. The lift reads each side's main leg, so a stray foot
 dot below a lifted foot does not count as the foot on the ground. A front map keeps the shoulders apart; a read whose
 shoulders collapse turned to a side view. A back view can keep the
 shoulders apart and drop the face points, so a front map also asks the
-read for those points. Either miss is drawn again.
+read for those points. Either miss is drawn again. A frame can hold
+that pose and still drop the plate's sleeves, so the near upper arm is
+read against the approved picture. A frame whose upper arms turn bare,
+take a sleeve color the plate does not wear, is drawn again. A
+passing frame can miss on the first seeds, so the draw tries up
+to eight times.
 
 The pose map steers the pose. Denoise 1.0 lets that map move the
 figure, including a passing step's lifted foot. The approved picture

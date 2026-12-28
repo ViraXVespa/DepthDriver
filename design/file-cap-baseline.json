@@ -1895,7 +1895,7 @@
   },
   {
     "path": "depthdriver/drivers/poseframes.py",
-    "bytes": 15730,
+    "bytes": 20821,
     "raises": [
       {
         "from": null,
@@ -1920,6 +1920,12 @@
         "to": 15730,
         "reason": "the frame draw crops the approved figure and places it large on the plain ground",
         "issue": "#3106"
+      },
+      {
+        "from": 15730,
+        "to": 20821,
+        "reason": "the garment check grows the pose-frame driver, the studio retry, and the pose-frame tests",
+        "issue": "#3097"
       }
     ]
   },
@@ -4026,7 +4032,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 99384,
+    "bytes": 99908,
     "raises": [
       {
         "from": 88940,
@@ -4093,6 +4099,12 @@
         "to": 99384,
         "reason": "pose frames on the macos-6gb profile, restated on the merged tree",
         "issue": "#3090"
+      },
+      {
+        "from": 99384,
+        "to": 99908,
+        "reason": "the garment check grows the pose-frame driver, the studio retry, and the pose-frame tests",
+        "issue": "#3097"
       }
     ]
   },
@@ -6351,6 +6363,18 @@
         "to": 32939,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_poseframes.py",
+    "bytes": 10266,
+    "raises": [
+      {
+        "from": null,
+        "to": 10266,
+        "reason": "the garment check grows the pose-frame driver, the studio retry, and the pose-frame tests",
+        "issue": "#3097"
       }
     ]
   },
