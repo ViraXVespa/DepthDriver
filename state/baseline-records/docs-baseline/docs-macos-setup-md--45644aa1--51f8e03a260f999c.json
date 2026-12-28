@@ -1,0 +1,25 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/macos-setup.md"
+  },
+  "entry": {
+    "path": "docs/macos-setup.md",
+    "bytes": 8209,
+    "raises": [
+      {
+        "from": null,
+        "to": 8112,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      },
+      {
+        "from": 8112,
+        "to": 8209,
+        "reason": "the Metal start refusal grows the macos setup test and the setup page",
+        "issue": "#3112"
+      }
+    ]
+  }
+}
