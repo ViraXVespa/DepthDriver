@@ -1,0 +1,19 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/BENCHMARKS.md"
+  },
+  "entry": {
+    "path": "docs/BENCHMARKS.md",
+    "bytes": 8560,
+    "raises": [
+      {
+        "from": 8510,
+        "to": 8560,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "README.md"
+  },
+  "entry": {
+    "path": "README.md",
+    "bytes": 27876,
+    "raises": [
+      {
+        "from": 28376,
+        "to": 28383,
+        "reason": "ROADMAP.md,README.md,design/code-map.md",
+        "issue": "#1956"
+      },
+      {
+        "from": 28383,
+        "to": 28397,
+        "reason": "the [studio] extra (issue #1782): cli/main.py learns the missing-extra refusal and the doctor's studio line, release_check's dependency guard learns the core-plus-studio list, and the README quick start and CONTRIBUTING's dev setup name the extra",
+        "issue": "#1782"
+      },
+      {
+        "from": 28397,
+        "to": 28797,
+        "reason": "README grew 400 bytes carrying the two routes in the lead \u2014 the #1977 rework's item 2 correction (#2480): the agent route stated as proved, the arriving hedge scoped to the local route",
+        "issue": "#2480"
+      },
+      {
+        "from": 28797,
+        "to": 28807,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree: the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      },
+      {
+        "from": 28807,
+        "to": 30452,
+        "reason": "the roadmap re-cut: the roadmap's lines now hold the board's live programme \u2014 302 items over 24 milestones; ROADMAP.md and the README block render that programme",
+        "issue": "#2497"
+      },
+      {
+        "from": 30452,
+        "to": 30456,
+        "reason": "the roadmap re-cut: the rendered programme's final sizes after the release-check cure and the board's movement during the act",
+        "issue": "#2497"
+      },
+      {
+        "from": 30456,
+        "to": 30461,
+        "reason": "the roadmap render carries DD #2517's new item (M17, studio-rebuild) and the code-map declares the GameRight prove row for the routes join (#2517, #2367)",
+        "issue": "#2517"
+      },
+      {
+        "from": 30461,
+        "to": 30704,
+        "reason": "README grew by the concept-doc pointers and the public demo-link cure (issue #2674)",
+        "issue": "#2674"
+      },
+      {
+        "from": 30704,
+        "to": 30734,
+        "reason": "Roadmap regeneration for DD #276: multi-angle-gen flips to done with the confirmation in its want text; ROADMAP.md and the README roadmap block grow by the item's confirmation text and the refreshed counts",
+        "issue": "#276"
+      },
+      {
+        "from": 30728,
+        "to": 30729,
+        "reason": "README.md rises one byte: the roadmap board-count line remade at GameRight main f9fc603d (PR #1981, the docs split); the regeneration under DD #2807 carries the raise",
+        "issue": "#2807"
+      },
+      {
+        "from": 30734,
+        "to": 30735,
+        "reason": "the generated cure in the walkthrough's course: the code-map render's lines and the roadmap render's badge line (DD #1783)",
+        "issue": "#1783"
+      },
+      {
+        "from": 30729,
+        "to": 30730,
+        "reason": "merge-up union under DD #2893's landing: main's landings grew README.md by a byte, and the code-map render over this change's new typedrift module grows design/code-map.md \u2014 the merged files stand larger than either side's record and the growth is the two changes standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 27512,
+        "to": 27876,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/VRAM.md"
+  },
+  "entry": {
+    "path": "docs/VRAM.md",
+    "bytes": 10417,
+    "raises": [
+      {
+        "from": 8744,
+        "to": 9342,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 9342,
+        "to": 9558,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      },
+      {
+        "from": 9558,
+        "to": 10417,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  }
+}

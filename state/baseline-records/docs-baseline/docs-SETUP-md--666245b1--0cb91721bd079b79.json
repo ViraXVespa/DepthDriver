@@ -1,0 +1,31 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "docs/SETUP.md"
+  },
+  "entry": {
+    "path": "docs/SETUP.md",
+    "bytes": 9548,
+    "raises": [
+      {
+        "from": null,
+        "to": 8833,
+        "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 8833,
+        "to": 8919,
+        "reason": "the setup doc's account of the pack's place in the download plan and of the download/license-link asks under the host [setup] setting (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 8919,
+        "to": 9548,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  }
+}
