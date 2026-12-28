@@ -6250,7 +6250,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 786795,
+    "bytes": 787050,
     "raises": [
       {
         "from": null,
@@ -6353,6 +6353,12 @@
         "to": 786795,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 786795,
+        "to": 787050,
+        "reason": "DD #3041: the smoke fingerprint move's pin views",
+        "issue": "#3041"
       }
     ]
   },
