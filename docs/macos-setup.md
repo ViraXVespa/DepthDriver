@@ -40,8 +40,8 @@ cd ~/my-project
 dd run still --type item --step art --prompt "a wooden treasure chest"
 ```
 
-`dd run` picks the profile's workflow for each kind. The agent can drive the same runs through
-`dd mcp`.
+`dd run` picks the profile's workflow for each kind. To drive the same runs through the MCP server,
+use the shell client in [grok-build.md](grok-build.md). <!-- release-check: allow (the tool's own name; the page it names, DD #3051) -->
 
 ## The models
 

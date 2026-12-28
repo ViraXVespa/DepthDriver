@@ -524,3 +524,8 @@ the service when the checkout moves, because a resident server never reloads its
 machine where the service is installed, the connector client tries the endpoint first and
 uses the per-session spawn when the service is down; on a machine without it, the client
 spawns per session as a matter of course — the ordinary route, not a degraded one.
+
+**The shell client (issue #3051).** `depthdriver/mcp/client.py` calls one operation from a shell.
+It starts the resident service for the project when none answers and reuses it after, so a job
+outlives the call that started it. It restarts a service it started when the project's config or
+the checkout changed and no job is running.
