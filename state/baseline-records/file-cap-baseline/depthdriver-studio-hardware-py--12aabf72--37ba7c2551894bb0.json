@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/studio/hardware.py"
   },
+  "after": [
+    "dcc708bcfdecf33ab231baa928f61bb9b2af986b829dd1d78f6f07594e27bffd"
+  ],
   "entry": {
     "path": "depthdriver/studio/hardware.py",
     "bytes": 17138,

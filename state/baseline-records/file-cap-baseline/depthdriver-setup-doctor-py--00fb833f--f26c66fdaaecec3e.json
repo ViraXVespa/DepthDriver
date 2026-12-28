@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/setup/doctor.py"
   },
+  "after": [
+    "c96a1c3257b826ad3b2c0939339aa2da9293b7a45d53544f356e0eab6c16a500"
+  ],
   "entry": {
     "path": "depthdriver/setup/doctor.py",
     "bytes": 31503,

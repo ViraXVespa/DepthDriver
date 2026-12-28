@@ -4,6 +4,7 @@
   "key": {
     "path": "AGENTS.md"
   },
+  "after": [],
   "entry": {
     "path": "AGENTS.md",
     "bytes": 8145,

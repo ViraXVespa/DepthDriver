@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/setup/core.py"
   },
+  "after": [
+    "77a91c1b9e110e558787a541775c3bb68c2ef6b5ae7ff14df85186e262283700"
+  ],
   "entry": {
     "path": "depthdriver/setup/core.py",
     "bytes": 12116,

@@ -557,7 +557,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 20393,
+    "bytes": 20404,
     "raises": [
       {
         "from": 12180,
@@ -606,6 +606,12 @@
         "to": 20393,
         "reason": "issue #2916: the output-folder derivation reads the models folder's sibling \u2014 Comfy Desktop's server writes to the shared folder's output/, not the install root's \u2014 proved on the host against the first derivation, which aimed at the fossil",
         "issue": "#2916"
+      },
+      {
+        "from": 20393,
+        "to": 20404,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -1043,7 +1049,7 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 15516,
+    "bytes": 17389,
     "raises": [
       {
         "from": 11702,
@@ -1068,6 +1074,12 @@
         "to": 15516,
         "reason": "pick_tiered and its profile/catalog tail (issue #1820): the ordered ladder of named picks the run path, the doctor and the studio registry all walk",
         "issue": "#1820"
+      },
+      {
+        "from": 15516,
+        "to": 17389,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -2837,7 +2849,7 @@
   },
   {
     "path": "depthdriver/setup/cli.py",
-    "bytes": 24496,
+    "bytes": 27785,
     "raises": [
       {
         "from": 16106,
@@ -2874,12 +2886,18 @@
         "to": 24496,
         "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
         "issue": "#1794"
+      },
+      {
+        "from": 24496,
+        "to": 27785,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
   {
     "path": "depthdriver/setup/core.py",
-    "bytes": 11368,
+    "bytes": 12116,
     "raises": [
       {
         "from": null,
@@ -2898,18 +2916,30 @@
         "to": 11368,
         "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
         "issue": "#1779"
+      },
+      {
+        "from": 11368,
+        "to": 12116,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
   {
     "path": "depthdriver/setup/doctor.py",
-    "bytes": 30621,
+    "bytes": 31503,
     "raises": [
       {
         "from": null,
         "to": 30621,
         "reason": "DD #1794 M1: the doctor, discovery and TEMPLATE_DIR move to setup-side homes; the subjects surface gains the routed holds_a_body read; the code-map's Setup row covers the new modules",
         "issue": "#1794"
+      },
+      {
+        "from": 30621,
+        "to": 31503,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -3232,7 +3262,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 94644,
+    "bytes": 94926,
     "raises": [
       {
         "from": 85088,
@@ -3311,6 +3341,12 @@
         "to": 94644,
         "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
         "issue": "#2928"
+      },
+      {
+        "from": 94644,
+        "to": 94926,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -3602,7 +3638,7 @@
   },
   {
     "path": "depthdriver/studio/hardware.py",
-    "bytes": 17124,
+    "bytes": 17138,
     "raises": [
       {
         "from": 14976,
@@ -3621,6 +3657,12 @@
         "to": 17124,
         "reason": "the download's running flag is claimed under its own lock before planning, and given back if the start is refused",
         "issue": "#1862"
+      },
+      {
+        "from": 17124,
+        "to": 17138,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -4774,7 +4816,7 @@
   },
   {
     "path": "tests/unit/test_cli.py",
-    "bytes": 38464,
+    "bytes": 38648,
     "raises": [
       {
         "from": null,
@@ -4823,6 +4865,12 @@
         "to": 38464,
         "reason": "DD #1794 M1 cure: the tests that patch or read the doctor at its old home re-point to setup.doctor and setup.discovery",
         "issue": "#1794"
+      },
+      {
+        "from": 38464,
+        "to": 38648,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -5776,7 +5824,7 @@
   },
   {
     "path": "tests/unit/test_profiles.py",
-    "bytes": 17246,
+    "bytes": 17259,
     "raises": [
       {
         "from": null,
@@ -5789,6 +5837,12 @@
         "to": 17246,
         "reason": "PickTiered (issue #1820): the tiers stand in order, a tier naming nothing standing is passed over, and the tail is the profile then the catalog",
         "issue": "#1820"
+      },
+      {
+        "from": 17246,
+        "to": 17259,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -6100,7 +6154,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 786621,
+    "bytes": 786795,
     "raises": [
       {
         "from": null,
@@ -6197,6 +6251,12 @@
         "to": 786621,
         "reason": "DD #1794 Stage A: the foundation fingerprint move's pin attributes in the territory tests",
         "issue": "#1794"
+      },
+      {
+        "from": 786621,
+        "to": 786795,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -6604,13 +6664,19 @@
   },
   {
     "path": "tests/unit/test_vram.py",
-    "bytes": 12142,
+    "bytes": 12170,
     "raises": [
       {
         "from": null,
         "to": 12142,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 12142,
+        "to": 12170,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -6823,6 +6889,18 @@
     ]
   },
   {
+    "path": "tools/candidateset.py",
+    "bytes": 12387,
+    "raises": [
+      {
+        "from": null,
+        "to": 12387,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  },
+  {
     "path": "tools/check_pr.py",
     "bytes": 52143,
     "raises": [
@@ -6986,7 +7064,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29123,
+    "bytes": 29147,
     "raises": [
       {
         "from": 15793,
@@ -7023,6 +7101,12 @@
         "to": 29123,
         "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
         "issue": "#1785"
+      },
+      {
+        "from": 29123,
+        "to": 29147,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   },
@@ -7654,13 +7738,19 @@
   },
   {
     "path": "tools/vram_check.py",
-    "bytes": 17152,
+    "bytes": 17746,
     "raises": [
       {
         "from": null,
         "to": 17152,
         "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
         "issue": "#2110"
+      },
+      {
+        "from": 17152,
+        "to": 17746,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   }

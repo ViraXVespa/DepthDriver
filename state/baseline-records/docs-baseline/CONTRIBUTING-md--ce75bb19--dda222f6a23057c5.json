@@ -4,6 +4,9 @@
   "key": {
     "path": "CONTRIBUTING.md"
   },
+  "after": [
+    "a2b17e5635cab510d1d02d3a024a4247c05797772cef875cd90f8b7db00fe54b"
+  ],
   "entry": {
     "path": "CONTRIBUTING.md",
     "bytes": 37175,
