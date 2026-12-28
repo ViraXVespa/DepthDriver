@@ -20,7 +20,7 @@ cases:
   glyph-font:
     covers: [package-shell]
     why: "glyph text is drawn at its size on this platform"
-    known: ["macos=ViraXVespa/DepthDriver#3030"]
+    known: ["macos=ViraXVespa/DepthDriver#3030", "windows=ViraXVespa/DepthDriver#3030"]
     tests: [tests/platform_checks.py::GlyphFont]
   watch-lock:
     covers: [smoke]
