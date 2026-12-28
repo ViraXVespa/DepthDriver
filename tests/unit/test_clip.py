@@ -1000,8 +1000,17 @@ class ClipsMix(unittest.TestCase):
         self.assertGreater(spoken - band_db(out, 0.1, 0.4, 1000), 20.0)
 
     def test_audiocheck_proves_the_mix(self):
-        out, _ = edit.mix(self.voice, self.bed, self.dir / "m.mp4", duck=12.0)
-        res = edit.audiocheck(out, self.voice_wav, (0.6, 1.4))
+        # A steady tone repeats every cycle, so its offset cannot be told apart
+        # (issue #3033): this voice sweeps in pitch instead.
+        sr = 48000
+        t = np.arange(4 * sr) / sr
+        voice = np.where((t >= 0.5) & (t < 1.5), 0.6 * np.sin(2 * np.pi * (300 + 700 * t) * t), 0.0)
+        wav = make_wav(self.dir / "sweep.wav", voice)
+        src = self.dir / "sweep.mp4"
+        clip.run(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=4",
+                  "-i", str(wav), "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac", str(src)])
+        out, _ = edit.mix(src, self.bed, self.dir / "m.mp4", duck=12.0)
+        res = edit.audiocheck(out, wav, (0.6, 1.4))
         self.assertTrue(res["ok"], res["problems"])
 
     def test_a_short_bed_loops_and_a_long_one_trims(self):
@@ -1438,9 +1447,8 @@ def make_signature_clip(path: Path, frames_dir: Path, total: int, present=(), st
     """A lossless clip whose frames are a flat background, with the signature drawn into the frames
     named in `present` (a 40x10 block at (60, 10): 400 pixels) and into the frames named in
     `strays` (three 4x4 blocks: 48 pixels). The blocks are 4x4 or larger because the decoded
-    counts must be the drawn counts, exactly: measured here, a 2x2 or 4x2 mark's blue channel
-    drifts more than the tolerance through the codec's chroma filtering, while a 4x4 block's
-    counts come back exact."""
+    counts must be the drawn counts, exactly. The clip is stored as lossless RGB, because a
+    YUV round trip shifts edge pixels on some ffmpeg builds (issue #3033)."""
     frames_dir.mkdir(parents=True, exist_ok=True)
     for k in range(total):
         im = Image.new("RGB", (160, 90), SIG_BG)
@@ -1456,7 +1464,7 @@ def make_signature_clip(path: Path, frames_dir: Path, total: int, present=(), st
                         px[x, y] = GOLD
         im.save(frames_dir / f"f{k:03d}.png")
     clip.run(["-framerate", "12", "-i", str(frames_dir / "f%03d.png"),
-              "-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(path)])
+              "-c:v", "libx264rgb", "-qp", "0", "-pix_fmt", "rgb24", str(path)])
     return path
 
 

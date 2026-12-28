@@ -430,7 +430,8 @@ def _process_start(pid: int) -> int | None:
     share this token, so a lock recorded by one holder cannot be
     mistaken for another process that later inherits the pid. The
     token's units are the platform's own (Windows: the creation
-    FILETIME; Linux: clock ticks since boot, from /proc); it is only
+    FILETIME; macOS: microseconds since the epoch, from libproc;
+    Linux: clock ticks since boot, from /proc); it is only
     ever compared for equality against a token read the same way."""
     if pid <= 0:
         return None
@@ -453,6 +454,16 @@ def _process_start(pid: int) -> int | None:
             return (created.dwHighDateTime << 32) | created.dwLowDateTime
         finally:
             ctypes.windll.kernel32.CloseHandle(handle)
+    if sys.platform == "darwin":
+        import ctypes
+        import struct
+
+        info = ctypes.create_string_buffer(136)  # struct proc_bsdinfo
+        lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+        if lib.proc_pidinfo(pid, 3, ctypes.c_uint64(1), info, 136) != 136:
+            return None
+        sec, usec = struct.unpack_from("=QQ", info, 120)
+        return sec * 1_000_000 + usec
     try:
         stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
     except OSError:

@@ -253,7 +253,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 20654,
+    "bytes": 20675,
     "raises": [
       {
         "from": null,
@@ -272,6 +272,12 @@
         "to": 20654,
         "reason": "DD #1794 Stage A on the merged tree: the layer guard carries this change's foundation classes beside main's code-map render machinery; the code map carries the foundation row; test_smoke.py carries the foundation move's three pin attributes",
         "issue": "#1794"
+      },
+      {
+        "from": 20654,
+        "to": 20675,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
       }
     ]
   },
@@ -851,7 +857,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 20732,
+    "bytes": 21007,
     "raises": [
       {
         "from": null,
@@ -1116,6 +1122,12 @@
         "to": 20732,
         "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
         "issue": "#2937"
+      },
+      {
+        "from": 20732,
+        "to": 21007,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
       }
     ]
   },

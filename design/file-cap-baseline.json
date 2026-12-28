@@ -3358,7 +3358,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 136645,
+    "bytes": 137115,
     "raises": [
       {
         "from": 93191,
@@ -3401,6 +3401,12 @@
         "to": 136672,
         "reason": "the watcher VL meter (issue #2348), on the merged tree: watch.py gains the meter and its lock record, studio/smoke.py the metered count, smoke/cli.py the seam wiring \u2014 deliberate growth on baselined files, re-saved at size",
         "issue": "#2348"
+      },
+      {
+        "from": 136645,
+        "to": 137115,
+        "reason": "The smoke watch lock reads a process start token on macOS (issue #3031)",
+        "issue": "#3031"
       }
     ]
   },
@@ -4828,7 +4834,7 @@
   },
   {
     "path": "tests/unit/test_clip.py",
-    "bytes": 108498,
+    "bytes": 109004,
     "raises": [
       {
         "from": null,
@@ -4859,6 +4865,12 @@
         "to": 108498,
         "reason": "DD #2907: verify_join's boundary window bounded by the parts' own spans; the short-part tests",
         "issue": "#2907"
+      },
+      {
+        "from": 108498,
+        "to": 109004,
+        "reason": "Clip audiocheck and signature scan tests hold across ffmpeg builds (issue #3033)",
+        "issue": "#3033"
       }
     ]
   },
@@ -6634,7 +6646,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 42580,
+    "bytes": 42725,
     "raises": [
       {
         "from": 25726,
@@ -6719,6 +6731,12 @@
         "to": 42632,
         "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
         "issue": "#2946"
+      },
+      {
+        "from": 42580,
+        "to": 42725,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
       }
     ]
   },

@@ -163,6 +163,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 UNIT_DIR = REPO / "tests" / "unit"
 DECLARATION = REPO / "design" / "affected.yaml"
+sys.path.insert(0, str(REPO / "tools"))
+from platform_tests import held_modules  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +274,7 @@ E2E_PATTERNS = tuple(_DECL.get("e2e", ()))
 
 
 def all_test_modules() -> set[str]:
-    return {"tests.unit." + p.stem for p in sorted(UNIT_DIR.glob("test_*.py"))}
+    return {"tests.unit." + p.stem for p in sorted(UNIT_DIR.glob("test_*.py"))} - held_modules()
 
 
 def pr_modules(files: list[str]) -> set[str]:
@@ -548,7 +550,7 @@ def _importers(module: str) -> set[str]:
                 stmt_rx is not None
                 and any(name_rx.search(m.group(1)) for m in stmt_rx.finditer(text))):
             out.add("tests.unit." + path.stem)
-    return out
+    return out - held_modules()
 
 
 def select_tests(files: list[str]) -> set[str]:
@@ -644,7 +646,7 @@ def select_tests(files: list[str]) -> set[str]:
     if (not selected and not mapped_deletion
             and any(f.startswith(("depthdriver/", "tools/", "tests/unit/")) for f in files)):
         return all_test_modules()
-    return selected
+    return selected - held_modules()
 
 
 def e2e_needed(files: list[str]) -> bool:
