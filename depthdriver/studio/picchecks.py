@@ -1395,7 +1395,6 @@ class PictureChecksMixin:
         from depthdriver.drivers import finish, poseframes
         from depthdriver.imaging import stack
 
-        del negative
         side_w, side_h = max(fw, 512), max(fh, 512)
         frames = []
         work = folder / "pose"
@@ -1410,6 +1409,7 @@ class PictureChecksMixin:
             for attempt in range(poseframes.POSE_TRIES):
                 drawn = poseframes.draw_frame(
                     self.game, key_path, control, work, prompt=prompt,
+                    negative=negative,
                     seed=1000 + i * 17 + attempt, width=side_w, height=side_h,
                     client=self.comfy_client)
                 read = poseframes.read_pose(self.game, drawn, work, client=self.comfy_client)

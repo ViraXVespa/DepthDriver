@@ -84,5 +84,10 @@ swing, the feet where the control map put them. A frame whose map is
 still a stand, when the control map was a walk, missed the pose and is
 drawn again.
 
-The pose map steers the pose. The background and the clothes come from
-the prompt and the reference picture.
+The pose map steers the pose. The clothes come from the prompt and the
+reference picture. A frame asked only for a plain background still
+painted a room. The frames draw adds "plain flat medium gray
+background, empty studio backdrop, no scenery" and avoids interior,
+room, window, columns, stone hall, furniture, detailed background,
+scenery and landscape. Check that the ground behind the figure is that
+plain ground.

@@ -19,6 +19,14 @@ from PIL import Image
 POSE_OVERLAP_MIN = 0.45
 POSE_TRIES = 3
 
+# A pose frame asked only for a "plain background" still painted a room
+# (issue #3091). These words are the ask that kept the ground plain.
+PLAIN_GROUND = "plain flat medium gray background, empty studio backdrop, no scenery"
+PLAIN_NEGATIVE = (
+    "interior, room, window, columns, stone hall, furniture, "
+    "detailed background, scenery, landscape"
+)
+
 # OpenPose body order, canvas 512. Each row is x, y. Scores are 1.
 _WALK = (
     # contact: the figure's left foot forward, right foot back, arms opposite
@@ -118,6 +126,24 @@ def pose_holds(control: Path, read: Path) -> bool:
     return pose_overlap(control, read) >= POSE_OVERLAP_MIN
 
 
+def plain_prompt(prompt: str) -> str:
+    """The frame ask, with the plain-ground sentence the draw needs."""
+    text = (prompt or "").strip()
+    if PLAIN_GROUND in text:
+        return text
+    return f"{text} {PLAIN_GROUND}".strip()
+
+
+def plain_negative(negative: str | None) -> str:
+    """The avoid-list, with the room words the plain ground needs."""
+    text = (negative or "").strip()
+    if PLAIN_NEGATIVE in text:
+        return text
+    if text:
+        return f"{text}, {PLAIN_NEGATIVE}"
+    return PLAIN_NEGATIVE
+
+
 def _saved(plan) -> Path:
     if plan.dest is None or not Path(plan.dest).is_file():
         raise RuntimeError("the pose workflow finished without saving a picture")
@@ -150,7 +176,8 @@ def read_pose(game, picture: Path, dest: Path, *, client=None) -> Path:
 
 
 def draw_frame(game, reference: Path, pose_map: Path, dest: Path, *, prompt: str,
-               seed: int, width: int, height: int, client=None) -> Path:
+               seed: int, width: int, height: int, client=None,
+               negative: str | None = None) -> Path:
     """Draw one frame from the approved picture and its OpenPose map."""
     from depthdriver.drivers import run as runner
 
@@ -158,6 +185,7 @@ def draw_frame(game, reference: Path, pose_map: Path, dest: Path, *, prompt: str
     plan = runner.run(
         game, "frames", workflow="sd15-pose-frames", client=client, dest=dest,
         type_id="character", step="animation",
-        images=[reference, pose_map], prompt=prompt, seed=seed, size=(width, height),
+        images=[reference, pose_map], prompt=plain_prompt(prompt),
+        negative=plain_negative(negative), seed=seed, size=(width, height),
     )
     return _saved(plan)
