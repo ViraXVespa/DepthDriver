@@ -66,14 +66,6 @@ candidates:
   card: "DepthDriver #718"
   state: standing
   note: "The same evaluation's second candidate: Comfy-Org's int8 convrot conversion of Qwen/Qwen3.5-9B, the newer generation in the incumbent's size class. Judged every good mesh correctly in its grid and passed a mesh with its head removed, so it did not clear the bar either; the adoption weighing stands open on DepthDriver #718's face."
-- file: moge_2_vitl_normal_fp16.safetensors
-  folder: geometry_estimation
-  size: 661859924
-  license: "CC BY-NC-SA 4.0 (non-commercial)"
-  source: {repo: microsoft/moge-2-vitl-normal, page: "https://huggingface.co/microsoft/moge-2-vitl-normal"}
-  card: "DepthDriver #1062"
-  state: chosen
-  note: "ComfyUI core's fp16 conversion of Microsoft's MoGe-2 ViT-L (normal), standing in core's own folder. Chosen on DepthDriver #1062 (2026-12-27) as the depth-map workflow's model: the weights are non-commercial, which fits the house's use and redistribution posture (no weights are redistributed; the catalog names files in the user's own store), and the choice reopens the day a priced product is built on these maps. Its adoption is that card's build — the 'make a depth map' workflow row — and this entry is struck when that row lands."
 workflows:
 # ---- pictures --------------------------------------------------------------------------------
 - id: qwen-int8
@@ -530,3 +522,15 @@ workflows:
   vram_mib: 2533
   inputs: [DD:image, DD:prompt, DD:save]
   note: "Text-prompted segmentation in ComfyUI core nodes (SAM3_Detect): DD:prompt is the part's name and nothing else — the runner keeps the style lock out of this kind, the way review keeps its checklist alone. Saves the part's mask as a white-on-black picture. The cutout driver runs it once per named part. The model file is Meta's SAM 3.1 multiplex build in Comfy-Org's repack (not gated), in the checkpoints folder."
+# ---- depth ------------------------------------------------------------------------------------
+- id: moge-depth
+  kind: depth
+  needs: gpu
+  label: Make a depth map (MoGe-2)
+  file: depth/moge-depth.json
+  port: M7
+  models: {plain: "MoGe-2 ViT-L (normal), fp16", files: [moge_2_vitl_normal_fp16.safetensors]}
+  family: moge
+  vram_mib: null
+  inputs: [DD:image, DD:save]
+  note: "Monocular depth estimation in ComfyUI core nodes (LoadMoGeModel, MoGeInference, MoGeRender): DD:image is the picture; the model takes no words, so the row declares no prompt and the runner composes none for this kind. Saves the depth as a normalized depth picture at the picture's own size — near reads white, far reads black (the render node's disparity normalization, per picture and percentile-clipped) — the surface's one depth convention, so a saved map is consumable by reference the way the segmenter's mask is. The model file is ComfyUI core's fp16 conversion of Microsoft's MoGe-2 ViT-L (normal), in the geometry_estimation folder; the weights are CC BY-NC-SA 4.0, non-commercial (the code is MIT), chosen on issue #1062 (2026-12-27) under the house's use and redistribution posture — no weights are redistributed, the catalog names files in the user's own store — and the choice reopens the day a priced product is built on these maps."

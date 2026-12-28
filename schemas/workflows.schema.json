@@ -165,7 +165,8 @@
               "frames",
               "audio",
               "video",
-              "segment"
+              "segment",
+              "depth"
             ]
           },
           "label": {

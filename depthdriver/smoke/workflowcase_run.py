@@ -46,6 +46,12 @@ def _run_pictures(w: dict, kind: str, inputs: set) -> list[str]:
         pictures = ["silhouette"]
     elif kind == "segment":
         pictures = ["silhouette"]
+    elif kind == "depth":
+        # The silhouette: one solid figure on a flat ground, whose
+        # depth reading is known before the model runs — the figure
+        # nearer than its ground. That known reading is the case's
+        # whole ground (see the `depth` judge in verdicts.py).
+        pictures = ["silhouette"]
     return pictures
 
 def _adjust_run(w: dict, kind: str, run: dict, inputs: set) -> None:

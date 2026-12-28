@@ -112,4 +112,14 @@ _WORKFLOW_SCENARIO = {
                      "the figure — its head, the topmost part — and nothing else: "
                      "not the whole figure, not the ground, and not a different "
                      "part."),
+    # The depth case (issue #1062): its judge is deterministic and
+    # reads the map against the fed picture itself; the scenario
+    # stands written for the record, in the segmentation case's form.
+    "moge-depth": ("A depth test: the setup was given the attached silhouette "
+                   "— a solid standing figure on a plain magenta background. "
+                   "A successful result is a depth map of that picture, at "
+                   "the picture's own size, reading the figure nearer than "
+                   "its ground — near bright, far dark — not a flat field, "
+                   "not the depth inverted, and not some other picture's "
+                   "depth."),
 }
