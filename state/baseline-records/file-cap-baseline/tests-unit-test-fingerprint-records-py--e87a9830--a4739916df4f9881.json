@@ -4,6 +4,9 @@
   "key": {
     "path": "tests/unit/test_fingerprint_records.py"
   },
+  "after": [
+    "06b7355f17cb0141227a2507d53b70f3e8136ab07d7851943d930fe32b7b36d6"
+  ],
   "entry": {
     "path": "tests/unit/test_fingerprint_records.py",
     "bytes": 25830,

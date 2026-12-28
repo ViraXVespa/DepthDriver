@@ -4,6 +4,9 @@
   "key": {
     "path": "tools/fingerprint_records.py"
   },
+  "after": [
+    "9c6c192c2a074ab740f9dd731cb225b6e6f54e0914b57b0f76f6a1ed099f35d5"
+  ],
   "entry": {
     "path": "tools/fingerprint_records.py",
     "bytes": 46399,
