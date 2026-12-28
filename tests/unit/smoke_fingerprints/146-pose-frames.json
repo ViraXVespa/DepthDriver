@@ -1,8 +1,11 @@
 {
-  "issues": ["#3089", "#3090"],
+  "issues": [
+    "#3089",
+    "#3090"
+  ],
   "note": "The pose-frames build (issues #3089, #3090) adds the pose judge and its runner branch, so every standing action case's fingerprint moves with the shared run path. Entries recorded under the old values read stale and are owed one re-run under the new. Re-recorded on the merged tree: main's #1794 M3 move had moved the fold since the record was first drafted. The move also declares three workflow cases, sdpose, pose-draw and sd15-pose-frames, which stood at no base: they carry no pin and no superseded value, and their entries are recorded under their own derivation from the first run.",
   "pin": "PRE_POSE_FRAMES_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 146,
   "supersedes": {
     "action:body": "7db93e4bf329a3f5",
     "action:correct": "aaa25dee17d6b580",
