@@ -197,7 +197,7 @@ class BuildRig(unittest.TestCase):
                 self.build(FakeRunner())
 
     def test_a_repaint_workflow_leaves_parts_uncompleted(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
         fake = FakeRunner()
         game = SimpleNamespace(recipe=lambda *_: {})
         with mock.patch.object(cutout.runner, "run", fake.run), \

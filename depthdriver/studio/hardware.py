@@ -24,7 +24,7 @@ import threading
 from pathlib import Path
 
 from depthdriver.config.host import load_host
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import hwprofiles as profiles
 
 

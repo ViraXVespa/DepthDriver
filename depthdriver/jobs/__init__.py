@@ -31,6 +31,8 @@ import uuid
 from pathlib import Path
 from typing import Callable, Iterator
 
+from depthdriver.filelock import acquire_lock, release_lock
+
 ACTIVE = ("queued", "running")
 # Every word a job's status can be. The studio API and the studio JS take
 # their job words from here (the JS maps are pinned to this list by a guard
@@ -71,62 +73,6 @@ def _event_kept(event: object) -> bool:
         return False
     seq = event.get("seq")
     return isinstance(seq, int) and not isinstance(seq, bool)
-
-
-def _acquire_lock(fh) -> None:
-    """Block until this process holds the registry lock, or 30 seconds have passed.
-
-    The lock covers one byte at the start of the file. On Windows that
-    region cannot be read while another handle holds it, so this never
-    reads the byte: an empty file gets one byte, then the lock is tried
-    until it lands."""
-    deadline = time.time() + 30
-    try:
-        fh.seek(0, os.SEEK_END)
-        if fh.tell() == 0:
-            fh.write(b"\0")
-            fh.flush()
-    except OSError:
-        pass  # the other holder already wrote the byte and still has it locked
-    try:
-        fh.seek(0)
-    except OSError:
-        pass
-    if os.name == "nt":
-        import msvcrt
-        while True:
-            try:
-                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-                return
-            except OSError:
-                if time.time() > deadline:
-                    raise TimeoutError("the jobs file lock is still held after 30 seconds")
-                time.sleep(0.02)
-    import fcntl
-    while True:
-        try:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return
-        except OSError:
-            if time.time() > deadline:
-                raise TimeoutError("the jobs file lock is still held after 30 seconds")
-            time.sleep(0.02)
-
-
-def _release_lock(fh) -> None:
-    if os.name == "nt":
-        import msvcrt
-        try:
-            fh.seek(0)
-            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
-        except OSError:
-            pass
-        return
-    import fcntl
-    try:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
-    except OSError:
-        pass
 
 
 class Job:
@@ -360,11 +306,11 @@ class Registry:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fh = open(self.path.with_name(self.path.name + ".lock"), "a+b")
         try:
-            _acquire_lock(fh)
+            acquire_lock(fh)
             try:
                 yield
             finally:
-                _release_lock(fh)
+                release_lock(fh)
         finally:
             fh.close()
 

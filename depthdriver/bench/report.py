@@ -11,7 +11,7 @@ measured peak into the catalog stays a deliberate one-line edit, the way
 """
 from __future__ import annotations
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import hwprofiles as profiles
 
 

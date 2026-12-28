@@ -143,7 +143,7 @@ class PaletteTests(unittest.TestCase):
 
 class SignatureTests(unittest.TestCase):
     def test_the_three_sd_repaints_and_no_other_edit_workflow(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         edits = {w["id"]: w for w in catalog.workflows()
                  if (w.get("kind") or "").endswith("edit") or w["id"].endswith("-edit")}

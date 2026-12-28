@@ -69,7 +69,7 @@ def _graph(request: dict | None, label: str, gaps: list[str]) -> dict | None:
     out: dict = {"run": label, "request": request}
     wid = request.get("workflow")
     if wid:
-        from depthdriver.core import catalog as catalog_mod
+        from depthdriver import shipcatalog as catalog_mod
 
         row = catalog_mod.workflow(wid) or {}
         rel = row.get("file")

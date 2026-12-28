@@ -14,7 +14,7 @@ from depthdriver.config.host import host_path, load_host, physical_file, who, wr
 from depthdriver.config.load import load_game
 from depthdriver.config.uses import effective_uses
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import buildlist, hwprofiles as profiles, skills as skills_mod
 from depthdriver.core.check import run_check
 from depthdriver.status import Status
@@ -996,7 +996,7 @@ def _run_via_backend(args, game, kw: dict, backend_name: str) -> int:
     job = execute.start_run(game, store, args.kind, backend_name=backend_name,
                             dest=Path(args.out) if args.out else None, **kw)
     seen = 0
-    from depthdriver.core.jobs import ACTIVE
+    from depthdriver.jobs import ACTIVE
     while job.status in ACTIVE:
         for event in job.events[seen:]:
             seen += 1

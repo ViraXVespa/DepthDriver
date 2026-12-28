@@ -4,7 +4,7 @@ A cue used to be a name and a description and nothing else: no kind of
 sound, no length it should run to, no loudness it should sit at. The
 classification now stands as data — the table DepthDriver ships
 (`depthdriver/catalog/sound_classes.yaml`, read through
-`depthdriver.core.catalog.sound_classes`) — and this module is how the
+`depthdriver.shipcatalog.sound_classes`) — and this module is how the
 rest of the house reads it: which class a cue runs under, and what that
 class states.
 
@@ -18,7 +18,7 @@ house does not invent them.
 """
 from __future__ import annotations
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 
 def table() -> dict:

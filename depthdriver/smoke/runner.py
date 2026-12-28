@@ -472,7 +472,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         # The ask is the request, verbatim — the review driver sends the
         # given prompt unchanged (drivers/run.py forces it), with the test
         # card as its picture.
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         row = catalog.workflow(spec["workflow"]) or {}
         verdict = verdicts.judge_review(reply, expect=spec.get("expect"))
@@ -1298,7 +1298,7 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
         # declares its SD repaint workflow this way — the mechanism
         # under test is that workflow's, not whichever the template
         # happens to pick.
-        from depthdriver.core import catalog as core_catalog
+        from depthdriver import shipcatalog as core_catalog
 
         kind = (core_catalog.actions().get(spec["action"]) or {}).get("workflow_kind")
         models = game.config.setdefault("models", {})
@@ -1556,7 +1556,7 @@ def _preflight(case, client, cache: dict) -> tuple[str | None, bool]:
     if not info:
         return None, False
     from depthdriver.comfy import workflows as W
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     row = catalog.workflow(case.run["workflow"]) or {}
     if not row.get("file"):
@@ -1636,7 +1636,7 @@ def _setup_fit(case, uses, profile, game_models) -> str | None:
     is plain words: the profile's own why for a left-out kind, the
     [uses] line's why for a closed gate. Op and command cases
     exercise no kind and no gated action: they always fit."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
     from depthdriver import hwprofiles as profiles
 
     if case.kind == "workflow":

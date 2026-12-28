@@ -5,9 +5,10 @@ import unittest
 from pathlib import Path
 
 from depthdriver import yamlio
+from depthdriver.core import pictures as picreg
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.config.schema import validate
 from tests.helpers import MINIGAME, REPO, cleanup, fresh_game, template_game
 
@@ -211,7 +212,7 @@ class Loading(unittest.TestCase):
         # here as deliberately step-less. #286: guide-redraw was wired but
         # offered on no starter step, so the guide loop's redraw half was
         # unreachable out of the box.
-        from depthdriver.core import chain
+        from depthdriver import chain
         from depthdriver import flow
         game = fresh_game(TEMPLATE)
         try:
@@ -774,7 +775,7 @@ class StarterOptionalStats(unittest.TestCase):
             doc = self.narrative_boss(store)
             # Validates and reads back clean with the stats section empty.
             self.assertEqual(doc["sections"]["stats"]["data"], {})
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertIsNone(st["stats"]["finish_blocker"])
             self.assertEqual(st["stats"]["finish_missing"], [])
             # With the steps before it finished, the stats step itself
@@ -782,16 +783,16 @@ class StarterOptionalStats(unittest.TestCase):
             # reachable with no stat ever written.
             for sid in ("start", "details", "description", "model", "phases"):
                 doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertTrue(st["stats"]["can_finish"])
             doc["studio"]["steps"]["stats"] = {"done_at": "2026-01-01T00:00:00"}
             # The dialog step stands between stats and animation (issue
             # #1952 gave boss one); walk it too — it asks for no lines.
             doc["studio"]["steps"]["dialog"] = {"done_at": "2026-01-01T00:00:00"}
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertTrue(st["animation"]["available"])
             doc["studio"]["steps"]["animation"] = {"done_at": "2026-01-01T00:00:00"}
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertTrue(st["export"]["available"])
             out = store.export("jenkins")
             self.assertEqual(out["stats"], {})
@@ -812,11 +813,11 @@ class StarterOptionalStats(unittest.TestCase):
             set_section_field(store, "boss", "brute", "stats", "damage", 6)
             doc = store.load("brute")
             self.assertEqual(doc["sections"]["stats"]["data"], {"hp": 40, "damage": 6})
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertIsNone(st["stats"]["finish_blocker"])
             for sid in ("start", "details", "description", "model", "phases"):
                 doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertTrue(st["stats"]["can_finish"])
             out = store.export("brute")
             self.assertEqual(out["stats"], {"hp": 40, "damage": 6})
@@ -840,7 +841,7 @@ class StarterOptionalStats(unittest.TestCase):
                 "offsets": [{"body": "slim", "facing": "down", "x": 0, "y": 0, "layer": 1, "scale": 1}]}
             store.save(doc)
             doc = store.load("handgun")
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             # No stat is named as missing any more: the empty stats step
             # stands exactly where the all-optional hooks step stands.
             self.assertEqual(st["stats"]["finish_missing"], [])
@@ -852,7 +853,7 @@ class StarterOptionalStats(unittest.TestCase):
             doc = store.load("handgun")
             for sid in ("start", "details", "skin", "offsets"):
                 doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertTrue(st["hooks"]["available"])
             out = store.export("handgun")
             self.assertEqual(out["stats"], {})
@@ -862,11 +863,11 @@ class StarterOptionalStats(unittest.TestCase):
             doc["sections"]["stats"]["data"] = {"primary": "damage"}
             store.save(doc)
             doc = store.load("axe")
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertIsNone(st["stats"]["finish_blocker"])
             for sid in ("start", "details", "skin", "offsets"):
                 doc.setdefault("studio", {}).setdefault("steps", {})[sid] = {"done_at": "2026-01-01T00:00:00"}
-            st = {r["id"]: r for r in flow.states(g, doc, [])}
+            st = {r["id"]: r for r in flow.states(g, doc, [], pictures=picreg)}
             self.assertTrue(st["stats"]["can_finish"])
             out = store.export("axe")
             self.assertEqual(out["stats"], {"primary": "damage"})

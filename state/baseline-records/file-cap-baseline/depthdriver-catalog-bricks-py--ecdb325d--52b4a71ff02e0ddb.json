@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/catalog/bricks.py"
+  },
+  "after": [
+    "f7f233e2c2db32c37aa674dcb5877ee4eba0b6ae969717f4b476df0d172070be"
+  ],
+  "entry": {
+    "path": "depthdriver/catalog/bricks.py",
+    "bytes": 16651,
+    "raises": [
+      {
+        "from": null,
+        "to": 16631,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 16631,
+        "to": 16651,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}
