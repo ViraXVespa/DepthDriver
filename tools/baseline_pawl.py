@@ -47,6 +47,27 @@ form) judges the records surface of a change:
   the head's chain, in stages if the act banked it in
   stages. The ledger may stand as it stood (the render is
   the landing act's last step, below) or move as the render.
+- A landing change is judged in the recomputation mode
+  besides (issue #3053): the pawl recomputes the merge
+  act's outputs from the base's chain and the change's
+  claims — the claims standing at the base and the claims
+  the change's own chained records carry as their
+  decisions — chaining them in the landing store's order,
+  assigning each growth claim's "from" as the landing
+  assembly assigns it, and claims the head's assembly as
+  that recomputation. A chained or assembled record the
+  recomputation does not produce is a hand composition and
+  is refused with the record named — a "resolve" record
+  among them: the chaining writes none, so the fork cure
+  re-forms (re-state the claim so the machinery chains
+  it, or the decision goes to a weighing). A record the
+  recomputation produces that the head lacks is a chaining
+  the act did not perform in the machinery's form, named
+  the same way. The mode is GameRight #2325's
+  landing-head form carried to the baseline family: the
+  verdict does not merely check the assembly's
+  consistency; it claims the assembly's outputs as its
+  own recomputation.
 - The ledger (design/baseline-growth.json) is not
   hand-carried (issue #2179): it renders at landing from
   the union of landed growth records
@@ -932,6 +953,220 @@ def _check_landing(base_banks, head_banks, base_records, head_records,
                 "records the move from the claim that carried "
                 "it; a move without its record is the defect "
                 "this pawl stands against")
+    problems.extend(_check_recomputation(base_banks, head_banks, added))
+    return problems
+
+
+def _recompute_chaining(base_bank: Bank, claims: list[dict]) -> list[dict]:
+    """The landing store's chaining, recomputed (GameRight's
+    chain_claims, restated): every claim becomes a record
+    chained from its entry's standing head in the base's
+    chain, serially — claims for one entry in judged-weight
+    order, the record digest breaking ties, each succeeding
+    the head the one before it left; a claim for an entry
+    with no standing chain chains from nothing. The records
+    the merge act's mechanical production writes, in
+    production order."""
+    by_key: dict[tuple[str, str], dict[str, dict]] = {}
+    for record in base_bank.chained():
+        by_key.setdefault(_entry_key(record.get("key") or {}),
+                          {})[record_digest(record)] = record
+    heads: dict[tuple[str, str], str] = {}
+    for key, chain in by_key.items():
+        named = {d: rec.get("after") or [] for d, rec in chain.items()}
+        into = {parent for afters in named.values() for parent in afters}
+        sinks = [d for d in chain if d not in into]
+        if len(sinks) == 1:
+            heads[key] = sinks[0]
+    staged: dict[tuple[str, str], list[dict]] = {}
+    for claim in claims:
+        staged.setdefault(_entry_key(claim.get("key") or {}),
+                          []).append(claim)
+    produced: list[dict] = []
+    for key in sorted(staged):
+        head = heads.get(key)
+        ordered = sorted(
+            staged[key],
+            key=lambda c: (_claim_weight(key, c.get("entry")),
+                           record_digest(c)))
+        for claim in ordered:
+            record = {"baseline": claim["baseline"],
+                      "kind": claim["kind"],
+                      "key": claim["key"],
+                      "after": [head] if head else [],
+                      "entry": claim.get("entry")}
+            produced.append(record)
+            head = record_digest(record)
+    return produced
+
+
+def _record_name(record: dict) -> str:
+    """A baseline record named for a problem line: its kind
+    and its entry's key name."""
+    key = record.get("key") or {}
+    name = next((key[n] for n in KEY_NAMES if n in key), "?")
+    return f"the {record.get('kind')} record for {name}"
+
+
+def _check_recomputation(base_banks, head_banks,
+                         added: list[dict]) -> list[str]:
+    """The landing-head recomputation (issue #3053): the
+    merge act's outputs recomputed from the base's chain
+    and the change's claims, and the head's assembly
+    claimed as that recomputation. The change's claims are
+    the claims standing at the base and the claims the
+    change's own chained records carry as their decisions
+    (a chained record's decision is its claim's decision);
+    the recomputation chains them in the landing store's
+    order and assigns each growth claim's "from" as the
+    landing assembly assigns it (staged per entry in
+    ascending-"to" order from the entry's value in the
+    base's chain). A record the recomputation does not
+    produce is refused with the record named; a record it
+    produces that the head lacks is named the same way.
+    The folds' materialization and the ledger's render are
+    the recomputation's remaining outputs, judged by the
+    standing lines (the JSON the fold's exact text; the
+    ledger the render of the head's growth records)."""
+    problems: list[str] = []
+    for rel in BASELINES:
+        base_bank, head_bank = base_banks[rel], head_banks[rel]
+        folder = records_dir_rel(rel)
+        base_decisions = {_decision(r) for r in base_bank.chained()}
+        added_records = [r for r in head_bank.chained()
+                         if _decision(r) not in base_decisions]
+        claims: dict[str, dict] = {}
+        for claim in base_bank.claims():
+            # The claims standing at the base stand in the
+            # merged tree the store runs over: the act chains
+            # them too, in the same order.
+            claims[_canon(claim)] = claim
+        composed: list[dict] = []
+        for record in added_records:
+            if record.get("kind") == "resolve" \
+                    or len(record.get("after") or []) > 1:
+                # A composition, not a chaining: the landing
+                # store's chaining writes one "after" per
+                # record and never a "resolve" — that record
+                # is the derivation's cure over a forked
+                # chain, a different act from the chaining.
+                composed.append(record)
+                continue
+            claim = {"baseline": record["baseline"],
+                     "kind": record["kind"],
+                     "key": record["key"],
+                     "entry": record.get("entry")}
+            claims[_canon(claim)] = claim
+        produced = _recompute_chaining(base_bank, list(claims.values()))
+        produced_count = Counter(_canon(r) for r in produced)
+        composed_canons = {_canon(r) for r in composed}
+        added_count = Counter(
+            _canon(r) for r in added_records
+            if _canon(r) not in composed_canons)
+        by_canon = {}
+        for record in produced + added_records:
+            by_canon.setdefault(_canon(record), record)
+        for record in composed:
+            problems.append(
+                f"{folder}: {_record_name(record)} stands in "
+                "this landing but the recomputation produces "
+                "no such record — the landing store's chaining "
+                "writes no \"resolve\" and chains each record "
+                "from one standing head; a resolve is a "
+                "composition over a forked chain, not a "
+                "chaining output. The fork cure re-forms: "
+                "re-state the claim so the machinery chains "
+                "it, or the decision goes to a weighing")
+        for canon in (added_count - produced_count).elements():
+            record = by_canon[canon]
+            problems.append(
+                f"{folder}: {_record_name(record)} stands in "
+                "this landing but the recomputation does not "
+                "produce it — the assembly is the machinery's "
+                "recomputation from the base's chain and the "
+                "change's claims, claimed by this pawl; a "
+                "record the recomputation does not produce is "
+                "a hand composition. Re-state the decision as "
+                "a claim and let the landing store chain it "
+                "(`gameright prove baselines --save "
+                "--landing-with <the merged ref>) over the "
+                "merged tree")
+        for canon in (produced_count - added_count).elements():
+            record = by_canon[canon]
+            problems.append(
+                f"{folder}: the recomputation chains "
+                f"{_record_name(record)} from the standing "
+                "head and no such record stands at the head "
+                "of this landing — the landing act has not "
+                "chained the claim in the machinery's form. "
+                "Run the landing store (`gameright prove "
+                "baselines --save --landing-with <the merged "
+                "ref>) over the merged tree")
+    # The growth assembly, recomputed: each claim the act
+    # completed (the assembled records it added), staged
+    # per entry in ascending-"to" order, its "from" the
+    # entry's value in the base's chain, then the last
+    # stage's "to". A claim naming no upward move from
+    # where its chain stands refuses the assembly whole —
+    # the coverage lines above carry that refusal, so the
+    # recomputation stands down for the growth surface
+    # there.
+    staged_claims: dict[tuple[str, str], list[dict]] = {}
+    for record in added:
+        claim = {name: record[name] for name in
+                 ("baseline", "path", "to", "reason", "issue")}
+        staged_claims.setdefault((record["baseline"], record["path"]),
+                                 []).append(claim)
+    expected: list[dict] = []
+    refused = False
+    for (rel, path), group in sorted(staged_claims.items()):
+        standing = base_banks[rel].chain_map.get(path)
+        # The assembly reads size entries only (a baseline
+        # whose entries carry no byte size stands outside
+        # the growth surface; its chain value is no cursor).
+        cursor = standing if isinstance(standing, int) else None
+        for claim in sorted(group, key=lambda r: r["to"]):
+            if cursor is not None and claim["to"] <= cursor:
+                refused = True
+                break
+            expected.append({"baseline": rel, "path": path,
+                             "from": cursor, "to": claim["to"],
+                             "reason": claim["reason"],
+                             "issue": claim["issue"]})
+            cursor = claim["to"]
+        if refused:
+            break
+    if not refused:
+        expected_count = Counter(_canon(r) for r in expected)
+        actual_count = Counter(_canon(r) for r in added)
+        by_canon = {}
+        for record in expected + added:
+            by_canon.setdefault(_canon(record), record)
+        for canon in (actual_count - expected_count).elements():
+            record = by_canon[canon]
+            problems.append(
+                f"{GROWTH_RECORD_DIR}: the assembled record "
+                f"({_describe(record)}) is not the landing "
+                "assembly's output — the assembly assigns "
+                "each claim's from from the entry's value in "
+                "the landing base's chain, staging claims on "
+                "one entry in ascending-to order; a record "
+                "the recomputation does not produce was "
+                "chained by hand. Write the claim (baseline, "
+                "path, to, reason, issue, with no from) and "
+                "let the assembly complete it (`python "
+                "tools/baseline_growth.py --assemble --base "
+                "<the landing base>`)")
+        for canon in (expected_count - actual_count).elements():
+            record = by_canon[canon]
+            problems.append(
+                f"{GROWTH_RECORD_DIR}: the assembly completes "
+                f"the claim ({_describe(record)}) and no such "
+                "record stands at the head of this landing — "
+                "the landing act has not assembled it in the "
+                "machinery's form (`python "
+                "tools/baseline_growth.py --assemble --base "
+                "<the landing base>`)")
     return problems
 
 
