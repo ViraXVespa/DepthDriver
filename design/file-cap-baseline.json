@@ -3806,7 +3806,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 98574,
+    "bytes": 98819,
     "raises": [
       {
         "from": 88940,
@@ -3872,6 +3872,12 @@
         "from": 98556,
         "to": 98574,
         "reason": "flatanim passes the frame negative through to the pose draw",
+        "issue": "#3091"
+      },
+      {
+        "from": 98574,
+        "to": 98819,
+        "reason": "pose frames cut the figure onto plain ground after the pose holds",
         "issue": "#3091"
       }
     ]
