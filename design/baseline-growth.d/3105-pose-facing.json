@@ -1,1 +1,3 @@
-[{"baseline":"design/file-cap-baseline.json","from":12705,"issue":"#3105","path":"depthdriver/drivers/poseframes.py","reason":"a front map also asks the pose read for face points, so a back view fails the facing check","to":13487}]
+[
+  {"baseline": "design/file-cap-baseline.json", "issue": "#3105", "path": "depthdriver/drivers/poseframes.py", "reason": "a front map also asks the pose read for face points, so a back view fails the facing check", "to": 13487}
+]

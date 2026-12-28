@@ -1,1 +1,3 @@
-[{"baseline":"design/file-cap-baseline.json","from":13487,"issue":"#3106","path":"depthdriver/drivers/poseframes.py","reason":"the frame draw crops the approved figure and places it large on the plain ground","to":15730}]
+[
+  {"baseline": "design/file-cap-baseline.json", "issue": "#3106", "path": "depthdriver/drivers/poseframes.py", "reason": "the frame draw crops the approved figure and places it large on the plain ground", "to": 15730}
+]
