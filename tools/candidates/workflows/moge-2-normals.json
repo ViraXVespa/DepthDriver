@@ -1,0 +1,364 @@
+{
+ "config": {},
+ "extra": {
+  "dd_workflow": "moge-2-normals"
+ },
+ "groups": [],
+ "id": "moge-2-normals",
+ "last_link_id": 4,
+ "last_node_id": 9000,
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "MOGE_MODEL"
+  ],
+  [
+   2,
+   1,
+   0,
+   3,
+   1,
+   "IMAGE"
+  ],
+  [
+   3,
+   3,
+   0,
+   4,
+   0,
+   "MOGE_GEOMETRY"
+  ],
+  [
+   4,
+   4,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "nodes": [
+  {
+   "flags": {},
+   "id": 1,
+   "inputs": [
+    {
+     "link": null,
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 0,
+   "outputs": [
+    {
+     "links": [
+      2
+     ],
+     "name": "IMAGE",
+     "slot_index": 0,
+     "type": "IMAGE"
+    }
+   ],
+   "pos": [
+    40,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_inputs": {
+     "DD:image": "image"
+    },
+    "dd_widgets": [
+     "image"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "DD:image",
+   "type": "LoadImage",
+   "widgets_values": [
+    "dd-input.png"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 2,
+   "inputs": [
+    {
+     "link": null,
+     "name": "model_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "model_name"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 1,
+   "outputs": [
+    {
+     "links": [
+      1
+     ],
+     "name": "MOGE_MODEL",
+     "slot_index": 0,
+     "type": "MOGE_MODEL"
+    }
+   ],
+   "pos": [
+    380,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "LoadMoGeModel",
+    "dd_widgets": [
+     "model_name"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "LoadMoGeModel",
+   "type": "LoadMoGeModel",
+   "widgets_values": [
+    "moge_2_vitl_normal_fp16.safetensors"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 3,
+   "inputs": [
+    {
+     "link": 1,
+     "name": "moge_model",
+     "type": "MOGE_MODEL"
+    },
+    {
+     "link": 2,
+     "name": "image",
+     "type": "IMAGE"
+    },
+    {
+     "link": null,
+     "name": "resolution_level",
+     "type": "INT",
+     "widget": {
+      "name": "resolution_level"
+     }
+    },
+    {
+     "link": null,
+     "name": "fov_x_degrees",
+     "type": "FLOAT",
+     "widget": {
+      "name": "fov_x_degrees"
+     }
+    },
+    {
+     "link": null,
+     "name": "batch_size",
+     "type": "INT",
+     "widget": {
+      "name": "batch_size"
+     }
+    },
+    {
+     "link": null,
+     "name": "force_projection",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "force_projection"
+     }
+    },
+    {
+     "link": null,
+     "name": "apply_mask",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "apply_mask"
+     }
+    },
+    {
+     "link": null,
+     "name": "refine_steps",
+     "type": "INT",
+     "widget": {
+      "name": "refine_steps"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 2,
+   "outputs": [
+    {
+     "links": [
+      3
+     ],
+     "name": "MOGE_GEOMETRY",
+     "slot_index": 0,
+     "type": "MOGE_GEOMETRY"
+    }
+   ],
+   "pos": [
+    720,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "MoGeInference",
+    "dd_widgets": [
+     "resolution_level",
+     "fov_x_degrees",
+     "batch_size",
+     "force_projection",
+     "apply_mask",
+     "refine_steps"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "MoGeInference",
+   "type": "MoGeInference",
+   "widgets_values": [
+    2,
+    0.0,
+    1,
+    true,
+    true,
+    3
+   ]
+  },
+  {
+   "flags": {},
+   "id": 4,
+   "inputs": [
+    {
+     "link": 3,
+     "name": "moge_geometry",
+     "type": "MOGE_GEOMETRY"
+    },
+    {
+     "link": null,
+     "name": "output",
+     "type": "COMBO",
+     "widget": {
+      "name": "output"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 3,
+   "outputs": [
+    {
+     "links": [
+      4
+     ],
+     "name": "IMAGE",
+     "slot_index": 0,
+     "type": "IMAGE"
+    }
+   ],
+   "pos": [
+    1060,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "MoGeRender",
+    "dd_widgets": [
+     "output"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "MoGeRender",
+   "type": "MoGeRender",
+   "widgets_values": [
+    "normal_opengl"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 5,
+   "inputs": [
+    {
+     "link": 4,
+     "name": "images",
+     "type": "IMAGE"
+    },
+    {
+     "link": null,
+     "name": "filename_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 4,
+   "outputs": [],
+   "pos": [
+    40,
+    320
+   ],
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    },
+    "dd_widgets": [
+     "filename_prefix"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "DD:save",
+   "type": "SaveImage",
+   "widgets_values": [
+    "dd/moge-2-normals"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 9000,
+   "inputs": [],
+   "mode": 0,
+   "order": 5,
+   "outputs": [],
+   "pos": [
+    40,
+    600
+   ],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "size": [
+    640,
+    180
+   ],
+   "title": "How this workflow runs",
+   "type": "MarkdownNote",
+   "widgets_values": [
+    "MoGe 2 estimates geometry from DD:image and saves an OpenGL normal map (green is up)."
+   ]
+  }
+ ],
+ "revision": 0,
+ "version": 0.4
+}

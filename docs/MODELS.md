@@ -40,4 +40,5 @@ TileSet writing).
 
 The `macos-6gb` profile uses a smaller set: SSD-1B for pictures, Stable Diffusion 1.5 for pictures that follow a
 reference, SCUNet to denoise, Stable Audio 3 for sounds and SAM 3.1 to find named parts. See
-[macos-setup.md](macos-setup.md).
+[macos-setup.md](macos-setup.md). Candidate models kept for future work, with their licenses, are in
+`tools/candidates/manifest.yaml`.

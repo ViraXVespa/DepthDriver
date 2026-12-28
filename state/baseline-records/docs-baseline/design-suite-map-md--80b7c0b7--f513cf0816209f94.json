@@ -6,7 +6,7 @@
   },
   "entry": {
     "path": "design/suite-map.md",
-    "bytes": 20796,
+    "bytes": 21144,
     "raises": [
       {
         "from": null,
@@ -274,7 +274,13 @@
       },
       {
         "from": 20732,
-        "to": 20796,
+        "to": 21007,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
+      },
+      {
+        "from": 21007,
+        "to": 21144,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
       }

@@ -100,12 +100,35 @@ The profile's `[comfy]` table pins ComfyUI 0.50.0 and PyTorch 2.16.0 and starts 
 ComfyUI's `/system_stats` reports the whole machine's memory on Metal, so `dd smoke --vram` does not
 measure this profile's peaks. Measure the ComfyUI process itself.
 
-## Other models measured here
+## Candidate cases for future work
 
-These ran within 6 GB in a trial but have no DepthDriver workflow yet: BiRefNet v2 background
-removal, Depth Anything 3 depth, MoGe 2 normals, Real-ESRGAN upscaling and SDPose. Anima Turbo drew
-well but needed 7 to 8 GB. The fp8 and int8 builds of the larger catalog models have no fast path on
-Metal.
+Five more models fit this budget and have no workflow kind in DepthDriver yet. They are kept as
+candidate test cases in `tools/candidates/`. Each case is a saved ComfyUI workflow with `DD:image`
+and `DD:save`, ready to move into the catalog when its kind is built. `manifest.yaml` there records
+each model file's download source, license and the future work it is kept for. Setup does not
+install these models.
+
+| Case | Model | What it does | Peak | Time |
+|---|---|---|---|---|
+| `birefnet-v2` | BiRefNet v2 | Removes the background | 3,818 MiB | under 1 s |
+| `depth-anything-3` | Depth Anything 3 mono large | Depth map | 2,378 MiB | under 1 s |
+| `moge-2-normals` | MoGe 2 | Normal map | 3,393 MiB | under 1 s |
+| `real-esrgan-x4` | Real-ESRGAN x4plus | Enlarges 512 to 2048 | 5,630 MiB | 9–10 s |
+| `sdpose` | SDPose | Draws a person's pose | 5,614 MiB | 1–2 s |
+
+With ComfyUI running, rerun the cases with:
+
+```
+.venv/bin/python tools/candidateset.py --out ~/candidates --fetch
+```
+
+`--fetch` downloads the missing models, about 4.3 GB for all five. The runner draws a test subject
+with `ssd-1b`, or takes `--image PICTURE`, and runs each case three times. It saves the outputs and
+writes each run's check, time and peak memory to `results.jsonl`. `--list` shows the cases, and
+naming cases runs only those. The two depth models inform issue #1062's depth-map workflow.
+
+Anima Turbo drew well but needed 7 to 8 GB. The fp8 and int8 builds of the larger catalog models
+have no fast path on Metal.
 
 ## In a cloud environment
 

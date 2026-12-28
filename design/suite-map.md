@@ -70,6 +70,7 @@ line.
 | test_bricks | Catalog | `tests/unit/test_bricks.py` |
 | test_build_app | Repo tooling | `tests/unit/test_build_app.py` |
 | test_building_views | Drivers | `tests/unit/test_building_views.py` |
+| test_candidateset | Repo tooling | `tests/unit/test_candidateset.py` |
 | test_catalog_forms | Studio | `tests/unit/test_catalog_forms.py` |
 | test_census | Imaging | `tests/unit/test_census.py` |
 | test_chain | Core store & flow | `tests/unit/test_chain.py` |
