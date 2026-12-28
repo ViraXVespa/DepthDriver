@@ -356,7 +356,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
              "tests/fixtures/minigame/depthdriver/style/checks.yaml"),
     # The hardware profiles' validity against the catalog.
     "profiles": ("profiles/", "workflows/catalog.yaml", "depthdriver/catalog/",
-                 "depthdriver/hwprofiles/__init__.py", "depthdriver/core/catalog.py",
+                 "depthdriver/hwprofiles/__init__.py", "depthdriver/shipcatalog/__init__.py",
                  "depthdriver/cli/", "dd.py"),
     # The fixture game's BUILD.md (dd build-list --check): the fixture,
     # the catalog, and the loaders the list is built through.

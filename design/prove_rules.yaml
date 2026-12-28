@@ -190,15 +190,18 @@ checks:
       # the step chain and its edits stand as their own
       # package now, depthdriver/chain. Its name survives
       # only in the append-only records that recorded its
-      # standing: issue #1905's growth record for the pack
-      # step it grew, and the ledger that record renders —
-      # where it names what was true then, not a module
-      # anything still imports. Those surviving namings
-      # are confessed here, file by file — this ruleset's
-      # own naming of it, in this confession, included;
-      # any other naming of the removed module is drift
-      # and fails.
+      # standing: the growth records that recorded its
+      # growth (the ledger's founding records, issue
+      # #1785's studio copy, issue #1905's pack step) and
+      # the ledger those records render — where it names
+      # what was true then, not a module anything still
+      # imports. Those surviving namings are confessed
+      # here, file by file — this ruleset's own naming of
+      # it, in this confession, included; any other
+      # naming of the removed module is drift and fails.
       - "design/baseline-growth.d/1905-pack-second-step.json|depthdriver/core/chain.py"
+      - "design/baseline-growth.d/0000-ledger.json|depthdriver/core/chain.py"
+      - "design/baseline-growth.d/1785-studio-copy.json|depthdriver/core/chain.py"
       - "design/baseline-growth.json|depthdriver/core/chain.py"
       - "design/prove_rules.yaml|depthdriver/core/chain.py"
       # The numbering of the BOM-tolerance fingerprint move
