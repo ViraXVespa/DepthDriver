@@ -1,4 +1,4 @@
-"""Split out of smoke/cases.py (issue #961): entries 'hunyuan-2.1' to 'sam3-segment' of the _WORKFLOW_PURPOSE table, plus 'moge-depth' (split by entries for the file cap; the aggregator in casepurposes_workflow.py merges the parts)."""
+"""Split out of smoke/cases.py (issue #961): entries 'hunyuan-2.1' to 'sam3-segment' of the _WORKFLOW_PURPOSE table (split by entries for the file cap; the aggregator in casepurposes_workflow.py merges the parts)."""
 from __future__ import annotations
 
 

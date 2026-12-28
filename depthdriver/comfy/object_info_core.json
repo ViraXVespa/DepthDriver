@@ -494,6 +494,15 @@
     "image": "STRING"
    }
   },
+  "LoadMoGeModel": {
+   "optional": {},
+   "outputs": [
+    "MOGE_MODEL"
+   ],
+   "required": {
+    "model_name": "STRING"
+   }
+  },
   "LoraLoaderModelOnly": {
    "optional": {},
    "outputs": [
@@ -517,6 +526,32 @@
    ],
    "required": {
     "mask": "MASK"
+   }
+  },
+  "MoGeInference": {
+   "optional": {},
+   "outputs": [
+    "MOGE_GEOMETRY"
+   ],
+   "required": {
+    "apply_mask": "BOOLEAN",
+    "batch_size": "INT",
+    "force_projection": "BOOLEAN",
+    "fov_x_degrees": "FLOAT",
+    "image": "IMAGE",
+    "moge_model": "MOGE_MODEL",
+    "refine_steps": "INT",
+    "resolution_level": "INT"
+   }
+  },
+  "MoGeRender": {
+   "optional": {},
+   "outputs": [
+    "IMAGE"
+   ],
+   "required": {
+    "moge_geometry": "MOGE_GEOMETRY",
+    "output": "STRING"
    }
   },
   "ModelPatchLoader": {
