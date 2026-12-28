@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from depthdriver.core.jobs import Cancelled, Job
+from depthdriver.jobs import Cancelled, Job
 from depthdriver.style.panels import (PANEL_LAYER_WORDS, PANEL_PLAYER_WORDS,
                                       PANEL_SLOT_LAYERS)
 from depthdriver.style import panels as panel_comp

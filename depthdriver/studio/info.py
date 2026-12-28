@@ -20,7 +20,8 @@ backends' db_path_for.
 
 from __future__ import annotations
 
-from depthdriver.core import catalog, flow, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import flow, hwprofiles as profiles
 from depthdriver.core.backends import db_path_for
 
 

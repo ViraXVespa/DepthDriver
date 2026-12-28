@@ -20,7 +20,7 @@ import copy
 from pathlib import Path
 
 from depthdriver.config.host import who
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, load_relations, project_record
 from depthdriver.data import graph as data_graph
 from depthdriver.data import upload_lore as data_upload_lore

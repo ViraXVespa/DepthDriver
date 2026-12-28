@@ -32,7 +32,7 @@ from typing import Callable
 from PIL import Image
 
 from depthdriver.comfy.client import ComfyCancelled
-from depthdriver.core.notproven import REVIEW_NOT_PROVEN, attach
+from depthdriver.notproven import REVIEW_NOT_PROVEN, attach
 
 Ask = Callable[[Path, str], str]
 

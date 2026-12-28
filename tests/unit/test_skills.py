@@ -14,7 +14,7 @@ so it works with no local model stack anywhere in sight.
 import unittest
 
 from depthdriver.config.load import load_game
-from depthdriver.core import skills as skills_mod
+from depthdriver import skills as skills_mod
 from tests.helpers import GameCase
 from tests.unit.test_cli import run
 

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_typedrift.py"
+  },
+  "after": [
+    "aca84b3ec71c586f4cf02522fe449ca642afce041d618e715438c884627b4e39"
+  ],
+  "entry": {
+    "path": "tests/unit/test_typedrift.py",
+    "bytes": 16179,
+    "raises": [
+      {
+        "from": null,
+        "to": 16189,
+        "reason": "DD #2993's per-game ground: the types-drift surface and typedrift's read grew cli/main.py on the merged tree, and typedrift.py with its tests stand as new entries \u2014 the course's deliberate raises, claimed at size on the card",
+        "issue": "#2993"
+      }
+    ]
+  }
+}

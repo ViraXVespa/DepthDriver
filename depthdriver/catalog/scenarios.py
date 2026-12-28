@@ -24,7 +24,8 @@ from pathlib import Path
 from depthdriver import shared, yamlio
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.style import packs as packs_mod
 
 SCHEMA = "dd.scenario/1"

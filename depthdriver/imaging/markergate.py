@@ -47,7 +47,7 @@ from collections import deque
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import MARKERGATE_NOT_PROVEN, not_proven
+from depthdriver.notproven import MARKERGATE_NOT_PROVEN, not_proven
 
 from .guidecheck import _bbox, _mask
 

@@ -39,7 +39,7 @@ except ImportError:
     sys.exit(2)
 
 from depthdriver.config.load import load_game  # noqa: E402
-from depthdriver.core import catalog  # noqa: E402
+from depthdriver import shipcatalog as catalog  # noqa: E402
 from depthdriver.studio.fastapi_server import make_fastapi_server  # noqa: E402
 from tests.screen_scan import TECH  # noqa: E402
 from tests.walk import sample  # noqa: E402

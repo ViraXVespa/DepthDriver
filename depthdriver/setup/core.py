@@ -16,7 +16,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from depthdriver import __version__
-from depthdriver.core import catalog, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup import gpu
 
 NEAR_GB = 2  # Vira's rule: a profile counts as covering a card within 2 GB of its size.

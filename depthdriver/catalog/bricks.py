@@ -121,7 +121,7 @@ def brick_problems(game, brick: dict, where: str, type_step_ids=(),
     into the game's problems, so `dd check` and `dd doctor` read them.
     """
     from depthdriver import ops as dd_ops
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     out: list[str] = []
     bid = str(brick.get("id") or "?")
@@ -225,7 +225,7 @@ def setup_rows(game) -> list[dict]:
     so it shows here too until the name is fixed.
     """
     from depthdriver import ops as dd_ops
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     uses = getattr(game, "brick_uses", None) or {}
     if not uses:

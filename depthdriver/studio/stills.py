@@ -24,8 +24,8 @@ import re
 import shutil
 from pathlib import Path
 
-from depthdriver.core.jobs import Job
-from depthdriver.core.notproven import REVIEW_NOT_PROVEN, not_proven
+from depthdriver.jobs import Job
+from depthdriver.notproven import REVIEW_NOT_PROVEN, not_proven
 from depthdriver.grammar import now
 
 MESH_EXT = {".glb"}

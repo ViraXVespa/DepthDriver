@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/comfy/variants.py"
+  },
+  "after": [
+    "e07e5e9aedd4f5455a9dcfbd4154aed02566dbbde350c75802a6630d5fddceb5"
+  ],
+  "entry": {
+    "path": "depthdriver/comfy/variants.py",
+    "bytes": 13565,
+    "raises": [
+      {
+        "from": null,
+        "to": 13535,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      },
+      {
+        "from": 13535,
+        "to": 13565,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

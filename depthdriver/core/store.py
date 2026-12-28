@@ -540,9 +540,14 @@ class Store:
         if "chain" in doc:
             if not isinstance(doc["chain"], dict):
                 raise ValueError("chain must be an object with edits")
-            from depthdriver.core import chain
-
-            _, problems = chain.apply_edits(self.game, doc["type"], doc["chain"].get("edits"))
+            # The chain edit-applier is handed in on the game at the
+            # load (issue #1794) — the store may not reach into the
+            # machinery's chain module for it.
+            apply_edits = self.game.chain_edits
+            if apply_edits is None:
+                raise ValueError("this game was loaded without its chain editor — "
+                                 "load it through load_game, which hands it in")
+            _, problems = apply_edits(self.game, doc["type"], doc["chain"].get("edits"))
             if problems:
                 raise ValueError(problems[0])
         parent_field = self.game.types[doc["type"]].get("parent_field")

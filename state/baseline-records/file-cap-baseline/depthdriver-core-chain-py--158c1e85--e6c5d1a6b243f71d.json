@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "depthdriver/core/chain.py"
+  },
+  "after": [
+    "4239561a995e8d08e2a4ab1f2af6dc26808368cc075f49e70338983e668a5203"
+  ],
+  "entry": null
+}

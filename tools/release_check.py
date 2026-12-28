@@ -257,8 +257,8 @@ def check_workflow(path: Path, rel: str, bad: list[str]) -> None:
 def stale_generated() -> list[str]:
     sys.path.insert(0, str(REPO))
     from depthdriver.config.load import load_game
-    from depthdriver.core import buildlist
-    from depthdriver.core.status import Status
+    from depthdriver import buildlist
+    from depthdriver.status import Status
     from depthdriver.core.store import Layout, Store
 
     out = []

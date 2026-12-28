@@ -76,7 +76,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, KEYREG_NOT_PROVEN, not_proven
+from depthdriver.notproven import ANIM_QA_NOT_PROVEN, KEYREG_NOT_PROVEN, not_proven
 
 from .color import rgb_to_oklab
 from .guidecheck import _mask

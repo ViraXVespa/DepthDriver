@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "depthdriver/core/flow.py"
+  },
+  "after": [
+    "e974002ebfe74376406bc976484ad7b4809a3e785cbd569c4669d4fa61a73c40"
+  ],
+  "entry": null
+}

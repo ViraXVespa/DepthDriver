@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from depthdriver.core import flow
+from depthdriver import flow
 from depthdriver.style import packs as packs_mod
 
 

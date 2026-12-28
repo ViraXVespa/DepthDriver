@@ -298,12 +298,12 @@ line.
 | floor | Repo tooling | `tools/floor_check.py` |
 | fresh_init | CLI + Core store & flow | tools/check_pr.py's chain: dd init, then dd check and build-list on the fresh game |
 | front_door | Repo tooling | `tools/front_door_check.py` |
-| game_list | Core store & flow | `depthdriver/core/buildlist.py` |
+| game_list | Core store & flow | `depthdriver/buildlist/__init__.py` |
 | index_doc | Repo tooling | `tools/index_doc.py` |
 | layers | Repo tooling | `tools/layer_check.py` |
 | mcp_doc | Repo tooling | `tools/mcp_doc.py` |
 | meshset | Repo tooling | `tools/meshset_check.py` |
-| profiles | Core store & flow | `depthdriver/core/profiles.py` |
+| profiles | Core store & flow | `depthdriver/hwprofiles/__init__.py` |
 | release | Repo tooling | `tools/release_check.py` |
 | roadmap | Repo tooling | `tools/roadmap_check.py` |
 | showcase | Repo tooling | `tools/build_showcase.py` |

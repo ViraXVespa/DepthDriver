@@ -14,7 +14,7 @@ from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.host import load_host
 from depthdriver.config.load import load_game
-from depthdriver.core import profiles
+from depthdriver import hwprofiles as profiles
 
 
 def _game(args):

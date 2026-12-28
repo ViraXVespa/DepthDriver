@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "depthdriver/core/jobs.py"
+  },
+  "after": [
+    "612780b19da5c57cae6c107a9860645cefbf263a1c7b4c18255670191765d4a7"
+  ],
+  "entry": null
+}

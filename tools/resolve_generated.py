@@ -64,7 +64,7 @@ GENERATED = [
         "command": ["dd.py", "build-list", "--game", "tests/fixtures/minigame"],
         "display": "python dd.py build-list --game tests/fixtures/minigame",
         "sources": ["tests/fixtures/minigame/", "workflows/catalog.yaml",
-                    "depthdriver/catalog/", "depthdriver/core/buildlist.py"],
+                    "depthdriver/catalog/", "depthdriver/buildlist/__init__.py"],
         "kind": "whole",
         "stage": ["tests/fixtures/minigame/depthdriver/BUILD.md"],
     },

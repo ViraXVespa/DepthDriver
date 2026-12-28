@@ -44,7 +44,7 @@ import random
 
 from PIL import Image
 
-from depthdriver.core.notproven import LAYOUT_NOT_PROVEN, not_proven
+from depthdriver.notproven import LAYOUT_NOT_PROVEN, not_proven
 
 from . import wang
 

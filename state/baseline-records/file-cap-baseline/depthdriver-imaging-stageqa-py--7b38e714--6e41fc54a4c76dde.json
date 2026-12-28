@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/stageqa.py"
+  },
+  "after": [
+    "874f5a0bcec92a073dd8a5427735cd2f4f4e8afa1a539e371efce64eae78701a"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/stageqa.py",
+    "bytes": 16050
+  }
+}

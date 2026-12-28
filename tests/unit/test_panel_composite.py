@@ -21,7 +21,7 @@ from PIL import Image
 
 from depthdriver.config.load import load_game
 from depthdriver.core import pictures as picreg
-from depthdriver.core.jobs import Job
+from depthdriver.jobs import Job
 from depthdriver.core.store import Layout, Store
 from depthdriver.drivers import composite as composite_flow
 from depthdriver.studio.backend import Backend

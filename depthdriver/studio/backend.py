@@ -20,9 +20,12 @@ from urllib.parse import urlparse
 from depthdriver import shared
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
-from depthdriver.core import buildlist, catalog, chain, flow, profiles, roadmap
+from depthdriver import shipcatalog as catalog
+from depthdriver import chain
+from depthdriver.core import roadmap
+from depthdriver import buildlist, flow, hwprofiles as profiles
 from depthdriver.core.backends import db_path_for
-from depthdriver.core.status import Status, now_minute
+from depthdriver.status import Status, now_minute
 from depthdriver.core.store import Layout, Store
 from depthdriver.grammar import now
 from depthdriver.studio import hardware as studio_hardware

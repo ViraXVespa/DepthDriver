@@ -55,7 +55,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import POSEVAR_NOT_PROVEN, not_proven
+from depthdriver.notproven import POSEVAR_NOT_PROVEN, not_proven
 
 from . import keyreg
 from ._mask import components, foreground_mask

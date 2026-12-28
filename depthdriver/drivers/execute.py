@@ -26,7 +26,7 @@ import hashlib
 import time
 from pathlib import Path
 
-from depthdriver.core.jobs import ACTIVE, Job, Registry
+from depthdriver.jobs import ACTIVE, Job, Registry
 from depthdriver.drivers import backends
 from depthdriver.drivers import run as runner
 

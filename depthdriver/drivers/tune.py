@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Callable
 
 from depthdriver.comfy.client import ComfyCancelled
-from depthdriver.core.notproven import TUNE_NOT_PROVEN, attach
+from depthdriver.notproven import TUNE_NOT_PROVEN, attach
 from depthdriver.drivers import proportion
 from depthdriver.drivers import review as vision
 
