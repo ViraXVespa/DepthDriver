@@ -1793,7 +1793,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 17468,
+    "bytes": 18573,
     "raises": [
       {
         "from": null,
@@ -1836,6 +1836,12 @@
         "to": 17468,
         "reason": "the protocol restated to the recomputation form (issue #3053): the baselines bullet and the growth-ledger bullet state the assembly as the merge act's mechanical production, judged by recomputation, with the resolve cure's re-form stated",
         "issue": "#3053"
+      },
+      {
+        "from": 17468,
+        "to": 18573,
+        "reason": "DD #3016: the charge-form clauses grow the worker-discipline text",
+        "issue": "#3016"
       }
     ]
   },
