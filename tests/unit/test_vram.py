@@ -187,7 +187,7 @@ class VramSyncRealFiles(unittest.TestCase):
         for path in vc.restating_files():
             text = path.read_text(encoding="utf-8")
             synced, figures, cells = vc.sync_text(
-                text, numbers, table, profile, rows, fits=path.name == "VRAM.md")
+                text, vc.numbers_for(path, numbers, rows), table, profile, rows, fits=path.name == "VRAM.md")
             self.assertEqual((synced, figures, cells), (text, 0, 0), path.name)
 
     def test_a_catalog_move_makes_the_shipped_files_stale_until_the_write(self):

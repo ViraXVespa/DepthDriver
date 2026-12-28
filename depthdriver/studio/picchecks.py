@@ -570,7 +570,7 @@ class PictureChecksMixin:
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Drawing the change on a whole-body picture", 25)
         try:
-            plan = runner.run(self.game, "edit", client=self.comfy_client, dest=folder,
+            plan = runner.run(self.game, "edit", host=self.host, client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                               images=[picture], adjust=text, prompt=run_prompt,
                               negative=run_negative, settings=over.get("settings"),
@@ -649,7 +649,7 @@ class PictureChecksMixin:
             job.check_cancel()
             job.emit("stage", f"{row['slot']} picture: make and tune", 5 + i * 18)
             try:
-                plan = runner.run(self.game, "still", client=self.comfy_client, dest=folder,
+                plan = runner.run(self.game, "still", host=self.host, client=self.comfy_client, dest=folder,
                                   type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                                   prompt=row["prompt"], negative=row["negative"], seed=row["seed"],
                                   settings=over.get("settings"), store=self.store,
@@ -736,7 +736,7 @@ class PictureChecksMixin:
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Making the turnaround sheet", 20)
         try:
-            plan = runner.run(self.game, "still", client=self.comfy_client, dest=folder,
+            plan = runner.run(self.game, "still", host=self.host, client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                               prompt=prompt, negative=str(recipe.get("negative") or ""),
                               seed=rows[0]["seed"], size=(1024, 1024),
@@ -975,7 +975,7 @@ class PictureChecksMixin:
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Making the sound", 30)
         try:
-            plan = runner.run(self.game, "audio", client=self.comfy_client, dest=folder,
+            plan = runner.run(self.game, "audio", host=self.host, client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                               adjust=text, prompt=run_prompt, seconds=seconds,
                               negative=run_negative, settings=over.get("settings"),

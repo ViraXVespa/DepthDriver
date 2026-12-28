@@ -296,19 +296,24 @@ def _rgba(value: str) -> tuple[int, int, int, int]:
 
 @lru_cache(maxsize=None)
 def _font(size_px: int, bold: bool):
-    """A DejaVu face at one size, loaded once per (size, bold): the contact
+    """A sans face at one size, loaded once per (size, bold): the contact
     sheet's shrink-to-fit loop asks per step per cell, and reloading the
     font file each time cost ~600 loads for one 60-glyph sheet. Fonts are
-    only ever read (measured and drawn with), never mutated."""
+    only ever read (measured and drawn with), never mutated. DejaVu comes
+    first, then the Windows and macOS system faces (issue #3030)."""
     from PIL import ImageFont
 
-    names = (["DejaVuSans-Bold.ttf"] if bold else ["DejaVuSans.ttf"])
+    names = (["DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf"] if bold
+             else ["DejaVuSans.ttf", "arial.ttf", "Arial.ttf"])
     for name in names + ["DejaVuSans.ttf"]:
         try:
             return ImageFont.truetype(name, size_px)
         except OSError:
             continue
-    return ImageFont.load_default()
+    try:
+        return ImageFont.load_default(size_px)
+    except TypeError:  # Pillow 10.0 takes no size
+        return ImageFont.load_default()
 
 
 def render_glyph(glyph: dict, size: int = 256):

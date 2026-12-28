@@ -1,0 +1,411 @@
+{
+ "config": {},
+ "extra": {
+  "dd_workflow": "sdpose"
+ },
+ "groups": [],
+ "id": "sdpose",
+ "last_link_id": 5,
+ "last_node_id": 9000,
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   2,
+   2,
+   3,
+   1,
+   "VAE"
+  ],
+  [
+   3,
+   1,
+   0,
+   3,
+   2,
+   "IMAGE"
+  ],
+  [
+   4,
+   3,
+   0,
+   4,
+   0,
+   "POSE_KEYPOINT"
+  ],
+  [
+   5,
+   4,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "nodes": [
+  {
+   "flags": {},
+   "id": 1,
+   "inputs": [
+    {
+     "link": null,
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 0,
+   "outputs": [
+    {
+     "links": [
+      3
+     ],
+     "name": "IMAGE",
+     "slot_index": 0,
+     "type": "IMAGE"
+    }
+   ],
+   "pos": [
+    40,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_inputs": {
+     "DD:image": "image"
+    },
+    "dd_widgets": [
+     "image"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "DD:image",
+   "type": "LoadImage",
+   "widgets_values": [
+    "dd-input.png"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 2,
+   "inputs": [
+    {
+     "link": null,
+     "name": "ckpt_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "ckpt_name"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 1,
+   "outputs": [
+    {
+     "links": [
+      1
+     ],
+     "name": "MODEL",
+     "slot_index": 0,
+     "type": "MODEL"
+    },
+    {
+     "links": [],
+     "name": "CLIP",
+     "slot_index": 1,
+     "type": "CLIP"
+    },
+    {
+     "links": [
+      2
+     ],
+     "name": "VAE",
+     "slot_index": 2,
+     "type": "VAE"
+    }
+   ],
+   "pos": [
+    380,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "CheckpointLoaderSimple",
+    "dd_widgets": [
+     "ckpt_name"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "CheckpointLoaderSimple",
+   "type": "CheckpointLoaderSimple",
+   "widgets_values": [
+    "sdpose_wholebody_fp16.safetensors"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 3,
+   "inputs": [
+    {
+     "link": 1,
+     "name": "model",
+     "type": "MODEL"
+    },
+    {
+     "link": 2,
+     "name": "vae",
+     "type": "VAE"
+    },
+    {
+     "link": 3,
+     "name": "image",
+     "type": "IMAGE"
+    },
+    {
+     "link": null,
+     "name": "batch_size",
+     "type": "INT",
+     "widget": {
+      "name": "batch_size"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 2,
+   "outputs": [
+    {
+     "links": [
+      4
+     ],
+     "name": "POSE_KEYPOINT",
+     "slot_index": 0,
+     "type": "POSE_KEYPOINT"
+    }
+   ],
+   "pos": [
+    720,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "SDPoseKeypointExtractor",
+    "dd_widgets": [
+     "batch_size"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "SDPoseKeypointExtractor",
+   "type": "SDPoseKeypointExtractor",
+   "widgets_values": [
+    1
+   ]
+  },
+  {
+   "flags": {},
+   "id": 4,
+   "inputs": [
+    {
+     "link": 4,
+     "name": "keypoints",
+     "type": "POSE_KEYPOINT"
+    },
+    {
+     "link": null,
+     "name": "draw_body",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "draw_body"
+     }
+    },
+    {
+     "link": null,
+     "name": "draw_hands",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "draw_hands"
+     }
+    },
+    {
+     "link": null,
+     "name": "draw_face",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "draw_face"
+     }
+    },
+    {
+     "link": null,
+     "name": "draw_feet",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "draw_feet"
+     }
+    },
+    {
+     "link": null,
+     "name": "stick_width",
+     "type": "INT",
+     "widget": {
+      "name": "stick_width"
+     }
+    },
+    {
+     "link": null,
+     "name": "face_point_size",
+     "type": "INT",
+     "widget": {
+      "name": "face_point_size"
+     }
+    },
+    {
+     "link": null,
+     "name": "score_threshold",
+     "type": "FLOAT",
+     "widget": {
+      "name": "score_threshold"
+     }
+    },
+    {
+     "link": null,
+     "name": "draw_head",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "draw_head"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 3,
+   "outputs": [
+    {
+     "links": [
+      5
+     ],
+     "name": "IMAGE",
+     "slot_index": 0,
+     "type": "IMAGE"
+    }
+   ],
+   "pos": [
+    1060,
+    40
+   ],
+   "properties": {
+    "Node name for S&R": "SDPoseDrawKeypoints",
+    "dd_widgets": [
+     "draw_body",
+     "draw_hands",
+     "draw_face",
+     "draw_feet",
+     "stick_width",
+     "face_point_size",
+     "score_threshold",
+     "draw_head"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "SDPoseDrawKeypoints",
+   "type": "SDPoseDrawKeypoints",
+   "widgets_values": [
+    true,
+    true,
+    true,
+    true,
+    4,
+    2,
+    0.5,
+    true
+   ]
+  },
+  {
+   "flags": {},
+   "id": 5,
+   "inputs": [
+    {
+     "link": 5,
+     "name": "images",
+     "type": "IMAGE"
+    },
+    {
+     "link": null,
+     "name": "filename_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "mode": 0,
+   "order": 4,
+   "outputs": [],
+   "pos": [
+    40,
+    320
+   ],
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    },
+    "dd_widgets": [
+     "filename_prefix"
+    ]
+   },
+   "size": [
+    320,
+    160
+   ],
+   "title": "DD:save",
+   "type": "SaveImage",
+   "widgets_values": [
+    "dd/sdpose"
+   ]
+  },
+  {
+   "flags": {},
+   "id": 9000,
+   "inputs": [],
+   "mode": 0,
+   "order": 5,
+   "outputs": [],
+   "pos": [
+    40,
+    600
+   ],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "size": [
+    640,
+    180
+   ],
+   "title": "How this workflow runs",
+   "type": "MarkdownNote",
+   "widgets_values": [
+    "SDPose finds the body, hands, face and feet of the person in DD:image and saves the drawn skeleton on black."
+   ]
+  }
+ ],
+ "revision": 0,
+ "version": 0.4
+}

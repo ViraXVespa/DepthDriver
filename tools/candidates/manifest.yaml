@@ -1,0 +1,82 @@
+# Candidate workflows for future work (DD #3035). Each case is a saved ComfyUI workflow
+# (UI format, DD:image in, DD:save out) that ran on the macos-6gb machine and has no
+# catalog workflow kind yet. `python tools/candidateset.py` reruns them.
+#
+# mps_mib     measured peak of the whole ComfyUI process on the macos-6gb machine, over three runs.
+# seconds     the warm run time there, once the model is loaded.
+# input_px    the side the input picture is scaled to before the case runs.
+# scale       the output's side over the input's side.
+# check       the output check the runner applies: mask, map, upscale or pose.
+# future      the work this case is kept for.
+# card        the issue that decides it, when one stands.
+# download    the same source form as a catalog row's models.download.
+profile: macos-6gb
+measured: "2026-12-28"
+subject:
+  workflow: ssd-1b
+  prompt: "a knight in steel armor standing in a castle courtyard, full body, digital painting, detailed"
+  negative: "blurry, low quality, deformed"
+  seed: 100
+cases:
+- id: birefnet-v2
+  model: BiRefNet v2 DIS5K
+  does: Removes the background and saves the subject's mask
+  file: workflows/birefnet-v2.json
+  model_file: birefnet_v2_dis5k_bf16.safetensors
+  download: {repo: Comfy-Org/BiRefNet-v2, path: background_removal/birefnet_v2_dis5k_bf16.safetensors, folder: background_removal, size: 624812706, license: "DINOv3 License (Comfy-Org); the upstream BiRefNet-V2 card says MIT", page: "https://huggingface.co/Comfy-Org/BiRefNet-v2", gated: false}
+  input_px: 1024
+  scale: 1
+  check: mask
+  mps_mib: 3818
+  seconds: 0.9
+  future: A background-removal workflow for pictures whose background is not one flat colour, which the key op needs.
+- id: depth-anything-3
+  model: Depth Anything 3 mono large
+  does: Saves a grey depth map
+  file: workflows/depth-anything-3.json
+  model_file: depth_anything_3_mono_large.safetensors
+  download: {repo: Comfy-Org/Depth-Anything-3, path: geometry_estimation/depth_anything_3_mono_large.safetensors, folder: geometry_estimation, size: 1336748056, license: "Apache-2.0", page: "https://huggingface.co/depth-anything/DA3MONO-LARGE", gated: false}
+  input_px: 1024
+  scale: 1
+  check: map
+  mps_mib: 2378
+  seconds: 0.2
+  card: "DepthDriver #1062"
+  future: A permissively licensed comparison for the depth-map workflow, whose chosen model is MoGe 2.
+- id: moge-2-normals
+  model: MoGe 2 ViT-L (normal)
+  does: Saves an OpenGL normal map
+  file: workflows/moge-2-normals.json
+  model_file: moge_2_vitl_normal_fp16.safetensors
+  download: {repo: Comfy-Org/MoGe, path: geometry_estimation/moge_2_vitl_normal_fp16.safetensors, folder: geometry_estimation, size: 661859924, license: "CC BY-NC-SA 4.0 (non-commercial)", page: "https://huggingface.co/microsoft/moge-2-vitl-normal", gated: false}
+  input_px: 1024
+  scale: 1
+  check: map
+  mps_mib: 3393
+  seconds: 0.6
+  card: "DepthDriver #1062"
+  future: The depth-map workflow's chosen model. Its normal map can also stand beside the model-free normal-map op.
+- id: real-esrgan-x4
+  model: Real-ESRGAN x4plus
+  does: Enlarges a picture four times
+  file: workflows/real-esrgan-x4.json
+  model_file: RealESRGAN_x4plus.safetensors
+  download: {repo: Comfy-Org/Real-ESRGAN, path: RealESRGAN_x4plus.safetensors, folder: upscale_models, size: 66857836, license: "BSD-3-Clause", page: "https://huggingface.co/Comfy-Org/Real-ESRGAN", gated: false}
+  input_px: 512
+  scale: 4
+  check: upscale
+  mps_mib: 5630
+  seconds: 9.4
+  future: A model upscale workflow beside the scale op, for pictures drawn small, such as SD 1.5's 512 px.
+- id: sdpose
+  model: SDPose whole body
+  does: Finds a person's pose and saves the drawn skeleton
+  file: workflows/sdpose.json
+  model_file: sdpose_wholebody_fp16.safetensors
+  download: {repo: Comfy-Org/SDPose, path: checkpoints/sdpose_wholebody_fp16.safetensors, folder: checkpoints, size: 1916645792, license: "MIT", page: "https://huggingface.co/teemosliang/SDPose-Wholebody", gated: false}
+  input_px: 1024
+  scale: 1
+  check: pose
+  mps_mib: 5614
+  seconds: 1.3
+  future: Pose keypoints for the proportions and key-reg ops, which read landmarks from the silhouette today, and pose pictures to steer generation.

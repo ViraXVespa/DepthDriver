@@ -70,7 +70,10 @@ def _offer_telemetry(host_file: Path, profile: dict) -> None:
     """The ask that rides with every unverified pick (Vira's point 2): would
     you turn on telemetry and benchmark this setup, so your runs are the
     evidence that tests it? Telemetry is written on ONLY on an explicit yes."""
-    print(f"The {profile['id']} profile is untested: nobody has run it on a {profile['vram_gb']} GB card yet.")
+    if profile.get("measured_on"):
+        print(f"The {profile['id']} profile is a community profile, measured on {', '.join(profile['measured_on'])}.")
+    else:
+        print(f"The {profile['id']} profile is untested: nobody has run it on a {profile['vram_gb']} GB card yet.")
     print("You can change that. Telemetry is anonymous numbers only (which models ran, how much")
     print("of the card they used, how long they took, pass/fail — never prompts, pictures or paths),")
     print("it is off unless you turn it on, and `dd telemetry preview` shows every report before it")
@@ -84,14 +87,15 @@ def _offer_telemetry(host_file: Path, profile: dict) -> None:
 
 def _choose_profile(gpu: dict, host_file: Path, interactive: bool) -> dict | None:
     """The profile for this card, or None when setup cannot honestly pick one."""
-    verdict = core.assess(gpu["vram_gb"])
+    verdict = core.assess(gpu["vram_gb"], card=gpu)
     allp = profiles.all_profiles()
     if interactive:
-        ids = list(allp)
+        ids = [pid for pid, p in allp.items() if not p.get("vendor")]
+        ids += [pid for pid, p in allp.items() if p.get("vendor") and p["vendor"] == gpu.get("vendor")]
         print("Hardware profiles:")
         for i, pid in enumerate(ids, 1):
             p = allp[pid]
-            mark = "tested" if core.is_verified(p) else "untested"
+            mark = "tested" if core.is_verified(p) else "measured" if p.get("measured_on") else "untested"
             print(f"  {i}. {p['label']} ({pid}, {mark})")
         auto = verdict["auto"]
         default = ids.index(auto["id"]) + 1 if auto else ""
@@ -337,7 +341,33 @@ def _project_pack() -> dict | None:
         return None
 
 
+def _named_profile(pid: str) -> dict | None:
+    profile = profiles.all_profiles().get(pid)
+    if profile is None:
+        print(f"There is no hardware profile {pid!r}. The profiles are: {', '.join(profiles.all_profiles())}.")
+    return profile
+
+
+def _install_managed(profile: dict, host_file: Path, host: dict, root_arg: str | None) -> Path | None:
+    """Install the ComfyUI a profile carries and record its folder."""
+    from depthdriver.setup import managed
+
+    root = Path(root_arg or host["comfy"].get("root") or managed.default_root()).expanduser().resolve()
+    try:
+        managed.install(profile, root)
+        managed.install_packs(profile, root)
+    except managed.ManagedError as exc:
+        print(f"ComfyUI could not be installed: {exc}")
+        return None
+    update_host(host_file, {("comfy", "root"): str(root)})
+    return root
+
+
 def cmd_setup(a) -> int:
+    named = getattr(a, "profile", None)
+    chosen = _named_profile(named) if named else None
+    if named and chosen is None:
+        return 1
     host_file = host_path()
     host = load_host()
     if not host["_exists"]:
@@ -358,15 +388,24 @@ def cmd_setup(a) -> int:
     for other in gpu.get("others") or []:
         print(f"Note: {other['name']} ({_gb(other['vram_gb'])} GB) is also in this machine. Setup profiles "
               "for the card with the most video memory, so that card is not used.")
-    profile = _choose_profile(gpu, host_file, a.interactive)
+    profile = chosen or _choose_profile(gpu, host_file, a.interactive)
     if profile is None:
         return 1
+    managed_root = None
+    if chosen is not None and profile.get("comfy"):
+        if profile.get("vendor") and gpu.get("vendor") != profile["vendor"]:
+            print(f"The {profile['id']} profile is for {profile['vendor']} GPUs, and this machine's card is "
+                  f"{gpu['name']}. Nothing was changed.")
+            return 1
+        managed_root = _install_managed(profile, host_file, host, getattr(a, "comfy_root", None))
+        if managed_root is None:
+            return 1
     update_host(host_file, {("gpu", "profile"): profile["id"], ("gpu", "vram_gb"): int(round(gpu["vram_gb"]))})
     print(f"Host file: profile set to {profile['id']}.")
     note = core.measured_note(profile, gpu)
     if note:
         print(note)
-    if not core.is_verified(profile):
+    if not core.is_verified(profile) and chosen is None:
         _offer_telemetry(host_file, profile)
     host = load_host()
 
@@ -408,6 +447,9 @@ def cmd_setup(a) -> int:
 
     models_dir = _models_dir(host)
     comfy_url = host["comfy"]["url"]
+    if models_dir is None and profile.get("comfy"):
+        print(f"The {profile['id']} profile installs its own ComfyUI: run `dd setup --profile {profile['id']}`.")
+        return 1
     if models_dir is None:
         print("ComfyUI's models folder is not set in the host file, so nothing can be downloaded yet.")
         print("If ComfyUI is not installed, install it first (https://www.comfy.org or the ComfyUI")
@@ -420,7 +462,7 @@ def cmd_setup(a) -> int:
         print("(https://www.comfy.org or the ComfyUI project page) — setup does not install it")
         print("for you — then check [comfy] root in the host file and run `dd setup` again.")
         return 1
-    if not core.comfy_up(comfy_url):
+    if managed_root is None and not core.comfy_up(comfy_url):
         print(f"Note: ComfyUI is not answering at {comfy_url} right now. Downloads do not need it")
         print("running, but generation does — start ComfyUI before running models.")
 
@@ -429,6 +471,9 @@ def cmd_setup(a) -> int:
     for row in ready:
         print(f"  already here: {row['file']}")
     _print_source_conflicts(rows)
+    if managed_root is not None:
+        # Naming the profile is the ask: its files download without a second question.
+        host = {**host, "setup": {**(host.get("setup") or {}), "downloads": "always"}}
     outcome = _download_rows(rows, models_dir, host=host, host_file=host_file)
 
     # The pack's declared LoRAs, read for presence (issue #1820): no
@@ -470,6 +515,17 @@ def cmd_setup(a) -> int:
             print(f"  missing: {name} (the style pack's LoRA for {kind}) — no download source is "
                   f"recorded for a pack's LoRAs; get it by hand and put it in the models folder's loras")
     code = 1 if still else 0
+    if managed_root is not None:
+        from depthdriver.setup import managed
+
+        if getattr(a, "no_start", False):
+            print(f"ComfyUI is installed and not started. `dd setup --profile {profile['id']}` starts it.")
+            return code
+        try:
+            managed.start(profile, managed_root, comfy_url)
+        except managed.ManagedError as exc:
+            print(exc)
+            return 1
 
     # The finishing check runs even outside a game folder — that is the
     # canonical first run, and exit 0 promises "downloaded and checked".
@@ -493,4 +549,12 @@ def add_parser(sub) -> None:
     s = sub.add_parser("setup", help="set up this machine: poll the hardware, pick its profile, download its models")
     s.add_argument("--interactive", action="store_true",
                    help="pick the profile and the model setups yourself instead of taking the profile's picks")
+    s.add_argument("--profile", metavar="ID",
+                   help="use this hardware profile; a profile that carries its own ComfyUI "
+                        "(macos-6gb) also installs and starts it")
+    s.add_argument("--comfy-root", metavar="FOLDER",
+                   help="where --profile installs ComfyUI (default: the host file's [comfy] root, "
+                        "else ~/.local/share/depthdriver/ComfyUI)")
+    s.add_argument("--no-start", action="store_true",
+                   help="with --profile, install everything but leave ComfyUI stopped")
     s.set_defaults(fn=cmd_setup)

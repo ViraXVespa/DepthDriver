@@ -73,7 +73,8 @@ class JobsMixin:
         stills = stills if stills is not None else self.stills(doc)
         front = self._missing_front(stills)
         mesh = self._missing_mesh(stills)
-        open_steps = [s["label"] for s in flow.states(self.game, doc, stills) if s["id"] != "export" and s["status"] != "done"]
+        open_steps = [s["label"] for s in flow.states(self.game, doc, stills)
+                      if s["id"] != "export" and s["status"] != "done" and not s.get("bypassed")]
         return {"body": {"ok": not front, "needed": ["front"], "missing": front},
                 "mesh": {"ok": not mesh, "needed": ["mesh"], "missing": mesh},
                 "export": {"ok": not open_steps, "missing": open_steps}}
@@ -103,7 +104,8 @@ class JobsMixin:
         doc = self._load(subject_id)
         if doc["dirty"]["hard"] and not args.get("bypass"):
             raise ApiError(409, "Something needs a redo. Redo it, or send anyway.", hard=doc["dirty"]["hard"])
-        open_steps = [s["label"] for s in self.step_states(doc) if s["id"] != "export" and s["status"] != "done"]
+        open_steps = [s["label"] for s in self.step_states(doc)
+                      if s["id"] != "export" and s["status"] != "done" and not s.get("bypassed")]
         if open_steps:
             raise ApiError(409, "Approve every step before sending to the project. Still open: " + ", ".join(open_steps) + ".",
                            gate="steps", missing=open_steps, cmd="export")

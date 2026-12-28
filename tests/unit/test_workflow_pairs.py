@@ -16,7 +16,7 @@ WF = REPO / "workflows"
 PAIR_IDS = [("flux3-klein", "flux3-klein-edit"), ("klein-base-4b", "klein-base-4b-edit"),
             ("krea2-turbo", "krea2-turbo-edit"), ("qwen-bf16", "qwen-bf16-edit"),
             ("qwen-int8", "qwen-int8-edit"), ("sd15", "sd15-edit"), ("sd3", "sd3-edit"),
-            ("sdxl", "sdxl-edit"), ("zimage-turbo", "zimage-turbo-edit")]
+            ("sdxl", "sdxl-edit"), ("ssd-1b", "ssd-1b-edit"), ("zimage-turbo", "zimage-turbo-edit")]
 
 
 def _ui(nodes):

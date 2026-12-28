@@ -140,7 +140,7 @@ class TilesMixin:
         material = next((str(r["name"]) for r in fields.get("tiles") or []
                          if isinstance(r, dict) and str(r.get("piece") or "") == piece and r.get("name")), None)
         try:
-            plan = runner.run(self.game, "tile", client=self.comfy_client, dest=folder,
+            plan = runner.run(self.game, "tile", host=self.host, client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                               prompt=run_prompt, negative=run_negative,
                               adjust=f"The material is {material}." if material else "",
@@ -403,7 +403,7 @@ class TilesMixin:
                 mask_path = mask_dir / f"mask-{i:02d}.png"
                 wang.tile_mask(size, kind, m).save(mask_path)
                 try:
-                    plan = runner.run(self.game, "wang-tile", client=self.comfy_client, dest=folder,
+                    plan = runner.run(self.game, "wang-tile", host=self.host, client=self.comfy_client, dest=folder,
                                       type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                                       images=[first, second], mask=mask_path, seed=seed,
                                       adjust=f"Where the mask is white the material is {second_name}; "

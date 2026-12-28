@@ -51,6 +51,7 @@ Direct3D stages capped at 1536. Picture sizes are not a hardware setting: they c
 
 | Profile | Status | What it picks | Out of reach |
 |---|---|---|---|
+| [macos-6gb](../profiles/macos-6gb.toml) | community, measured on a virtualized Apple M5 Pro | SSD-1B still and edit, SD 1.5 for reference pictures, SCUNet, Stable Audio, SAM 3.1 | multi-reference, inpaint, review, mesh, refine, tiles, frames, video |
 | [8gb](../profiles/8gb.toml) | community recommendation, **untested** | Klein 4B still, edit and multi-reference, Pixal3D mesh, Stable Audio | review, refine, video |
 | [12gb](../profiles/12gb.toml) | community recommendation, **untested** | Klein 4B still, edit and multi-reference, Hunyuan3D 2.1 mesh, Hi3D refine (tight), Stable Audio | review (Qwen3-VL is 12.5 GB), video |
 | [16gb](../profiles/16gb.toml) | **official baseline** (the numbers above) | Klein 4B still, edit and multi-reference, Qwen3-VL review, Hunyuan3D 2.1 mesh, Hi3D refine, Wan 2.2 5B video, Stable Audio | Wan 14B |
@@ -63,8 +64,14 @@ card) and leave out what cannot fit. Nobody has run them; each `why` line says w
 GeForce RTX 3080 Laptop GPU, and the profile records that in its `measured_on` line; the community profiles
 record nothing, because nobody has run them anywhere. AMD and Apple machines are in scope (Vira's ruling,
 2026-12-13): detection reads those GPUs too, and when setup picks a profile for one it says plainly that the
-profile has not been measured on that hardware. No profile has been measured on an AMD or Apple device yet —
-those runs are wanted the same way other sizes' runs are.
+profile has not been measured on that hardware. `macos-6gb` was measured on Apple Metal; no profile has been
+measured on an AMD device yet — those runs are wanted the same way other sizes' runs are.
+
+**Vendor profiles.** A profile with `vendor` is for that vendor's GPUs only and stays out of the generic size
+ladder. Setup takes it when the card's vendor matches and the card's memory is within 2 GB of the profile's
+`ram_gb`. A profile with `peaks = "mps"` judges fit by the catalog's `mps_mib`, the peak of the whole ComfyUI
+process on Apple Metal. `also` lists further workflows the profile installs, and `[comfy]` pins the ComfyUI
+install `dd setup --profile` builds. [macos-setup.md](macos-setup.md) covers the one such profile.
 
 **How fit is worked out.** A workflow's peak is `vram_mib` from the catalog (measured) or, when nothing is
 measured, `vram_est_mib` (the top of the estimate above, labeled "estimate"). Against a profile with `vram_gb` V:
@@ -83,7 +90,7 @@ Qwen3-VL 12,502 MiB "Yes, tight"). A profile's `[workflows.<id>]` table can over
 **Fields.** `schema`, `id` (the file name), `label`, `status` (`reference` for the 16 GB baseline, `community` for every other size), `vram_gb`, `ram_gb`,
 `about`, `[models]` (kind = workflow id), `[why]` (kind = one line), `[offload]` (`text_encoder` cpu/gpu,
 `free_between_families`, `lowvram`), `[limits]` (`direct3d_max_stage`), `[workflows.<id>]`
-(`fit`, `why`). The schema is [schemas/profile.schema.json](../schemas/profile.schema.json). M2 reports
+(`fit`, `why`), `vendor`, `peaks`, `also`, `[comfy]`. The schema is [schemas/profile.schema.json](../schemas/profile.schema.json). M2 reports
 offload and limits; the real runner reads them from M3.
 
 **Add or improve a community profile.** See [CONTRIBUTING.md](../CONTRIBUTING.md#add-a-hardware-profile).

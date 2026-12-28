@@ -21,6 +21,7 @@ from depthdriver.setup import gpu
 
 NEAR_GB = 2  # Vira's rule: a profile counts as covering a card within 2 GB of its size.
 HF_BASE = "https://huggingface.co"
+GITHUB_BASE = "https://github.com"
 
 
 # ---- hardware poll ----------------------------------------------------------------
@@ -86,7 +87,7 @@ def measured_note(profile: dict, gpu_card: dict | None) -> str | None:
             "the card, but no run has measured this profile on your hardware yet.")
 
 
-def assess(vram_gb: float, all_profiles: dict[str, dict] | None = None) -> dict:
+def assess(vram_gb: float, all_profiles: dict[str, dict] | None = None, card: dict | None = None) -> dict:
     """What setup can offer a card of `vram_gb` GB, under the ±2 GB rule.
 
     Returns {auto, near_untested, highest, below_all}:
@@ -99,13 +100,19 @@ def assess(vram_gb: float, all_profiles: dict[str, dict] | None = None) -> dict:
       smallest — no shipped profile is a honest offer; a new profile is the
       route (the Studio's profile setup), not a forced pick.
     """
-    profs = sorted((all_profiles or profiles.all_profiles()).values(),
+    docs = all_profiles or profiles.all_profiles()
+    profs = sorted(profiles.generic(docs).values(),
                    key=lambda p: (int(p["vram_gb"]), p["id"]))
     near = [p for p in profs if abs(int(p["vram_gb"]) - vram_gb) <= NEAR_GB]
     verified_near = [p for p in near if is_verified(p)]
     auto = min(verified_near, key=lambda p: (abs(int(p["vram_gb"]) - vram_gb), -int(p["vram_gb"])), default=None)
     near_untested = sorted((p for p in near if not is_verified(p)),
                            key=lambda p: (abs(int(p["vram_gb"]) - vram_gb), int(p["vram_gb"])))
+    own = profiles.for_card(card, docs)
+    if own is not None:
+        # A profile measured on this vendor's hardware at this machine's
+        # memory is the fit, ahead of the generic size ladder (issue #3035).
+        auto = own
     return {
         "auto": auto,
         "near_untested": near_untested,
@@ -121,8 +128,13 @@ def profile_workflows(profile: dict, uses=None) -> list[str]:
     to the kinds the project uses and runs locally: a kind the project
     turns off, or routes to an agent, is not downloaded."""
     picks = profile.get("models") or {}
-    return [picks[k] for k in profiles.KINDS if k in picks
-            and (uses is None or (uses.gate_open(k) and uses.kind_routed_local(k)))]
+    out = [picks[k] for k in profiles.KINDS if k in picks
+           and (uses is None or (uses.gate_open(k) and uses.kind_routed_local(k)))]
+    for wid in profile.get("also") or []:
+        kind = (catalog.workflow(str(wid)) or {}).get("kind")
+        if kind and wid not in out and (uses is None or (uses.gate_open(kind) and uses.kind_routed_local(kind))):
+            out.append(str(wid))
+    return out
 
 
 # ---- download plans ---------------------------------------------------------------
@@ -201,6 +213,8 @@ def plan_files(workflow_ids: list[str], models_dir: Path | None) -> list[dict]:
 
 
 def download_url(source: dict) -> str:
+    if source.get("host") == "github":
+        return f"{GITHUB_BASE}/{source['repo']}/releases/download/{source['path']}"
     return f"{HF_BASE}/{source['repo']}/resolve/main/{source['path']}"
 
 
@@ -214,7 +228,7 @@ def fetch(source: dict, dest: Path, opener=urlopen, token: str | None = None) ->
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     headers = {"User-Agent": f"DepthDriver/{__version__}"}
-    if token:
+    if token and source.get("host") != "github":
         headers["Authorization"] = f"Bearer {token}"
     req = Request(download_url(source), headers=headers)
     try:

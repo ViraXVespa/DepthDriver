@@ -32,6 +32,7 @@ body:
     attributes:
       label: Profile
       options:
+        - macos-6gb
         - 8gb
         - 12gb
         - 16gb
