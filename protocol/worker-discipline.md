@@ -34,6 +34,28 @@ it up as a side quest.
 - A dispatched worker without an issue, or a landed PR whose issue
   stays open, is a tracking bug: fix it on sight.
 
+## Charges: premises and handoffs
+
+Two standing rules on the desk's charge form (issue #3016), priced
+by DD #3015's course:
+
+- **A charge's priced premises are face-read before the charge is
+  sent.** A PR, a card, or a state a charge prices as standing —
+  green, mergeable, open, blocked — is read at its face in the
+  charging act; a premise the face refuses is corrected in the
+  charge, not discovered by the seat. (The #3015 tail charge priced
+  PR #2995 as standing green and mergeable; the seat's face-read
+  found it superseded whole and refused the literal order — the
+  recovery was the seat's, the loss was the charge's.)
+- **A handoff's no-action branch never closes a course with acts
+  outstanding.** A background-completion handoff is a notification
+  inside the course, never the turn's question; a seat with acts
+  outstanding continues on it, in the act. The course closes on
+  its landing record, not on a notification's branch. (DD #3015's
+  first seat answered such a handoff with nothing-to-do — PR
+  unsettled, the build unstarted, its named progress reports
+  unposted.)
+
 ## PR shape
 
 - **Every PR body carries a live task list**: a markdown checklist of
