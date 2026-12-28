@@ -18,7 +18,8 @@ from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver.core import chain
 from depthdriver.style import packs as packs_mod
 
 def host_folds_name_case() -> bool:
@@ -52,6 +53,16 @@ class Game:
     # order]}: every brick this game's types include. dd doctor and the Build
     # list's "Bricks not set up" section read it (bricks.md §1.6).
     brick_uses: dict[str, dict] = field(default_factory=dict)
+    # The shipped catalog's reads the store side works from — the
+    # reference families doc, the workflow entries and the kind
+    # words — handed in by
+    # load_game at the load (issue #1794), so the data layer never
+    # reaches into the machinery's catalog module for them. None on a
+    # game that never came through load_game; the data layer refuses
+    # in plain words when a read needs them and they are absent.
+    shipped_ref_families: dict | None = None
+    shipped_workflows: list | None = None
+    shipped_kind_words: dict | None = None
 
     # ---- paths ---------------------------------------------------------------
     def _path(self, key: str, default: str) -> Path:
@@ -834,6 +845,10 @@ def load_game(root: Path) -> Game:
             if isinstance(name, str):
                 seen.add(name)
     game = Game(root=root, config=config, problems=problems)
+    # The shipped catalog, handed in at the load (issue #1794).
+    game.shipped_ref_families = catalog.ref_families()
+    game.shipped_workflows = catalog.workflows()
+    game.shipped_kind_words = catalog.KIND_WORDS
     ref = style.get("pack")
     if ref is not None:
         try:

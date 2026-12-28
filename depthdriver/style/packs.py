@@ -299,7 +299,7 @@ def validate_pack(pack: dict, where: str = "pack") -> list[str]:
     The schema already checked the shape; this checks what the schema cannot: chain stages
     and step kinds the chain knows, suggested workflows that exist, reference pictures that
     are in the pack's folder, and export sizes that are whole pixels."""
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
     from depthdriver import hwprofiles as profiles
 
     out: list[str] = []

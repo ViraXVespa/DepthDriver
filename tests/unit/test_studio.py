@@ -3209,7 +3209,7 @@ class WiredActions(LoadedGameCase):
     """
 
     def test_every_action_reaches_a_handler_iff_the_catalog_says_wired(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
         from depthdriver.studio.backend import NotWired
 
         backend = Backend(self.game)
@@ -5376,7 +5376,7 @@ class Verify(GameCase):
         return out
 
     def test_pending_lists_workflows_actions_and_kinds_in_plain_words(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         v = self._verify()
         self.assertEqual(v["checked"], 0)
@@ -5456,7 +5456,7 @@ class Verify(GameCase):
         # workflow's file missing and hold the payload against the
         # unforced one: same total, same checked, the row moves from
         # pending to missing, and its group total does not move.
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         v = self._verify()
         row = next(r for r in v["pending"] if r["scope"] == "workflows")
@@ -5480,7 +5480,7 @@ class Verify(GameCase):
         self.assertEqual(gone["groups"][row["group"]], v["groups"][row["group"]])
 
     def test_a_broken_mark_leaves_the_list_too(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         v = self._verify()
         row = next(r for r in v["pending"] if r["scope"] == "workflows")

@@ -7,7 +7,7 @@ from pathlib import Path
 from depthdriver import yamlio
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.config.schema import validate
 from tests.helpers import MINIGAME, REPO, cleanup, fresh_game, template_game
 

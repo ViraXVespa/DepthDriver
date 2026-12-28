@@ -8,7 +8,7 @@ from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
 
 from tests.unit.guidecheck_fixtures import _circle, _figure, _plate
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.imaging import guidecheck
 
 

@@ -739,7 +739,7 @@ def graph_problems(api: dict, core_info: dict | None = None,
     """What ComfyUI would refuse in a filled API graph, read statically.
 
     Every node class must be known: a core class in the trimmed snapshot
-    (workflows/object_info_core.json, see core.catalog.core_object_info)
+    (workflows/object_info_core.json, see shipcatalog.core_object_info)
     or a custom class a catalog workflow declares in its node packs.
     Every core node's required inputs must be present, it may hold no
     input the class does not take, and every link must land on a node in
@@ -749,7 +749,7 @@ def graph_problems(api: dict, core_info: dict | None = None,
     This is the check the smoke fake runs at queue time, so a graph the
     real server would refuse fails in CI instead of on the GPU machine."""
     if core_info is None or custom_classes is None:
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         if core_info is None:
             core_info = catalog.core_object_info()

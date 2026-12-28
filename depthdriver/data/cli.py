@@ -19,7 +19,7 @@ from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, 
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host, who
 from depthdriver.catalog.bricks import resolve_brick
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.data import (LORE_EXTS, SOURCES, all_associations,
                               association_feed,
                               association_words, brick_ref_declaration,

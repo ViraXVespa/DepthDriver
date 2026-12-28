@@ -30,7 +30,8 @@ from depthdriver.config.load import Game
 from depthdriver.config.schema import schema as _schema_doc
 from depthdriver.config.schema import validate
 from depthdriver import flow
-from depthdriver.core import catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver.core import chain
 
 
 class MarksLayout(Protocol):

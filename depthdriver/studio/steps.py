@@ -29,7 +29,8 @@ from __future__ import annotations
 import json
 
 from depthdriver.comfy import workflows as comfy_workflows
-from depthdriver.core import catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver.core import chain
 from depthdriver import flow
 from depthdriver.grammar import now
 from depthdriver.data import check_value, linked_flags

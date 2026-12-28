@@ -186,7 +186,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.drivers import proportion, turnaround
 from depthdriver.mesh import corroborate as corroborate_mod
 

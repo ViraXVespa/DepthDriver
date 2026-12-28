@@ -14,7 +14,7 @@ from depthdriver.config.host import host_path, load_host, physical_file, who, wr
 from depthdriver.config.load import load_game
 from depthdriver.config.uses import effective_uses
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import buildlist, hwprofiles as profiles, skills as skills_mod
 from depthdriver.core.check import run_check
 from depthdriver.status import Status

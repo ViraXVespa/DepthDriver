@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import time
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import flow, hwprofiles as profiles
 from depthdriver.style import packs as packs_mod
 

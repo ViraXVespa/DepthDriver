@@ -12,7 +12,7 @@ import os
 import zlib
 from pathlib import Path
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.jobs import Job
 from depthdriver.core.store import Layout
 from depthdriver.grammar import now

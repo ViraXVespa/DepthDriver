@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver import flow
 from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api

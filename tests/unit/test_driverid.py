@@ -18,7 +18,7 @@ import ast
 import unittest
 
 from depthdriver.comfy import workflows as workflows_mod
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import driverid, judgeid
 

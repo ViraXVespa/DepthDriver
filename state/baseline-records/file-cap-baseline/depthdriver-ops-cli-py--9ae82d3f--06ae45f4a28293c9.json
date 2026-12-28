@@ -1,0 +1,37 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/ops/cli.py"
+  },
+  "entry": {
+    "path": "depthdriver/ops/cli.py",
+    "bytes": 16832,
+    "raises": [
+      {
+        "from": 15690,
+        "to": 16535,
+        "reason": "the design index gains the detail-tooling row (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 16535,
+        "to": 16790,
+        "reason": "dd ops presets names an unreadable style/filters.yaml and still lists the shipped presets (issue #1856)",
+        "issue": "#1856"
+      },
+      {
+        "from": 16790,
+        "to": 16822,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 16822,
+        "to": 16832,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

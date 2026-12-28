@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/voice.py"
+  },
+  "entry": {
+    "path": "depthdriver/data/voice.py",
+    "bytes": 33164,
+    "raises": [
+      {
+        "from": 32115,
+        "to": 33164,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

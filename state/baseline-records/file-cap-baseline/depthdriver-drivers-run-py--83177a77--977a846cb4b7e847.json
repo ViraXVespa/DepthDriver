@@ -1,0 +1,133 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/run.py"
+  },
+  "entry": {
+    "path": "depthdriver/drivers/run.py",
+    "bytes": 60288,
+    "raises": [
+      {
+        "from": 34375,
+        "to": 35492,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 35492,
+        "to": 36618,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 36618,
+        "to": 38763,
+        "reason": "issue #2391 (the voiceless-picture floor): the run planner gains the lore-description read \u2014 when a picture run's spoken words stand empty, the subject's lore description rides as its own words; the growth stands as recorded debt",
+        "issue": "#2391"
+      },
+      {
+        "from": 38763,
+        "to": 39577,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
+      },
+      {
+        "from": 39577,
+        "to": 46360,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
+      },
+      {
+        "from": 46360,
+        "to": 46568,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it; the studio's parallel cast-feed computation removed",
+        "issue": "#2512"
+      },
+      {
+        "from": 46568,
+        "to": 47976,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      },
+      {
+        "from": 47976,
+        "to": 49459,
+        "reason": "the panels step executes video (issue #2542): the storyboard compiler (style/film.py) and the film job family (studio/film.py) land new, and the build's growth in the seam's picture room (drivers/run.py), the film counting (core/flow.py, studio/steps.py), the practice film body (studio/sim.py), the art-needs film packets (mcp/server.py) and the design record's filming-a-panel section (design/story-scenes.md) is banked with it",
+        "issue": "#2542"
+      },
+      {
+        "from": 49459,
+        "to": 49522,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 49522,
+        "to": 49703,
+        "reason": "issue #2561: refs pool tags land \u2014 the data layer (refs.py's verbs and assembly, the store's write-path check), the MCP and CLI surfaces, and the docs that state them (the MCP doc's refs_tag rows, the game-data design's record and selection sections, the regenerated index) grow by the change's own text; re-banked on the merged tree over the sound slice's landing",
+        "issue": "#2561"
+      },
+      {
+        "from": 49703,
+        "to": 51508,
+        "reason": "the storyboard layers land (issues #2580, #2582, #2564): style/panels.py gains the environment and placement composition, drivers/run.py the environment lend, data/__init__.py the two scene judgments, design/story-scenes.md their design sections",
+        "issue": "#2580"
+      },
+      {
+        "from": 51508,
+        "to": 56165,
+        "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 56165,
+        "to": 56652,
+        "reason": "the ladder in choose (a recipe model marked deliberate stands over it), the pack tier in plan (the setup's stack ahead of the lock's list), the numbered-slot LoRA fill, the pack presets as fill values the caller's settings stand over, and the plain-words warnings naming unapplied LoRAs and untaken presets (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 56652,
+        "to": 56989,
+        "reason": "the look lock (issue #1816): the plan carries the look record",
+        "issue": "#1816"
+      },
+      {
+        "from": 56989,
+        "to": 59002,
+        "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
+        "issue": "#2840"
+      },
+      {
+        "from": 59002,
+        "to": 59215,
+        "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      },
+      {
+        "from": 59215,
+        "to": 59651,
+        "reason": "DD #2928: the wait follows the server's word \u2014 queue-liveness and the 3,600 s ceiling in the client, the distinguishable timeout on the smoke path, and the specimens standing over them",
+        "issue": "#2928"
+      },
+      {
+        "from": 59651,
+        "to": 60241,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
+      },
+      {
+        "from": 60241,
+        "to": 60278,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 60278,
+        "to": 60288,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

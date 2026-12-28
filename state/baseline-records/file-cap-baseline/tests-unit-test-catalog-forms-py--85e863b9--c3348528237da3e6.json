@@ -1,0 +1,31 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_catalog_forms.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_catalog_forms.py",
+    "bytes": 14057,
+    "raises": [
+      {
+        "from": null,
+        "to": 12742,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 12742,
+        "to": 14047,
+        "reason": "the CandidateDeclarations tests (issue #2930): the catalog candidates section's declaration fields, its no-workflow-load honesty, and the workflows document's validation",
+        "issue": "#2930"
+      },
+      {
+        "from": 14047,
+        "to": 14057,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

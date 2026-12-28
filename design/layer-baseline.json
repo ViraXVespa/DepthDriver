@@ -298,11 +298,6 @@
     },
     {
       "from": "depthdriver.data.refs",
-      "to": "depthdriver.core.catalog",
-      "class": "store->machinery"
-    },
-    {
-      "from": "depthdriver.data.refs",
       "to": "depthdriver.yamlio",
       "class": "store->machinery"
     },
@@ -349,11 +344,6 @@
     {
       "from": "depthdriver.data.voice",
       "to": "depthdriver.config.load",
-      "class": "store->machinery"
-    },
-    {
-      "from": "depthdriver.data.voice",
-      "to": "depthdriver.core.catalog",
       "class": "store->machinery"
     },
     {

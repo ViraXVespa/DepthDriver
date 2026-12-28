@@ -8,7 +8,8 @@ that changed again is kept Done and flagged "might need a look".
 from __future__ import annotations
 
 from depthdriver.config.load import Game
-from depthdriver.core import bodyroute, catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver.core import bodyroute, chain
 
 EMPTY = (None, "", [], {})
 STEP_WORDS = {"start": "Start", "export": "Send to the project"}

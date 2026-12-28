@@ -24,7 +24,8 @@ from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config.load import Game
 
 from depthdriver import flow
-from depthdriver.core import catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver.core import chain
 
 NEEDS_WORDS = {"none": "No hardware needed", "gpu": "Needs a GPU / ComfyUI"}
 

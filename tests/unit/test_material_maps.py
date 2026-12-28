@@ -8,7 +8,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver.core import chain
 from depthdriver.imaging import material, normal
 from depthdriver.studio.backend import ApiError, Backend
 from depthdriver.studio.sim import SimBackend
