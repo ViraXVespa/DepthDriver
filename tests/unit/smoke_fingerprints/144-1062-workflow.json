@@ -4,7 +4,7 @@
   ],
   "note": "The depth build (issue #1062) adds a judge to the shared run path every case's driver part hashes: verdicts gains judge_depth and the runner gains its dispatch branch beside the mask branch. Every standing workflow case's fingerprint moves with that path. Entries recorded under the old values read stale and are owed one re-run under the new. The move also declares a new case, workflow:moge-depth, which stood at no base: it carries no pin and no superseded value, and its entries are recorded under its own derivation from its first run.",
   "pin": "PRE_1062_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 144,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "b9e9cb1d9db1d3b3",
     "workflow:direct3d-v3-1536": "9a204a9f9a73708b",
