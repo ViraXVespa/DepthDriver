@@ -112,11 +112,11 @@ measure this profile's peaks. Measure the ComfyUI process itself.
 
 ## Candidate cases for future work
 
-Five more models fit this budget and have no workflow kind in DepthDriver yet. They are kept as
+Four more models fit this budget and have no workflow kind in DepthDriver yet. They are kept as
 candidate test cases in `tools/candidates/`. Each case is a saved ComfyUI workflow with `DD:image`
 and `DD:save`, ready to move into the catalog when its kind is built. `manifest.yaml` there records
 each model file's download source, license and the future work it is kept for. Setup does not
-install these models.
+install these models. SDPose left this set when it became the catalog's `sdpose` pose workflow.
 
 | Case | Model | What it does | Peak | Time |
 |---|---|---|---|---|
@@ -124,9 +124,6 @@ install these models.
 | `depth-anything-3` | Depth Anything 3 mono large | Depth map | 2,378 MiB | under 1 s |
 | `moge-2-normals` | MoGe 2 | Normal map | 3,393 MiB | under 1 s |
 | `real-esrgan-x4` | Real-ESRGAN x4plus | Enlarges 512 to 2048 | 5,630 MiB | 9–10 s |
-| `sdpose` | SDPose | Draws a person's pose | 5,614 MiB | 1–2 s |
-
-`sdpose` is now the catalog's pose workflow. The candidate case stays as a rerun of the same graph.
 
 With ComfyUI running, rerun the cases with:
 
@@ -134,7 +131,7 @@ With ComfyUI running, rerun the cases with:
 .venv/bin/python tools/candidateset.py --out ~/candidates --fetch
 ```
 
-`--fetch` downloads the missing models, about 4.3 GB for all five. The runner draws a test subject
+`--fetch` downloads the missing models, about 2.7 GB for all four. The runner draws a test subject
 with `ssd-1b`, or takes `--image PICTURE`, and runs each case three times. It saves the outputs and
 writes each run's check, time and peak memory to `results.jsonl`. `--list` shows the cases, and
 naming cases runs only those. The two depth models inform issue #1062's depth-map workflow.

@@ -4,12 +4,9 @@
   "key": {
     "path": "tests/unit/test_smoke.py"
   },
-  "after": [
-    "8469c67350fc3f927fb1ad35be406b5bcc9721697b832298dd3cf7dc7cf712ff"
-  ],
   "entry": {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 787602,
+    "bytes": 787872,
     "raises": [
       {
         "from": null,
@@ -127,8 +124,20 @@
       },
       {
         "from": 787305,
-        "to": 787602,
-        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "to": 787385,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 787385,
+        "to": 787575,
+        "reason": "DD #1794 M3: the machinery packages' growth, re-derived at the merge-up 4 base",
+        "issue": "#1794"
+      },
+      {
+        "from": 787575,
+        "to": 787872,
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
         "issue": "#3090"
       }
     ]

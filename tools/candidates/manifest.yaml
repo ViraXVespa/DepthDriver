@@ -68,15 +68,3 @@ cases:
   mps_mib: 5630
   seconds: 9.4
   future: A model upscale workflow beside the scale op, for pictures drawn small, such as SD 1.5's 512 px.
-- id: sdpose
-  model: SDPose whole body
-  does: Finds a person's pose and saves the drawn skeleton
-  file: workflows/sdpose.json
-  model_file: sdpose_wholebody_fp16.safetensors
-  download: {repo: Comfy-Org/SDPose, path: checkpoints/sdpose_wholebody_fp16.safetensors, folder: checkpoints, size: 1916645792, license: "MIT", page: "https://huggingface.co/teemosliang/SDPose-Wholebody", gated: false}
-  input_px: 1024
-  scale: 1
-  check: pose
-  mps_mib: 5614
-  seconds: 1.3
-  future: Pose keypoints for the proportions and key-reg ops, which read landmarks from the silhouette today, and pose pictures to steer generation.

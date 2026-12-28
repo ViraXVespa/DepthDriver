@@ -7,7 +7,7 @@ order is a different picture to the ControlNet, and the figure can keep
 standing when the map asks for a walk.
 
 The map is made by the saved `sdpose` workflow
-(`tools/candidates/workflows/sdpose.json`). SDPose finds the person in
+(`workflows/pose/sdpose.json`). SDPose finds the person in
 the picture. `SDPoseDrawKeypoints` draws the skeleton. The workflow is
 the drawing step.
 
@@ -20,12 +20,6 @@ folder:
 
 `dd setup --profile macos-6gb` installs it with the pose workflows. On
 another machine, the download, license and size are on the catalog row.
-A candidateset run with `--fetch` also downloads it when it is missing:
-
-```
-.venv/bin/python tools/candidateset.py --out ~/candidates --fetch --runs 1 --image PICTURE sdpose
-```
-
 The picture shows one person, full body, with the feet in frame. Scale
 it to the size the frame will be drawn at. A map for a 512 px frame is
 drawn at 512 px.
@@ -50,9 +44,8 @@ ones to keep:
 
 The output is the map, at the picture's own size.
 
-The candidateset run above uses the same workflow. It scales the picture
-to 1024 px first, so it checks that a pose can be read. Make the control
-map itself at the frame's size, in ComfyUI.
+Make the control map at the frame's size. A 512 px frame reads a 512 px
+map.
 
 ## Check the map
 

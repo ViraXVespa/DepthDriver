@@ -4,12 +4,9 @@
   "key": {
     "path": "depthdriver/smoke/verdicts.py"
   },
-  "after": [
-    "e3732e9b206540428ed57250364a5fa9eb7fc958ed9f60dba6bff973b367fd72"
-  ],
   "entry": {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 145065,
+    "bytes": 145067,
     "raises": [
       {
         "from": 126749,
@@ -43,8 +40,14 @@
       },
       {
         "from": 143055,
-        "to": 145065,
-        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "to": 143057,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 143057,
+        "to": 145067,
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
         "issue": "#3090"
       }
     ]

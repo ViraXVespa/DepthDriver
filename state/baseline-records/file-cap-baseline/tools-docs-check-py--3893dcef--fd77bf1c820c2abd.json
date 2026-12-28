@@ -4,9 +4,6 @@
   "key": {
     "path": "tools/docs_check.py"
   },
-  "after": [
-    "54a18b8195f0cc1aa80ca6c60812a72088e0785586a7eb42d6494a9eff673041"
-  ],
   "entry": {
     "path": "tools/docs_check.py",
     "bytes": 29223,
@@ -62,7 +59,7 @@
       {
         "from": 29169,
         "to": 29223,
-        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
         "issue": "#3090"
       }
     ]

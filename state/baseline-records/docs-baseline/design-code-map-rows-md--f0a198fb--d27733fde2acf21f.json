@@ -4,12 +4,9 @@
   "key": {
     "path": "design/code-map-rows.md"
   },
-  "after": [
-    "94c1854cbb88bbee81d35eff662297ca9a4eadac8f54fd2d338fc4a9d3d1cfd3"
-  ],
   "entry": {
     "path": "design/code-map-rows.md",
-    "bytes": 20886,
+    "bytes": 21314,
     "raises": [
       {
         "from": null,
@@ -54,15 +51,15 @@
         "issue": "#3041"
       },
       {
-        "from": 20805,
-        "to": 20822,
-        "reason": "pose frames workflows, the pose judge, and the code-map row",
-        "issue": "#3090"
+        "from": 20675,
+        "to": 21233,
+        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
+        "issue": "#1794"
       },
       {
-        "from": 20822,
-        "to": 20886,
-        "reason": "code-map row names the two split smoke tables",
+        "from": 21233,
+        "to": 21314,
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
         "issue": "#3090"
       }
     ]

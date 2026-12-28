@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/studio/picchecks.py"
   },
-  "after": [
-    "0164f5f5a7e7ae1449503a3fd00a5a4889c37bf61287982d0f5e22262af4ef79"
-  ],
   "entry": {
     "path": "depthdriver/studio/picchecks.py",
     "bytes": 98819,
@@ -67,21 +64,9 @@
       },
       {
         "from": 95180,
-        "to": 98556,
-        "reason": "pose frames workflows, the pose judge, and the code-map row",
-        "issue": "#3090"
-      },
-      {
-        "from": 98556,
-        "to": 98574,
-        "reason": "flatanim passes the frame negative through to the pose draw",
-        "issue": "#3091"
-      },
-      {
-        "from": 98574,
         "to": 98819,
-        "reason": "pose frames cut the figure onto plain ground after the pose holds",
-        "issue": "#3091"
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
+        "issue": "#3090"
       }
     ]
   }

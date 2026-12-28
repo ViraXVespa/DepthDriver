@@ -185,6 +185,7 @@ line.
 | test_platform_tests | Repo tooling | `tests/unit/test_platform_tests.py` |
 | test_post_ops | Ops + Clip | `tests/unit/test_post_ops.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
+| test_poseframes | Drivers | `tests/unit/test_poseframes.py` |
 | test_posevar | Imaging | `tests/unit/test_posevar.py` |
 | test_practice_actions | Studio | `tests/unit/test_practice_actions.py` |
 | test_practice_shapes | Smoke | `tests/unit/test_practice_shapes.py` |
