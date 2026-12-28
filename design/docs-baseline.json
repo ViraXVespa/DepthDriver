@@ -1793,7 +1793,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 16466,
+    "bytes": 17468,
     "raises": [
       {
         "from": null,
@@ -1830,6 +1830,12 @@
         "to": 16466,
         "reason": "protocol/worker-discipline.md restated to the landing-head form (DD #3015): the changelog, baselines and render bullets state the assignment and render at the landing head; the replacement text is longer than the successor-PR text it retires",
         "issue": "#3015"
+      },
+      {
+        "from": 16466,
+        "to": 17468,
+        "reason": "the protocol restated to the recomputation form (issue #3053): the baselines bullet and the growth-ledger bullet state the assembly as the merge act's mechanical production, judged by recomputation, with the resolve cure's re-form stated",
+        "issue": "#3053"
       }
     ]
   },

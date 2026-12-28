@@ -278,6 +278,118 @@ class TheLandingForm(unittest.TestCase):
         self.assertEqual(found, [])
 
 
+class TheLandingRecomputation(unittest.TestCase):
+    """Issue #3053: the landing judged in the recomputation
+    mode — the pawl recomputes the merge act's outputs from
+    the base's chain and the change's claims and claims the
+    head's assembly as that recomputation. The machinery's
+    form passes; a hand composition is refused with the
+    differing record named."""
+
+    def base(self, *claims):
+        records = {"bank--a.json": bank_rec("tools/x.py", 100)}
+        for i, claim in enumerate(claims):
+            records[f"claim--{i}.json"] = claim
+        return {"payload": [E("tools/x.py", 100)], "records": records}
+
+    def test_claims_chained_in_the_machinerys_order_pass(self):
+        genesis = bank_rec("tools/x.py", 100)
+        first = claim_rec("tools/x.py", 200)
+        second = claim_rec("tools/x.py", 300)
+        chained_first = chained(first, [bp.record_digest(genesis)])
+        chained_second = chained(second,
+                                 [bp.record_digest(chained_first)])
+        found = verdict(
+            fc_base=self.base(first, second),
+            fc_head={"payload": [E("tools/x.py", 300)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": chained_first,
+                                 "raise--2.json": chained_second}},
+            base_groups=[[gclaim(to=200), gclaim(to=300)]],
+            head_groups=[[record(frm=100, to=200),
+                          record(frm=200, to=300)]])
+        self.assertEqual(found, [])
+
+    def test_claims_chained_out_of_order_are_refused(self):
+        genesis = bank_rec("tools/x.py", 100)
+        first = claim_rec("tools/x.py", 200)
+        second = claim_rec("tools/x.py", 300)
+        wrong_first = chained(second, [bp.record_digest(genesis)])
+        wrong_second = chained(first, [bp.record_digest(wrong_first)])
+        found = verdict(
+            fc_base=self.base(first, second),
+            fc_head={"payload": [E("tools/x.py", 200)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": wrong_first,
+                                 "raise--2.json": wrong_second}},
+            base_groups=[[gclaim(to=200)]],
+            head_groups=[[record(frm=100, to=200)]])
+        named = [p for p in found if "recomputation" in p]
+        self.assertTrue(named, found)
+        self.assertTrue(any("raise record for tools/x.py" in p
+                            for p in named), found)
+
+    def test_a_resolve_record_at_a_landing_is_refused(self):
+        # The DD #2993 form: the seat's hand-authored resolve
+        # chaining the head its own composition left. The
+        # landing store's chaining writes no resolve.
+        genesis = bank_rec("tools/x.py", 100)
+        rise = claim_rec("tools/x.py", 200)
+        chained_rise = chained(rise, [bp.record_digest(genesis)])
+        resolve = {"baseline": FC, "kind": "resolve",
+                   "key": {"path": "tools/x.py"},
+                   "after": [bp.record_digest(chained_rise)],
+                   "entry": E("tools/x.py", 200)}
+        found = verdict(
+            fc_base=self.base(rise),
+            fc_head={"payload": [E("tools/x.py", 200)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": chained_rise,
+                                 "resolve--1.json": resolve}},
+            base_groups=[[gclaim()]],
+            head_groups=[[record()]])
+        self.assertTrue(
+            any("resolve record for tools/x.py" in p and "re-forms" in p
+                for p in found), found)
+
+    def test_a_claim_chained_in_another_form_is_named(self):
+        genesis = bank_rec("tools/x.py", 100)
+        first = claim_rec("tools/x.py", 200)
+        second = claim_rec("tools/x.py", 300)
+        wrong = chained(second, [bp.record_digest(genesis)])
+        found = verdict(
+            fc_base=self.base(first, second),
+            fc_head={"payload": [E("tools/x.py", 300)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": wrong}},
+            base_groups=[[gclaim(to=300)]],
+            head_groups=[[record(frm=100, to=300)]])
+        self.assertTrue(
+            any("the recomputation chains the raise record "
+                "for tools/x.py" in p for p in found), found)
+        self.assertTrue(
+            any("the recomputation does not produce it" in p
+                for p in found), found)
+
+    def test_a_growth_record_the_assembly_does_not_produce(self):
+        genesis = bank_rec("tools/x.py", 100)
+        rise = claim_rec("tools/x.py", 300)
+        chained_rise = chained(rise, [bp.record_digest(genesis)])
+        hand = [record(frm=150, to=200, reason="r1"),
+                record(frm=200, to=300, reason="r2")]
+        found = verdict(
+            fc_base=self.base(rise),
+            fc_head={"payload": [E("tools/x.py", 300)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": chained_rise}},
+            base_groups=[[gclaim(to=200, reason="r1"),
+                          gclaim(to=300, reason="r2")]],
+            head_groups=[hand])
+        self.assertTrue(
+            any("not the landing assembly's output" in p
+                for p in found), found)
+
+
 class LandingMovesOnAFileFormTree(unittest.TestCase):
     """A tree whose records do not stand yet (the base this
     form's adoption is judged against) is judged in the
