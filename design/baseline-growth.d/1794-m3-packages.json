@@ -154,7 +154,6 @@
  {
   "baseline": "design/file-cap-baseline.json",
   "path": "tests/unit/test_building_views.py",
-  "from": 16086,
   "to": 16109,
   "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
   "issue": "#1794"
@@ -162,7 +161,6 @@
  {
   "baseline": "design/file-cap-baseline.json",
   "path": "depthdriver/smoke/ledger.py",
-  "from": 10645,
   "to": 10654,
   "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
   "issue": "#1794"
@@ -170,7 +168,6 @@
  {
   "baseline": "design/file-cap-baseline.json",
   "path": "depthdriver/smoke/runner.py",
-  "from": 94644,
   "to": 94694,
   "reason": "an importer of the moved modules: the split import lines naming the new package homes run longer than the core import they replace (issue #1794 M3)",
   "issue": "#1794"
@@ -178,7 +175,6 @@
  {
   "baseline": "design/file-cap-baseline.json",
   "path": "depthdriver/smoke/verdicts.py",
-  "from": 137081,
   "to": 137083,
   "reason": "the docstring's module path re-points to depthdriver/notproven (issue #1794 M3)",
   "issue": "#1794"
@@ -186,7 +182,6 @@
  {
   "baseline": "design/file-cap-baseline.json",
   "path": "tests/unit/test_smoke.py",
-  "from": 786621,
   "to": 786701,
   "reason": "the M3 fingerprint move's pin attribute (PRE_1794_M3_ACTION_FINGERPRINTS) joins TerritoryCaseTests (issue #1794)",
   "issue": "#1794"
@@ -194,7 +189,6 @@
  {
   "baseline": "design/file-cap-baseline.json",
   "path": "tools/affected_tests.py",
-  "from": 42580,
   "to": 43166,
   "reason": "the guard table's paths re-point at the moved modules, and the importers scan's parent form is scoped to the one import statement \u2014 its [^#]* reached across lines and read a later statement's names as the import's own (issue #1794)",
   "issue": "#1794"
