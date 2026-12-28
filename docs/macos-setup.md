@@ -87,9 +87,10 @@ Licenses are in [MODELS.md](MODELS.md).
 
 ## What is left out
 
-Multi-reference pictures, inpainting, review, 3D meshes, mesh refinement, tiles, frame strips and
-video are left out, because no setup of those kinds fits the budget. The profile's `[why]` lines say
-why for each. The agent can review pictures itself, and a project can send kinds to the agent's own
+Multi-reference pictures, inpainting, review, 3D meshes, mesh refinement, tiles and
+video are left out, because no setup of those kinds fits the budget. Pose frames use
+the SD 1.5 OpenPose setup. The profile's `[why]` lines say why for each left-out kind.
+The agent can review pictures itself, and a project can send kinds to the agent's own
 tools with `[uses] media = "mixed"` ([CONFIG.md](CONFIG.md#what-the-project-uses-uses)).
 
 A recipe whose `model` names a workflow this profile does not install, as the starter

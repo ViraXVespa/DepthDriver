@@ -43,6 +43,11 @@ ARM_BARE_MIN = 0.45
 ARM_BARE_OVER = 0.15
 ARM_MAGENTA_MIN = 0.45
 ARM_MAGENTA_OVER = 0.25
+# The arm read missed a real vest (issue #3097). On the prepared plate
+# the chest under the neck read 0.04 magenta, the collar alone. Walk
+# frames the arm check passed opened that collar into the undershirt
+# and read 0.15–0.29. A chest that stays the tunic read 0.00–0.03.
+CHEST_MAGENTA_OVER = 0.08
 # OpenPose joint colors on the map the ControlNet reads.
 _NECK = (255, 85, 0)
 _SHOULDER = {"R": (255, 170, 0), "L": (85, 255, 0)}
@@ -331,18 +336,46 @@ def _picture_rgb(path: Path) -> np.ndarray:
         return np.asarray(im.convert("RGB"), dtype=np.int16)
 
 
-def garment_holds(reference: Path, reference_pose: Path, frame: Path, control: Path) -> bool:
-    """The frame keeps the plate's covering on the upper arms.
+def _chest_magenta(picture: np.ndarray, pose: np.ndarray) -> float | None:
+    """Magenta share of the chest under the neck, between the shoulders."""
+    neck_hit = np.abs(pose - np.array(_NECK, dtype=np.int16)).sum(2) < 40
+    ys, xs = np.where(neck_hit)
+    if len(xs) == 0:
+        return None
+    arms = _arms(pose)
+    shoulders = [arms[side][0][0] for side in ("R", "L") if arms[side] is not None]
+    if len(shoulders) < 2:
+        return None
+    nx, ny = int(np.median(xs)), int(np.median(ys))
+    x0, x1 = int(min(shoulders) + 8), int(max(shoulders) - 8)
+    y0, y1 = ny + 6, ny + 55
+    if x1 <= x0 or y1 <= y0:
+        return None
+    patch = picture[max(0, y0):min(picture.shape[0], y1), max(0, x0):min(picture.shape[1], x1)]
+    if patch.size == 0:
+        return None
+    magenta = ((patch[:, :, 0] > 110) & (patch[:, :, 2] > 80)
+               & (patch[:, :, 0] > patch[:, :, 1] + 25)
+               & (patch[:, :, 2] > patch[:, :, 1] + 15))
+    return float(magenta.mean())
 
-    A pose-locked frame can still turn a tunic into a vest, or paint
-    the sleeves a color the plate does not wear (issue #3097). The near
-    upper arm misses when its skin share clears ARM_BARE_MIN, or its
-    magenta share clears ARM_MAGENTA_MIN, and that share rises above
-    the same arm on the approved picture."""
+
+def garment_holds(reference: Path, reference_pose: Path, frame: Path, control: Path) -> bool:
+    """The frame keeps the plate's clothes.
+
+    A pose-locked frame can still turn a tunic into a vest, open the
+    collar into the undershirt, or paint the sleeves a color the plate
+    does not wear (issue #3097). The near upper arm misses when its
+    skin share clears ARM_BARE_MIN, or its magenta share clears
+    ARM_MAGENTA_MIN, and that share rises above the same arm on the
+    approved picture. The chest misses when its magenta share rises
+    more than CHEST_MAGENTA_OVER above the plate's."""
     plate = _picture_rgb(reference)
     drawn = _picture_rgb(frame)
-    plate_arms = _arms(_pose_rgb(reference_pose))
-    frame_arms = _arms(_pose_rgb(control))
+    plate_pose = _pose_rgb(reference_pose)
+    control_pose = _pose_rgb(control)
+    plate_arms = _arms(plate_pose)
+    frame_arms = _arms(control_pose)
     for side in ("R", "L"):
         want, got = plate_arms[side], frame_arms[side]
         if want is None or got is None:
@@ -357,6 +390,12 @@ def garment_holds(reference: Path, reference_pose: Path, frame: Path, control: P
             return False
         if frame_magenta >= ARM_MAGENTA_MIN and frame_magenta > plate_magenta + ARM_MAGENTA_OVER:
             return False
+    plate_chest = _chest_magenta(plate, plate_pose)
+    frame_chest = _chest_magenta(drawn, control_pose)
+    if plate_chest is None or frame_chest is None:
+        return False
+    if frame_chest > plate_chest + CHEST_MAGENTA_OVER:
+        return False
     return True
 
 

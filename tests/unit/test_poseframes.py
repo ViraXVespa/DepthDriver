@@ -161,10 +161,15 @@ class PlainGroundAsk(unittest.TestCase):
             self._figure(sleeved, sleeves=True, standing=False)
             self._figure(vest, sleeves=False, standing=False)
             magenta = root / "magenta.png"
+            opened = root / "opened.png"
             self._figure(magenta, sleeves=True, standing=False, cloth=(210, 40, 170))
+            self._figure(opened, sleeves=True, standing=False, chest=(210, 40, 170))
             self.assertTrue(poseframes.garment_holds(plate, plate_pose, sleeved, control))
             self.assertFalse(poseframes.garment_holds(plate, plate_pose, vest, control))
             self.assertFalse(poseframes.garment_holds(plate, plate_pose, magenta, control))
+            # The arm check passed a walk frame whose collar opened into
+            # the undershirt. The chest read catches that opening.
+            self.assertFalse(poseframes.garment_holds(plate, plate_pose, opened, control))
 
     def _arms_map(self, path: Path, *, standing: bool) -> None:
         im = Image.new("RGB", (128, 128), (0, 0, 0))
@@ -179,7 +184,8 @@ class PlainGroundAsk(unittest.TestCase):
         im.save(path)
 
     def _figure(self, path: Path, *, sleeves: bool, standing: bool,
-                cloth: tuple[int, int, int] = (30, 90, 180)) -> None:
+                cloth: tuple[int, int, int] = (30, 90, 180),
+                chest: tuple[int, int, int] | None = None) -> None:
         im = Image.new("RGB", (128, 128), poseframes.PLAIN_RGB)
         skin = (220, 170, 130)
         # Upper arms sit just below the shoulders the map names.
@@ -188,6 +194,10 @@ class PlainGroundAsk(unittest.TestCase):
             for y in range(40, 58):
                 for x in range(x0, x1):
                     im.putpixel((x, y), cloth if sleeves else skin)
+        # The chest sits under the neck, between the shoulders.
+        for y in range(36, 70):
+            for x in range(58, 72):
+                im.putpixel((x, y), chest or cloth)
         im.save(path)
 
     def test_the_pose_frame_starts_from_the_approved_picture(self):
