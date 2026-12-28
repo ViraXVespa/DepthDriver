@@ -196,5 +196,190 @@ class CheckOfferCase(unittest.TestCase):
         self.assertFalse(any(p.startswith("type drift:") for p in result["problems"]))
 
 
+TEMPLATE_DELTA = {
+    "schema": "dd.type/1", "id": "delta", "label": "Delta",
+    "steps": [
+        {"id": "animation", "fields": [
+            {"key": "clips", "kind": "multi",
+             "options": {"list": "enemy_clips"}}]},
+        {"id": "items", "fields": [
+            {"key": "drops", "kind": "multi",
+             "options": ["gold", "health orb", "mana orb"]},
+            {"key": "gear", "kind": "table", "columns": [
+                {"key": "slot", "kind": "choice",
+                 "options": {"list": "slots"}}]}]},
+    ],
+}
+
+# The delta copy in its game's own forms: the clips enumerated
+# inline (with the game's own word in them), the drops carrying the
+# game's word for the template's one, the gear slot column inline.
+COPY_DELTA = {
+    "schema": "dd.type/1", "id": "delta", "label": "Delta",
+    "steps": [
+        {"id": "animation", "fields": [
+            {"key": "clips", "kind": "multi",
+             "options": ["idle", "phase_change"]}]},
+        {"id": "items", "fields": [
+            {"key": "drops", "kind": "multi",
+             "options": ["gold", "hp orb", "mana orb"]},
+            {"key": "gear", "kind": "table", "columns": [
+                {"key": "slot", "kind": "choice",
+                 "options": ["weapon", "head"]}]}]},
+    ],
+}
+
+_GROUND = {"issue": "DepthDriver#2988", "comment": 8129183327}
+
+RECORD_DELTA = {
+    "schema": "dd.divergence/1",
+    "divergences": [
+        {"type": "delta", "step": "animation", "field": "clips",
+         "template": {"list": "enemy_clips"},
+         "game": ["idle", "phase_change"], "ground": _GROUND},
+        {"type": "delta", "step": "items", "field": "drops",
+         "option": "health orb", "game": "hp orb", "ground": _GROUND},
+        {"type": "delta", "step": "items", "field": "gear", "column": "slot",
+         "template": {"list": "slots"},
+         "game": ["weapon", "head"], "ground": _GROUND},
+    ],
+}
+
+
+class DivergenceRecordCase(unittest.TestCase):
+    """The per-game ground (#2993): a divergence record the measure
+    reads beside the template — grounded declarations are the game's
+    own, named with their citations; an entry that does not stand
+    (no consumers read in the citation form, or forms that have
+    moved) is refused in the report and exempts nothing."""
+
+    def setUp(self) -> None:
+        import tempfile
+        self.base = Path(tempfile.mkdtemp(prefix="dd-typedrift-record-"))
+        self.addCleanup(cleanup, self.base)
+        self.templates = self.base / "templates"
+        _write(self.templates / "delta.yaml", TEMPLATE_DELTA)
+        self.root = self.base / "game"
+        (self.root / "depthdriver" / "types").mkdir(parents=True)
+        (self.root / "depthdriver.toml").write_text(_CONFIG, encoding="utf-8")
+        _write(self.root / "depthdriver" / "types" / "delta.yaml", COPY_DELTA)
+        self.game = load_game(self.root)
+
+    def write_record(self, doc) -> None:
+        _write(self.root / "depthdriver" / "types-divergence.yaml", doc)
+
+    def report(self) -> dict:
+        return type_drift(self.game, template_dir=self.templates)
+
+    def row(self, report: dict) -> dict:
+        return next(r for r in report["rows"] if r["type"] == "delta")
+
+    def test_without_a_record_the_forms_drift_as_always(self) -> None:
+        report = self.report()
+        self.assertTrue(report["fail"])
+        self.assertEqual(self.row(report)["drift"], [
+            "the animation step's clips field's list option — not in the copy",
+            "the items step's drops field's health orb option — not in the copy",
+            "the items step's gear table's slot column's list option — not in the copy",
+        ])
+        self.assertEqual(report["record_refusals"], [])
+
+    def test_a_standing_record_grounds_the_games_own_forms(self) -> None:
+        self.write_record(RECORD_DELTA)
+        report = self.report()
+        self.assertFalse(report["fail"])
+        self.assertTrue(report["ok"])
+        row = self.row(report)
+        self.assertEqual(row["drift"], [])
+        self.assertEqual(len(row["grounded"]), 3)
+        named = " ".join(row["grounded"])
+        self.assertIn("DepthDriver#2988 comment 8129183327", named)
+        self.assertIn("hp orb", named)
+        self.assertEqual(report["record_refusals"], [])
+        # The contract `dd check` consumes: a grounded row carries no
+        # drift, so check's note read names nothing for this copy.
+        self.assertFalse(any(row["drift"] for row in report["rows"]))
+
+    def test_an_entry_without_an_earned_read_does_not_stand(self) -> None:
+        record = {"schema": "dd.divergence/1", "divergences": [
+            {"type": "delta", "step": "animation", "field": "clips",
+             "template": {"list": "enemy_clips"},
+             "game": ["idle", "phase_change"]}]}
+        self.write_record(record)
+        report = self.report()
+        self.assertTrue(report["fail"])
+        self.assertIn("the animation step's clips field's list option — not in the copy",
+                      self.row(report)["drift"])
+        self.assertEqual(len(report["record_refusals"]), 1)
+        self.assertIn("no consumers read", report["record_refusals"][0])
+
+    def test_a_citation_outside_the_standing_form_is_refused(self) -> None:
+        record = {"schema": "dd.divergence/1", "divergences": [
+            {"type": "delta", "step": "animation", "field": "clips",
+             "template": {"list": "enemy_clips"},
+             "game": ["idle", "phase_change"],
+             "ground": {"issue": "2988", "comment": "8129183327"}}]}
+        self.write_record(record)
+        report = self.report()
+        self.assertTrue(report["fail"])
+        self.assertEqual(len(report["record_refusals"]), 1)
+
+    def test_an_entry_whose_game_form_has_moved_is_refused(self) -> None:
+        record = {"schema": "dd.divergence/1", "divergences": [
+            {"type": "delta", "step": "animation", "field": "clips",
+             "template": {"list": "enemy_clips"},
+             "game": ["idle"], "ground": _GROUND}]}
+        self.write_record(record)
+        report = self.report()
+        self.assertTrue(report["fail"])
+        self.assertIn("the animation step's clips field's list option — not in the copy",
+                      self.row(report)["drift"])
+        self.assertEqual(len(report["record_refusals"]), 1)
+        self.assertIn("does not stand", report["record_refusals"][0])
+
+    def test_an_entry_whose_template_form_has_moved_is_refused(self) -> None:
+        record = {"schema": "dd.divergence/1", "divergences": [
+            {"type": "delta", "step": "animation", "field": "clips",
+             "template": {"list": "other_clips"},
+             "game": ["idle", "phase_change"], "ground": _GROUND}]}
+        self.write_record(record)
+        report = self.report()
+        self.assertTrue(report["fail"])
+        self.assertEqual(len(report["record_refusals"]), 1)
+
+    def test_an_option_entry_grounds_only_its_word(self) -> None:
+        copy = json.loads(json.dumps(COPY_DELTA))
+        copy["steps"][1]["fields"][0]["options"] = ["gold", "hp orb"]
+        _write(self.root / "depthdriver" / "types" / "delta.yaml", copy)
+        record = {"schema": "dd.divergence/1", "divergences": [
+            {"type": "delta", "step": "items", "field": "drops",
+             "option": "health orb", "game": "hp orb", "ground": _GROUND}]}
+        self.write_record(record)
+        report = self.report()
+        drift = self.row(report)["drift"]
+        self.assertIn("the items step's drops field's mana orb option — not in the copy",
+                      drift)
+        self.assertNotIn("the items step's drops field's health orb option — not in the copy",
+                         drift)
+        self.assertEqual(len(self.row(report)["grounded"]), 1)
+
+    def test_an_entry_for_a_type_in_neither_ground_is_refused(self) -> None:
+        record = {"schema": "dd.divergence/1", "divergences": [
+            {"type": "omega", "step": "animation", "field": "clips",
+             "template": {"list": "enemy_clips"},
+             "game": ["idle"], "ground": _GROUND}]}
+        self.write_record(record)
+        report = self.report()
+        self.assertEqual(len(report["record_refusals"]), 1)
+        self.assertIn("omega", report["record_refusals"][0])
+
+    def test_a_record_in_no_standing_form_grounds_nothing(self) -> None:
+        self.write_record({"divergences": RECORD_DELTA["divergences"]})
+        report = self.report()
+        self.assertTrue(report["fail"])
+        self.assertEqual(len(report["record_refusals"]), 1)
+        self.assertEqual(self.row(report)["grounded"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

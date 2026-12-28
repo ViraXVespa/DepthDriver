@@ -742,7 +742,9 @@ def cmd_status(args) -> int:
 
 def _show_type_drift(report: dict) -> None:
     """The type-drift report in words: each shipped type's standing,
-    with a drifted copy's missing declarations named one by one."""
+    with a drifted copy's missing declarations named one by one, the
+    declarations the game's divergence record grounds named beside
+    them, and the record's refused entries named at the end."""
     print(f"{report['game']}: type copies measured against the shipped starter template")
     for row in report["rows"]:
         if row.get("own"):
@@ -753,15 +755,24 @@ def _show_type_drift(report: dict) -> None:
             print(f"  {row['type']}: DRIFTED")
             for word in row["drift"]:
                 print(f"    - {word}")
+            for word in row.get("grounded") or []:
+                print(f"    - {word}")
         else:
             print(f"  {row['type']}: holds")
+            for word in row.get("grounded") or []:
+                print(f"    - {word}")
+    for word in report.get("record_refusals") or []:
+        print(f"  record: {word}")
     print(report["message"])
 
 
 def cmd_types_drift(args) -> int:
     """Measure the game's type copies against the shipped starter
     template (#2893): every template declaration a copy does not
-    carry, named. A read only — bringing a copy forward is a file
+    carry, named. The game's divergence record (#2993) stands beside
+    the template in the reading — a declaration it grounds, on a
+    consumers read's citation, is named as the game's own ground,
+    not as drift. A read only — bringing a copy forward is a file
     act on the game; exits 1 when a carried copy has drifted."""
     from depthdriver.typedrift import type_drift
 
@@ -1186,7 +1197,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dry-run", action="store_true",
                    help="list the schema upgrades the project needs and change nothing")
     s.set_defaults(fn=cmd_migrate)
-    s = sub.add_parser("types-drift", help="measure the game's type copies against the shipped starter template: every template declaration a copy does not carry, named; exits 1 when a carried copy has drifted (read only)")
+    s = sub.add_parser("types-drift", help="measure the game's type copies against the shipped starter template, with the game's divergence record read beside it: every template declaration a copy does not carry, named; a declaration the record grounds on a consumers read's citation named as the game's own ground; exits 1 when a carried copy has drifted (read only)")
     s.add_argument("--project", "--game", dest="game")
     s.add_argument("--json", action="store_true", help="print the report as JSON")
     s.set_defaults(fn=cmd_types_drift)
