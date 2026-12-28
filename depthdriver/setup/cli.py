@@ -393,6 +393,10 @@ def cmd_setup(a) -> int:
         return 1
     managed_root = None
     if chosen is not None and profile.get("comfy"):
+        if profile.get("vendor") and gpu.get("vendor") != profile["vendor"]:
+            print(f"The {profile['id']} profile is for {profile['vendor']} GPUs, and this machine's card is "
+                  f"{gpu['name']}. Nothing was changed.")
+            return 1
         managed_root = _install_managed(profile, host_file, host, getattr(a, "comfy_root", None))
         if managed_root is None:
             return 1
@@ -443,6 +447,9 @@ def cmd_setup(a) -> int:
 
     models_dir = _models_dir(host)
     comfy_url = host["comfy"]["url"]
+    if models_dir is None and profile.get("comfy"):
+        print(f"The {profile['id']} profile installs its own ComfyUI: run `dd setup --profile {profile['id']}`.")
+        return 1
     if models_dir is None:
         print("ComfyUI's models folder is not set in the host file, so nothing can be downloaded yet.")
         print("If ComfyUI is not installed, install it first (https://www.comfy.org or the ComfyUI")
