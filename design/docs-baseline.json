@@ -1799,7 +1799,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 19468,
+    "bytes": 19759,
     "raises": [
       {
         "from": null,
@@ -1860,6 +1860,12 @@
         "to": 19468,
         "reason": "DD #3016 merge-up under DD #3017's landing: the discipline file carries the charge-form clauses beside the acceptance-transport section; baselines re-derived under the current pair",
         "issue": "#3016"
+      },
+      {
+        "from": 19468,
+        "to": 19759,
+        "reason": "issue #3069: the pawl's records half re-formed to the chain-form judgment with the history guard \u2014 the pawl, its tests, and the worker-discipline bullet's restated judgment form",
+        "issue": "#3069"
       }
     ]
   },

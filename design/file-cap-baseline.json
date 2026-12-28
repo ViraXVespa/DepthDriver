@@ -4768,7 +4768,7 @@
   },
   {
     "path": "tests/unit/test_baseline_pawl.py",
-    "bytes": 37730,
+    "bytes": 43333,
     "raises": [
       {
         "from": null,
@@ -4787,6 +4787,12 @@
         "to": 37730,
         "reason": "the recomputation's tests (issue #3053): the machinery's chaining order passing, out-of-order chaining refused, the hand-authored resolve refused, a claim chained in another form named both ways, a growth record the assembly does not produce named",
         "issue": "#3053"
+      },
+      {
+        "from": 37730,
+        "to": 43333,
+        "reason": "issue #3069: the pawl's records half re-formed to the chain-form judgment with the history guard \u2014 the pawl, its tests, and the worker-discipline bullet's restated judgment form",
+        "issue": "#3069"
       }
     ]
   },
@@ -6994,7 +7000,7 @@
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 67697,
+    "bytes": 68951,
     "raises": [
       {
         "from": null,
@@ -7043,6 +7049,12 @@
         "to": 67697,
         "reason": "the pawl gains the landing-head recomputation mode (issue #3053): the recomputation of the merge act's outputs from the base's chain and the change's claims, its refusal lines naming the differing record, and the docstring's restated landing form",
         "issue": "#3053"
+      },
+      {
+        "from": 67697,
+        "to": 68951,
+        "reason": "issue #3069: the pawl's records half re-formed to the chain-form judgment with the history guard \u2014 the pawl, its tests, and the worker-discipline bullet's restated judgment form",
+        "issue": "#3069"
       }
     ]
   },
