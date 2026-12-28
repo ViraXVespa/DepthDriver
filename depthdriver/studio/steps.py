@@ -96,8 +96,7 @@ class StepsMixin:
             # Use gating (issue #1780): a hidden action is absent from
             # the step's actions, so it is offered nowhere and its
             # readiness is never spoken for.
-            if hidden:
-                row["actions"] = [a for a in row["actions"] if a not in hidden]
+            row["actions"] = self.offered_actions(row, hidden, doc["type"])
             row["not_ready"] = [a for a in row["actions"] if not flow.available(self.game, a, doc["type"], row["id"], self.simulated)[0]]
             row["finish_message"] = finish_message(row) if row.get("finish_blocker") else None
         if (doc.get(UI_KEY) or {}).get("preview"):
@@ -396,6 +395,8 @@ class StepsMixin:
         takes = chain.takes_of(cmd)
         if not takes:
             return None
+        if cmd == "animate" and not args.get("mannequin") and self.sprite_subject(doc):
+            takes = ["picture"]
         have: set[str] = set()
         spec = catalog.actions()[cmd]
         for fd in spec.get("fields") or []:

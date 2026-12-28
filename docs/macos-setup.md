@@ -62,6 +62,7 @@ once the model is loaded.
 | `scunet-denoise` | SCUNet | Cleans noise and grain | 3,025 MiB | under 1 s |
 | `stable-audio-3` | Stable Audio 3 small | Sound effects | 4,009 MiB | under 1 s |
 | `sam3-segment` | SAM 3.1 | Finds a named part of a picture | 4,453 MiB | 2 s |
+| `birefnet-v2` | BiRefNet v2 | Removes a picture's background | 3,818 MiB | under 1 s |
 
 The first run of each model also loads it, which adds 5 to 15 seconds.
 
@@ -75,6 +76,10 @@ dd run still --workflow sd15 --type item --step art --image reference.png
 The cutout rig on this profile keeps each part's visible pixels: `ssd-1b-edit` repaints a picture
 and cannot redraw the hidden stretch of a part.
 
+Bodies are 2D on this profile. Every body step takes the sprite route, and `animate` makes 2D
+clips from the approved body picture, moving the cutout rig's parts when the subject has one.
+`frame` with `remove_background` turns a generated picture into a transparent sprite.
+
 Licenses are in [MODELS.md](MODELS.md).
 
 ## What is left out
@@ -84,8 +89,9 @@ video are left out, because no setup of those kinds fits the budget. The profile
 why for each. The agent can review pictures itself, and a project can send kinds to the agent's own
 tools with `[uses] media = "mixed"` ([CONFIG.md](CONFIG.md#what-the-project-uses-uses)).
 
-One starter recipe, `building/views`, names the Klein workflow, which this profile does not install.
-Clear that recipe's `model` or pass `--workflow ssd-1b`.
+A recipe whose `model` names a workflow this profile does not install, as the starter
+`building/views` recipe does, runs on the profile's own pick. A recipe marked `model_override`
+still runs the model it names.
 
 ## Why ComfyUI starts this way
 
@@ -109,7 +115,7 @@ measure this profile's peaks. Measure the ComfyUI process itself.
 
 ## Candidate cases for future work
 
-Five more models fit this budget and have no workflow kind in DepthDriver yet. They are kept as
+Four more models fit this budget and have no workflow kind in DepthDriver yet. They are kept as
 candidate test cases in `tools/candidates/`. Each case is a saved ComfyUI workflow with `DD:image`
 and `DD:save`, ready to move into the catalog when its kind is built. `manifest.yaml` there records
 each model file's download source, license and the future work it is kept for. Setup does not
@@ -117,7 +123,6 @@ install these models.
 
 | Case | Model | What it does | Peak | Time |
 |---|---|---|---|---|
-| `birefnet-v2` | BiRefNet v2 | Removes the background | 3,818 MiB | under 1 s |
 | `depth-anything-3` | Depth Anything 3 mono large | Depth map | 2,378 MiB | under 1 s |
 | `moge-2-normals` | MoGe 2 | Normal map | 3,393 MiB | under 1 s |
 | `real-esrgan-x4` | Real-ESRGAN x4plus | Enlarges 512 to 2048 | 5,630 MiB | 9–10 s |
@@ -129,7 +134,7 @@ With ComfyUI running, rerun the cases with:
 .venv/bin/python tools/candidateset.py --out ~/candidates --fetch
 ```
 
-`--fetch` downloads the missing models, about 4.3 GB for all five. The runner draws a test subject
+`--fetch` downloads the missing models, about 4 GB for all four. The runner draws a test subject
 with `ssd-1b`, or takes `--image PICTURE`, and runs each case three times. It saves the outputs and
 writes each run's check, time and peak memory to `results.jsonl`. `--list` shows the cases, and
 naming cases runs only those. The two depth models inform issue #1062's depth-map workflow.

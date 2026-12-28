@@ -11,7 +11,7 @@ about = "A macOS machine with 10 GB of unified memory: SSD-1B pictures, SD 1.5 f
 measured_on = ["Apple M5 Pro (Virtual), 10 GB unified memory"]
 vendor = "apple"
 peaks = "mps"
-also = ["sd15", "sd15-edit"]
+also = ["sd15", "sd15-edit", "birefnet-v2"]
 
 [models]
 still = "ssd-1b"
