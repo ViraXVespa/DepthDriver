@@ -5,7 +5,7 @@
   ],
   "note": "The pose-frame draw moves to denoise 1.0, IP-Adapter weight 0.95 and ControlNet strength 1.4, so a passing walk frame can lift its foot while the approved picture still steers identity. The sd15-pose-frames workflow fingerprint moves with that saved graph.",
   "pin": "PRE_POSE_IDENTITY_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 148,
   "supersedes": {
     "workflow:sd15-pose-frames": "9ebb7d287404d56b"
   },
