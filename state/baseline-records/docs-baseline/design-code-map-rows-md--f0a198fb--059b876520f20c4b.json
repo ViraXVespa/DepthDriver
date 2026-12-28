@@ -4,12 +4,9 @@
   "key": {
     "path": "design/code-map-rows.md"
   },
-  "after": [
-    "1a96e1a7577b9627b367603e318d989cd65b6ea4f0d095ffe406aa9ada6a6bef"
-  ],
   "entry": {
     "path": "design/code-map-rows.md",
-    "bytes": 21965,
+    "bytes": 22215,
     "raises": [
       {
         "from": null,
@@ -85,7 +82,13 @@
       },
       {
         "from": 21867,
-        "to": 21965,
+        "to": 22117,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 22117,
+        "to": 22215,
         "reason": "the Repo tooling row names tools/coupling/, the coupling tool's pieces behind its tools/coupling.py entry, carried byte for byte with GameRight (GR #2022)",
         "issue": "#2022"
       }
