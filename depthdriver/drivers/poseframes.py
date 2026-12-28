@@ -13,11 +13,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-# A miss is a frame whose pose map shares too little of the control
-# map's skeleton. Measured on the macos-6gb stand and stride pair:
-# a matching read sat well above this line, and a stand read against
-# a stride map sat below it.
-POSE_OVERLAP_MIN = 0.28
+# A miss is a frame whose lower body shares too little of the control
+# map. Measured on the macos-6gb walk pair: a standing read covered
+# 0.20 of the walk map's legs, and a walking read covered 0.68.
+POSE_OVERLAP_MIN = 0.45
 POSE_TRIES = 3
 
 # OpenPose body order, canvas 512. Each row is x, y. Scores are 1.
@@ -91,12 +90,18 @@ def _skeleton(path: Path) -> np.ndarray:
 
 
 def pose_overlap(control: Path, read: Path) -> float:
-    """Share of the control skeleton covered by the frame's own pose read."""
+    """Share of the control map's legs covered by the frame's own pose read.
+
+    The legs are the lower part of the map. A standing read can cover
+    much of a walk map's arms and still miss the stride, so the legs
+    are the part the check reads."""
     a = _skeleton(control)
     b = _skeleton(read)
     if a.shape != b.shape:
         b_im = Image.fromarray(b.astype(np.uint8) * 255).resize((a.shape[1], a.shape[0]), Image.NEAREST)
         b = np.asarray(b_im) > 127
+    cut = int(a.shape[0] * 0.55)
+    a, b = a[cut:], b[cut:]
     want = int(a.sum())
     if want == 0:
         return 0.0
