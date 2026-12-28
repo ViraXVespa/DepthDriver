@@ -195,7 +195,8 @@ def missing_node_classes(w: dict, object_info: dict) -> list[tuple[str, dict | N
 KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
               "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
               "tile": "Tiles", "wang-tile": "Tile edges", "frames": "Flat frames", "video": "Video", "audio": "Sound",
-              "denoise": "Cleaning pictures", "segment": "Cutting out"}
+              "denoise": "Cleaning pictures", "segment": "Cutting out",
+              "depth": "Depth maps"}
 
 
 def workflow_file_state(w: dict) -> str:

@@ -34,6 +34,28 @@ it up as a side quest.
 - A dispatched worker without an issue, or a landed PR whose issue
   stays open, is a tracking bug: fix it on sight.
 
+## Charges: premises and handoffs
+
+Two standing rules on the desk's charge form (issue #3016), priced
+by DD #3015's course:
+
+- **A charge's priced premises are face-read before the charge is
+  sent.** A PR, a card, or a state a charge prices as standing —
+  green, mergeable, open, blocked — is read at its face in the
+  charging act; a premise the face refuses is corrected in the
+  charge, not discovered by the seat. (The #3015 tail charge priced
+  PR #2995 as standing green and mergeable; the seat's face-read
+  found it superseded whole and refused the literal order — the
+  recovery was the seat's, the loss was the charge's.)
+- **A handoff's no-action branch never closes a course with acts
+  outstanding.** A background-completion handoff is a notification
+  inside the course, never the turn's question; a seat with acts
+  outstanding continues on it, in the act. The course closes on
+  its landing record, not on a notification's branch. (DD #3015's
+  first seat answered such a handoff with nothing-to-do — PR
+  unsettled, the build unstarted, its named progress reports
+  unposted.)
+
 ## Acceptance acts name their transport
 
 A charge's acceptance act — the act that proves the work — that
@@ -106,7 +128,9 @@ the course then spent two successions on).
   Nobody renumbers an entry by hand; a red changelog check is
   never cured by renaming the file.
 - **Baselines land as claims, chained at landing** (issue #2935;
-  the recomputation form, issue #3053; the growth ledger's
+  the landing-head form, issue #3053, its records half
+  re-formed to the chain-form judgment with the history
+  guard, issue #3069; the growth ledger's
   rendered-at-landing form, issues #2211/#2256, stands within
   it): in a branch, a size-baseline
   change is claims only — the save (`gameright prove baselines
@@ -139,17 +163,21 @@ the course then spent two successions on).
   chain, staging claims on one entry in ascending-`to` order;
   then the render below. The assembly those steps produce is
   the merge act's mechanical production — no part of it is
-  authored: a chained record, an assembled growth record, a
-  materialized JSON or the rendered ledger that differs from
-  the machinery's production over the merged tree is a hand
-  composition, whoever wrote it. The board judges the landing
+  authored: an assembled growth record, a materialized JSON
+  or the rendered ledger that differs from the machinery's
+  production over the merged tree is a hand composition,
+  whoever wrote it. The board judges the landing
   head whole, chained claims, folds and render included, and
-  judges it by recomputation (issue #3053): the pawl
-  recomputes the act's outputs from the base's chain and the
-  change's claims and claims the head's assembly only on
-  exact agreement, naming any record the recomputation does
-  not produce — the landing-head form the changelog's judge
-  carries (GameRight #2325). No landing PR follows a merge.
+  judges it in the landing-head form (issue #3053, re-formed
+  by issue #3069): the pawl recomputes the growth assembly
+  outright from the base's chain and the change's claims and
+  claims it only on exact agreement, and judges the records
+  chain in the machinery's form — the added records a
+  single-after chain from each entry's standing head, in the
+  order they stand, the final record carrying the entry's
+  landed raises steps whole — naming any record that
+  composes over the chain, breaks it, or truncates its
+  history. No landing PR follows a merge.
 - **The growth ledger is rendered at landing, never carried**
   (issues #2211/#2256; the landing-head form, issue #3015): a PR
   carries its size-baseline records as growth records in
