@@ -495,3 +495,83 @@ def judge_overlay(first, kept: list, *, placements: list, expect: dict,
     return judged
 
 
+CONTENTS_NOT_PROVEN = [
+    "Whether the picture looks right, reads at game size, or matches the subject it was meant to be.",
+    "Whether the picture is drawn in the reference's flat, bold manner — the contents read counts the shapes, pairs their colours and measures their fill, not the manner they are drawn in; that reading is the VL review's.",
+    "Whether a shape stands where the card puts it — the contents read finds each shape anywhere in the picture, so a correct set of shapes in another arrangement passes it.",
+]
+VARIANT_CONTENTS_NOT_PROVEN = [
+    "Whether the repaint kept the card's edges, shading and fine detail — the card read checks the colour at each shape's centre, not the drawing's quality.",
+    "Whether the model repaints a real subject this faithfully — the smoke proves it on the test card, whose layout is fixed and known.",
+]
+
+
+def contents_problems(measured: dict) -> list[str]:
+    """The contents read's failures, in plain words (issue #2958): the
+    count against the declared count, the colour-and-shape pairs
+    against the declared pairs, and each declared shape's fill. The
+    same three readings arbitration records at review time
+    (arbitrate._contents_count_verdict and its siblings), now spoken
+    as verdict problems. A reading the measure did not make — a
+    picture that did not decode, which the picture checks already
+    fail — adds nothing."""
+    problems: list[str] = []
+    count = measured.get("contents_count")
+    declared = measured.get("contents_declared")
+    if count is not None and declared is not None and count != declared:
+        problems.append(f"the picture carries {count} contents, not the "
+                        f"{declared} the case declares")
+    pairs = measured.get("contents_pairs")
+    if pairs is not None:
+        missing = measured.get("contents_missing") or ""
+        extra = measured.get("contents_extra") or ""
+        if missing or extra:
+            parts = []
+            if missing:
+                parts.append(f"missing {missing}")
+            if extra:
+                parts.append(f"undeclared {extra}")
+            problems.append("the picture's contents depart from the declared "
+                            f"ones — {'; '.join(parts)} (found: {pairs or 'none'})")
+    unfilled = measured.get("contents_unfilled") or ""
+    if unfilled:
+        problems.append(f"a declared shape is not filled: {unfilled}")
+    return problems
+
+
+def judge_declared_contents(path: Path, *, expect: dict | None = None,
+                            expect_size: tuple[int, int] | None = None,
+                            color: bool = True, card: bool = False) -> dict:
+    """The declared-contents verdict (issue #2958): the picture checks,
+    and the contents read deciding. The four cases that declare their
+    contents — the SD reference stills (workflow:sdxl, workflow:sd15,
+    workflow:sdxl-turbo: the card's four shapes in their colours) and
+    the variant action (the named change) — had the contents read
+    folded into their entries as measurements only, so a result
+    missing a declared content, or carrying it wrong, passed while
+    the measurement sat on the record. Here the read's count, pairing
+    and fill decide the verdict at the lines arbitration already
+    records them by.
+
+    `card`: the variant action's card is a repaint of the card it was
+    fed, so it is judged by the card judge first — each region's
+    centre held to the expected colours, the changed region to the
+    named change — the deciding form the variant action's workflow
+    siblings already carry. The reference stills draw the card from
+    a text ask and are not held to its layout."""
+    from depthdriver.smoke import verdicts
+
+    if card:
+        judged = verdicts.judge_card(path, expect=expect)
+        declared_limits = VARIANT_CONTENTS_NOT_PROVEN
+    else:
+        judged = verdicts.judge_picture(path, expect_size=expect_size,
+                                        color=color,
+                                        declared=CONTENTS_NOT_PROVEN)
+        declared_limits = CONTENTS_NOT_PROVEN
+    measured = verdicts.judge_contents(path, expect=expect)
+    judged["measurements"].update(measured)
+    judged["problems"].extend(contents_problems(measured))
+    judged["notProven"] = not_proven(declared_limits)
+    judged["verdict"] = "fail" if judged["problems"] else "pass"
+    return judged

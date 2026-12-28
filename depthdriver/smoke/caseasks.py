@@ -103,7 +103,11 @@ _WORKFLOW_JUDGE = {"frames-2d": "frames",
                    "krea2-turbo-edit": "figure",
                    "zimage-turbo": "guide",
                    "klein-base-4b": "guide",
-                   "krea2-turbo": "guide"}
+                   "krea2-turbo": "guide",
+                   # The SD reference stills declare the card's four
+                   # shapes in their colours, and the declared-contents
+                   # judge holds the result to them (issue #2958).
+                   **{wid: "contents" for wid in SD_REFERENCE_STILLS}}
 
 
 def _card_fixture(w: dict) -> str:
@@ -130,7 +134,7 @@ _ACTION_JUDGE = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh
              "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
              "material-maps": "material",
              "proportion": "check", "correct": "correct", "preview": "preview",
-             "variant": "card",
+             "variant": "contents",
              # The report actions: their results are reports, not files —
              # the mesh checker's reading, the rig action's report, the
              # tune loop's and the checklist check's own verdicts, the

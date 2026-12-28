@@ -1,0 +1,14 @@
+{
+  "issues": [
+    "#2958"
+  ],
+  "note": "The declared-contents class (issue #2958): the variant action's case moves to the new contents judge (judge_declared_contents), which judges the card with the card judge \u2014 the deciding form its workflow siblings carry \u2014 and lets the contents read decide beside it, where the old verdict was judge_picture with the contents read folded in as measurements only. The fingerprint moves by design (issue #717's machinery: a judge change stales its cases). Entries recorded under the old value are owed a re-run under the new judge; that re-run is the live sweep's, and no verdict recorded under the old fingerprint certifies anything under the new one.",
+  "pin": "PRE_2958_ACTION_FINGERPRINTS",
+  "seq": null,
+  "supersedes": {
+    "action:variant": "1eb4d4dee0f84735"
+  },
+  "values": {
+    "action:variant": "4b1ffd7a076ca43a"
+  }
+}

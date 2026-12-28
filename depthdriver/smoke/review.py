@@ -1412,7 +1412,8 @@ def hollow_pass_reason(explanation: str, content_words: set[str],
 # clay renders, sampled frames, the drawn sound.)
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
                      "denoise", "inpaint", "wangmask", "mesh", "video", "audio", "figure",
-                     "sheet", "downsheet", "frames", "cutout", "overlay"}
+                     "sheet", "downsheet", "frames", "cutout", "overlay",
+                     "contents"}
 
 # The kept-artifact kind each judge's run must have kept for the step
 # to have something to show the model. The picture judges keep

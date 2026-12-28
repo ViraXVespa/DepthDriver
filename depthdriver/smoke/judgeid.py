@@ -346,6 +346,7 @@ def _verdict_fns() -> dict:
             "frames": verdicts.judge_frames,
             "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
             "cutout": verdicts.judge_cutout, "overlay": verdicts.judge_overlay,
+            "contents": verdicts.judge_declared_contents,
             "audio": verdicts.judge_audio, "review": verdicts.judge_review,
             "check": verdicts.judge_check, "correct": verdicts.judge_correct,
             "preview": verdicts.judge_preview, "mesh-check": verdicts.judge_mesh_check,
@@ -411,6 +412,17 @@ _CERTIFIES = {
                 "at the guide checker's lines",
                 "the four facings read as the same object seated the same "
                 "way, at the guide checker's lines"],
+    "contents": ["the picture exists and decodes",
+                 "its size is the size the case asked for",
+                 "it is not blank", "it is not one flat colour", COLOUR_AXIS,
+                 "the picture carries as many contents as the case "
+                 "declares",
+                 "its contents are the declared colour-and-shape pairs, "
+                 "and no others",
+                 "every declared shape stands filled",
+                 "on the variant action's card, each region's centre "
+                 "reads the colour the case expects, the changed region "
+                 "the named change"],
     "tile": ["the tile exists and decodes",
              "its size is the size the case asked for",
              "it is not blank", "it is not one flat colour", COLOUR_AXIS,
