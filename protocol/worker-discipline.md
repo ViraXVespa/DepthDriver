@@ -89,8 +89,9 @@ it up as a side quest.
   Nobody renumbers an entry by hand; a red changelog check is
   never cured by renaming the file.
 - **Baselines land as claims, chained at landing** (issue #2935;
-  the growth ledger's rendered-at-landing form, issues
-  #2211/#2256, stands within it): in a branch, a size-baseline
+  the recomputation form, issue #3053; the growth ledger's
+  rendered-at-landing form, issues #2211/#2256, stands within
+  it): in a branch, a size-baseline
   change is claims only — the save (`gameright prove baselines
   --save --allow-raise "<reason>" --raise-issue #<issue>`)
   writes the decision as a claim under
@@ -102,7 +103,12 @@ it up as a side quest.
   branch, and nobody chains a record by hand against a moving
   base: the old in-branch re-save, and the merge-up
   `--landing-with` re-derivation a seat ran as a cure when two
-  sides' chains interleaved, retired with this form. The
+  sides' chains interleaved, retired with this form. Nobody
+  authors a `resolve` record by hand either: a resolve is the
+  derivation's cure over a forked chain, not a chaining
+  output — where a fork stands, the cure re-forms (the claim
+  re-stated so the machinery chains it, or the decision taken
+  to a weighing). The
   landing act runs on the work PR's landing head — the head
   containing the current main tip — before the final push, in
   order: the chaining — the coupled landing store over the
@@ -114,9 +120,19 @@ it up as a side quest.
   --base <the landing head's base>`, which assigns each growth
   claim its `from` from the entry's value in that base's
   chain, staging claims on one entry in ascending-`to` order;
-  then the render below. The board judges the landing head whole,
-  chained claims, folds and render included — no landing PR
-  follows a merge.
+  then the render below. The assembly those steps produce is
+  the merge act's mechanical production — no part of it is
+  authored: a chained record, an assembled growth record, a
+  materialized JSON or the rendered ledger that differs from
+  the machinery's production over the merged tree is a hand
+  composition, whoever wrote it. The board judges the landing
+  head whole, chained claims, folds and render included, and
+  judges it by recomputation (issue #3053): the pawl
+  recomputes the act's outputs from the base's chain and the
+  change's claims and claims the head's assembly only on
+  exact agreement, naming any record the recomputation does
+  not produce — the landing-head form the changelog's judge
+  carries (GameRight #2325). No landing PR follows a merge.
 - **The growth ledger is rendered at landing, never carried**
   (issues #2211/#2256; the landing-head form, issue #3015): a PR
   carries its size-baseline records as growth records in
@@ -129,10 +145,12 @@ it up as a side quest.
   open, instead of being rendered away), then
   `python tools/baseline_growth.py --write`, and the rendered
   ledger rides the work PR as a landing commit — no render PR
-  follows a landing. The pawl accepts exactly that shape in a
-  landing change (the baselines and growth records standing as
-  they stood at the base; the ledger the byte-exact render of
-  them) and refuses every other ledger diff, so a render bundled
+  follows a landing. The pawl claims exactly that shape in a
+  landing change by recomputation (issue #3053): the ledger
+  must be the byte-exact render of the growth records the
+  recomputation produces from the base's chain and the
+  change's claims, and every other ledger diff is refused,
+  so a render bundled
   with any other move in the pawl's surface, or rendered from a
   moved base, comes back: if main moves growth records under the
   branch, merge main in and re-render at the new landing head.
