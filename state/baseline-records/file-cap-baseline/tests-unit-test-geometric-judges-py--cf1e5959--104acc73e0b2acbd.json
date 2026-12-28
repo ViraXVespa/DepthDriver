@@ -4,7 +4,6 @@
   "key": {
     "path": "tests/unit/test_geometric_judges.py"
   },
-  "after": [],
   "entry": {
     "path": "tests/unit/test_geometric_judges.py",
     "bytes": 10813,
