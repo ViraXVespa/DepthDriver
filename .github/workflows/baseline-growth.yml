@@ -11,22 +11,24 @@ name: Baseline growth landed reads
 # pushed the result to main under its own token. Branch
 # protection declines a direct push that brings no status
 # checks (GH006), and the carry failed every run after
-# protection, so the render now lands as its own pull
-# request — the landing desk's render step, stated in
-# protocol/worker-discipline.md; the baseline pawl
-# (tools/baseline_pawl.py) accepts exactly that diff and
-# refuses every other ledger change. What stands here is
-# what the carry's reads were for, kept:
+# protection; the render then stood as its own pull request
+# until issue #3015 moved it into the landing itself — the
+# render runs at the work PR's landing head as the landing
+# act's last step, stated in protocol/worker-discipline.md;
+# the baseline pawl (tools/baseline_pawl.py) accepts exactly
+# that diff and refuses every other ledger change. What
+# stands here is what the carry's reads were for, kept:
 #
 # - The pawl's landed read, permitting the not-yet-rendered:
 #   a record hand-carried into the ledger is named at its
 #   own landing, in the open, instead of being rendered
 #   away silently by a later render (issue #2187). The
-#   whole read (no unrendered permitted) is the render
-#   step's own post-landing act, run by the desk; on an
-#   ordinary landing the growth records a render has not
-#   yet carried are this comparison's normal lag, so the
-#   whole read does not gate pushes here.
+#   whole read (no unrendered permitted) is the landing's
+#   own post-merge act, run by the desk; a landing under
+#   the standing form leaves no growth record unrendered,
+#   so a lag standing here names a landing that skipped
+#   its render, and the whole read does not gate pushes
+#   here.
 #
 # - This workflow is the growth record's self-judged case
 #   (issue #2133, the table the carry guard read): the

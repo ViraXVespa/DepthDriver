@@ -71,17 +71,23 @@ it up as a side quest.
   diagnosis, declared as such — never a default.
 - **The changelog label is assigned at the merge, never authored**
   (issue #2180; the weekly mode, GameRight #1994; the merge form,
-  issue #2936): an entry flies under the working name
-  `next-<slug>.md` through its PR and through the merge itself.
-  After the merge, run the merge act on a clean checkout of the
-  merged main — `gameright doc changelog land --merged` — and land
-  its mechanical commit as an assignment-only PR (a pool
-  assignment, judged by recomputation); one assignment can number
-  several landings' entries, and it runs as the landing's closing
-  step, on the merge's day. There is no branch-side assignment
-  under the weekly derivation — the branch step refuses, naming
-  the merge act. Nobody renumbers an entry by hand; a red
-  changelog check is never cured by renaming the file.
+  issue #2936; the landing-head form, issue #3015): an entry flies
+  under the working name `next-<slug>.md` through its PR. At the
+  landing head — the PR head containing the current main tip, the
+  tree that lands — run the merge act on that tree,
+  `gameright doc changelog land --merged`; its mechanical commit
+  rides the PR as the landing's final commit, and the board judges
+  the landing head whole, the numbered entry included: the check
+  verifies the carried label by recomputation over the base chain,
+  so the number is the machinery's, taken at the serializing point.
+  The PR then merges with its entry already numbered — no
+  assignment PR follows a landing. If main moves after the act,
+  the check refuses the overtaken label, naming the assignment the
+  standing base expects: return the entry to its working name,
+  merge up, and run the act again. There is no other branch-side
+  assignment — the branch step refuses, naming the merge act.
+  Nobody renumbers an entry by hand; a red changelog check is
+  never cured by renaming the file.
 - **Baselines land as claims, chained at landing** (issue #2935;
   the growth ledger's rendered-at-landing form, issues
   #2211/#2256, stands within it): in a branch, a size-baseline
@@ -97,39 +103,44 @@ it up as a side quest.
   base: the old in-branch re-save, and the merge-up
   `--landing-with` re-derivation a seat ran as a cure when two
   sides' chains interleaved, retired with this form. The
-  landing act is one landing PR off the merged main, in order:
-  the chaining — the coupled landing store over the merged
-  tree (`gameright prove baselines --save --landing-with
-  <the merged ref>`), which chains every standing claim from
-  its entry's standing head, in landing order, and
-  materializes the baseline JSONs from the folds; the
+  landing act runs on the work PR's landing head — the head
+  containing the current main tip — before the final push, in
+  order: the chaining — the coupled landing store over the
+  landing head's tree (`gameright prove baselines --save
+  --landing-with <the main tip the head contains>`), which chains
+  every standing claim from its entry's standing head, in landing
+  order, and materializes the baseline JSONs from the folds; the
   assembly — `python tools/baseline_growth.py --assemble
-  --base <the landing PR's base>`, which assigns each growth
+  --base <the landing head's base>`, which assigns each growth
   claim its `from` from the entry's value in that base's
   chain, staging claims on one entry in ascending-`to` order;
-  then the render below.
+  then the render below. The board judges the landing head whole,
+  chained claims, folds and render included — no landing PR
+  follows a merge.
 - **The growth ledger is rendered at landing, never carried**
-  (issues #2211/#2256): a PR carries its size-baseline records as
-  growth records in `design/baseline-growth.d/` and leaves
-  `design/baseline-growth.json` as it stood at its base. When a
-  merge leaves growth records standing unrendered on main, the
-  landing desk opens the render PR as the last step of the same
-  landing sequence: on a clean branch off current main, first
-  `python tools/baseline_pawl.py --landed --allow-unrendered`
-  (a hand-carried record fails there, in the open, instead of
-  being rendered away), then `python tools/baseline_growth.py
-  --write`, and a PR carrying the rendered ledger — plus its one
-  changelog entry, like any PR. The pawl accepts exactly that
-  shape (the baselines and growth records standing as they stood
-  at the base; the ledger the byte-exact render of them) and
-  refuses every other ledger diff, so a render bundled with any
-  other move in the pawl's surface, or rendered from a moved
-  base, comes back: if main moves growth records under the render
-  PR, merge main in and re-render. After it merges,
-  `python tools/baseline_pawl.py --landed` on main reads the
-  landed ledger whole. Until issue #2256 a workflow carried the
-  render by direct push; branch protection declines those
-  pushes, so the carry is gone and the route is this step.
+  (issues #2211/#2256; the landing-head form, issue #3015): a PR
+  carries its size-baseline records as growth records in
+  `design/baseline-growth.d/` and leaves
+  `design/baseline-growth.json` as it stood at its base while the
+  work is in flight. At the landing head the render runs as the
+  landing act's last step: first
+  `python tools/baseline_pawl.py --landed --allow-unrendered` on
+  the merged-up tree (a hand-carried record fails there, in the
+  open, instead of being rendered away), then
+  `python tools/baseline_growth.py --write`, and the rendered
+  ledger rides the work PR as a landing commit — no render PR
+  follows a landing. The pawl accepts exactly that shape in a
+  landing change (the baselines and growth records standing as
+  they stood at the base; the ledger the byte-exact render of
+  them) and refuses every other ledger diff, so a render bundled
+  with any other move in the pawl's surface, or rendered from a
+  moved base, comes back: if main moves growth records under the
+  branch, merge main in and re-render at the new landing head.
+  After the merge, `python tools/baseline_pawl.py --landed` on
+  main reads the landed ledger whole. Until issue #2256 a
+  workflow carried the render by direct push; branch protection
+  declines those pushes, so the carry is gone and the render is
+  this step.
 - Branch hygiene: `delete_branch_on_merge` is enabled on this repo,
   so merged PRs clean up automatically. Workers on unmerged or
   abandoned work delete their remote branch when the job ends without
