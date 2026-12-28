@@ -158,7 +158,7 @@ def apple_cards(runner=subprocess.run) -> list[dict]:
             if not sysctl:
                 continue
             try:
-                mem = runner([sysctl, "-n", "memsize"],
+                mem = runner([sysctl, "-n", "hw.memsize"],
                              capture_output=True, text=True, timeout=5).stdout.strip()
                 mib = int(mem) // (1024 * 1024)
             except (OSError, subprocess.SubprocessError, ValueError):
