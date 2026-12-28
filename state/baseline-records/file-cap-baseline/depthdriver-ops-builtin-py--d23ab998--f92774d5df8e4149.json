@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/ops/builtin.py"
+  },
+  "after": [
+    "e59950bb39958123b04b3775071dc70a01de36c93293a6b42942ec25b6d35473"
+  ],
+  "entry": {
+    "path": "depthdriver/ops/builtin.py",
+    "bytes": 58205,
+    "raises": [
+      {
+        "from": 58134,
+        "to": 58210,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      }
+    ]
+  }
+}

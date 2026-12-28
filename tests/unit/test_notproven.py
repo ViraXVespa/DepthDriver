@@ -16,7 +16,7 @@ from pathlib import Path
 from PIL import Image
 
 from depthdriver.config.load import load_game
-from depthdriver.core import notproven as NP
+from depthdriver import notproven as NP
 from depthdriver.core.check import run_check
 from depthdriver.drivers import review as R
 from depthdriver.imaging import seamproof, wang, wfc

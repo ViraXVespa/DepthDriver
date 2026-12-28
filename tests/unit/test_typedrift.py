@@ -15,7 +15,7 @@ from depthdriver import yamlio
 from depthdriver.cli.main import build_parser
 from depthdriver.config.load import load_game
 from depthdriver.core.check import run_check
-from depthdriver.core.typedrift import type_drift
+from depthdriver.typedrift import type_drift
 from tests.helpers import cleanup, fresh_game
 
 TEMPLATE_ALPHA = {
@@ -143,7 +143,7 @@ class TypeDriftCase(unittest.TestCase):
         self.assertEqual(self.row(report, "alpha")["drift"], [])
 
     def _run_command(self, *extra: str) -> tuple[int, str]:
-        import depthdriver.core.typedrift as typedrift_mod
+        import depthdriver.typedrift as typedrift_mod
         real = typedrift_mod.TEMPLATE_TYPES
         self.addCleanup(setattr, typedrift_mod, "TEMPLATE_TYPES", real)
         typedrift_mod.TEMPLATE_TYPES = self.templates

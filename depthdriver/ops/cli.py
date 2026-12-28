@@ -41,7 +41,7 @@ def _ops(game, notes=None):
 
 
 def _used_by(op_id: str, game=None) -> list[str]:
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
     out = [f"action {a}" for a, spec in catalog.actions().items() if op_id in (spec.get("ops") or [])]
     if game is not None:
         for key, recipe in game.recipes.items():

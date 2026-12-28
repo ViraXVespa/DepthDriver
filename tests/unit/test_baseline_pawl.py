@@ -74,13 +74,30 @@ def bank_rec(path, b, baseline=FC):
             "entry": E(path, b), "after": []}
 
 
+def step(frm, to, issue="#3069"):
+    return {"from": frm, "to": to, "reason": "a recorded step",
+            "issue": issue}
+
+
+def dentry(path, b, steps):
+    """A docs-baseline entry: its bytes and the raises
+    steps its landed history carries."""
+    return {"path": path, "bytes": b, "raises": steps}
+
+
+def drec(path, entry, kind="raise"):
+    return {"baseline": DOCS, "kind": kind, "key": {"path": path},
+            "entry": entry}
+
+
 def chained(rec, after):
     return dict(rec, after=after)
 
 
 def verdict(fc_base=None, fc_head=None, docs_base=None, docs_head=None,
             base_groups=(), head_groups=None, ledger=None,
-            base_ledger=None, base_text=None, head_text=None):
+            base_ledger=None, base_text=None, head_text=None,
+            tip=False):
     """bp.check over planted banks and growth record groups; by
     default the head growth records are the base's, the base
     ledger is the union of the base growth records, and the
@@ -95,7 +112,8 @@ def verdict(fc_base=None, fc_head=None, docs_base=None, docs_head=None,
     return bp.check(make_banks(fc_base, docs_base),
                     make_banks(fc_head, docs_head),
                     base_groups, head_groups, base_ledger, ledger,
-                    base_ledger_text=base_text, head_ledger_text=head_text)
+                    base_ledger_text=base_text, head_ledger_text=head_text,
+                    head_contains_base=tip)
 
 
 class TheBranchForm(unittest.TestCase):
@@ -276,6 +294,224 @@ class TheLandingForm(unittest.TestCase):
             fc_head={"payload": [E("tools/x.py", 100)],
                      "records": {"bank--a.json": bank_rec("tools/x.py", 100)}})
         self.assertEqual(found, [])
+
+
+class TheLandingHeadJudgment(unittest.TestCase):
+    """Issues #3053/#3069: the landing judged in the
+    landing-head mode — the pawl recomputes the growth
+    assembly outright and claims it on exact agreement,
+    and judges the records chain in the machinery's form:
+    the added records a single-after chain from each
+    entry's standing head, in the order they stand, the
+    final record carrying the entry's landed raises
+    whole. The machinery's own chainings pass in either
+    order — canonical, or the branch's history order; a
+    composition, a truncation, or a hand-chained growth
+    record is refused with the record named."""
+
+    def base(self, *claims):
+        records = {"bank--a.json": bank_rec("tools/x.py", 100)}
+        for i, claim in enumerate(claims):
+            records[f"claim--{i}.json"] = claim
+        return {"payload": [E("tools/x.py", 100)], "records": records}
+
+    def test_claims_chained_in_the_machinerys_order_pass(self):
+        genesis = bank_rec("tools/x.py", 100)
+        first = claim_rec("tools/x.py", 200)
+        second = claim_rec("tools/x.py", 300)
+        chained_first = chained(first, [bp.record_digest(genesis)])
+        chained_second = chained(second,
+                                 [bp.record_digest(chained_first)])
+        found = verdict(
+            fc_base=self.base(first, second),
+            fc_head={"payload": [E("tools/x.py", 300)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": chained_first,
+                                 "raise--2.json": chained_second}},
+            base_groups=[[gclaim(to=200), gclaim(to=300)]],
+            head_groups=[[record(frm=100, to=200),
+                          record(frm=200, to=300)]])
+        self.assertEqual(found, [])
+
+    def test_claims_chained_in_history_order_pass(self):
+        # The store's successive saves write history order,
+        # which canonical re-chaining does not reproduce:
+        # under issue #3053's recomputation this standing
+        # refused — the false positive PR #3061's head
+        # priced (issue #3069). Judged as the chain it
+        # stands in, it passes.
+        genesis = bank_rec("tools/x.py", 100)
+        first = claim_rec("tools/x.py", 200)
+        second = claim_rec("tools/x.py", 300)
+        saved_first = chained(second, [bp.record_digest(genesis)])
+        saved_second = chained(first, [bp.record_digest(saved_first)])
+        found = verdict(
+            fc_base=self.base(first, second),
+            fc_head={"payload": [E("tools/x.py", 200)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": saved_first,
+                                 "raise--2.json": saved_second}},
+            base_groups=[[gclaim(to=200)]],
+            head_groups=[[record(frm=100, to=200)]])
+        self.assertEqual(found, [])
+
+    def test_a_resolve_record_at_a_landing_is_refused(self):
+        # The DD #2993 form: the seat's hand-authored resolve
+        # chaining the head its own composition left. The
+        # landing store's chaining writes no resolve.
+        genesis = bank_rec("tools/x.py", 100)
+        rise = claim_rec("tools/x.py", 200)
+        chained_rise = chained(rise, [bp.record_digest(genesis)])
+        resolve = {"baseline": FC, "kind": "resolve",
+                   "key": {"path": "tools/x.py"},
+                   "after": [bp.record_digest(chained_rise)],
+                   "entry": E("tools/x.py", 200)}
+        found = verdict(
+            fc_base=self.base(rise),
+            fc_head={"payload": [E("tools/x.py", 200)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": chained_rise,
+                                 "resolve--1.json": resolve}},
+            base_groups=[[gclaim()]],
+            head_groups=[[record()]])
+        self.assertTrue(
+            any("resolve record for tools/x.py" in p and "re-forms" in p
+                for p in found), found)
+
+    def test_a_claim_the_landing_leaves_unchained_is_named(self):
+        # A standing claim the landing act does not chain
+        # is refused by the landing lines: no chained
+        # record in the landing carries its decision.
+        genesis = bank_rec("tools/x.py", 100)
+        first = claim_rec("tools/x.py", 200)
+        second = claim_rec("tools/x.py", 300)
+        wrong = chained(second, [bp.record_digest(genesis)])
+        found = verdict(
+            fc_base=self.base(first, second),
+            fc_head={"payload": [E("tools/x.py", 300)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": wrong}},
+            base_groups=[[gclaim(to=300)]],
+            head_groups=[[record(frm=100, to=300)]])
+        self.assertTrue(
+            any("no chained record in this landing carries "
+                "its decision" in p for p in found), found)
+
+    def test_a_growth_record_the_assembly_does_not_produce(self):
+        genesis = bank_rec("tools/x.py", 100)
+        rise = claim_rec("tools/x.py", 300)
+        chained_rise = chained(rise, [bp.record_digest(genesis)])
+        hand = [record(frm=150, to=200, reason="r1"),
+                record(frm=200, to=300, reason="r2")]
+        found = verdict(
+            fc_base=self.base(rise),
+            fc_head={"payload": [E("tools/x.py", 300)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": chained_rise}},
+            base_groups=[[gclaim(to=200, reason="r1"),
+                          gclaim(to=300, reason="r2")]],
+            head_groups=[hand])
+        self.assertTrue(
+            any("not the landing assembly's output" in p
+                for p in found), found)
+
+    def sediment(self):
+        """PR #3061's sediment, composed from its records'
+        shapes (issue #3069): a docs entry whose base head
+        carries four raises steps, the last two a crossing
+        landing's; the long-lived branch's successive saves
+        wrote two records — A, composed from the branch's
+        stale entry (the crossing steps missing, the
+        stage's step appended at the stale value), and B,
+        composed whole over the merged tree (the crossing
+        steps carried in, the stage's step after them).
+        Both carry the entry's final bytes."""
+        path = "docs/guide.md"
+        s1 = step(None, 1000, "#2937")
+        s2 = step(1000, 2000, "#2937")
+        cross1 = step(2000, 2100, "#3035")
+        cross2 = step(2100, 2200, "#3051")
+        stage = step(2000, 3000, "#1794")
+        base_entry = dentry(path, 2200, [s1, s2, cross1, cross2])
+        genesis = chained(drec(path, base_entry, kind="bank"), [])
+        rec_a = chained(
+            drec(path, dentry(path, 3000, [s1, s2, stage])),
+            [bp.record_digest(genesis)])
+        rec_b = chained(
+            drec(path, dentry(path, 3000,
+                              [s1, s2, cross1, cross2, stage])),
+            [bp.record_digest(rec_a)])
+        base = {"payload": [base_entry],
+                "records": {"bank--a.json": genesis}}
+        return path, base, genesis, rec_a, rec_b
+
+    def test_the_3061_sediment_passes(self):
+        # The specimen that indicted the recomputation:
+        # the branch's two records stand in save order,
+        # their weights tied, the digest order reversed —
+        # judged as the chain they stand in, with the
+        # closing record carrying the landed history
+        # whole, the landing passes.
+        path, base, genesis, rec_a, rec_b = self.sediment()
+        found = verdict(
+            docs_base=base,
+            docs_head={"payload": [rec_b["entry"]],
+                       "records": {"bank--a.json": genesis,
+                                   "raise--a.json": rec_a,
+                                   "raise--b.json": rec_b}},
+            base_groups=[[gclaim(path=path, to=3000, baseline=DOCS)]],
+            head_groups=[[record(path=path, frm=2200, to=3000,
+                                 baseline=DOCS)]])
+        self.assertEqual(found, [])
+
+    def test_the_lone_truncator_is_refused(self):
+        # The sediment's record A standing alone as the
+        # entry's only added record: a well-formed chain
+        # whose closing entry drops the crossing steps
+        # from the landed history. The recomputation
+        # produced it exactly and passed it; the history
+        # guard refuses it.
+        path, base, genesis, rec_a, rec_b = self.sediment()
+        found = verdict(
+            docs_base=base,
+            docs_head={"payload": [rec_a["entry"]],
+                       "records": {"bank--a.json": genesis,
+                                   "raise--a.json": rec_a}},
+            base_groups=[[gclaim(path=path, to=3000, baseline=DOCS)]],
+            head_groups=[[record(path=path, frm=2200, to=3000,
+                                 baseline=DOCS)]])
+        self.assertTrue(
+            any("does not carry the entry's landed history "
+                "whole" in p for p in found), found)
+
+    def test_the_2993_form_is_refused(self):
+        # DD #2993's fork form, both halves standing: a
+        # hand-authored resolve over the chain, and a
+        # growth record carrying a from the assembly does
+        # not assign (its hand-chained 67339 against the
+        # assembly's 67336, in the specimen's own figures'
+        # shape). The cured mode refuses it on both.
+        genesis = bank_rec("tools/x.py", 100)
+        rise = claim_rec("tools/x.py", 200)
+        chained_rise = chained(rise, [bp.record_digest(genesis)])
+        resolve = {"baseline": FC, "kind": "resolve",
+                   "key": {"path": "tools/x.py"},
+                   "after": [bp.record_digest(chained_rise)],
+                   "entry": E("tools/x.py", 200)}
+        found = verdict(
+            fc_base=self.base(rise),
+            fc_head={"payload": [E("tools/x.py", 200)],
+                     "records": {"bank--a.json": genesis,
+                                 "raise--1.json": chained_rise,
+                                 "resolve--1.json": resolve}},
+            base_groups=[[gclaim()]],
+            head_groups=[[record(frm=150)]])
+        self.assertTrue(
+            any("resolve record for tools/x.py" in p and "re-forms" in p
+                for p in found), found)
+        self.assertTrue(
+            any("not the landing assembly's output" in p
+                for p in found), found)
 
 
 class LandingMovesOnAFileFormTree(unittest.TestCase):
@@ -710,6 +946,64 @@ class TheParsers(unittest.TestCase):
     def test_no_file_is_a_state_not_a_problem(self):
         self.assertEqual(bp.parse_baseline(None, FC), (None, ""))
         self.assertEqual(bp.parse_records(None, "x.json"), (None, ""))
+
+
+class TheTipJudgment(unittest.TestCase):
+    """Issue #3095, slice 1: a head containing the base ref's
+    tip is judged as a landing head. A change that moves the
+    pawl's surface there stands in the landing form whatever
+    its shape — its claims judged chained and assembled, its
+    ledger the render of its head's records — while the same
+    change short of the tip keeps the branch form exactly,
+    and a change moving nothing in the surface (the render
+    itself included) is judged as before."""
+
+    def claims(self, *, tip):
+        return verdict(
+            fc_base={"payload": [E("tools/x.py", 100)]},
+            fc_head={"payload": [E("tools/x.py", 100)],
+                     "records": {"raise--a.json":
+                                 claim_rec("tools/x.py", 200)}},
+            head_groups=[[gclaim()]], tip=tip)
+
+    def test_claims_at_the_tip_are_judged_in_the_landing_form(self):
+        found = self.claims(tip=True)
+        self.assertTrue(any("unchained" in p for p in found), found)
+        self.assertTrue(any("unassembled" in p for p in found), found)
+
+    def test_the_same_claims_short_of_the_tip_pass_in_branch_form(self):
+        self.assertEqual(self.claims(tip=False), [])
+
+    def landing(self, *, tip, ledger, head_text):
+        form = TheLandingForm()
+        return verdict(fc_base=form.base(), fc_head=form.head(),
+                       base_groups=[[gclaim()]],
+                       head_groups=[[record()]],
+                       ledger=ledger,
+                       base_text=bp._render_text([gclaim()]),
+                       head_text=head_text, tip=tip)
+
+    def test_a_composed_landing_at_the_tip_passes_whole(self):
+        self.assertEqual(
+            self.landing(tip=True, ledger=[record()],
+                         head_text=bp._render_text([record()])), [])
+
+    def test_an_unrendered_ledger_at_the_tip_is_refused(self):
+        found = self.landing(tip=True, ledger=[gclaim()],
+                             head_text=bp._render_text([gclaim()]))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("stands unrendered at the tip", found[0])
+        self.assertIn("baseline_growth.py --write", found[0])
+
+    def test_the_render_only_change_at_the_tip_keeps_its_judgment(self):
+        stood = record()
+        same = {"payload": [E("tools/x.py", 100)]}
+        found = bp.check(make_banks(same), make_banks(same),
+                         [[stood]], [[stood]], [], [stood],
+                         base_ledger_text=bp._render_text([]),
+                         head_ledger_text=bp._render_text([stood]),
+                         head_contains_base=True)
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

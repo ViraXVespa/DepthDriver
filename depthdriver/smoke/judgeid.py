@@ -345,6 +345,7 @@ def _verdict_fns() -> dict:
             "wangmask": verdicts.judge_wangmask, "anim": verdicts.judge_anim,
             "frames": verdicts.judge_frames,
             "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
+            "depth": verdicts.judge_depth,
             "cutout": verdicts.judge_cutout, "overlay": verdicts.judge_overlay,
             "audio": verdicts.judge_audio, "review": verdicts.judge_review,
             "check": verdicts.judge_check, "correct": verdicts.judge_correct,
@@ -436,6 +437,11 @@ _CERTIFIES = {
              "the mask sits on the part the case named — the share of it "
              "inside that part's known region, and the share of the region "
              "it covers, sit inside the gates"],
+    "depth": ["the map exists and decodes",
+              "its size is the size of the picture it was made from",
+              "it is not flat — its values span more than the declared line",
+              "the fed picture's figure reads nearer than its ground by "
+              "more than the declared margin, near reading bright"],
     "inpaint": ["the repaint exists and decodes",
                 "its size is the size the case asked for",
                 "it is not blank", "it is not one flat colour", COLOUR_AXIS,
@@ -650,7 +656,7 @@ def _review_workflow_parts() -> list[dict]:
     does or loads — identity, kind, file, inputs, native size and the
     model weight files — with the workflow file's bytes hashed."""
     from depthdriver import shared
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     parts = []
     for row in catalog.workflows():

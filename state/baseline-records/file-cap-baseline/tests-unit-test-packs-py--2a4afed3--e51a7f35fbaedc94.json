@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_packs.py"
+  },
+  "after": [
+    "656763a154778fb9281e20f556398dd76e0b146e7bb87bdc4c9ba82e01da02e7"
+  ],
+  "entry": {
+    "path": "tests/unit/test_packs.py",
+    "bytes": 33331,
+    "raises": [
+      {
+        "from": null,
+        "to": 28821,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 28821,
+        "to": 31570,
+        "reason": "TestPackSetup (issue #1820): the setup's normalization defaults, the setup_for read, validate_pack's setup judgments, and the summary carrying the setup",
+        "issue": "#1820"
+      },
+      {
+        "from": 31570,
+        "to": 33252,
+        "reason": "the look lock (issue #1816): the pack look and create_pack tests",
+        "issue": "#1816"
+      },
+      {
+        "from": 33242,
+        "to": 33331,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

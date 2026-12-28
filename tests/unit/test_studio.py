@@ -820,7 +820,7 @@ class StillOwnership(GameCase):
     def test_a_registered_picture_is_never_the_wrong_subjects_candidate(self):
         # Registered to mara-vell under a name that reads as mara's:
         # the registry, not the name, says whose it is.
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
         from depthdriver.studio.backend import ApiError
         p = self._drop("mara-side.png")
         rel = self.b.rel(p)
@@ -875,7 +875,7 @@ class ListOneScan(GameCase):
         (ref / "guide.png").write_bytes(b"\x89PNG\r\n\x1a\n")
         # Registered to mara-vell under a name that reads as mara's:
         # the registry, not the name, settles the candidate (#1953).
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
         p = self._drop("mara-side.png")
         self.b.register("mara-vell", [p],
                         Job("generate", "mara-vell", {}, gpu=True, simulated=True))
@@ -2787,7 +2787,7 @@ class Guards(LoadedGameCase):
         # the real handler's other honest answer, and the judge passes
         # it too. Driven through the job body directly, the way the
         # preview practice refusal test drives its own.
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
         from depthdriver.smoke import verdicts
 
         api = make_api(self.game, True)
@@ -2799,7 +2799,7 @@ class Guards(LoadedGameCase):
     def _approved_clip(self, api, w, clip):
         from PIL import Image
 
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         strip = api.b.wip() / "gen" / f"hero-anim-{clip}-strip.png"
         strip.parent.mkdir(parents=True, exist_ok=True)
@@ -3209,7 +3209,7 @@ class WiredActions(LoadedGameCase):
     """
 
     def test_every_action_reaches_a_handler_iff_the_catalog_says_wired(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
         from depthdriver.studio.backend import NotWired
 
         backend = Backend(self.game)
@@ -3645,7 +3645,7 @@ class PreviewPractice(LoadedGameCase):
         # ever reaching the export step, so drive the job body directly:
         # the shared pick refuses in the same plain words as a real run
         # (the old simulator fabricated a still and answered ok instead).
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
         from depthdriver.studio.backend import ApiError
 
         api = make_api(self.game, True)
@@ -3935,7 +3935,7 @@ class GuideRedraw(LoadedGameCase):
 
     def _run(self, failures, job_prompt=None, override_prompt="a knight in crimson armor",
              facing="down", blanks=()):
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         api = make_api(self.game, False)
         backend = api.b
@@ -4130,7 +4130,7 @@ class TurnaroundSheet(unittest.TestCase):
         return api.b
 
     def _run(self, backend, step="body"):
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         job = Job("turnaround", "hero", {}, gpu=True, simulated=False)
         job.step = step
@@ -4182,7 +4182,7 @@ class AnimationActions(LoadedGameCase):
         return api.b
 
     def _run(self, backend, cmd, args, step="animation"):
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         job = Job(cmd, "hero", args, gpu=True, simulated=False)
         job.step = step
@@ -4191,7 +4191,7 @@ class AnimationActions(LoadedGameCase):
     def _approved_still(self, backend, name="hero-key.png", size=(128, 128), view="front"):
         from PIL import Image
 
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         path = backend.wip() / "gen" / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -4504,7 +4504,7 @@ class AnimationActions(LoadedGameCase):
         workflow was actually fed."""
         from PIL import Image
 
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         backend = self._backend()
         # The run below asks for 4 frames, so the fake answers with a true
@@ -4632,7 +4632,7 @@ class AnimationActions(LoadedGameCase):
         canvas's bottom edge, the way a worn item sits."""
         from PIL import Image
 
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         backend = self._backend()
         path = backend.wip() / "gen" / "hero-plate.png"
@@ -4697,7 +4697,7 @@ class CutoutActions(LoadedGameCase):
         return api.b
 
     def _run(self, backend, cmd, args, step="animation"):
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         job = Job(cmd, "hero", args, gpu=True, simulated=False)
         job.step = step
@@ -4706,7 +4706,7 @@ class CutoutActions(LoadedGameCase):
     def _still(self, backend):
         from PIL import Image, ImageDraw
 
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         path = backend.wip() / "gen" / "hero-key.png"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -5022,7 +5022,7 @@ class AgentRouteRuleSet(GameCase):
         self.b.create({"type": "hero", "name": "Hero", "id": "hero"})
 
     def _api(self):
-        from depthdriver.core.jobs import Registry
+        from depthdriver.jobs import Registry
         from depthdriver.studio.api import Api
         return Api(self.b, Registry(self.b.layout.wip / "_studio" / "jobs.json"))
 
@@ -5376,7 +5376,7 @@ class Verify(GameCase):
         return out
 
     def test_pending_lists_workflows_actions_and_kinds_in_plain_words(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         v = self._verify()
         self.assertEqual(v["checked"], 0)
@@ -5456,7 +5456,7 @@ class Verify(GameCase):
         # workflow's file missing and hold the payload against the
         # unforced one: same total, same checked, the row moves from
         # pending to missing, and its group total does not move.
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         v = self._verify()
         row = next(r for r in v["pending"] if r["scope"] == "workflows")
@@ -5480,7 +5480,7 @@ class Verify(GameCase):
         self.assertEqual(gone["groups"][row["group"]], v["groups"][row["group"]])
 
     def test_a_broken_mark_leaves_the_list_too(self):
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         v = self._verify()
         row = next(r for r in v["pending"] if r["scope"] == "workflows")
@@ -5680,7 +5680,7 @@ class Feedback(GameCase):
     def test_checker_miss_names_the_picture_in_the_location_line(self):
         from PIL import Image
 
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         code, out = self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero", "id": "hero-1"})
         self.assertEqual(code, 200, out)
@@ -5987,7 +5987,7 @@ class JobRegistry(unittest.TestCase):
         import threading
         import time
 
-        from depthdriver.core.jobs import Job, Registry
+        from depthdriver.jobs import Job, Registry
 
         tmp = tempfile.mkdtemp()
         try:
@@ -6024,7 +6024,7 @@ class JobRegistry(unittest.TestCase):
     def _finished_job(self, reg, result):
         import time
 
-        from depthdriver.core.jobs import Job
+        from depthdriver.jobs import Job
 
         job = Job("body", "hero-1", {}, gpu=False, simulated=True)
         reg.start(job, lambda j: result)
@@ -6043,7 +6043,7 @@ class JobRegistry(unittest.TestCase):
         import shutil
         import tempfile
 
-        from depthdriver.core.jobs import Registry
+        from depthdriver.jobs import Registry
 
         tmp = tempfile.mkdtemp()
         try:
@@ -6067,7 +6067,7 @@ class JobRegistry(unittest.TestCase):
         import shutil
         import tempfile
 
-        from depthdriver.core.jobs import Registry
+        from depthdriver.jobs import Registry
 
         tmp = tempfile.mkdtemp()
         try:
@@ -6086,7 +6086,7 @@ class JobRegistry(unittest.TestCase):
         import shutil
         import tempfile
 
-        from depthdriver.core.jobs import Registry
+        from depthdriver.jobs import Registry
 
         tmp = tempfile.mkdtemp()
         try:
@@ -9057,8 +9057,8 @@ class ComfyTicker(GameCase):
         self.assertEqual(fake.calls, 1)
 
     def test_the_studios_own_job_names_what_it_is_doing(self):
-        from depthdriver.core import flow
-        from depthdriver.core.jobs import Job
+        from depthdriver import flow
+        from depthdriver.jobs import Job
 
         api = make_api(load_game(self.root), False)
         api.b.comfy_client = QueueFakeComfy((["p1"], []))

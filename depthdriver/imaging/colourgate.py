@@ -49,7 +49,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import COLOURGATE_NOT_PROVEN, not_proven
+from depthdriver.notproven import COLOURGATE_NOT_PROVEN, not_proven
 
 from .guidecheck import _bbox, _mask
 from .markergate import _colour_mask, _colour_name, _region_box

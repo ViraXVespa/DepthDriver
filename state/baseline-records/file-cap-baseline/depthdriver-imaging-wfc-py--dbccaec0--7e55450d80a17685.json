@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/wfc.py"
+  },
+  "after": [
+    "12db7c0373736a787d05d4e503e95642c2e15742ef701d63d803ebaf934ac351"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/wfc.py",
+    "bytes": 18426
+  }
+}

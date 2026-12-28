@@ -11,8 +11,11 @@ flow and roadmap modules, and the not-proven lists.
 
 from __future__ import annotations
 
-from depthdriver.core import catalog, chain, flow, roadmap
-from depthdriver.core.notproven import VERIFY_NOT_PROVEN, not_proven
+from depthdriver import shipcatalog as catalog
+from depthdriver import chain
+from depthdriver.core import roadmap
+from depthdriver import flow
+from depthdriver.notproven import VERIFY_NOT_PROVEN, not_proven
 
 # What one workflow kind makes, in the words the Verify screen uses (the one
 # map lives with the catalog; the studio borrows it from there).

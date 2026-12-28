@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tools/resolve_generated.py"
+  },
+  "after": [
+    "a608c2c10bb5defa1d52896251e50dc0b7b59f28af455937a2ce65a4f5a8efa5"
+  ],
+  "entry": {
+    "path": "tools/resolve_generated.py",
+    "bytes": 10174,
+    "raises": [
+      {
+        "from": 10170,
+        "to": 10174,
+        "reason": "DD #1794 M3: tools/resolve_generated.py's generated-source list names the build list at its new package home \u2014 the longer path grows the file past its recorded size",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

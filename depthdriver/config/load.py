@@ -18,7 +18,9 @@ from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config import uses as uses_mod
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog, chain
+from depthdriver import bodyroute
+from depthdriver import shipcatalog as catalog
+from depthdriver import chain
 from depthdriver.style import packs as packs_mod
 
 def host_folds_name_case() -> bool:
@@ -52,6 +54,30 @@ class Game:
     # order]}: every brick this game's types include. dd doctor and the Build
     # list's "Bricks not set up" section read it (bricks.md §1.6).
     brick_uses: dict[str, dict] = field(default_factory=dict)
+    # The shipped catalog's reads the store side works from — the
+    # reference families doc, the workflow entries and the kind
+    # words — handed in by
+    # load_game at the load (issue #1794), so the data layer never
+    # reaches into the machinery's catalog module for them. None on a
+    # game that never came through load_game; the data layer refuses
+    # in plain words when a read needs them and they are absent.
+    shipped_ref_families: dict | None = None
+    shipped_workflows: list | None = None
+    shipped_kind_words: dict | None = None
+    # The chain edit-applier (chain.apply_edits: (game, type_id,
+    # edits) -> (rows, problems)), handed in by load_game at the load
+    # (issue #1794): the store's save and the data layer's chain-edits
+    # verb apply a record's chain edits through it, so neither reaches
+    # into the machinery's chain module. None on a game that never
+    # came through load_game; the store refuses in plain words then.
+    chain_edits: object | None = None
+    # The body routes module (depthdriver.bodyroute: the route
+    # vocabulary, the stored read's shape and its fingerprint),
+    # handed in by load_game at the load (issue #1794): the data
+    # layer's sprite-read act works through it, and that layer may
+    # not import the machinery's package. None on a game that never
+    # came through load_game; the data layer refuses in plain words.
+    body_routes: object | None = None
 
     # ---- paths ---------------------------------------------------------------
     def _path(self, key: str, default: str) -> Path:
@@ -834,6 +860,12 @@ def load_game(root: Path) -> Game:
             if isinstance(name, str):
                 seen.add(name)
     game = Game(root=root, config=config, problems=problems)
+    # The shipped catalog, handed in at the load (issue #1794).
+    game.shipped_ref_families = catalog.ref_families()
+    game.shipped_workflows = catalog.workflows()
+    game.shipped_kind_words = catalog.KIND_WORDS
+    game.chain_edits = chain.apply_edits
+    game.body_routes = bodyroute
     ref = style.get("pack")
     if ref is not None:
         try:

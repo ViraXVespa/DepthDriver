@@ -58,7 +58,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from depthdriver import PKG_DIR, shared, yamlio
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.smoke import expects, fixtures, judgeid
 from depthdriver.smoke.actioncase import _action_case
 from depthdriver.smoke.caseasks import (FRAMES_COUNT, SEGMENT_PROMPT, _KIND_ASK,
@@ -212,7 +212,7 @@ def needs_server(case: Case) -> bool:
         return True
     if case.kind != "action":
         return False
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     actions = catalog.actions()
     if _action_needs_server(str(case.run.get("action") or ""), actions):

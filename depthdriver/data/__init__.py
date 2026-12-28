@@ -31,7 +31,6 @@ from pathlib import Path
 from depthdriver.config.host import who
 from depthdriver.config.load import Game, read_or_refuse
 from depthdriver.config.schema import validate as validate_schema
-from depthdriver.core import chain
 from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
 from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surface)
@@ -684,7 +683,13 @@ def _apply_chain_edits(store: Store, doc: dict, type_id: str, edits: object,
     else:
         if not isinstance(edits, list):
             raise ValueError("chain edits must be a list of changes")
-        _, problems = chain.apply_edits(store.game, type_id, edits)
+        # The chain edit-applier is handed in on the game at the load
+        # (issue #1794), as at the store's save.
+        apply_edits = store.game.chain_edits
+        if apply_edits is None:
+            raise ValueError("this game was loaded without its chain editor — "
+                             "load it through load_game, which hands it in")
+        _, problems = apply_edits(store.game, type_id, edits)
         if problems:
             raise ValueError(problems[0])
         doc["chain"] = {"edits": copy.deepcopy(edits)}

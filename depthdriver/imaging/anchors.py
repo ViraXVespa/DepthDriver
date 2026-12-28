@@ -64,7 +64,7 @@ from collections import deque
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import ANCHORS_NOT_PROVEN, not_proven
+from depthdriver.notproven import ANCHORS_NOT_PROVEN, not_proven
 
 from . import keyreg
 from .guidecheck import _mask

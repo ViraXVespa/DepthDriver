@@ -116,4 +116,10 @@ _WORKFLOW_PURPOSE_C = {
                      "ground, or a different part. This is the cutout "
                      "pipeline's foundation case: every later cut stands on "
                      "the mask meaning what it names."),
+    "moge-depth": ("This case proves the MoGe-2 depth workflow makes a depth "
+                   "map of the picture it is given. It takes in the "
+                   "silhouette; the result is right when the map, at the "
+                   "picture's own size, reads the figure nearer than its "
+                   "ground — near bright, far dark — and wrong when the map "
+                   "is flat, inverted, or reads some other picture's depth."),
 }

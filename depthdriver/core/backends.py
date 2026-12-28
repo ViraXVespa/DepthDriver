@@ -77,7 +77,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from depthdriver.core.jobs import _acquire_lock, _release_lock
+from depthdriver.filelock import acquire_lock, release_lock
 
 INDEX_SCHEMA = "dd.subjects.index/1"
 LINKS_SCHEMA = "dd.subjects.links/1"
@@ -337,8 +337,9 @@ class FilesBackend:
 
         The lock file (`subjects.lock`) sits beside the subjects folder,
         next to `status.json` and the SQLite database, and the lock itself
-        is the job registry's (#1847, depthdriver.core.jobs) — the one
-        machine-level coordinator issue #1947 names for both. It covers
+        is the foundation file lock (depthdriver.filelock) — the one
+        machine-level coordinator issue #1947 names for both the store
+        and the job registry. It covers
         the record-plus-index write as one section, so two processes can
         never interleave a record write with another's index rewrite and
         drop each other's rows. A writer that cannot get the lock inside
@@ -349,14 +350,14 @@ class FilesBackend:
         fh = open(path, "a+b")
         try:
             try:
-                _acquire_lock(fh)
+                acquire_lock(fh)
             except TimeoutError:
                 raise ValueError("the subject store is locked by another writer and did not "
                                  "free up in 30 seconds; try the save again") from None
             try:
                 yield
             finally:
-                _release_lock(fh)
+                release_lock(fh)
         finally:
             fh.close()
 

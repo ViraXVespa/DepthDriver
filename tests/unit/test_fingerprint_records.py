@@ -489,5 +489,53 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(drafts, {})
 
 
+class LandingHeadCheckTests(unittest.TestCase):
+    """Issue #3095, slice 1: at a landing head — a head
+    containing the base ref's tip — a record still standing
+    in flight is refused, naming the assignment the plan
+    computes over the base's standing chain. Short of the
+    tip the in-flight record keeps its branch form exactly,
+    and a lawful numbering at the tip is claimed whole."""
+
+    def test_an_added_record_at_the_tip_is_refused_unnumbered(self):
+        base = {"071-1963.json": record(71), "072-1933.json": record(72)}
+        head = dict(base, **{"next-9001.json": record(None)})
+        problems = fr.check(base, head, landing_head=True)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("next-9001.json", problems[0])
+        self.assertIn("073-9001.json", problems[0])
+        self.assertIn("seq 73", problems[0])
+        self.assertIn("unnumbered at the tip", problems[0])
+
+    def test_the_same_record_short_of_the_tip_passes(self):
+        base = {"071-1963.json": record(71), "072-1933.json": record(72)}
+        head = dict(base, **{"next-9001.json": record(None)})
+        self.assertEqual(fr.check(base, head), [])
+
+    def test_a_lawful_numbering_at_the_tip_is_claimed_whole(self):
+        base = {"071-1963.json": record(71),
+                "next-9001.json": record(None)}
+        head = {"071-1963.json": record(71),
+                "072-9001.json": record(72)}
+        self.assertEqual(fr.check(base, head, landing_head=True), [])
+
+    def test_a_standing_record_left_in_flight_by_a_moving_change(self):
+        base = {"071-1963.json": record(71),
+                "next-9001.json": record(None)}
+        head = dict(base, **{
+            "next-9002.json": record(None, "PRE_9002_ACTION_FINGERPRINTS")})
+        problems = fr.check(base, head, landing_head=True)
+        self.assertEqual(len(problems), 2, problems)
+        named = " ".join(problems)
+        self.assertIn("072-9001.json", named)
+        self.assertIn("073-9002.json", named)
+
+    def test_a_standing_record_on_an_untouched_surface_stands_down(self):
+        files = {"071-1963.json": record(71),
+                 "next-9001.json": record(None)}
+        self.assertEqual(
+            fr.check(files, dict(files), landing_head=True), [])
+
+
 if __name__ == "__main__":
     unittest.main()

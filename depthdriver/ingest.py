@@ -102,7 +102,7 @@ def _cmd_ingest(args) -> int:
 
     from depthdriver.config.find import GameNotFound, find_game
     from depthdriver.config.load import load_game
-    from depthdriver.core.jobs import Job
+    from depthdriver.jobs import Job
     from depthdriver.studio.backend import ApiError, Backend
 
     path = Path(args.file)
