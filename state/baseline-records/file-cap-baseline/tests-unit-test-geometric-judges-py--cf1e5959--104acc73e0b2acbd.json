@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_geometric_judges.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_geometric_judges.py",
+    "bytes": 10813,
+    "raises": [
+      {
+        "from": null,
+        "to": 10813,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
+      }
+    ]
+  }
+}
