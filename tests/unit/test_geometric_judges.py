@@ -6,7 +6,9 @@ are judged by deterministic geometric checks, not by output sanity
 alone. Each test plants the wrong answer the case's purpose names
 and the right one, and reads the verdicts: the wrong answers failed
 by the sanity judges they used to pass, and fail now by name; the
-right answers pass."""
+right answers pass. The depth case's proofs (issue #1062) stand in
+the same form below: its map is judged against the picture it was
+made from."""
 from __future__ import annotations
 
 import tempfile
@@ -160,6 +162,61 @@ class GuideProofTests(_FixtureCase):
         self.assertTrue(any("did not keep its guide" in p
                             for p in got["problems"]), got["problems"])
         self.assertEqual(verdicts.judge_picture(out)["verdict"], "pass")
+
+
+class DepthPlacementTests(_FixtureCase):
+    """The depth case's map (issue #1062): the judge reads it against
+    the silhouette it was made from — the figure nearer (brighter)
+    than its ground. The wrong answers its purpose names are planted
+    here: a flat map, an inverted map, and another picture's map,
+    plus a map at the wrong size. The maps are drawn from the fixture
+    itself: the figure is every pixel that is not the fixture's
+    magenta ground."""
+
+    def _figure(self) -> np.ndarray:
+        sil = np.asarray(Image.open(self.made["silhouette"]).convert("RGB"),
+                         dtype=np.int32)
+        return np.abs(sil - np.array([255, 0, 255])).max(axis=2) > 60
+
+    def _map(self, name: str, grey: np.ndarray) -> Path:
+        path = self.dir / name
+        Image.fromarray(grey.astype(np.uint8), "L").save(path)
+        return path
+
+    def test_the_right_map_passes_with_its_measurements(self):
+        grey = np.where(self._figure(), 220, 30)
+        got = verdicts.judge_depth(self.made["silhouette"], self._map("right.png", grey))
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertGreater(got["measurements"]["margin"], verdicts.DEPTH_MARGIN_MIN)
+        self.assertGreater(got["measurements"]["spread"], verdicts.DEPTH_SPREAD_MIN)
+
+    def test_a_flat_map_fails(self):
+        grey = np.full(self._figure().shape, 128)
+        got = verdicts.judge_depth(self.made["silhouette"], self._map("flat.png", grey))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("flat" in p for p in got["problems"]), got["problems"])
+
+    def test_an_inverted_map_fails(self):
+        grey = np.where(self._figure(), 30, 220)
+        got = verdicts.judge_depth(self.made["silhouette"], self._map("inverted.png", grey))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("inverted" in p for p in got["problems"]), got["problems"])
+
+    def test_another_pictures_map_fails(self):
+        # The bright region sits in a ground corner, disjoint from the
+        # figure: against this picture's figure the margin collapses.
+        grey = np.full(self._figure().shape, 30)
+        grey[0:60, 0:60] = 230
+        got = verdicts.judge_depth(self.made["silhouette"], self._map("other.png", grey))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertLess(got["measurements"]["margin"], verdicts.DEPTH_MARGIN_MIN)
+
+    def test_a_map_at_the_wrong_size_fails(self):
+        path = self.dir / "small.png"
+        Image.new("L", (128, 128), 200).save(path)
+        got = verdicts.judge_depth(self.made["silhouette"], path)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("own size" in p for p in got["problems"]), got["problems"])
 
 
 if __name__ == "__main__":

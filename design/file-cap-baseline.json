@@ -1061,7 +1061,7 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 17389,
+    "bytes": 17398,
     "raises": [
       {
         "from": 11702,
@@ -1092,6 +1092,12 @@
         "to": 17389,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 17389,
+        "to": 17398,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
       }
     ]
   },
@@ -3135,7 +3141,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 36088,
+    "bytes": 36468,
     "raises": [
       {
         "from": 34503,
@@ -3148,6 +3154,12 @@
         "to": 36088,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 36088,
+        "to": 36468,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
       }
     ]
   },
@@ -3298,7 +3310,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 94926,
+    "bytes": 95175,
     "raises": [
       {
         "from": 85088,
@@ -3383,6 +3395,12 @@
         "to": 94926,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 94926,
+        "to": 95175,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
       }
     ]
   },
@@ -3400,7 +3418,7 @@
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 137081,
+    "bytes": 143055,
     "raises": [
       {
         "from": 126749,
@@ -3425,6 +3443,12 @@
         "to": 137081,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 137081,
+        "to": 143055,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
       }
     ]
   },
@@ -5242,13 +5266,19 @@
   },
   {
     "path": "tests/unit/test_driverid.py",
-    "bytes": 10173,
+    "bytes": 10174,
     "raises": [
       {
         "from": null,
         "to": 10173,
         "reason": "the carrier pins re-read for the composite case (issue #2894) carry the module over the cap as a new entry: core 97 and the panels leg gaining action:composite, with the addition's ground in the pin's docstring",
         "issue": "#2894"
+      },
+      {
+        "from": 10173,
+        "to": 10174,
+        "reason": "the depth build's fingerprint move (DD #1062): the move's pin attributes grow test_smoke.py, and the driver carrier census re-pin (99 -> 100 for the new depth case) grows test_driverid.py by one byte",
+        "issue": "#1062"
       }
     ]
   },
@@ -5429,6 +5459,18 @@
         "to": 11705,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      }
+    ]
+  },
+  {
+    "path": "tests/unit/test_geometric_judges.py",
+    "bytes": 10813,
+    "raises": [
+      {
+        "from": null,
+        "to": 10813,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
       }
     ]
   },
@@ -6256,7 +6298,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 787050,
+    "bytes": 787305,
     "raises": [
       {
         "from": null,
@@ -6365,6 +6407,12 @@
         "to": 787050,
         "reason": "DD #3041: the smoke fingerprint move's pin views",
         "issue": "#3041"
+      },
+      {
+        "from": 787050,
+        "to": 787305,
+        "reason": "the depth build's fingerprint move (DD #1062): the move's pin attributes grow test_smoke.py, and the driver carrier census re-pin (99 -> 100 for the new depth case) grows test_driverid.py by one byte",
+        "issue": "#1062"
       }
     ]
   },
@@ -7190,7 +7238,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29147,
+    "bytes": 29169,
     "raises": [
       {
         "from": 15793,
@@ -7233,6 +7281,12 @@
         "to": 29147,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 29147,
+        "to": 29169,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
       }
     ]
   },

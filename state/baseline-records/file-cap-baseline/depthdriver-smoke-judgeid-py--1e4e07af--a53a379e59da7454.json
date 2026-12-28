@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/smoke/judgeid.py"
+  },
+  "after": [
+    "263e6ed61aa4a5fc873373db18bb8a7c67baeb5ef6eec37aa0b89c682b8082f1"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/judgeid.py",
+    "bytes": 36468,
+    "raises": [
+      {
+        "from": 34503,
+        "to": 35005,
+        "reason": "the fingerprint's driver identity decomposes into named legs (issue #2601): the leg decomposition and its named extractions grow the five files the growth record declares",
+        "issue": "#2601"
+      },
+      {
+        "from": 35005,
+        "to": 36088,
+        "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
+        "issue": "#2954"
+      },
+      {
+        "from": 36088,
+        "to": 36468,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
+      }
+    ]
+  }
+}
