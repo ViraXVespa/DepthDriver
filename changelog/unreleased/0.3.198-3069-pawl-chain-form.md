@@ -1,0 +1,5 @@
+bump: patch
+kind: fixed
+ship: no
+
+- The baselines pawl's records judgment no longer refuses a sound landing for standing in history order (DD #3069). The landing store writes a branch's records in history order while the pawl's recomputation re-chained them in canonical order, so where crossing landings moved an entry a long-lived branch also moved, the branch's two records tied on weight and the digest ordered them reversed — the recomputation refused both, and the refusal masqueraded as a hand composition. The records half now judges the chain in the machinery's form: the added records a single-after chain from each entry's standing head, in the order they stand, with a history guard — the final record carries the entry's landed raises steps whole, in order, as a prefix — so a record that composes over the chain, breaks it, or truncates its history is still refused, and the growth half's recomputation stands untouched. The worker-discipline bullet's judgment passage is restated to the cured form in the same landing.
