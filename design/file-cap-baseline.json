@@ -6898,7 +6898,7 @@
   },
   {
     "path": "tools/baseline_growth.py",
-    "bytes": 16690,
+    "bytes": 16744,
     "raises": [
       {
         "from": null,
@@ -6929,12 +6929,18 @@
         "to": 16690,
         "reason": "the hand-chained --append retires; the landing assembly (--assemble) assigns each growth claim its from from the landing base's chain",
         "issue": "#2935"
+      },
+      {
+        "from": 16690,
+        "to": 16744,
+        "reason": "protocol/worker-discipline.md restated to the landing-head form (DD #3015): the changelog, baselines and render bullets state the assignment and render at the landing head; the replacement text is longer than the successor-PR text it retires",
+        "issue": "#3015"
       }
     ]
   },
   {
     "path": "tools/baseline_pawl.py",
-    "bytes": 55953,
+    "bytes": 55971,
     "raises": [
       {
         "from": null,
@@ -6971,6 +6977,12 @@
         "to": 55953,
         "reason": "the pawl restated to the claims form: the records grammar, digest and fold, the branch and landing change shapes, and the landed read's claims judgements",
         "issue": "#2935"
+      },
+      {
+        "from": 55953,
+        "to": 55971,
+        "reason": "protocol/worker-discipline.md restated to the landing-head form (DD #3015): the changelog, baselines and render bullets state the assignment and render at the landing head; the replacement text is longer than the successor-PR text it retires",
+        "issue": "#3015"
       }
     ]
   },
