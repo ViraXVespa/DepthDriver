@@ -34,7 +34,6 @@ cases:
   clip:
     covers: [clip]
     why: "dd clip edits work with this platform's ffmpeg"
-    known: ["macos=ViraXVespa/DepthDriver#3033"]
     needs: [ffmpeg]
     tests:
       - tests/unit/test_clip.py
