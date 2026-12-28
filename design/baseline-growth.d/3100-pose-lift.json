@@ -1,1 +1,1 @@
-[{"baseline":"design/file-cap-baseline.json","issue":"#3100","path":"depthdriver/drivers/poseframes.py","reason":"the lift check reads each side's main leg so a stray foot dot does not hide a lifted foot","to":12705}]
+[{"baseline":"design/file-cap-baseline.json","from":12054,"issue":"#3100","path":"depthdriver/drivers/poseframes.py","reason":"the lift check reads each side's main leg so a stray foot dot does not hide a lifted foot","to":12705}]

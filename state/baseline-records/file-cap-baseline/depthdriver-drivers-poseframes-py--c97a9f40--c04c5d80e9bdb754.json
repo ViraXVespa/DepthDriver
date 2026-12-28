@@ -4,9 +4,12 @@
   "key": {
     "path": "depthdriver/drivers/poseframes.py"
   },
+  "after": [
+    "19e038515430a7c7091d560ecb1092ff32305ccaf22808e2462a37921de3512a"
+  ],
   "entry": {
     "path": "depthdriver/drivers/poseframes.py",
-    "bytes": 13487,
+    "bytes": 15730,
     "raises": [
       {
         "from": null,
@@ -25,6 +28,12 @@
         "to": 13487,
         "reason": "a front map also asks the pose read for face points, so a back view fails the facing check",
         "issue": "#3105"
+      },
+      {
+        "from": 13487,
+        "to": 15730,
+        "reason": "the frame draw crops the approved figure and places it large on the plain ground",
+        "issue": "#3106"
       }
     ]
   }
