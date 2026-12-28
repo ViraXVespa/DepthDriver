@@ -50,6 +50,42 @@ def route_of(data: dict | None) -> str:
     return route if route in ROUTES else "mesh"
 
 
+def sprite_only(game) -> bool:
+    """Whether bodies here are 2D only (issue #3044): the project says
+    `[uses] bodies = "2d"`, or it says nothing and this machine's hardware
+    profile leaves the mesh kind out. Read once per loaded game."""
+    known = getattr(game, "_sprite_only", None)
+    if known is not None:
+        return known
+    bodies = ((getattr(game, "config", None) or {}).get("uses") or {}).get("bodies")
+    if bodies is not None:
+        found = str(bodies) == "2d"
+    else:
+        from depthdriver.config.host import load_host
+        from depthdriver.core import profiles
+
+        found = profiles.left_out("mesh", getattr(game, "models", {}), profiles.active(load_host())) is not None
+    try:
+        game._sprite_only = found
+    except AttributeError:
+        pass
+    return found
+
+
+def step_route(game, spec: dict, data: dict | None) -> str | None:
+    """The route one step of this game takes, or None when it has none.
+    Where bodies are 2D only, every step that needs a mesh is on the sprite route."""
+    if "mesh" in (spec.get("needs") or []) and sprite_only(game):
+        return "sprite"
+    return route_of(data) if route_field(spec) else None
+
+
+def routed(game, spec: dict, data: dict | None) -> dict:
+    """The step's data with the route it takes written in."""
+    route = step_route(game, spec, data)
+    return {**(data or {}), "route": route} if route else (data or {})
+
+
 def recorded_pictures(doc: dict, step: str) -> list[dict]:
     """The step's approved pictures as the record itself names them, in
     the order the record took them: each picture in the record's

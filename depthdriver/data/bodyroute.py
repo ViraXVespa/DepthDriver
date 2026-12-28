@@ -94,10 +94,10 @@ def build_sprite_read(store: Store, type_id: str, subject_id: str, step: str = "
     answered stand UNMEASURED with the reason."""
     doc = _doc(store, type_id, subject_id)
     spec = store.game.step_spec(type_id, step)
-    if not bodyroute.route_field(spec):
+    if bodyroute.step_route(store.game, spec, None) is None:
         raise ValueError(f"{type_id}/{step} declares no body route — its subjects "
                          f"finish the step on the mesh route, as always")
-    data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+    data = bodyroute.routed(store.game, spec, ((doc.get("sections") or {}).get(step) or {}).get("data"))
     if bodyroute.route_of(data) != "sprite":
         raise ValueError(f"{subject_id}'s {step} step is on the mesh route — "
                          f"set its route to sprite before taking a sprite read")
@@ -166,9 +166,10 @@ def sprite_read_view(store: Store, type_id: str, subject_id: str, step: str = "b
     doc = _doc(store, type_id, subject_id)
     spec = store.game.step_spec(type_id, step)
     data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
-    offered = bodyroute.route_field(spec)
+    route = bodyroute.step_route(store.game, spec, data)
+    data = bodyroute.routed(store.game, spec, data)
     return {"type": type_id, "id": subject_id, "step": step,
-            "route_option": offered,
-            "route": bodyroute.route_of(data) if offered else "mesh",
+            "route_option": route is not None,
+            "route": route or "mesh",
             "read": bodyroute.stored_read(doc, step),
             "read_current": bodyroute.current_read(doc, step, data) is not None}

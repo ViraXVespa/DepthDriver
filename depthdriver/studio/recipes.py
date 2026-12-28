@@ -63,7 +63,7 @@ class RecipesMixin:
         spec = self.game.step_spec(type_id, step)
         hidden = self.hidden_actions()
         actions = [{"id": a, "label": (self.commands.get(a) or {}).get("label") or a}
-                   for a in spec.get("actions") or [] if a not in hidden]
+                   for a in self.offered_actions({"id": step, "actions": spec.get("actions") or [], "needs": spec.get("needs")}, hidden, type_id)]
         source = self._recipe_source(type_id, step)
         out: dict = {"type": type_id, "step": step,
                      "type_label": self.game.types[type_id]["label"],

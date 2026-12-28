@@ -1612,6 +1612,11 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
     ok_sheets = lambda v: isinstance(v, list) and all(isinstance(i, (str, dict)) for i in v)  # noqa: E731
     if not ok_sheets(sheets):
         sheets = next((_section_data(doc, n, chosen)["sheets"] for n in chosen if ok_sheets(_section_data(doc, n, chosen).get("sheets"))), None)
+    packed = _packed_sheets(doc, chosen)
+    if packed and not isinstance(frames, dict):
+        frames = {clip: layout for clip, (_name, layout) in packed.items()}
+    if packed and not isinstance(sheets, list):
+        sheets = [{"clip": clip, "picture": name} for clip, (name, _layout) in packed.items()]
     if isinstance(frames, dict):
         exported["frames"] = frames
     if isinstance(sheets, list):
@@ -1638,6 +1643,60 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
     panels = _panel_set(doc, chosen)
     if panels is not None:
         exported["panels"] = panels
+    art = _art_rows(doc, chosen)
+    if art:
+        exported["art"] = art
+
+
+_ART_KINDS = {".png": "picture", ".jpg": "picture", ".jpeg": "picture", ".webp": "picture",
+              ".glb": "mesh", ".wav": "sound", ".ogg": "sound", ".flac": "sound", ".mp3": "sound",
+              ".mp4": "video", ".webm": "video", ".mov": "video"}
+
+
+def _art_rows(doc: dict, chosen: list[str]) -> list[dict]:
+    """One row per approved file kept in the subject's art folder on a carried
+    step, oldest first: {file, step, kind, view?, clip?, cue?, cmd?} (#3068)."""
+    from depthdriver.core import pictures as picreg
+
+    rows = []
+    for entry in picreg.registry(doc).values():
+        if not isinstance(entry, dict) or entry.get("state") != "approved" or not entry.get("kept"):
+            continue
+        if entry.get("step") not in chosen:
+            continue
+        name = Path(str(entry["kept"])).name
+        kind = _ART_KINDS.get(Path(name).suffix.lower())
+        if kind is None:
+            continue
+        row = {"file": name, "step": entry["step"], "kind": kind}
+        if entry.get("clip"):
+            row.update(kind="clip", clip=str(entry["clip"]))
+        elif entry.get("sheet_of"):
+            row.update(kind="sheet", clip=str(entry["sheet_of"]))
+        if isinstance(entry.get("sound"), dict) and entry["sound"].get("cue"):
+            row["cue"] = str(entry["sound"]["cue"])
+        if entry.get("view"):
+            row["view"] = str(entry["view"])
+        if entry.get("cmd"):
+            row["cmd"] = str(entry["cmd"])
+        rows.append((str(entry.get("at") or ""), row))
+    rows.sort(key=lambda r: r[0])
+    return [row for _at, row in rows]
+
+
+def _packed_sheets(doc: dict, chosen: list[str]) -> dict[str, tuple[str, dict]]:
+    """{clip: (file name, frame layout)} for each approved sheet the sheet
+    action packed on a carried step (issue #3049), while its clip stays approved."""
+    from depthdriver.core import pictures as picreg
+
+    entries = [e for e in picreg.registry(doc).values() if isinstance(e, dict) and e.get("state") == "approved"]
+    clips = {e.get("clip") for e in entries if e.get("clip")}
+    out: dict[str, tuple[str, dict]] = {}
+    for e in entries:
+        clip, layout, standing = e.get("sheet_of"), e.get("layout"), picreg.picture_file(e)
+        if clip in clips and isinstance(layout, dict) and standing and e.get("step") in chosen:
+            out[str(clip)] = (Path(str(standing)).name, layout)
+    return dict(sorted(out.items()))
 
 
 def _lifted_pictures(doc: dict) -> tuple[dict[str, dict],

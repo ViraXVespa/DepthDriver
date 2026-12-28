@@ -51,7 +51,7 @@ Direct3D stages capped at 1536. Picture sizes are not a hardware setting: they c
 
 | Profile | Status | What it picks | Out of reach |
 |---|---|---|---|
-| [macos-6gb](../profiles/macos-6gb.toml) | community, measured on a virtualized Apple M5 Pro | SSD-1B still and edit, SD 1.5 for reference pictures, SCUNet, Stable Audio, SAM 3.1 | multi-reference, inpaint, review, mesh, refine, tiles, frames, video |
+| [macos-6gb](../profiles/macos-6gb.toml) | community, measured on a virtualized Apple M5 Pro | SSD-1B still and edit, SD 1.5 for reference pictures, SCUNet, Stable Audio, SAM 3.1, BiRefNet v2 | multi-reference, inpaint, review, mesh, refine, tiles, frames, video |
 | [8gb](../profiles/8gb.toml) | community recommendation, **untested** | Klein 4B still, edit and multi-reference, Pixal3D mesh, Stable Audio | review, refine, video |
 | [12gb](../profiles/12gb.toml) | community recommendation, **untested** | Klein 4B still, edit and multi-reference, Hunyuan3D 2.1 mesh, Hi3D refine (tight), Stable Audio | review (Qwen3-VL is 12.5 GB), video |
 | [16gb](../profiles/16gb.toml) | **official baseline** (the numbers above) | Klein 4B still, edit and multi-reference, Qwen3-VL review, Hunyuan3D 2.1 mesh, Hi3D refine, Wan 2.2 5B video, Stable Audio | Wan 14B |

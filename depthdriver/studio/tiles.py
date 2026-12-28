@@ -477,6 +477,10 @@ class TilesMixin:
         job.emit("stage", "Trimming and centring", 30)
         src, picture = self._picked_picture(args, "to frame")
         doc = self._load(subject_id) if subject_id else None
+        used = []
+        if args.get("remove_background"):
+            picture, entry = self._without_background(job, subject_id, src, picture)
+            used.append(entry)
         res = chains.run_chain([{"op": "trim"}, {"op": "despeckle"}, {"op": "fit", "size": "canvas"}],
                                [picture], Context.for_game(self.game, doc["type"] if doc else None))
         out = res.items[0]
@@ -488,7 +492,8 @@ class TilesMixin:
         out.save(dest)
         job.emit("log", f"framed {out.width}x{out.height} from {src.name}")
         job.check_cancel()  # a cancel asked during the work keeps the result unregistered
-        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job),
+                **({"used": used} if used else {})}
 
     def _ingest(self, job: Job, subject_id: str, args: dict) -> dict:
         """Bring art made elsewhere in: slice the stored sheet by its declared
