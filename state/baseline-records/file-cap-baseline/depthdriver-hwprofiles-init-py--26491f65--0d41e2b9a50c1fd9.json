@@ -1,10 +1,12 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "bank",
+  "kind": "raise",
   "key": {
     "path": "depthdriver/hwprofiles/__init__.py"
   },
-  "after": [],
+  "after": [
+    "5535c1cc6786f6e6278d16159d613b794af7e1c67b9653eac556e27a915d7a4f"
+  ],
   "entry": {
     "path": "depthdriver/hwprofiles/__init__.py",
     "bytes": 17398,
