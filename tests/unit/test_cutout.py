@@ -187,6 +187,26 @@ class BuildRig(unittest.TestCase):
         self.assertEqual(len([c for c in fake.calls if c[0] == "edit"]), 3)
         self.assertEqual(report["parts"][1]["visible_px"], 23 * 51)  # torso fully visible
 
+    def test_a_part_count_stays_at_the_end_of_the_segment_ask(self):
+        self.assertEqual(cutout.segment_prompt("boot:2"), "boot of the character:2")
+        self.assertNotIn(":2", cutout.completion_prompt("boot:2"))
+
+    def test_parts_found_in_the_same_area_are_refused(self):
+        with mock.patch.dict(RAW, {p: RAW["torso"] for p in PARTS}):
+            with self.assertRaisesRegex(cutout.CutoutError, "same area"):
+                self.build(FakeRunner())
+
+    def test_a_repaint_workflow_leaves_parts_uncompleted(self):
+        from depthdriver.core import catalog
+        fake = FakeRunner()
+        game = SimpleNamespace(recipe=lambda *_: {})
+        with mock.patch.object(cutout.runner, "run", fake.run), \
+                mock.patch.object(cutout.runner, "choose", return_value=catalog.workflow("ssd-1b-edit")):
+            report = cutout.build_rig(game, self.src, PARTS, dest=self.tmp / "rig")
+        self.assertEqual([c for c in fake.calls if c[0] == "edit"], [])
+        self.assertFalse(any(p["completed"] for p in report["parts"]))
+        self.assertIn("ssd-1b-edit", report["problems"][0])
+
     def test_parts_that_share_a_layer_file_are_refused(self):
         with self.assertRaisesRegex(cutout.CutoutError, "left-arm.png"):
             self.build(FakeRunner(), parts=["left arm", "left-arm"])

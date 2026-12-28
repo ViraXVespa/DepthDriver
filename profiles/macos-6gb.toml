@@ -1,0 +1,51 @@
+# A community profile with its own measurements (issue #3035): a macOS cloud machine on Apple silicon
+# with 10 GB of unified memory, where ComfyUI gets a 6 GB budget. `dd setup --profile macos-6gb`
+# installs everything below. Peaks are the catalog's mps_mib figures (docs/macos-setup.md).
+schema = "dd.profile/1"
+id = "macos-6gb"
+label = "6 GB macOS (Apple Metal)"
+status = "community"
+vram_gb = 6
+ram_gb = 10
+about = "A macOS machine with 10 GB of unified memory: SSD-1B pictures, SD 1.5 for reference pictures, sound, cleanup and cutting out. 3D, review and video are out."
+measured_on = ["Apple M5 Pro (Virtual), 10 GB unified memory"]
+vendor = "apple"
+peaks = "mps"
+also = ["sd15", "sd15-edit"]
+
+[models]
+still = "ssd-1b"
+edit = "ssd-1b-edit"
+denoise = "scunet-denoise"
+audio = "stable-audio-3"
+segment = "sam3-segment"
+
+[why]
+still = "A smaller SDXL-family model at 1024x1024, SSD-1B measured 5,515 MiB. It draws from words alone; sd15 takes a reference picture."
+edit = "Same model as still: ssd-1b-edit measured 5,863 MiB."
+multi-ref-still = "Left out: no multi-reference setup fits this budget. Run sd15 with one reference picture instead."
+inpaint = "Left out: the inpaint setup is built on Qwen Image, which is far over this budget."
+denoise = "SCUNet measured 3,025 MiB."
+review = "Left out: the Qwen3-VL reviewer is far over this budget. The agent driving DepthDriver can review pictures itself."
+mesh = "Left out: no mesh setup in the catalog fits this budget."
+refine = "Left out: no refine setup in the catalog fits this budget."
+tile = "Left out: the tile setup is built on Qwen Image, which is far over this budget."
+wang-tile = "Left out: the tile-edge setup is built on Qwen Image, which is far over this budget."
+frames = "Left out: the frames setups are built on Z-Image Turbo, which is far over this budget."
+audio = "Stable Audio 3 measured 4,009 MiB."
+video = "Left out: the Wan 2.2 setup is far over this budget."
+segment = "SAM 3.1 measured 4,453 MiB."
+
+[offload]
+text_encoder = "gpu"
+free_between_families = true
+lowvram = false
+
+[comfy]
+repo = "https://github.com/Comfy-Org/ComfyUI"
+rev = "b893c8950700d42762c6ce08dbd7acf659a384be"
+python = "3.12"
+packages = ["torch==2.16.0", "torchvision==0.29.2", "torchaudio==2.11.1"]
+args = ["--use-pytorch-cross-attention", "--gpu-only", "--cache-classic"]
+env = { PYTORCH_MPS_HIGH_WATERMARK_RATIO = "0.8", PYTORCH_MPS_LOW_WATERMARK_RATIO = "0.6" }
+packs = ["dd_mps"]

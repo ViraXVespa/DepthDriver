@@ -119,7 +119,7 @@ class FilmMixin:
             recipe = self.game.recipe(doc["type"], step) or {}
             model_key = str(recipe.get("model") or "") or None
             try:
-                slots = runner.video_picture_slots(self.game, recipe_model=recipe.get("model"))
+                slots = runner.video_picture_slots(self.game, recipe_model=recipe.get("model"), host=self.host)
             except (runner.RunError, ValueError, OSError) as exc:
                 raise ApiError(400, str(exc)) from None
         else:
@@ -186,7 +186,7 @@ class FilmMixin:
                 before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
                 try:
                     if backend.id == "comfyui":
-                        rplan = runner.run(self.game, "video", client=self.comfy_client,
+                        rplan = runner.run(self.game, "video", host=self.host, client=self.comfy_client,
                                            dest=folder, type_id=doc["type"], step=step,
                                            subject=subject_id, fields=fields, images=frames,
                                            prompt=run_prompt or seg["prompt"],
@@ -198,7 +198,7 @@ class FilmMixin:
                     else:
                         from depthdriver.drivers import execute as execute_mod
 
-                        rplan = runner.run(self.game, "video", backend=backend,
+                        rplan = runner.run(self.game, "video", host=self.host, backend=backend,
                                            dest=folder, type_id=doc["type"], step=step,
                                            subject=subject_id, fields=fields, images=frames,
                                            prompt=run_prompt or seg["prompt"],

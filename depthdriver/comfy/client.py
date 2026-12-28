@@ -249,6 +249,24 @@ def _multipart(fields: dict[str, str], file_field: str, filename: str, raw: byte
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
+_COUNTER = re.compile(r"^(.*_)(\d{5})(_?)$")
+
+
+def _free_name(path: Path) -> Path:
+    """`path`, or the next free name beside it. Clearing a run's outputs
+    restarts ComfyUI's counter, so a later run reuses an earlier name (#3041)."""
+    if not path.exists():
+        return path
+    m = _COUNTER.match(path.stem)
+    n = int(m.group(2)) if m else 1
+    while True:
+        n += 1
+        stem = f"{m.group(1)}{n:05d}{m.group(3)}" if m else f"{path.stem}-{n}"
+        free = path.with_name(stem + path.suffix)
+        if not free.exists():
+            return free
+
+
 class Client:
     """One ComfyUI server. `notes_dir` (usually <wip>/_comfy) keeps the resident cache; None keeps none."""
 
@@ -590,7 +608,7 @@ class Client:
         folder.mkdir(parents=True, exist_ok=True)
         out = []
         for row in self.outputs(item, keys):
-            path = folder / Path(row["filename"]).name
+            path = _free_name(folder / Path(row["filename"]).name)
             path.write_bytes(self._fetch(row))
             out.append(path)
         return out

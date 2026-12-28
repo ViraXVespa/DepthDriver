@@ -29,6 +29,13 @@ on the 16 GB card at a measured peak just under it. The catalog keeps the distin
 Ceilings derived from measurements inherit their honesty: the tune ceiling was set from measured
 peaks, so a suggested size never promises memory the card does not have.
 
+## On Apple Metal, measure the process yourself
+
+ComfyUI's `/system_stats` on Metal reports the whole machine's memory, so a peak read from it is not
+the job's. The `macos-6gb` peaks were sampled from the ComfyUI process's own memory footprint and are
+recorded as `mps_mib` in the catalog. Metal also keeps a large cache unless it is capped, so a peak
+means little without the launch settings it was measured under ([macos-setup.md](../../macos-setup.md)).
+
 ## When a live result contradicts the catalog, re-measure
 
 Do not argue with a live run from the catalog, and do not edit the catalog from one surprised

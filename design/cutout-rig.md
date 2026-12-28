@@ -42,13 +42,18 @@ it is ever built.
    what the character is made of; nothing guesses the list itself.
 2. **Segmentation finds each part.** A segmentation model run locates
    each named part in the character picture and yields its mask.
+   The ask is a short noun phrase, `<part> of the character`, the form
+   SAM 3.1's 32-token text encoder reads; a part named `boot:2` finds
+   up to two. Two parts found in the same area refuse the rig (#3046).
 3. **An edit model redraws each part complete.** Each part is redrawn
    alone and *complete*, including the areas hidden behind other parts
    in the original picture, so the part can swing or rotate without a
    hole appearing where it was covered. The visible pixels stay as in
    the original; only the hidden areas are invented. Pixels no named
    part claims go to a `rest` layer at the back, so nothing from the
-   original picture is lost.
+   original picture is lost. A plain repaint edit workflow cannot
+   follow this ask, so on one the layers hold the visible parts only
+   and the report says so.
 4. **Aligned layers + parts data out.** The output is one full-canvas
    PNG per part (every layer the same canvas size, aligned by
    construction, so the layers stack back into the original picture),

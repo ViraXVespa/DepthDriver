@@ -33,6 +33,12 @@ The encoder runs once per prompt; the diffusion model runs every step. When a se
 profile's memory, moving the encoder is the first lever — before shrinking the picture or
 accepting a slower route.
 
+## A virtual GPU can compute wrongly without failing
+
+On a macOS cloud machine, SD 1.5 drew flat colour and SAM 3.1 returned empty masks, with no error.
+PyTorch's biased linear layer was wrong on that GPU. `comfy_nodes/dd_mps` tests for it and works
+around it. When a new machine's output is blank, compare one run on the CPU before blaming the model.
+
 ## What a fair comparison showed
 
 The starter-model comparison, run fairly (each model at its home size, same asks), is why the

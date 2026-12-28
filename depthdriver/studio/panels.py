@@ -211,7 +211,7 @@ class PanelsMixin:
                     continue
             before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
             try:
-                plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
+                plan = runner.run(self.game, kind, host=self.host, client=self.comfy_client, dest=folder,
                                   type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
                                   adjust=str(args.get("text") or "") if job.cmd == "variant" else material_words,
                                   prompt=run_prompt or panel_words or None, negative=run_negative, size=size,
@@ -316,7 +316,8 @@ class PanelsMixin:
         source, target = change
         recipe = self.game.recipe(doc["type"], step) or {}
         try:
-            w = runner.choose(self.game, "edit", recipe_model=recipe.get("model"))
+            w = runner.choose(self.game, "edit", recipe_model=recipe.get("model"),
+                              recipe_override=bool(recipe.get("model_override")), host=self.host)
         except runner.RunError:
             return None
         if not runner.is_sd_repaint(w):

@@ -76,6 +76,9 @@ def runtime_dir() -> Path:
     xdg = os.environ.get("XDG_RUNTIME_DIR")
     if xdg:
         return Path(xdg)
+    if sys.platform == "darwin":
+        # macOS has no /run, and its $TMPDIR is too long for a socket path.
+        return Path(f"/tmp/dd-{os.getuid()}")
     return Path(f"/run/user/{os.getuid()}")
 
 

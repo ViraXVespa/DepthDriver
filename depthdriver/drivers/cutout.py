@@ -49,6 +49,7 @@ SEGMENT_WORKFLOW = "sam3-segment"
 KEY = (255, 0, 255)
 _SLUG_OK = re.compile(r"[^a-z0-9]+")
 _SPLIT = re.compile(r"[\n,;]+")
+_COUNT = re.compile(r"^(.+?)\s*:\s*(\d+)$")  # `boot:2`: SAM 3.1 finds up to two
 
 
 class CutoutError(ValueError):
@@ -115,21 +116,34 @@ def _pivot(mask: np.ndarray, centroid: tuple[float, float]) -> list[int] | None:
 
 def segment_prompt(part: str) -> str:
     """The ask the segment run is given for one part: the part named in
-    the context of the whole it is cut from, and the boundary the cut
-    must respect. The run used to be given the bare part name — a noun
-    where an instruction should stand is not an ask at all: it leaves
-    the model to guess which picture, which whole, and where the part
-    ends (issue #2954, carrying the Author's sharpening on that card).
-    The completion prompt below already asks in this form; the segment
-    ask now carries the same context."""
-    return (f"Segment the {part} of the character in this picture. "
-            f"The mask covers the {part} only — it stops where the "
-            f"{part} ends and the rest of the character begins.")
+    the context of the whole it is cut from (issue #2954). SAM 3.1's text
+    encoder reads a short noun phrase of at most 32 tokens; a sentence of
+    instructions made it mask the whole character for every part (#3046)."""
+    m = _COUNT.match(part)
+    if m:
+        return f"{m.group(1)} of the character:{m.group(2)}"
+    return f"{part} of the character"
+
+
+SAME_MASK = 0.9  # two parts' masks overlapping this much are one mask
+
+
+def _same_masks(raw: dict[str, np.ndarray]) -> list[str]:
+    """The parts whose masks are all but the same as another part's."""
+    names = list(raw)
+    same: list[str] = []
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            union = np.count_nonzero(raw[a] | raw[b])
+            if union and np.count_nonzero(raw[a] & raw[b]) / union >= SAME_MASK:
+                same += [n for n in (a, b) if n not in same]
+    return same
 
 
 def completion_prompt(part: str) -> str:
     """What the edit run is asked for, in the shape the edit cases proved: one named
     change, everything else protected."""
+    part = _COUNT.sub(r"\1", part)
     return (f"Show only the {part} of this character, complete and whole, including the parts of the "
             f"{part} that are hidden behind the body. Keep the visible {part} exactly as it is, "
             f"remove everything else, and keep the background one flat magenta colour.")
@@ -222,6 +236,11 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
             raise CutoutError(f"the segmentation found no {part} in the picture — "
                               f"check the name against what the picture shows")
 
+    same = _same_masks(raw)
+    if same:
+        raise CutoutError(f"the segmentation found the same area for {', '.join(same)} — "
+                          "name each part by what it looks like, such as shirt or boot")
+
     # Front parts own the pixels they share with parts behind them.
     visible: dict[str, np.ndarray] = {}
     claimed_front = np.zeros_like(silhouette)
@@ -229,6 +248,20 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
         visible[part] = raw[part] & ~claimed_front
         claimed_front |= raw[part]
     claimed_any = claimed_front
+
+    repaint = None
+    if game is not None:
+        try:
+            recipe = game.recipe(type_id, step) or {}
+            chosen = runner.choose(game, "edit", workflow=edit_workflow, recipe_model=recipe.get("model"),
+                                   recipe_override=bool(recipe.get("model_override")))
+            if runner.is_sd_repaint(chosen):
+                repaint = chosen["id"]
+        except runner.RunError:
+            pass  # the completion run below names the refusal
+    if repaint:
+        problems.append(f"no part was completed: {repaint} repaints a picture and cannot follow "
+                        "the completion ask, so each layer holds the visible part only")
 
     entries: list[dict] = []
     for i, part in enumerate(parts):
@@ -260,27 +293,28 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
         sub_vis = vis[cy0:cy1, cx0:cx1]
         flat[sub_vis] = arr[cy0:cy1, cx0:cx1][sub_vis]
         Image.fromarray(flat.astype(np.uint8), "RGBA").convert("RGB").save(canvas)
-        try:
-            plan = runner.run(game, "edit", workflow=edit_workflow, client=client,
-                              dest=work / f"edit-{slug(part)}", type_id=type_id, step=step,
-                              subject=subject, images=[canvas], prompt=completion_prompt(part),
-                              seed=seed, cancelled=cancelled, solo=True)
-            runs.append((plan, plan.dest))
-            with Image.open(plan.dest) as im:
-                done = keyed(im.convert("RGB"))
-                done.load()
-            if done.size != (cx1 - cx0, cy1 - cy0):
-                done = done.resize((cx1 - cx0, cy1 - cy0), Image.LANCZOS)
-            done_arr = np.asarray(done).astype(np.int32)
-            comp = done_arr[:, :, 3] >= 128
-            layer[cy0:cy1, cx0:cx1][comp] = done_arr[comp]
-            layer[vis] = arr[vis]  # the visible pixels are the original's, byte for byte
-            completed = bool(comp.any())
-            if not completed:
-                problems.append(f"the {part}'s completion came back empty — the edit model returned "
-                                f"only the flat key colour, no part; its layer holds the visible part only")
-        except (ValueError, ComfyError) as exc:
-            problems.append(f"the {part} was not completed ({exc}); its layer holds the visible part only")
+        if not repaint:
+            try:
+                plan = runner.run(game, "edit", workflow=edit_workflow, client=client,
+                                  dest=work / f"edit-{slug(part)}", type_id=type_id, step=step,
+                                  subject=subject, images=[canvas], prompt=completion_prompt(part),
+                                  seed=seed, cancelled=cancelled, solo=True)
+                runs.append((plan, plan.dest))
+                with Image.open(plan.dest) as im:
+                    done = keyed(im.convert("RGB"))
+                    done.load()
+                if done.size != (cx1 - cx0, cy1 - cy0):
+                    done = done.resize((cx1 - cx0, cy1 - cy0), Image.LANCZOS)
+                done_arr = np.asarray(done).astype(np.int32)
+                comp = done_arr[:, :, 3] >= 128
+                layer[cy0:cy1, cx0:cx1][comp] = done_arr[comp]
+                layer[vis] = arr[vis]  # the visible pixels are the original's, byte for byte
+                completed = bool(comp.any())
+                if not completed:
+                    problems.append(f"the {part}'s completion came back empty — the edit model returned "
+                                    f"only the flat key colour, no part; its layer holds the visible part only")
+            except (ValueError, ComfyError) as exc:
+                problems.append(f"the {part} was not completed ({exc}); its layer holds the visible part only")
         out = dest / f"{slug(part)}.png"
         Image.fromarray(layer.astype(np.uint8), "RGBA").save(out)
         layer_mask = layer[:, :, 3] >= 128

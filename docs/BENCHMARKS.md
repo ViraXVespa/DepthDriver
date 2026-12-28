@@ -118,7 +118,7 @@ prompt, negative, seed, size, workflow, settings — never reconstructed.
 `dd bench --report` prints the score table and, per setup:
 
 - **A hardware-profile fit**: the smallest shipped profile (8 / 12 / 16 /
-  24 GB) whose card holds the setup's measured peak, next to the peak the
+  24 GB; vendor profiles such as `macos-6gb` are left out) whose card holds the setup's measured peak, next to the peak the
   catalog records. This is the landing step for benchmark measurements,
   the way `dd smoke --vram` is for smoke's: the report never writes the
   catalog or a profile — promoting a number stays a deliberate edit.

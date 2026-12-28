@@ -78,6 +78,17 @@ _WORKFLOW_PURPOSE_B = {
             "when the picture is that bottle, centred on a plain white "
             "background, and nothing else. It is wrong when the object is a "
             "different one, is missing, or the picture carries extras."),
+    "ssd-1b": ("This case proves the SSD-1B still workflow draws the named object "
+               "from words alone. It takes in the bottle prompt, and the result is "
+               "right when the picture is that bottle, centred on a plain white "
+               "background, and nothing else. It is wrong when the object is a "
+               "different one, is missing, or the picture carries extras."),
+    "ssd-1b-edit": ("This case proves the SSD-1B edit workflow repaints the test "
+                    "card from a description of the card itself. The result is right "
+                    "when the picture is the described card: the four named shapes in "
+                    "their named colours on the green background, flat and clean. It "
+                    "is wrong when a shape, a colour or the background differs, or "
+                    "anything extra appears."),
     "proportion-fix": ("This case proves the proportion-fix workflow fills a "
                        "masked region with the plain background around it and "
                        "nothing else. It takes in the test card with a disc "

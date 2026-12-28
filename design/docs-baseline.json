@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 20785,
+    "bytes": 20805,
     "raises": [
       {
         "from": null,
@@ -314,6 +314,12 @@
         "to": 20785,
         "reason": "DD #3051: the MCP shell client",
         "issue": "#3051"
+      },
+      {
+        "from": 20785,
+        "to": 20805,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -475,7 +481,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 81938,
+    "bytes": 83172,
     "raises": [
       {
         "from": 99404,
@@ -710,6 +716,12 @@
         "to": 81938,
         "reason": "DD #3051: the MCP shell client",
         "issue": "#3051"
+      },
+      {
+        "from": 81938,
+        "to": 83172,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -899,7 +911,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21211,
+    "bytes": 21432,
     "raises": [
       {
         "from": null,
@@ -1182,6 +1194,12 @@
         "to": 21211,
         "reason": "DD #3051: the MCP shell client",
         "issue": "#3051"
+      },
+      {
+        "from": 21211,
+        "to": 21432,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
@@ -1223,7 +1241,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 28101,
+    "bytes": 28544,
     "raises": [
       {
         "from": 16885,
@@ -1332,6 +1350,12 @@
         "to": 28101,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 28101,
+        "to": 28544,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   },
