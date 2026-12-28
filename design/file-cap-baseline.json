@@ -2125,15 +2125,9 @@
     "raises": [
       {
         "from": null,
-        "to": 17389,
-        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
-        "issue": "#1794"
-      },
-      {
-        "from": 17389,
         "to": 17398,
-        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
-        "issue": "#1062"
+        "reason": "DD #1794 M3: the hardware-profiles module stands as its own package, banked at its merged measure \u2014 main's evolution of the module (the macos-6gb profile, the generic() rename, installs, and the depth build's growth) carried whole into the package, its importers composed at their standing sizes",
+        "issue": "#1794"
       }
     ]
   },
