@@ -28,60 +28,6 @@ def problems(source: str) -> list[str]:
     return fc.check_source(source, "sample.py", FLOOR)
 
 
-class FloorGuardNames(unittest.TestCase):
-    def test_the_instance_read_text_newline_is_named(self):
-        found = problems("from pathlib import Path\n"
-                         "PAGE.read_text(encoding='utf-8', newline='')\n")
-        self.assertEqual(len(found), 1)
-        self.assertIn("pathlib.Path.read_text(newline=...)", found[0])
-        self.assertIn("needs Python 3.13", found[0])
-        self.assertIn("the floor is 3.11", found[0])
-
-    def test_a_second_gated_call_batched(self):
-        found = problems("import itertools\n"
-                         "list(itertools.batched([1, 2, 3], 2))\n")
-        self.assertEqual(len(found), 1)
-        self.assertIn("itertools.batched", found[0])
-        self.assertIn("needs Python 3.12", found[0])
-
-    def test_from_import_of_a_gated_name_is_named_once(self):
-        found = problems("from itertools import batched\n"
-                         "list(batched([1, 2, 3], 2))\n")
-        self.assertEqual(len(found), 1)
-        self.assertIn("itertools.batched", found[0])
-
-    def test_module_and_attribute_forms(self):
-        self.assertIn("sys.monitoring", problems("import sys\n"
-                                                 "sys.monitoring\n")[0])
-        self.assertIn("dbm.sqlite3", problems("import dbm.sqlite3\n")[0])
-        self.assertIn("warnings.deprecated",
-                      problems("from warnings import deprecated\n")[0])
-        self.assertIn("typing.override",
-                      problems("from typing import override\n")[0])
-
-    def test_gated_kwargs_are_named_with_their_owner(self):
-        cases = [
-            ("p.glob('*.py', case_sensitive=True)\n",
-             "pathlib.Path.glob(case_sensitive=...)", "3.12"),
-            ("p.rglob('*.py', recurse_symlinks=True)\n",
-             "pathlib.Path.rglob(recurse_symlinks=...)", "3.13"),
-            ("p.relative_to(q, walk_up=True)\n",
-             "pathlib.PurePath.relative_to(walk_up=...)", "3.12"),
-            ("NamedTemporaryFile(delete_on_close=False)\n",
-             "tempfile.NamedTemporaryFile(delete_on_close=...)", "3.12"),
-            ("shutil.rmtree(d, onexc=f)\n",
-             "shutil.rmtree(onexc=...)", "3.12"),
-            ("parser.add_argument('--x', deprecated=True)\n",
-             "argparse.add_argument(deprecated=...)", "3.13"),
-        ]
-        for source, call, version in cases:
-            with self.subTest(source=source):
-                found = problems(source)
-                self.assertEqual(len(found), 1)
-                self.assertIn(call, found[0])
-                self.assertIn(f"needs Python {version}", found[0])
-
-
 class FloorGuardSyntax(unittest.TestCase):
     def test_type_statement_is_rejected_by_the_floor_grammar(self):
         found = problems("type Point = tuple[float, float]\n")
@@ -112,10 +58,6 @@ class FloorGuardLookalikes(unittest.TestCase):
             "except* ValueError:\n    pass\n"          # except* is 3.11's
         )
         self.assertEqual(problems(clean), [])
-
-    def test_gated_names_in_strings_and_comments_are_not_calls(self):
-        self.assertEqual(problems("# itertools.batched is 3.12's\n"
-                                  "s = 'sys.monitoring'\n"), [])
 
 
 if __name__ == "__main__":

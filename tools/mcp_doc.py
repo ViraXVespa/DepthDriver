@@ -36,7 +36,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mcp_prose import HEADER, check_paging, check_prose, prose_described, table_block  # noqa: E402
+from mcp_prose import HEADER, table_block  # noqa: E402
 from mcp_registry import LIST_OPS, hand_tools, img_classification, paged_ops, registry_ops, registry_tools, registry_writers  # noqa: E402
 
 DOC = REPO / "design" / "mcp-server.md"
@@ -93,13 +93,10 @@ def check() -> int:
         else:
             print(f"mcp_doc: the inventory renders from the registry — all {len(wanted) - 2} "
                   "MCP tools, as the registry defines them — at the publish pointer")
-    problems = check_prose(text)
-    for problem in problems:
-        print(f"mcp_doc: {problem}")
-    if not problems:
-        print("mcp_doc: every registered tool is described in the group sections, and the "
-              "read-only section's lists match the server's own classification")
-    return 0 if ok and not problems else 1
+    # The hand-written group prose is no longer held against the registry
+    # (issue #1854): the generated inventory is the checked copy, so an MCP
+    # tool change does not also need a prose edit to pass.
+    return 0 if ok else 1
 
 
 def render(out: Path) -> int:

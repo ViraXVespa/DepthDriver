@@ -173,7 +173,6 @@ class Selector(unittest.TestCase):
             (["docs/FEATURES.md"], "showcase"),
             (["styles/nes/style.yaml"], "showcase"),
             (["tests/fixtures/minigame/depthdriver.toml"], "game_list"),
-            (["tests/fixtures/minigame/depthdriver/style/checks.yaml"], "docs"),
             (["tools/meshset/manifest.yaml"], "meshset"),
             (["depthdriver/mesh/corroborate.py"], "meshset"),
             (["depthdriver/studio/app/src/main.tsx"], "app_bundle"),

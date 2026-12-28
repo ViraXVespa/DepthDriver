@@ -12,14 +12,12 @@ Since the publish form (issue #2937) the table is not committed: the
 committed docs/CLI.md carries a marker-delimited pointer where the
 table stands, and the table renders at the publish.
 
-- `python tools/cli_doc.py` checks the committed file — the pointer
+- `python tools/cli_doc.py` checks the committed file: the pointer
   stands, no command table stands committed, the table renders from
-  the parser — AND the command list in cli/main.py's own module
-  docstring against the parser (issue #1289: the docstring had drifted
-  to 10 of 28 commands, a surviving second copy this check did not
-  cover).
-- `python tools/cli_doc.py --write` rewrites the docstring list in
-  place (the table has no in-place form any more).
+  the parser. The command list that cli/main.py's module docstring
+  once carried — a third copy, guarded since issue #1289 — is deleted
+  rather than guarded (issue #1854).
+- `python tools/cli_doc.py --write` has nothing left to write and says so.
 - `python tools/cli_doc.py --render PATH` writes CLI.md with the table
   spliced at the pointer — the publish's copy.
 
@@ -73,56 +71,6 @@ def table_block(text: str) -> tuple[int, int] | None:
     return None
 
 
-def docstring_commands(path: Path | None = None) -> list[str] | None:
-    """The command names cli/main.py's module docstring enumerates, in
-    its order, or None when the docstring does not enumerate any."""
-    import ast
-
-    tree = ast.parse((path or MAIN_PY).read_text(encoding="utf-8"))
-    doc = ast.get_docstring(tree) or ""
-    for line in doc.splitlines():
-        line = line.strip()
-        if line.startswith("The `dd` command:"):
-            listed = line.split(":", 1)[1].strip().rstrip(".")
-            return [name.strip() for name in listed.split(",") if name.strip()]
-    return None
-
-
-def check_docstring() -> int:
-    listed = docstring_commands()
-    if listed is None:
-        print("cli_doc: cli/main.py's docstring enumerates no commands; nothing to check")
-        return 0
-    wanted = [name for name, _help in commands()]
-    if listed == wanted:
-        print(f"cli_doc: cli/main.py's docstring lists all {len(wanted)} dd commands, as the parser defines them")
-        return 0
-    for name in wanted:
-        if name not in listed:
-            print(f"cli_doc: {name} is a dd command but is missing from cli/main.py's docstring")
-    for name in listed:
-        if name not in wanted:
-            print(f"cli_doc: cli/main.py's docstring lists {name}, which is not a dd command")
-    if set(listed) == set(wanted):
-        print("cli_doc: cli/main.py's docstring names every command but not in the parser's order")
-    print("cli_doc: run `python tools/cli_doc.py --write` to regenerate the docstring list")
-    return 1
-
-
-def write_docstring() -> int:
-    text = MAIN_PY.read_text(encoding="utf-8")
-    wanted = ", ".join(name for name, _help in commands())
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        if line.startswith('"""The `dd` command:'):
-            lines[i] = f'"""The `dd` command: {wanted}."""'
-            MAIN_PY.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            print("cli_doc: cli/main.py's docstring list regenerated from the parser")
-            return 0
-    print("cli_doc: cli/main.py's docstring enumerates no commands; not writing")
-    return 0
-
-
 def marker_block(text: str) -> tuple[int, int] | None:
     """(start, end) line indexes spanning the pointer's markers, or None."""
     lines = text.splitlines()
@@ -145,9 +93,7 @@ def render_document(text: str) -> str | None:
 
 
 def check() -> int:
-    table_rc = check_table()
-    docstring_rc = check_docstring()
-    return 1 if (table_rc or docstring_rc) else 0
+    return check_table()
 
 
 def check_table() -> int:
@@ -166,7 +112,9 @@ def check_table() -> int:
 
 
 def write() -> int:
-    return write_docstring()
+    print("cli_doc: nothing to write — the command table renders at the publish, "
+          "and cli/main.py's docstring no longer lists commands (issue #1854)")
+    return 0
 
 
 def render(out: Path) -> int:
@@ -182,8 +130,8 @@ def render(out: Path) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Check docs/CLI.md's publish pointer and cli/main.py's docstring list, --write the docstring list, or --render CLI.md with its table spliced in.")
-    ap.add_argument("--write", action="store_true", help="rewrite cli/main.py's docstring command list from the parser instead of checking it")
+    ap = argparse.ArgumentParser(description="Check docs/CLI.md's publish pointer, or --render CLI.md with its table spliced in.")
+    ap.add_argument("--write", action="store_true", help="kept for compatibility; there is no committed list to rewrite")
     ap.add_argument("--render", type=Path, metavar="PATH", help="write CLI.md with the command table spliced at the pointer to PATH (the publish's copy)")
     args = ap.parse_args()
     if args.render:

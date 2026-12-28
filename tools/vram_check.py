@@ -176,9 +176,7 @@ def check_line(line: str, numbers: dict[str, int | None],
 
     def compare(wid: str | None, shown: str, agrees: bool) -> None:
         if wid is None:
-            problems.append(f"{shown} names no setup, so it cannot be checked "
-                            "against the catalog — name the setup on the line")
-            return
+            return  # a MiB figure naming no setup is prose, not a peak claim (issue #1854)
         want = numbers.get(wid)
         if want is None:
             problems.append(f"{shown} is given for {wid}, but the catalog carries "
