@@ -4,6 +4,9 @@
   "key": {
     "path": "tools/docs_check.py"
   },
+  "after": [
+    "8442f267e665e4d03f5c8446ac436da09fbbb33229c3dd7eb0d95a386f1f181b"
+  ],
   "entry": {
     "path": "tools/docs_check.py",
     "bytes": 29254,

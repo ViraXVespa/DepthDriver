@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/hwprofiles/__init__.py"
   },
+  "after": [
+    "207c29874dc29320e6d47bc5e3ecb1a78a6c61f632818a0974b6ae60fef1b4db"
+  ],
   "entry": {
     "path": "depthdriver/hwprofiles/__init__.py",
     "bytes": 17780,

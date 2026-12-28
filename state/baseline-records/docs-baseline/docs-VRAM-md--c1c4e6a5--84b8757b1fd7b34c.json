@@ -4,6 +4,9 @@
   "key": {
     "path": "docs/VRAM.md"
   },
+  "after": [
+    "66aadd5a19030125bbf51b6efad86bab1fc15364e34e9ebeaec56dcf7cc3a176"
+  ],
   "entry": {
     "path": "docs/VRAM.md",
     "bytes": 10446,

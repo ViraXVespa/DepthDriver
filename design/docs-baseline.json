@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22117,
+    "bytes": 22198,
     "raises": [
       {
         "from": null,
@@ -356,6 +356,12 @@
         "to": 22117,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 22117,
+        "to": 22198,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
       }
     ]
   },
@@ -959,7 +965,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21539,
+    "bytes": 21603,
     "raises": [
       {
         "from": null,
@@ -1260,6 +1266,12 @@
         "to": 21539,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 21539,
+        "to": 21603,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
       }
     ]
   },
@@ -1675,7 +1687,7 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 10430,
+    "bytes": 10446,
     "raises": [
       {
         "from": 8744,
@@ -1700,6 +1712,12 @@
         "to": 10430,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 10430,
+        "to": 10446,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
       }
     ]
   },
@@ -1800,6 +1818,18 @@
         "to": 10413,
         "reason": "Issue #2320's loosening restates the generated-files row for the retired hand-written PRE dicts",
         "issue": "#2320"
+      }
+    ]
+  },
+  {
+    "path": "docs/macos-setup.md",
+    "bytes": 8112,
+    "raises": [
+      {
+        "from": null,
+        "to": 8112,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
       }
     ]
   },

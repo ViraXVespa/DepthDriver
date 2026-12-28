@@ -1,16 +1,17 @@
 {
-  "baseline": "design/file-cap-baseline.json",
+  "baseline": "design/docs-baseline.json",
   "kind": "bank",
   "key": {
-    "path": "depthdriver/drivers/poseframes.py"
+    "path": "docs/macos-setup.md"
   },
+  "after": [],
   "entry": {
-    "path": "depthdriver/drivers/poseframes.py",
-    "bytes": 22555,
+    "path": "docs/macos-setup.md",
+    "bytes": 8112,
     "raises": [
       {
         "from": null,
-        "to": 22555,
+        "to": 8112,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
       }
