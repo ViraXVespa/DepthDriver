@@ -156,6 +156,7 @@ line.
 | test_material_maps | Imaging | `tests/unit/test_material_maps.py` |
 | test_material_maps_functions | Imaging | `tests/unit/test_material_maps_functions.py` |
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
+| test_mcp_approvals | MCP server | `tests/unit/test_mcp_approvals.py` |
 | test_mcp_client | MCP server | `tests/unit/test_mcp_client.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
@@ -167,6 +168,7 @@ line.
 | test_meshset | Repo tooling | `tests/unit/test_meshset.py` |
 | test_message_scan | Repo tooling | `tests/unit/test_message_scan.py` |
 | test_migrations | Core store & flow | `tests/unit/test_migrations.py` |
+| test_model_prompts | Style | `tests/unit/test_model_prompts.py` |
 | test_module_shadow | Package shell | `tests/unit/test_module_shadow.py` |
 | test_nodes | ComfyUI client | `tests/unit/test_nodes.py` |
 | test_normal_map | Imaging | `tests/unit/test_normal_map.py` |
@@ -236,6 +238,7 @@ line.
 | test_smoke_why | Smoke | `tests/unit/test_smoke_why.py` |
 | test_sound_classes | Package shell | `tests/unit/test_sound_classes.py` |
 | test_sound_finish | Package shell | `tests/unit/test_sound_finish.py` |
+| test_sprite_trial_fixes | Drivers | `tests/unit/test_sprite_trial_fixes.py` |
 | test_stageqa | Imaging | `tests/unit/test_stageqa.py` |
 | test_stale_start | Smoke | `tests/unit/test_stale_start.py` |
 | test_storage_backends | Core store & flow | `tests/unit/test_storage_backends.py` |

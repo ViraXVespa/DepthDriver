@@ -1,0 +1,22 @@
+# Shorter starter prompts for a model family that reads long ones badly (issue #3050).
+# style/model_prompts.py uses them only where the project's own text is still the starter's.
+schema: dd.model-prompts/1
+families:
+  ssd-1b:
+    # Stands in for the starter [style].prompt when no style pack is named.
+    style: "2D game sprite, cartoon art."
+    # Stands in for the starter recipes' shared closing words on an isolated subject.
+    background: "(solid magenta background)"
+    # Stands in for the starter recipe of one step.
+    recipes:
+      character/body: "(solid magenta background), full body, front view."
+      character/model: "(solid magenta background), full body, front view."
+      npc/body: "(solid magenta background), full body, front view."
+      enemy/description: "(solid magenta background), full body, front view."
+      sub-boss/description: "(solid magenta background), full body, front view."
+      boss/description: "(solid magenta background), full body, front view."
+      character/portrait: "(solid magenta background), head and shoulders portrait, facing forward."
+      npc/portrait: "(solid magenta background), head and shoulders portrait, facing forward."
+      item/art: "(solid magenta background), three-quarter view."
+      equipment/skin: "(solid magenta background), three-quarter view."
+      resource/art: "(solid magenta background), three-quarter view."

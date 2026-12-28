@@ -103,6 +103,9 @@ prompts:
 - {prompt: "Show the actual rows inside one section of the Build list", type: should, expect: [build_section]}
 - {prompt: "List the open spec items with their milestone, area, priority and needs", type: should, expect: [roadmap]}
 - {prompt: "Show one spec item in full, exactly as written in the spec file", type: should, expect: [roadmap_item]}
+- {prompt: "Finish this subject's Start step so the step after it can begin", type: should, expect: [step_finish]}
+- {prompt: "Reopen this subject's finished body step so it can change again", type: should, expect: [step_reopen]}
+- {prompt: "Judge this picture of the subject: approve it, or reject it", type: should, expect: [picture_judge]}
 - {prompt: "Validate the whole game and its catalogs and report the problems, notes and whether it is ok", type: should, expect: [check]}
 - {prompt: "Which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale or never run?", type: should, expect: [smoke_coverage]}
 - {prompt: "Is the seamless tile workflow's smoke coverage stale, or has it passed a real run since it last changed?", type: near-miss, expect: [smoke_coverage]}

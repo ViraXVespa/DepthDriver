@@ -100,5 +100,6 @@ Writes are off unless the server starts with `--write`. A job on the ComfyUI rou
 a stdio session ends when that session ends. Keep the session open until the job finishes, or use
 the shell client.
 
-Finishing a step and approving a picture still happen in `dd studio` (issue #3043).
-`generate generate_start` runs a step's generation without that gate.
+`jobs job_start` follows the Studio's step order. Finish each step with `build step_finish`,
+beginning with `start`, and approve a job's pictures with `build picture_judge`. `build step_reopen`
+reopens a finished step. `generate generate_start` runs a step's generation without that gate.

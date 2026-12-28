@@ -4,7 +4,7 @@
   ],
   "note": "DD #3035 saved the SSD-1B still and edit workflows for the macos-6gb profile. An action case covers every saved workflow of its kind, so the still-kind action cases' fingerprints now cover the new still file; nothing those cases run changed. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3035_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 142,
   "supersedes": {
     "action:composite": "880736f98851d0fc",
     "action:generate@biome/art": "5b472a41b3c36e3d",

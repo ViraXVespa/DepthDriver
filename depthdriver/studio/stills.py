@@ -362,7 +362,7 @@ class StillsMixin:
                         "clauses": review.get("clauses") or {}})
         return out
 
-    def set_still_state(self, subject_id: str, body: dict) -> dict:
+    def set_still_state(self, subject_id: str, body: dict, by: str | None = None) -> dict:
         from depthdriver.core import pictures as picreg
         from depthdriver.studio.backend import ApiError, infer_view, normalize_view, who
         doc = self._load(subject_id)
@@ -416,7 +416,7 @@ class StillsMixin:
         picreg.judge(doc, entry, state,
                      view=view if has_view else entry.get("view"),
                      step=step or entry.get("step"),
-                     kept=kept, by=who())
+                     kept=kept, by=by or who())
         self.store.save(doc, propagate=False)
         return {"path": rel, "state": state, "view": entry.get("view") or infer_view(rel),
                 "kept": entry.get("kept") if state == "approved" else None,
