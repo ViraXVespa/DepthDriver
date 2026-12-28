@@ -1,6 +1,6 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "raise",
+  "kind": "shrink",
   "key": {
     "path": "depthdriver/studio/stills.py"
   },
@@ -34,9 +34,9 @@
       },
       {
         "from": 24312,
-        "to": 24336,
-        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
-        "issue": "#1794"
+        "to": 24341,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
       }
     ]
   }

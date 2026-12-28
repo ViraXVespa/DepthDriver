@@ -260,6 +260,20 @@ checks:
       - "design/file-cap-baseline.json|depthdriver/core/typedrift.py"
       - "design/file-cap-baseline.json|typedrift.py"
       - "design/prove_rules.yaml|depthdriver/core/typedrift.py"
+      # The same stage removed depthdriver/core/profiles.py
+      # — the hardware profiles stand in their own package
+      # now. Its name survives in the file-cap baseline's
+      # standing entry for the file and the reasons recorded
+      # on it and on other entries, and in the growth record
+      # of issue #1950 and the ledger it renders, where it
+      # names what was true then, not a module anything
+      # still imports. Those surviving namings are confessed
+      # here, file by file — this ruleset's own naming of
+      # it, in this confession, included; any other naming
+      # of the removed module is drift and fails.
+      - "design/baseline-growth.json|depthdriver/core/profiles.py"
+      - "design/file-cap-baseline.json|depthdriver/core/profiles.py"
+      - "design/prove_rules.yaml|depthdriver/core/profiles.py"
   docs-size:
     # The sweep limit stands declared here deliberately:
     # the docs-size check reads the limit from this file

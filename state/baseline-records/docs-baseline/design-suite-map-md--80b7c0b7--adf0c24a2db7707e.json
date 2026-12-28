@@ -1,0 +1,307 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "design/suite-map.md"
+  },
+  "entry": {
+    "path": "design/suite-map.md",
+    "bytes": 21442,
+    "raises": [
+      {
+        "from": null,
+        "to": 18852,
+        "reason": "the suite-to-address record (issue #2367, plan step 38): every suite in the stated population naming the row it proves, in the code-map's record shape; the record enters the docs baseline at its landing size (its population read at landing: 204 unit modules, 233 entries), denominated in design/baseline-growth.d/2367-suite-map.json",
+        "issue": "#2367"
+      },
+      {
+        "from": 18728,
+        "to": 18812,
+        "reason": "the merge of main (issue #2539's camera direction) into the film build (issue #2542): the regenerated inventories and the suite record re-derived on the merged tree",
+        "issue": "#2542"
+      },
+      {
+        "from": 18812,
+        "to": 18945,
+        "reason": "the code map and suite map gain the detail tooling rows (issue #2585)",
+        "issue": "#2585"
+      },
+      {
+        "from": 18945,
+        "to": 19011,
+        "reason": "the lip-sync path lands (issue #2545): the suite record names the new unit module, recomposed over this merge at its composed size",
+        "issue": "#2545"
+      },
+      {
+        "from": 18878,
+        "to": 18959,
+        "reason": "the treatments suite joins the suite record (design/suite-map.md names tests/unit/test_treatments.py)",
+        "issue": "#2550"
+      },
+      {
+        "from": 18075,
+        "to": 18156,
+        "reason": "the suite record names the running-lock test module this change adds (issue #1862)",
+        "issue": "#1862"
+      },
+      {
+        "from": 18156,
+        "to": 18232,
+        "reason": "the suite record names the new unit module test_module_shadow (issue #1867, in-PR cure for the floor red), restated at the merge-up over the running-lock row: the merged record carries both rows",
+        "issue": "#1867"
+      },
+      {
+        "from": 18232,
+        "to": 18290,
+        "reason": "issue #1779: the code map gains the config/uses.py tick on the Config & host row and the suite record gains the test_uses row, growing design/code-map.md and design/suite-map.md by their lines",
+        "issue": "#1779"
+      },
+      {
+        "from": 18290,
+        "to": 18387,
+        "reason": "issue #2546: the suite map gains the test_derivations row \u2014 the derivations suite proves the Style, Core store & flow and MCP server rows",
+        "issue": "#2546"
+      },
+      {
+        "from": 18387,
+        "to": 18537,
+        "reason": "the sound slice's generated surfaces: the code-map sync records sound_classes.py and sound_finish.py on the Package shell row, and the suite record names the slice's two test modules (DD #2702, DD #2703)",
+        "issue": "#2702"
+      },
+      {
+        "from": 18537,
+        "to": 18597,
+        "reason": "DD #2720: the suite record gains the test_agentrun row the SuiteMapAgreement pin requires (growth record design/baseline-growth.d/2720-suite-map-row.json)",
+        "issue": "#2720"
+      },
+      {
+        "from": 18597,
+        "to": 18658,
+        "reason": "the suite record gains the test_rigset row (DD #2708)",
+        "issue": "#2708"
+      },
+      {
+        "from": 18658,
+        "to": 18728,
+        "reason": "the rig seat (DD #2709): the suite record gains the test_rig_judge row",
+        "issue": "#2709"
+      },
+      {
+        "from": 18728,
+        "to": 18818,
+        "reason": "the dd check sweep guards (issue #1897): the suite map names the new test module \u2014 growth declared in design/baseline-growth.d/1897-check-sweep-guards.json",
+        "issue": "#1897"
+      },
+      {
+        "from": 18818,
+        "to": 18904,
+        "reason": "DD #2543's sound cues on the third merged pair: sizes re-derived from the merged tree against the two landings' recorded claims",
+        "issue": "#2543"
+      },
+      {
+        "from": 18904,
+        "to": 18962,
+        "reason": "the suite record names the walkthrough's test module (DD #1783)",
+        "issue": "#1783"
+      },
+      {
+        "from": 18962,
+        "to": 19039,
+        "reason": "suite-map row for the Studio use-gating tests (issue #1780)",
+        "issue": "#1780"
+      },
+      {
+        "from": 19039,
+        "to": 19113,
+        "reason": "smoke setup-fit: SMOKE.md paragraph, suite-map row, runner fit split, new gating tests (issue #1781)",
+        "issue": "#1781"
+      },
+      {
+        "from": 19113,
+        "to": 19175,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
+      },
+      {
+        "from": 19175,
+        "to": 19355,
+        "reason": "design/file-cap-baseline.json",
+        "issue": "#2523"
+      },
+      {
+        "from": 19355,
+        "to": 19423,
+        "reason": "DD #2397/#2399: the board's two cures grow the suite and the suite record; declared in design/baseline-growth.d/2397-2399-smoke-signals.json",
+        "issue": "#2399"
+      },
+      {
+        "from": 19355,
+        "to": 19432,
+        "reason": "DD #2864: design/code-map.md rises by the derivation tool's place in the Repo tooling row (design/baseline-growth.d/2864-code-map-board-list-row.json); design/suite-map.md rises by the board list test module's row (design/baseline-growth.d/2864-suite-map-board-list-row.json)",
+        "issue": "#2864"
+      },
+      {
+        "from": 19432,
+        "to": 19500,
+        "reason": "DD #2864 merge-up over PR #2857: the union rises of the regenerated code map (PR #2857's tools/smoke_signals.py in the Repo tooling row; design/baseline-growth.d/2864-code-map-merge-union.json) and the merged suite record (PR #2857's test_smoke_signals row; design/baseline-growth.d/2864-suite-map-merge-union.json), over both landings' banked claims",
+        "issue": "#2864"
+      },
+      {
+        "from": 19500,
+        "to": 19560,
+        "reason": "the host-stack course's cures in flight (issue #2828): the recreation backfill carries the host stack, the fingerprint move's pin attributes, the suite-map row and the code-map tick for the new module",
+        "issue": "#2828"
+      },
+      {
+        "from": 19560,
+        "to": 19662,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_pictures_registry_legacy.py, beside test_pictures_registry (DD #2023)",
+        "issue": "#2023"
+      },
+      {
+        "from": 19662,
+        "to": 19731,
+        "reason": "DD #2895 typesetting leg, restated at the merge-up: the registrations and regenerated records over current main",
+        "issue": "#2895"
+      },
+      {
+        "from": 19731,
+        "to": 19853,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 19662,
+        "to": 19734,
+        "reason": "DD #2893: the suite record gains the test_typedrift row \u2014 the new unit module the SuiteMapAgreement pin requires the record to name",
+        "issue": "#2893"
+      },
+      {
+        "from": 19734,
+        "to": 19803,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2895's typesetting landing (PR #2921) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 19853,
+        "to": 19925,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #1795's layer-guard landing (PR #2924) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 19853,
+        "to": 19943,
+        "reason": "the suite record names the sibling test module this cut creates, tests/unit/test_material_maps_functions.py, beside test_material_maps (DD #2023), restated at the merge-ups over DD #2895's, DD #1795's and DD #2896's landings: the merged record carries every row",
+        "issue": "#2023"
+      },
+      {
+        "from": 19943,
+        "to": 20015,
+        "reason": "merge-up union at DD #2893's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023's material-maps landing (PR #2927) and this change's raises standing together",
+        "issue": "#2893"
+      },
+      {
+        "from": 19662,
+        "to": 19742,
+        "reason": "the prove registry moves to design/affected.yaml: the declaration reader and the coupled-answer delegation land in the selector, and its tests re-derive on the declaration (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 19943,
+        "to": 20023,
+        "reason": "the merge composes DD #2925's declaration re-derivation with DD #1795's layers guard pins and rows, landed in the same act (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 20023,
+        "to": 20095,
+        "reason": "the merge composes DD #2925's declaration work with the main-side doc growth landed since (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 20095,
+        "to": 20186,
+        "reason": "the suite record gains the test_panel_composite row (issue #2894): the composite flow's unit module named in the Unit section, as the suite-map agreement pins require",
+        "issue": "#2894"
+      },
+      {
+        "from": 20186,
+        "to": 20274,
+        "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_smoke_signals_primitive.py, beside test_smoke_signals",
+        "issue": "#2023"
+      },
+      {
+        "from": 20274,
+        "to": 20347,
+        "reason": "DD #2023 course 4: the suite record names the sibling test module this cut creates, tests/unit/test_hardware_shapes.py, beside test_hardware",
+        "issue": "#2023"
+      },
+      {
+        "from": 20347,
+        "to": 20488,
+        "reason": "the declared_deps guard's registration (issue #2946): the suite record gains the test_declared_extras row, restated at the merge-up over DD #2023 course 4's landings \u2014 the merged record carries both sides' rows",
+        "issue": "#2946"
+      },
+      {
+        "from": 20186,
+        "to": 20255,
+        "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
+        "issue": "#2897"
+      },
+      {
+        "from": 20347,
+        "to": 20416,
+        "reason": "merge-up union at DD #2897's landing: the docs-size baseline re-derived over the union of both landings' claims \u2014 DD #2023 course 4's code-map and suite-map rows (PR #2966) and this change's rows standing together",
+        "issue": "#2897"
+      },
+      {
+        "from": 20488,
+        "to": 20557,
+        "reason": "the declared_deps guard's registration (issue #2946): the suite record's test_declared_extras row, restated at the merge-up over DD #2897's and DD #1794's landings \u2014 the merged record carries every side's rows",
+        "issue": "#2946"
+      },
+      {
+        "from": 20557,
+        "to": 20639,
+        "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
+        "issue": "#2954"
+      },
+      {
+        "from": 20639,
+        "to": 20732,
+        "reason": "the renders-at-the-publish adoption (DD #2937): docs/GAMERIGHT.md's roadmap-gate passage re-stated in the publish form",
+        "issue": "#2937"
+      },
+      {
+        "from": 20732,
+        "to": 21007,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
+      },
+      {
+        "from": 21007,
+        "to": 21144,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 21144,
+        "to": 21211,
+        "reason": "DD #3051: the MCP shell client",
+        "issue": "#3051"
+      },
+      {
+        "from": 21211,
+        "to": 21432,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
+      },
+      {
+        "from": 21432,
+        "to": 21442,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

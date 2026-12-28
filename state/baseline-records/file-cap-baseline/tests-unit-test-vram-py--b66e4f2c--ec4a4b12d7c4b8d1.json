@@ -1,6 +1,6 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "raise",
+  "kind": "shrink",
   "key": {
     "path": "tests/unit/test_vram.py"
   },
@@ -16,9 +16,9 @@
       },
       {
         "from": 12142,
-        "to": 12167,
-        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
-        "issue": "#1794"
+        "to": 12170,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
       }
     ]
   }
