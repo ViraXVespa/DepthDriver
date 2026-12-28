@@ -4,9 +4,12 @@
   "key": {
     "path": "depthdriver/studio/picchecks.py"
   },
+  "after": [
+    "f3906b05c4f5094946a778623f8feadcf8e4edfd99dab9b2c193eeb1588ee3e8"
+  ],
   "entry": {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 98819,
+    "bytes": 99379,
     "raises": [
       {
         "from": 88940,
@@ -67,6 +70,12 @@
         "to": 98819,
         "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
         "issue": "#3090"
+      },
+      {
+        "from": 98819,
+        "to": 99379,
+        "reason": "the pose-frame driver holds the walk maps, the lift check, the facing check and the plain-ground cut",
+        "issue": "#3094"
       }
     ]
   }

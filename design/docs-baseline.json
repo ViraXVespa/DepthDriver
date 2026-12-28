@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 21233,
+    "bytes": 21314,
     "raises": [
       {
         "from": null,
@@ -326,6 +326,12 @@
         "to": 21233,
         "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
         "issue": "#1794"
+      },
+      {
+        "from": 21233,
+        "to": 21314,
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
+        "issue": "#3090"
       }
     ]
   },
@@ -929,7 +935,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21442,
+    "bytes": 21506,
     "raises": [
       {
         "from": null,
@@ -1224,6 +1230,12 @@
         "to": 21442,
         "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
         "issue": "#1794"
+      },
+      {
+        "from": 21442,
+        "to": 21506,
+        "reason": "pose frames workflows, the pose judge, the plain-ground cut, and the cleared-output retry",
+        "issue": "#3090"
       }
     ]
   },
@@ -1621,7 +1633,7 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 10417,
+    "bytes": 10379,
     "raises": [
       {
         "from": 8744,
