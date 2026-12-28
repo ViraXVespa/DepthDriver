@@ -20,10 +20,12 @@ cases:
   glyph-font:
     covers: [package-shell]
     why: "glyph text is drawn at its size on this platform"
+    known: ["macos=ViraXVespa/DepthDriver#3030"]
     tests: [tests/platform_checks.py::GlyphFont]
   watch-lock:
     covers: [smoke]
     why: "the smoke watch lock reads a process start on this platform"
+    known: ["macos=ViraXVespa/DepthDriver#3031"]
     tests: [tests/platform_checks.py::WatchLock]
   init-walk:
     covers: [cli]
@@ -33,6 +35,7 @@ cases:
   clip:
     covers: [clip]
     why: "dd clip edits work with this platform's ffmpeg"
+    known: ["macos=ViraXVespa/DepthDriver#3033"]
     needs: [ffmpeg]
     tests:
       - tests/unit/test_clip.py
@@ -75,5 +78,6 @@ cases:
   encoding:
     covers: [game-data]
     why: "the training job script gives its Python children a UTF-8 environment (#2684)"
+    known: ["macos=ViraXVespa/DepthDriver#3032"]
     tests:
       - tests/unit/test_train.py
