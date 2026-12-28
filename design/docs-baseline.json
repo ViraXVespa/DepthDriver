@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 20805,
+    "bytes": 20886,
     "raises": [
       {
         "from": null,
@@ -320,6 +320,18 @@
         "to": 20805,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 20805,
+        "to": 20822,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
+      },
+      {
+        "from": 20822,
+        "to": 20886,
+        "reason": "code-map row names the two split smoke tables",
+        "issue": "#3090"
       }
     ]
   },
@@ -1591,7 +1603,7 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 10417,
+    "bytes": 10379,
     "raises": [
       {
         "from": 8744,

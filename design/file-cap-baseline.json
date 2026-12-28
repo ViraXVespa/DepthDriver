@@ -491,7 +491,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 38297,
+    "bytes": 38694,
     "raises": [
       {
         "from": 28750,
@@ -522,6 +522,12 @@
         "to": 38297,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 38297,
+        "to": 38694,
+        "reason": "retry a cached run whose output file was already cleared",
+        "issue": "#3093"
       }
     ]
   },
@@ -1061,7 +1067,7 @@
   },
   {
     "path": "depthdriver/core/profiles.py",
-    "bytes": 17398,
+    "bytes": 17406,
     "raises": [
       {
         "from": 11702,
@@ -1098,6 +1104,12 @@
         "to": 17398,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
+      },
+      {
+        "from": 17398,
+        "to": 17406,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
       }
     ]
   },
@@ -1781,7 +1793,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 33132,
+    "bytes": 34465,
     "raises": [
       {
         "from": null,
@@ -1836,6 +1848,12 @@
         "to": 33132,
         "reason": "issue #2916: the run-output clearing discipline \u2014 host.py gains the output-folder derivation; client.py the output account and clearing act; backends.py the funnel's clearing hook; review.py the ask's clearing; the four test files their clearing tests",
         "issue": "#2916"
+      },
+      {
+        "from": 33132,
+        "to": 34465,
+        "reason": "retry a cached run whose output file was already cleared",
+        "issue": "#3093"
       }
     ]
   },
@@ -3141,7 +3159,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 36468,
+    "bytes": 36656,
     "raises": [
       {
         "from": 34503,
@@ -3160,6 +3178,12 @@
         "to": 36468,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
+      },
+      {
+        "from": 36468,
+        "to": 36656,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
       }
     ]
   },
@@ -3310,7 +3334,7 @@
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 95175,
+    "bytes": 95283,
     "raises": [
       {
         "from": 85088,
@@ -3401,6 +3425,12 @@
         "to": 95175,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
+      },
+      {
+        "from": 95175,
+        "to": 95283,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
       }
     ]
   },
@@ -3418,7 +3448,7 @@
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 143055,
+    "bytes": 145065,
     "raises": [
       {
         "from": 126749,
@@ -3449,6 +3479,12 @@
         "to": 143055,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
+      },
+      {
+        "from": 143055,
+        "to": 145065,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
       }
     ]
   },
@@ -3770,7 +3806,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 95180,
+    "bytes": 98556,
     "raises": [
       {
         "from": 88940,
@@ -3825,6 +3861,12 @@
         "to": 95180,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 95180,
+        "to": 98556,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
       }
     ]
   },
@@ -6304,7 +6346,7 @@
   },
   {
     "path": "tests/unit/test_smoke.py",
-    "bytes": 787305,
+    "bytes": 787602,
     "raises": [
       {
         "from": null,
@@ -6419,6 +6461,12 @@
         "to": 787305,
         "reason": "the depth build's fingerprint move (DD #1062): the move's pin attributes grow test_smoke.py, and the driver carrier census re-pin (99 -> 100 for the new depth case) grows test_driverid.py by one byte",
         "issue": "#1062"
+      },
+      {
+        "from": 787305,
+        "to": 787602,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
       }
     ]
   },
@@ -7250,7 +7298,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29169,
+    "bytes": 29223,
     "raises": [
       {
         "from": 15793,
@@ -7299,6 +7347,12 @@
         "to": 29169,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
+      },
+      {
+        "from": 29169,
+        "to": 29223,
+        "reason": "pose frames workflows, the pose judge, and the code-map row",
+        "issue": "#3090"
       }
     ]
   },

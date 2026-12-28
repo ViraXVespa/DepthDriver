@@ -4,9 +4,12 @@
   "key": {
     "path": "design/code-map-rows.md"
   },
+  "after": [
+    "50e6857d9bb1da45aeb0dbd0084e268dbe01a012f322e935730f827f1b7d523c"
+  ],
   "entry": {
     "path": "design/code-map-rows.md",
-    "bytes": 20886,
+    "bytes": 20822,
     "raises": [
       {
         "from": null,
@@ -54,12 +57,6 @@
         "from": 20805,
         "to": 20822,
         "reason": "pose frames workflows, the pose judge, and the code-map row",
-        "issue": "#3090"
-      },
-      {
-        "from": 20822,
-        "to": 20886,
-        "reason": "code-map row names the two split smoke tables",
         "issue": "#3090"
       }
     ]
