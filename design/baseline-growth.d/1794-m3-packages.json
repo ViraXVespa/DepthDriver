@@ -164,8 +164,8 @@
   "baseline": "design/file-cap-baseline.json",
   "issue": "#1794",
   "path": "tests/unit/test_smoke.py",
-  "reason": "the M3 fingerprint move's pin attribute (PRE_1794_M3_ACTION_FINGERPRINTS) joins TerritoryCaseTests (issue #1794)",
-  "to": 787130
+  "reason": "the M3 fingerprint move's pin attributes (PRE_1794_M3_ACTION_FINGERPRINTS, PRE_1794_M3_TERRITORY_ACTION_FINGERPRINTS, PRE_1794_M3_WORKFLOW_FINGERPRINTS) join TerritoryCaseTests (issue #1794)",
+  "to": 787320
  },
  {
   "baseline": "design/file-cap-baseline.json",
