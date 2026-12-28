@@ -4,9 +4,6 @@
   "key": {
     "path": "tests/unit/test_packs.py"
   },
-  "after": [
-    "64c940952e27a335ed65c262c27ebfe776bd34b9f7857de1b8ea066ccd9dc90c"
-  ],
   "entry": {
     "path": "tests/unit/test_packs.py",
     "bytes": 33331,
@@ -30,9 +27,9 @@
         "issue": "#1816"
       },
       {
-        "from": 33237,
+        "from": 33242,
         "to": 33331,
-        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
     ]

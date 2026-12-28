@@ -1,15 +1,12 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "shrink",
+  "kind": "raise",
   "key": {
     "path": "depthdriver/cli/main.py"
   },
-  "after": [
-    "48312effc1e324e38404602db6c48df3a80275e9996a1198635605f2931a40d0"
-  ],
   "entry": {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68501,
+    "bytes": 68511,
     "raises": [
       {
         "from": 51536,
@@ -225,6 +222,12 @@
         "from": 68480,
         "to": 68506,
         "reason": "DD #1794 M3: cli/main.py's imports re-point at the moved modules (buildlist, hwprofiles, skills, status, typedrift, flow) and its keyset gate's profiles import follows the move \u2014 the split import lines run longer than the core imports they replace, on the merged tree",
+        "issue": "#1794"
+      },
+      {
+        "from": 68506,
+        "to": 68511,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
     ]

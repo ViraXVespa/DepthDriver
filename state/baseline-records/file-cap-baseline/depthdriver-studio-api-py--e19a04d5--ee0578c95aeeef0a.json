@@ -1,15 +1,12 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "raise",
+  "kind": "shrink",
   "key": {
     "path": "depthdriver/studio/api.py"
   },
-  "after": [
-    "c54624ad3c142949f3dfab472b26bcd67e494ae533eb6024457bb1e1ac16709b"
-  ],
   "entry": {
     "path": "depthdriver/studio/api.py",
-    "bytes": 40756,
+    "bytes": 40752,
     "raises": [
       {
         "from": 23790,
@@ -58,12 +55,6 @@
         "to": 41053,
         "reason": "issue #2896: refs.py gains the plate form \u2014 is_plate, cast_types, the plate readers and plate_ref, the tree's plates section; server.py, api.py, cli.py and the two test modules grow with the surfaces and their tests",
         "issue": "#2896"
-      },
-      {
-        "from": 40749,
-        "to": 40756,
-        "reason": "DD #1794 M4: the gate cures' re-points \u2014 the studio api's comment names the registry's new home, and the candidateset tool imports the shipped catalog from its package",
-        "issue": "#1794"
       }
     ]
   }

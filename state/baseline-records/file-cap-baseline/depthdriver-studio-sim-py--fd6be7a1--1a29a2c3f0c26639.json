@@ -4,9 +4,6 @@
   "key": {
     "path": "depthdriver/studio/sim.py"
   },
-  "after": [
-    "b65b4614adc10ad51ffd861482790c88abbcb52abd2154d92c7c12e9aa6d69a8"
-  ],
   "entry": {
     "path": "depthdriver/studio/sim.py",
     "bytes": 51269,
@@ -60,9 +57,9 @@
         "issue": "#1794"
       },
       {
-        "from": 51259,
+        "from": 51264,
         "to": 51269,
-        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
     ]

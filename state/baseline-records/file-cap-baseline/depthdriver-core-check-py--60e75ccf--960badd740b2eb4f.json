@@ -1,12 +1,9 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "shrink",
+  "kind": "raise",
   "key": {
     "path": "depthdriver/core/check.py"
   },
-  "after": [
-    "a2f5bd3aad6c3c4287242b6d71e35673e0b664b18d9dd4d77de56dac1f8586b2"
-  ],
   "entry": {
     "path": "depthdriver/core/check.py",
     "bytes": 20492,
@@ -121,8 +118,8 @@
       },
       {
         "from": 20459,
-        "to": 20497,
-        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "to": 20492,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
     ]

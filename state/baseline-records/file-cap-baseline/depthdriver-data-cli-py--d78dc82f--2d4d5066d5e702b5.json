@@ -1,15 +1,12 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "shrink",
+  "kind": "raise",
   "key": {
     "path": "depthdriver/data/cli.py"
   },
-  "after": [
-    "9f5e44bb35697e95852709a0e04c6550cf95517cb239bf5851873e33ad6b8a7a"
-  ],
   "entry": {
     "path": "depthdriver/data/cli.py",
-    "bytes": 128446,
+    "bytes": 128456,
     "raises": [
       {
         "from": 103812,
@@ -129,6 +126,12 @@
         "from": 127797,
         "to": 128451,
         "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
+        "issue": "#1794"
+      },
+      {
+        "from": 128451,
+        "to": 128456,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
     ]

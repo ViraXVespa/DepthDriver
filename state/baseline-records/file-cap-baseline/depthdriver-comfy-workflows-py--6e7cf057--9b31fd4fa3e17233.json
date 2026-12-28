@@ -4,12 +4,9 @@
   "key": {
     "path": "depthdriver/comfy/workflows.py"
   },
-  "after": [
-    "40b224f51d9a812fdaacf87f10ee4014b9a7ecfda9256d74f3d060b07be31425"
-  ],
   "entry": {
     "path": "depthdriver/comfy/workflows.py",
-    "bytes": 41526,
+    "bytes": 41521,
     "raises": [
       {
         "from": 38374,
@@ -25,8 +22,8 @@
       },
       {
         "from": 41517,
-        "to": 41526,
-        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "to": 41521,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
     ]
