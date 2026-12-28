@@ -4,10 +4,6 @@
   "key": {
     "path": "tools/affected_tests.py"
   },
-  "after": [
-    "05184aaa772560486e1589722b12f548ec88e215c6a7698de4b3621096230799",
-    "22d22e0a07a450ccb8319bc46365e462d736ddde4739a1d981e831df73bcbedb"
-  ],
   "entry": {
     "path": "tools/affected_tests.py",
     "bytes": 43400,
@@ -117,7 +113,7 @@
       {
         "from": 43317,
         "to": 43400,
-        "reason": "DD #3095 slice 2's failure specimen (issue #3110): a record chaining from two heads \u2014 a fork, not a chaining",
+        "reason": "DD #3095 slice 2's failure specimen (issue #3110): the claim re-stated in claim form after the fork record's refusal at the board (PR #3111) \u2014 the raise is the specimen's own record growth",
         "issue": "#3110"
       }
     ]
