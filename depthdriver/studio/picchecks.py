@@ -1421,6 +1421,11 @@ class PictureChecksMixin:
             if held is None:
                 raise ApiError(502, f"frame {i + 1} missed its pose map after {poseframes.POSE_TRIES} draws "
                                     f"(overlap {last_overlap:.2f})")
+            try:
+                held = poseframes.cut_to_plain(
+                    self.game, held, work / f"plain-{i}", client=self.comfy_client)
+            except RuntimeError as exc:
+                raise ApiError(502, str(exc)) from None
             with Image.open(held) as im:
                 frames.append(im.convert("RGBA"))
         aligned, align_report = stack.align(frames, mode="baseline")

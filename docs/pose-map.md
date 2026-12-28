@@ -86,8 +86,10 @@ drawn again.
 
 The pose map steers the pose. The clothes come from the prompt and the
 reference picture. A frame asked only for a plain background still
-painted a room. The frames draw adds "plain flat medium gray
-background, empty studio backdrop, no scenery" and avoids interior,
-room, window, columns, stone hall, furniture, detailed background,
-scenery and landscape. Check that the ground behind the figure is that
-plain ground.
+painted a room, and a walk frame still painted a banner. The frames
+draw asks for "plain flat medium gray background, empty studio
+backdrop, no scenery" and avoids interior, room, window, columns,
+stone hall, furniture, detailed background, scenery and landscape.
+After the pose holds, the saved `sam3-segment` workflow finds the
+character and the figure is placed on plain gray ground. Check that
+the ground behind the figure is that plain ground.

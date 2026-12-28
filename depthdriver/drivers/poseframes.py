@@ -26,6 +26,7 @@ PLAIN_NEGATIVE = (
     "interior, room, window, columns, stone hall, furniture, "
     "detailed background, scenery, landscape"
 )
+PLAIN_RGB = (168, 168, 168)
 
 # OpenPose body order, canvas 512. Each row is x, y. Scores are 1.
 _WALK = (
@@ -173,6 +174,46 @@ def read_pose(game, picture: Path, dest: Path, *, client=None) -> Path:
         type_id="character", step="animation", images=[picture],
     )
     return _saved(plan)
+
+
+def composite_plain(frame: Path, mask: Path, dest: Path) -> Path:
+    """The figure from the mask, placed on plain gray ground."""
+    with Image.open(frame) as im:
+        picture = im.convert("RGBA")
+    with Image.open(mask) as im:
+        alpha = im.convert("L")
+    if alpha.size != picture.size:
+        alpha = alpha.resize(picture.size, Image.NEAREST)
+    arr = np.asarray(alpha)
+    grown = arr.copy()
+    grown[1:, :] = np.maximum(grown[1:, :], arr[:-1, :])
+    grown[:-1, :] = np.maximum(grown[:-1, :], arr[1:, :])
+    grown[:, 1:] = np.maximum(grown[:, 1:], arr[:, :-1])
+    grown[:, :-1] = np.maximum(grown[:, :-1], arr[:, 1:])
+    share = float((arr > 127).mean())
+    if share < 0.02 or share > 0.85:
+        raise RuntimeError("the character mask did not cover the figure")
+    picture.putalpha(Image.fromarray(grown))
+    ground = Image.new("RGBA", picture.size, PLAIN_RGB + (255,))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    Image.alpha_composite(ground, picture).convert("RGB").save(dest)
+    return dest
+
+
+def cut_to_plain(game, frame: Path, dest: Path, *, client=None) -> Path:
+    """Cut the figure with the segment workflow and place it on plain ground.
+
+    A pose frame can still paint scenery behind the figure (issue #3091).
+    The saved sam3-segment workflow finds the character. The mask is the
+    cut; the ground behind it is plain gray."""
+    from depthdriver.drivers import run as runner
+
+    dest.mkdir(parents=True, exist_ok=True)
+    plan = runner.run(
+        game, "segment", workflow="sam3-segment", client=client, dest=dest / "mask",
+        type_id="character", step="animation", images=[frame], prompt="the character",
+    )
+    return composite_plain(frame, _saved(plan), dest / "plain.png")
 
 
 def draw_frame(game, reference: Path, pose_map: Path, dest: Path, *, prompt: str,

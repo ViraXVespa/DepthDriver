@@ -11,4 +11,6 @@ macos-6gb machine under the profile's Metal caps: pose-draw 516 MiB,
 sdpose 5,614 MiB, sd15-pose-frames 5,893 MiB. A repeated run whose cached output was
 already cleared draws again and saves a new file. A pose frame
 asked for plain ground is drawn with that ask and an avoid-list
-for rooms and scenery.
+for rooms and scenery. After the pose holds, the figure is cut
+with sam3-segment and placed on plain gray ground. That segment
+run peaked at 3,985 MiB on the macos-6gb machine.
