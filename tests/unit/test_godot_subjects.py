@@ -9,8 +9,8 @@ from PIL import Image, ImageDraw
 
 from depthdriver import PKG_DIR
 from depthdriver.config.load import load_game
-from depthdriver.core import bodyroute
-from depthdriver.core.jobs import Job
+from depthdriver import bodyroute
+from depthdriver.jobs import Job
 from depthdriver.data.bodyroute import build_sprite_read
 from depthdriver.drivers import spriteanim
 from depthdriver.godot.importer import import_content

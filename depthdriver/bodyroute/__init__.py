@@ -73,7 +73,7 @@ def sprite_only(game) -> bool:
         found = str(bodies) == "2d"
     else:
         from depthdriver.config.host import load_host
-        from depthdriver.core import profiles
+        from depthdriver import hwprofiles as profiles
 
         found = profiles.left_out("mesh", getattr(game, "models", {}), profiles.active(load_host())) is not None
     try:

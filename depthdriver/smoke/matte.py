@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from depthdriver.core.notproven import not_proven
+from depthdriver.notproven import not_proven
 
 MATTE_NOT_PROVEN = [
     "Whether the mask's edges are tight enough to cut a sprite from — the check proves the mask covers the figure's place, not the quality of its edge.",

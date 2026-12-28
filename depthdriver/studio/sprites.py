@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from depthdriver.core import bodyroute, flow
-from depthdriver.core.jobs import Job
+from depthdriver import bodyroute, flow
+from depthdriver.jobs import Job
 
 
 class SpritesMixin:
@@ -108,7 +108,7 @@ class SpritesMixin:
         from PIL import Image
 
         from depthdriver.comfy.client import ComfyCancelled
-        from depthdriver.core.jobs import Cancelled
+        from depthdriver.jobs import Cancelled
         from depthdriver.drivers import run as runner
         from depthdriver.studio.backend import ApiError
 

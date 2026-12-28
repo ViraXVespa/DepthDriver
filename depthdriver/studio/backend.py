@@ -181,7 +181,7 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         not refused (what stays reachable by a direct ask is the
         card's undecided point, and hiding is the decided scope)."""
         from depthdriver.config.uses import effective_uses
-        from depthdriver.core import bodyroute
+        from depthdriver import bodyroute
 
         uses = effective_uses(self.game, self.profile)
         out: dict[str, str] = {}
