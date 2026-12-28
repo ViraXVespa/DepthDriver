@@ -1591,7 +1591,7 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 10417,
+    "bytes": 10395,
     "raises": [
       {
         "from": 8744,
@@ -1643,7 +1643,7 @@
   },
   {
     "path": "docs/field-notes/README.md",
-    "bytes": 4041,
+    "bytes": 4038,
     "raises": [
       {
         "from": null,
@@ -1655,7 +1655,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 10160,
+    "bytes": 10065,
     "raises": [
       {
         "from": 8167,

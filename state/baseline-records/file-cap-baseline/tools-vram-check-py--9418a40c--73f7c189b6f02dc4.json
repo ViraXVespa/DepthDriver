@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tools/vram_check.py"
+  },
+  "after": [
+    "fb744d8e1e10c852d631249ca9c5164a663c30e1b2c49ffcd111c8f0a9bf0f28"
+  ],
+  "entry": {
+    "path": "tools/vram_check.py",
+    "bytes": 17657,
+    "raises": [
+      {
+        "from": null,
+        "to": 17152,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      },
+      {
+        "from": 17152,
+        "to": 17746,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      }
+    ]
+  }
+}

@@ -149,7 +149,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68480,
+    "bytes": 68220,
     "raises": [
       {
         "from": 51536,
@@ -4564,7 +4564,7 @@
   },
   {
     "path": "tests/unit/test_affected_tests.py",
-    "bytes": 29580,
+    "bytes": 29499,
     "raises": [
       {
         "from": null,
@@ -5206,7 +5206,7 @@
   },
   {
     "path": "tests/unit/test_docs_check.py",
-    "bytes": 19101,
+    "bytes": 16972,
     "raises": [
       {
         "from": null,
@@ -6766,7 +6766,7 @@
   },
   {
     "path": "tests/unit/test_vram.py",
-    "bytes": 12170,
+    "bytes": 12121,
     "raises": [
       {
         "from": null,
@@ -6802,7 +6802,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 42725,
+    "bytes": 42439,
     "raises": [
       {
         "from": 25726,
@@ -7178,7 +7178,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29147,
+    "bytes": 26368,
     "raises": [
       {
         "from": 15793,
@@ -7226,7 +7226,7 @@
   },
   {
     "path": "tools/docs_gen.py",
-    "bytes": 18376,
+    "bytes": 16119,
     "raises": [
       {
         "from": null,
@@ -7852,7 +7852,7 @@
   },
   {
     "path": "tools/vram_check.py",
-    "bytes": 17746,
+    "bytes": 17657,
     "raises": [
       {
         "from": null,
