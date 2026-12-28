@@ -1,0 +1,214 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/cli/main.py"
+  },
+  "after": [
+    "bbed18e411747e73bd06b00eb4b630dd458137c62e3b3e55e164efcafd48639a"
+  ],
+  "entry": {
+    "path": "depthdriver/cli/main.py",
+    "bytes": 67336,
+    "raises": [
+      {
+        "from": 51536,
+        "to": 53262,
+        "reason": "cmd_init learns TOML-safe name quoting with a parse-back check, and cmd_run learns to refuse unknown types and steps before building a plan (issues #1869, #1871)",
+        "issue": "#1869"
+      },
+      {
+        "from": 53262,
+        "to": 57943,
+        "reason": "dd init trims the starter relations/streams to a --types subset so the scaffolded game passes dd check, and dd doctor detects the machine's GPU and judges fit against the card actually present (issues #1776, #1849)",
+        "issue": "#1849"
+      },
+      {
+        "from": 57943,
+        "to": 58045,
+        "reason": "dd nodes lands (issue #2024): cli/main.py registers the nodes command beside setup, and core/check.py composes the registry's problems into dd check",
+        "issue": "#2024"
+      },
+      {
+        "from": 58045,
+        "to": 58143,
+        "reason": "brand assets coverage: depthdriver/brand.py lands (the declaration, the derivation, the prove check behind dd brand), and cli/main.py registers the brand command beside glyphs",
+        "issue": "#2084"
+      },
+      {
+        "from": 58143,
+        "to": 58307,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 58307,
+        "to": 59394,
+        "reason": "the migration registry (issue #1948): the new core/migrations.py, the dd migrate --dry-run wiring in cli/main.py, and the schema-upgrade offer in core/check.py",
+        "issue": "#1948"
+      },
+      {
+        "from": 59394,
+        "to": 60701,
+        "reason": "dd init mints the project's fixed id and writes it into the config at setup (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 60701,
+        "to": 61325,
+        "reason": "issue #1745: plan_files judges presence at the recorded folder \u2014 the dest-anchored presence read in setup's download plan",
+        "issue": "#1745"
+      },
+      {
+        "from": 61325,
+        "to": 62143,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 62143,
+        "to": 64368,
+        "reason": "the setup hook for starter-scenario generation (issue #1935): dd init generates the starters after the game loads and reports, in plain words, what was written, what already stood, and which style default was taken",
+        "issue": "#1935"
+      },
+      {
+        "from": 64368,
+        "to": 65633,
+        "reason": "CONTRIBUTING.md",
+        "issue": "#1782"
+      },
+      {
+        "from": 65633,
+        "to": 65839,
+        "reason": "depthdriver/sizes/runner.py",
+        "issue": "#1775"
+      },
+      {
+        "from": 65839,
+        "to": 70629,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 70629,
+        "to": 70721,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 70721,
+        "to": 75039,
+        "reason": "issue #2392 (the doctor route verdict): depthdriver/cli/main.py grows by the route read \u2014 cmd_doctor resolves the game's declared generation route through the run path's own resolver and scopes the local route's ComfyUI verdicts by it, and the game half prints the declared route's own verdict",
+        "issue": "#2392"
+      },
+      {
+        "from": 75039,
+        "to": 78648,
+        "reason": "the served demo (issue #2456), re-saved on the merged tree at the landing\u2019s merge-up: #2392\u2019s doctor-route growth landed on main first (70721 \u2192 75039), so this raise carries the demo\u2019s growth over it \u2014 the demo flag and its public-name declaration on the CLI and the serving shell; the front door, config and decision records of the same change",
+        "issue": "#2456"
+      },
+      {
+        "from": 78648,
+        "to": 79263,
+        "reason": "the panels step's per-panel composition ported onto the shared composer: the new style/panels.py module, and growth in the composer, the MCP server, the CLI and the backends seam that serve it",
+        "issue": "#2512"
+      },
+      {
+        "from": 79263,
+        "to": 79505,
+        "reason": "depthdriver/drivers/backends.py",
+        "issue": "#2513"
+      },
+      {
+        "from": 79505,
+        "to": 79939,
+        "reason": "an MCP session that dies while starting speaks the reason on the protocol stream: the parser and main keep that argv visible (issue #2572)",
+        "issue": "#2572"
+      },
+      {
+        "from": 79939,
+        "to": 82866,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
+      },
+      {
+        "from": 82866,
+        "to": 83922,
+        "reason": "DD #2715: the refusal answer form grows the agent backend, the run-answer CLI, the MCP generate_answer surface and the generate job's record",
+        "issue": "#2715"
+      },
+      {
+        "from": 83922,
+        "to": 87521,
+        "reason": "the init walkthrough (DD #1783): a new module at its built size, the CLI wiring in main.py, the CONFIG.md [uses] writer note",
+        "issue": "#1783"
+      },
+      {
+        "from": 87521,
+        "to": 90290,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
+      },
+      {
+        "from": 90290,
+        "to": 91020,
+        "reason": "the doctor's Blender verdict scoped to what the project calls for (DD #2504)",
+        "issue": "#2504"
+      },
+      {
+        "from": 91020,
+        "to": 91335,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      },
+      {
+        "from": 91335,
+        "to": 91338,
+        "reason": "the merge composition at piece 2's landing: piece 1's landed growth and this piece's stated-form paths compose in cli/main.py and test_config.py (DD #1785 piece 2)",
+        "issue": "#1785"
+      },
+      {
+        "from": 91338,
+        "to": 92458,
+        "reason": "dd skills: the generator, the verb, suite-map row, CLI and index rows (issue #1802)",
+        "issue": "#1802"
+      },
+      {
+        "from": 92458,
+        "to": 93140,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 93140,
+        "to": 93346,
+        "reason": "DD #2738: the host layer names the physical host file and asserts train weights' form at read; growth declared per file in design/baseline-growth.d/2738-host-layer-identity.json",
+        "issue": "#2738"
+      },
+      {
+        "from": 93346,
+        "to": 96458,
+        "reason": "the doctor's pack read (_doctor_pack: the setup's workflows standing, their model files' state, the pack's LoRAs present) and _doctor_picks speaking the ladder, naming a [models] pick that stands over a pack setup (issue #1820)",
+        "issue": "#1820"
+      },
+      {
+        "from": 96458,
+        "to": 97274,
+        "reason": "the look lock (issue #1816): cmd_init creates the walk's new pack",
+        "issue": "#1816"
+      },
+      {
+        "from": 97274,
+        "to": 97360,
+        "reason": "merge-up union: main's landings and grouping 40 both grew depthdriver/cli/main.py, depthdriver/drivers/run.py and tests/unit/test_clip.py; the merged files stand larger than either side's record and the growth is the two changes standing together (DD #2840)",
+        "issue": "#2840"
+      },
+      {
+        "from": 97360,
+        "to": 99117,
+        "reason": "DD #2893: the types-drift command, its parser row and docstring line (cli/main.py), and its check note (core/check.py)",
+        "issue": "#2893"
+      }
+    ]
+  }
+}

@@ -38,7 +38,8 @@ from pathlib import Path
 
 from depthdriver.config.host import load_host, weight_identity
 from depthdriver.config.schema import validate as validate_schema
-from depthdriver.core.store import Store, _write, slug
+from depthdriver.core.store import Store, _write
+from depthdriver.grammar import slug
 from depthdriver.data.dataset import DATASET_SCHEMA, KOHYA_CONFIG, write_dataset
 
 RUN_SCHEMA = "dd.train-run/1"

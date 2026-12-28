@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/audio_ingest.py"
+  },
+  "after": [
+    "8bb224141d025131033f47a9e2bb2241e17dcbddc064d0c97b51958dfecf6de9"
+  ],
+  "entry": {
+    "path": "depthdriver/audio_ingest.py",
+    "bytes": 41994,
+    "raises": [
+      {
+        "from": 42511,
+        "to": 42917,
+        "reason": "the project flag's stated form across the CLI parsers (DD #1785 piece 1)",
+        "issue": "#1785"
+      }
+    ]
+  }
+}

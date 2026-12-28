@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/data/dataset.py"
+  },
+  "after": [
+    "090aa0794fe7fa9442ad6bbb57f3ba51519b790eb0ea29ce75ceb2feb1133e1c"
+  ],
+  "entry": {
+    "path": "depthdriver/data/dataset.py",
+    "bytes": 30067,
+    "raises": [
+      {
+        "from": 24820,
+        "to": 30036,
+        "reason": "issue #1013 piece A: the dataset-to-kohya adapter (dataset.py's kohya section and write_dataset wiring; cli.py's --kohya/--repeats; server.py's export_dataset kohya arguments)",
+        "issue": "#1013"
+      },
+      {
+        "from": 30036,
+        "to": 30067,
+        "reason": "DD #1794 Stage A: the code map gains the foundation row; the layer guard gains the row's classes and its tests; the record grammar's new module stands recorded",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

@@ -365,7 +365,7 @@ def cmd_init(args) -> int:
             import re
             import secrets
 
-            from depthdriver.core.store import slug
+            from depthdriver.grammar import slug
 
             try:
                 stem = slug(name)

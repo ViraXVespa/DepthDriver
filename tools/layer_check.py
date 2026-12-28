@@ -24,7 +24,12 @@ ruled exceptions stand named in the baseline), store->studio
 direction stands at zero), store->machinery (the store reaching
 into the machinery; baselined, shrink-only — #1794's debt), and
 machinery->handler (machinery importing a consumer surface's
-handler module: cli.main, mcp.server, data.cli).
+handler module: cli.main, mcp.server, data.cli). The foundation
+row (issue #1794) is judged the other way: any layer may import
+a foundation module — the record grammar both sides speak — and
+a foundation module importing a layered module (store, machinery,
+studio or consumer) is a violation in its own classes
+(foundation->store and its siblings); the baseline carries none.
 
 Known pairs stand in design/layer-baseline.json, which may only
 shrink (the file-cap pattern): a standing pair outside it fails,
@@ -51,7 +56,11 @@ CODE_MAP_ROWS = "design/code-map-rows.md"
 CLASSES = {("consumer", "store"): "consumer->store",
            ("machinery", "store"): "machinery->store",
            ("store", "studio"): "store->studio",
-           ("store", "machinery"): "store->machinery"}
+           ("store", "machinery"): "store->machinery",
+           ("foundation", "store"): "foundation->store",
+           ("foundation", "machinery"): "foundation->machinery",
+           ("foundation", "studio"): "foundation->studio",
+           ("foundation", "consumer"): "foundation->consumer"}
 
 
 def module_name(root: Path, path: Path) -> str:

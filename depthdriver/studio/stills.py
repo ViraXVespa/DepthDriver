@@ -26,7 +26,7 @@ from pathlib import Path
 
 from depthdriver.core.jobs import Job
 from depthdriver.core.notproven import REVIEW_NOT_PROVEN, not_proven
-from depthdriver.core.store import now
+from depthdriver.grammar import now
 
 MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}

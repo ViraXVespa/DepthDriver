@@ -30,7 +30,7 @@ import json
 
 from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.core import catalog, chain, flow
-from depthdriver.core.store import now
+from depthdriver.grammar import now
 from depthdriver.data import check_value, linked_flags
 from depthdriver.studio.run_refs import run_refs
 

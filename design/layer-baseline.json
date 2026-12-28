@@ -1,11 +1,6 @@
 {
  "entries": [
   {
-   "from": "depthdriver.audio_ingest",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
    "from": "depthdriver.catalog.bricks",
    "to": "depthdriver.data",
    "class": "machinery->store"
@@ -358,11 +353,6 @@
   },
   {
    "from": "depthdriver.data.voice",
-   "to": "depthdriver.audio_ingest",
-   "class": "store->machinery"
-  },
-  {
-   "from": "depthdriver.data.voice",
    "to": "depthdriver.config.host",
    "class": "store->machinery"
   },
@@ -377,19 +367,8 @@
    "class": "store->machinery"
   },
   {
-   "from": "depthdriver.dialog",
-   "to": "depthdriver.core.store",
-   "class": "machinery->store"
-  },
-  {
    "from": "depthdriver.drivers.execute",
    "to": "depthdriver.core.pictures",
-   "class": "machinery->store",
-   "note": "DD #2874 exception: the driver run engine's completion registration (register_back), ruled excepted on #2874"
-  },
-  {
-   "from": "depthdriver.drivers.execute",
-   "to": "depthdriver.core.store",
    "class": "machinery->store",
    "note": "DD #2874 exception: the driver run engine's completion registration (register_back), ruled excepted on #2874"
   },
@@ -505,11 +484,6 @@
   {
    "from": "depthdriver.style.panels",
    "to": "depthdriver.data.refs",
-   "class": "machinery->store"
-  },
-  {
-   "from": "depthdriver.video_ingest",
-   "to": "depthdriver.core.store",
    "class": "machinery->store"
   }
  ]
