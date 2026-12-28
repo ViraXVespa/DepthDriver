@@ -6,7 +6,7 @@
   ],
   "note": "The sprite-trial fixes change the shared run path every case's driver part hashes: ComfyUI outputs save under the next free file name (#3041), workflow choice reads this machine's host file when no host is passed (#3042), and prompt composition fits SSD-1B's starter prompts (#3050). Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3041_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 143,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "a946827e6473d926",
     "workflow:direct3d-v3-1536": "d5b3c04f7ec15ab7",
