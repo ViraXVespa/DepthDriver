@@ -4,6 +4,7 @@
   "key": {
     "path": "tests/unit/test_macos_setup.py"
   },
+  "after": [],
   "entry": {
     "path": "tests/unit/test_macos_setup.py",
     "bytes": 10303,
