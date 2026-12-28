@@ -5,11 +5,11 @@
     "path": "depthdriver/cli/main.py"
   },
   "after": [
-    "424d90b9fca97bc9a35bb6262aad4cec7a89f5baec8a5dc212da42155666004d"
+    "827e39657f59b8ba96b94090ed8bae08193b05745cd25abbf6509520f5a244d6"
   ],
   "entry": {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68220,
+    "bytes": 68251,
     "raises": [
       {
         "from": 51536,
@@ -220,6 +220,18 @@
         "to": 68480,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 68480,
+        "to": 68506,
+        "reason": "DD #1794 M3: cli/main.py's imports re-point at the moved modules (buildlist, hwprofiles, skills, status, typedrift, flow) and its keyset gate's profiles import follows the move \u2014 the split import lines run longer than the core imports they replace, on the merged tree",
+        "issue": "#1794"
+      },
+      {
+        "from": 68506,
+        "to": 68511,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
       }
     ]
   }

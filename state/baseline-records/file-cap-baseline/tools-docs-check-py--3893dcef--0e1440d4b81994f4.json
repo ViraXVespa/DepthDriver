@@ -5,11 +5,11 @@
     "path": "tools/docs_check.py"
   },
   "after": [
-    "a1ada9f1a1e35df4cdb91382c382847138666239aac7d07e931c8afd68f40474"
+    "54a18b8195f0cc1aa80ca6c60812a72088e0785586a7eb42d6494a9eff673041"
   ],
   "entry": {
     "path": "tools/docs_check.py",
-    "bytes": 26368,
+    "bytes": 26390,
     "raises": [
       {
         "from": 15793,
@@ -52,6 +52,12 @@
         "to": 29147,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 29147,
+        "to": 29169,
+        "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
+        "issue": "#1062"
       }
     ]
   }

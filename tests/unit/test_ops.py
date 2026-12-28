@@ -15,7 +15,7 @@ from depthdriver import ops
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game, set_style_pack
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.mesh import glb
 from depthdriver.ops import chains, core, plugins
 from tests.helpers import cleanup, fresh_game
@@ -369,7 +369,7 @@ class Prepare(GameCase):
         from depthdriver.config import load as _cfg
         text = _cfg.DEFAULT_CHECKS.read_text("utf-8")
         text = text.replace("roles:\n  isolated:\n", "roles:\n  isolated:\n    prepare: [edges, silhouette]\n", 1)
-        (self.root / "depthdriver/style/checks.yaml").write_text(text, "utf-8")
+        self.write("depthdriver/style/checks.yaml", text)
 
     def test_the_role_asks_for_views_and_the_original(self):
         got = chains.prepare_for_review(self.game(), [figure(), figure()], role="isolated")

@@ -5,11 +5,11 @@
     "path": "tools/affected_tests.py"
   },
   "after": [
-    "cf91efab4aa00fa90493a253d7f2ff0cb868fbae57e85eb8a361468b42c0a0bb"
+    "276f4c37dfa39876551116d4ef82304918d896e1d788d34f429f5eeff45aa09f"
   ],
   "entry": {
     "path": "tools/affected_tests.py",
-    "bytes": 42439,
+    "bytes": 43031,
     "raises": [
       {
         "from": 25726,
@@ -100,6 +100,18 @@
         "to": 42725,
         "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
         "issue": "#3029"
+      },
+      {
+        "from": 42725,
+        "to": 43311,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 43311,
+        "to": 43317,
+        "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
+        "issue": "#1794"
       }
     ]
   }

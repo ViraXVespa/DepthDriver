@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_ops.py"
+  },
+  "after": [
+    "86b78bb58fffb61ea2edab24c6a708f4d0013e64abbbe30643d9d22b053f90da"
+  ],
+  "entry": {
+    "path": "tests/unit/test_ops.py",
+    "bytes": 39329,
+    "raises": [
+      {
+        "from": null,
+        "to": 39342,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 39342,
+        "to": 39352,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

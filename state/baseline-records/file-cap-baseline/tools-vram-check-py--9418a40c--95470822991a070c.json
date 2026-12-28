@@ -5,11 +5,11 @@
     "path": "tools/vram_check.py"
   },
   "after": [
-    "fb744d8e1e10c852d631249ca9c5164a663c30e1b2c49ffcd111c8f0a9bf0f28"
+    "bbd479f50f550be128c87b8374d22e3befcd86f96d9a1c0f46b48ee4b7d28c6f"
   ],
   "entry": {
     "path": "tools/vram_check.py",
-    "bytes": 17657,
+    "bytes": 17651,
     "raises": [
       {
         "from": null,
