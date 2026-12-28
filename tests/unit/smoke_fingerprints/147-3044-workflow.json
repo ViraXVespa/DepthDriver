@@ -12,7 +12,7 @@
   ],
   "note": "The 2D subject path (issues #3044, #3049, #3066, #3067, #3068, #3070, #3071, #3086, #3087) changes the shared run path every action case hashes: a 2D body takes the sprite route, recipe ops run on the pictures a step makes, a profile fills in a model a recipe names but does not install, and frame can remove a background with BiRefNet. Every standing action fingerprint moves with that path. Entries recorded under the old values read stale and are owed one re-run under the new. Recorded on the tree merged to current main.",
   "pin": "PRE_3044_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 147,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "23e88b7582a5da53",
     "workflow:direct3d-v3-1536": "b1842d1da664e189",
