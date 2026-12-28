@@ -3394,7 +3394,7 @@
   },
   {
     "path": "depthdriver/smoke/watch.py",
-    "bytes": 136645,
+    "bytes": 137115,
     "raises": [
       {
         "from": 93191,
@@ -3437,6 +3437,12 @@
         "to": 136672,
         "reason": "the watcher VL meter (issue #2348), on the merged tree: watch.py gains the meter and its lock record, studio/smoke.py the metered count, smoke/cli.py the seam wiring \u2014 deliberate growth on baselined files, re-saved at size",
         "issue": "#2348"
+      },
+      {
+        "from": 136645,
+        "to": 137115,
+        "reason": "The smoke watch lock reads a process start token on macOS (issue #3031)",
+        "issue": "#3031"
       }
     ]
   },
