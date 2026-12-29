@@ -25,6 +25,7 @@ That one command:
 
 Each step is skipped when its result is already there, so running the command again is safe.
 Run it again after the machine sleeps: the files stay, but ComfyUI stops, and the command starts it.
+If Metal is not available, the start stops with a Metal error and does not fall through to CUDA.
 
 `--no-start` installs everything and leaves ComfyUI stopped. `--comfy-root FOLDER` puts ComfyUI
 somewhere else. ComfyUI's log is `dd-comfy.log` in its folder.

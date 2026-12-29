@@ -6169,6 +6169,18 @@
     ]
   },
   {
+    "path": "tests/unit/test_macos_setup.py",
+    "bytes": 10303,
+    "raises": [
+      {
+        "from": null,
+        "to": 10303,
+        "reason": "the Metal start refusal grows the macos setup test and the setup page",
+        "issue": "#3112"
+      }
+    ]
+  },
+  {
     "path": "tests/unit/test_markergate.py",
     "bytes": 13241,
     "raises": [
