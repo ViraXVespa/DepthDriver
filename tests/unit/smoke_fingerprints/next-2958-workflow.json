@@ -6,9 +6,9 @@
   "pin": "PRE_2958_WORKFLOW_FINGERPRINTS",
   "seq": null,
   "supersedes": {
-    "workflow:sd15": "c13a2f5635adea6b",
-    "workflow:sdxl": "0279739dd7bb0b7c",
-    "workflow:sdxl-turbo": "a3c258362eb92440"
+    "workflow:sd15": "517b7e81f944b6f3",
+    "workflow:sdxl": "d167a6db13b8e891",
+    "workflow:sdxl-turbo": "3f65b3b112be8d61"
   },
   "values": {},
   "values_unrecorded": true
