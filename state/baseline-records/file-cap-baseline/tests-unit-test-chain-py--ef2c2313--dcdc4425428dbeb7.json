@@ -1,0 +1,8 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_chain.py"
+  },
+  "entry": null
+}

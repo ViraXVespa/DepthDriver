@@ -1,0 +1,8 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/e2e/pages_demo.py"
+  },
+  "entry": null
+}
