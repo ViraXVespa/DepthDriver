@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from depthdriver import REPO_DIR
-from depthdriver.core import profiles
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup import core
 
 STAMP = ".dd-comfy-ready"

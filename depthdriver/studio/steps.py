@@ -29,7 +29,9 @@ from __future__ import annotations
 import json
 
 from depthdriver.comfy import workflows as comfy_workflows
-from depthdriver.core import catalog, chain, flow
+from depthdriver import shipcatalog as catalog
+from depthdriver import chain
+from depthdriver import flow
 from depthdriver.grammar import now
 from depthdriver.data import check_value, linked_flags
 from depthdriver.studio.run_refs import run_refs
@@ -85,15 +87,16 @@ class StepsMixin:
     this surface's methods live in their own module, unchanged."""
 
     def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
+        from depthdriver.core import pictures as picreg
         from depthdriver.studio.backend import UI_KEY
-        rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy)
+        rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy,
+                           pictures=picreg)
         hidden = self.hidden_actions()
         for row in rows:
             # Use gating (issue #1780): a hidden action is absent from
             # the step's actions, so it is offered nowhere and its
             # readiness is never spoken for.
-            if hidden:
-                row["actions"] = [a for a in row["actions"] if a not in hidden]
+            row["actions"] = self.offered_actions(row, hidden, doc["type"])
             row["not_ready"] = [a for a in row["actions"] if not flow.available(self.game, a, doc["type"], row["id"], self.simulated)[0]]
             row["finish_message"] = finish_message(row) if row.get("finish_blocker") else None
         if (doc.get(UI_KEY) or {}).get("preview"):
@@ -392,6 +395,8 @@ class StepsMixin:
         takes = chain.takes_of(cmd)
         if not takes:
             return None
+        if cmd == "animate" and not args.get("mannequin") and self.sprite_subject(doc):
+            takes = ["picture"]
         have: set[str] = set()
         spec = catalog.actions()[cmd]
         for fd in spec.get("fields") or []:

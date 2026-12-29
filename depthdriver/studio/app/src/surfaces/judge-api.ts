@@ -67,7 +67,7 @@ export interface StillRow {
 }
 
 /** One step row, as step_states() presents it (studio/steps.py over
- * core/flow.py's states()): the plan row plus its standing. */
+ * depthdriver/flow's states()): the plan row plus its standing. */
 export interface StepRow {
   id: string;
   label: string;

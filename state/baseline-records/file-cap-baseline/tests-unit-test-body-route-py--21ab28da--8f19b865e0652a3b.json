@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_body_route.py"
+  },
+  "after": [
+    "4a5f86103f084ac7f6591a1cda9da93f23d2965d2e3af5d5c4cb8e4673ea784a"
+  ],
+  "entry": {
+    "path": "tests/unit/test_body_route.py",
+    "bytes": 15461,
+    "raises": [
+      {
+        "from": null,
+        "to": 15438,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 15438,
+        "to": 15461,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from depthdriver.core.notproven import REVIEW_NOT_PROVEN, not_proven
+from depthdriver.notproven import REVIEW_NOT_PROVEN, not_proven
 
 SIM_MARK = "SIMULATED"
 VIEWS = ("front", "left", "back", "right")

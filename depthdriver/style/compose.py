@@ -158,6 +158,7 @@ def _drop_phrase(text: str, phrase: str) -> str:
 # Every other kind (choice, multi, bool, number, table, group, subject, ...)
 # is data: settings and picks the machinery consumes as values, never as text.
 PROSE_KINDS = ("long", "text")
+SOUND_FIELDS = ("music", "voice")
 
 # The subject-scoping keys (issue #2390, see the module note): reserved names in a
 # step's fields that composition reads as declarations and never speaks, however
@@ -332,6 +333,10 @@ def spoken_keys(game, type_id: str, step: str, fields: dict | None) -> list[str]
     keys = [key for key, kind in declared.items() if kind in PROSE_KINDS]
     keys += [key for key, value in (fields or {}).items()
              if key not in declared and key not in SCOPING_KEYS and isinstance(value, str)]
+    if "subject.description" in keys:
+        # The description carried from an earlier step leads (#3071).
+        keys.remove("subject.description")
+        keys.insert(0, "subject.description")
     return keys
 
 
@@ -391,6 +396,9 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     recipe = game.recipe(type_id, step) or {}
     if field_keys is None:
         field_keys = spoken_keys(game, type_id, step, fields)
+        if field_keys and kind in PICTURE_KINDS:
+            # A sound field says nothing a picture can show (#3071).
+            field_keys = [k for k in field_keys if k not in SOUND_FIELDS]
     full, drops = scoping(fields)
     # The recipe's own declaration that its ask stands without the style lock
     # (issue #628, the smoke prompt audit — the #572 family): the tile, Wang

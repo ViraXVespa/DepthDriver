@@ -26,7 +26,7 @@ import hashlib
 import time
 from pathlib import Path
 
-from depthdriver.core.jobs import ACTIVE, Job, Registry
+from depthdriver.jobs import ACTIVE, Job, Registry
 from depthdriver.drivers import backends
 from depthdriver.drivers import run as runner
 
@@ -116,6 +116,10 @@ def register_back(game, store, subject: str, plan, *, route: str,
             ids = ", ".join(str(r.get("id")) for r in rows if r.get("id"))
             raise RunError(f"There is no panel called {panel} on this step. "
                            f"Its panels are: {ids}.")
+    if (getattr(plan, "workflow", None) or {}).get("kind") in ("still", "multi-ref-still", "edit"):
+        from depthdriver.ops import chains
+
+        chains.finish_files(game, doc["type"], step, plan.saved)
     record = step_record(game, plan, route=route, job_id=job_id)
     added = []
     for path in plan.saved:

@@ -50,7 +50,7 @@ class ChangeRecord(RootCase):
         self.assertIn("linked carries -> gold", link["lines"])
 
     def test_marks_land_in_the_change_record(self):
-        from depthdriver.core.status import Status
+        from depthdriver.status import Status
 
         status = Status(self.game, self.store)
         status.mark("workflows", "qwen-int8", state="broken", note="Hands melt.", by="Vira")
@@ -86,7 +86,7 @@ class ChangelogExport(RootCase):
         set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.", by="Muse")
 
     def test_the_changelog_covers_marks(self):
-        from depthdriver.core.status import Status
+        from depthdriver.status import Status
 
         Status(self.game, self.store).mark("kinds", "pixelate", state="broken", by="Vira")
         result = write_changelog(self.store)

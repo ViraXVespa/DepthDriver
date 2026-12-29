@@ -108,6 +108,10 @@ _WORKFLOW_PURPOSE_C = {
                            "sounds and ends within its length. It is wrong "
                            "when it is silence, a stub, or a flat clipped "
                            "block."),
+    "birefnet-v2": ("This case proves the BiRefNet v2 background-removal workflow "
+                    "finds a picture's whole subject. It takes in the silhouette; "
+                    "the result is right when the mask covers the whole figure "
+                    "and wrong when it misses the figure or claims the ground."),
     "sam3-segment": ("This case proves the SAM3 segmentation workflow cuts out "
                      "the part it is named. It takes in the silhouette and the "
                      "words 'the head'; the result is right when the mask "
@@ -116,4 +120,10 @@ _WORKFLOW_PURPOSE_C = {
                      "ground, or a different part. This is the cutout "
                      "pipeline's foundation case: every later cut stands on "
                      "the mask meaning what it names."),
+    "moge-depth": ("This case proves the MoGe-2 depth workflow makes a depth "
+                   "map of the picture it is given. It takes in the "
+                   "silhouette; the result is right when the map, at the "
+                   "picture's own size, reads the figure nearer than its "
+                   "ground — near bright, far dark — and wrong when the map "
+                   "is flat, inverted, or reads some other picture's depth."),
 }

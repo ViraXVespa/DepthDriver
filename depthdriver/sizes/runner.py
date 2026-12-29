@@ -23,7 +23,7 @@ from pathlib import Path
 from depthdriver import PKG_DIR
 from depthdriver.config.host import load_host
 from depthdriver.config.load import load_game
-from depthdriver.core import profiles
+from depthdriver import hwprofiles as profiles
 from depthdriver.smoke import fixtures
 from depthdriver.smoke import ledger as ledger_mod
 from depthdriver.smoke import runner as smoke_runner

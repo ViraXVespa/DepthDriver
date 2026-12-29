@@ -46,7 +46,7 @@ import time
 import uuid
 from pathlib import Path
 
-from depthdriver.core.jobs import ACTIVE, Job, Registry
+from depthdriver.jobs import ACTIVE, Job, Registry
 from depthdriver.drivers import execute
 
 SPEC_FILE = "run-spec.json"

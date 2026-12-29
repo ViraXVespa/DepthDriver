@@ -296,7 +296,7 @@ class SceneCheck(unittest.TestCase):
 
 
 from depthdriver.core import pictures as picreg
-from depthdriver.core.jobs import Job
+from depthdriver.jobs import Job
 from depthdriver.style import film as film_comp
 from tests.unit.test_panel_film import PANELS as FILM_PANELS
 from tests.unit.test_panel_film import FilmCase

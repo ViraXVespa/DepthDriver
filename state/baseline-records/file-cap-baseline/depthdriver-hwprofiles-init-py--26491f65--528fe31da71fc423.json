@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/hwprofiles/__init__.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/hwprofiles/__init__.py",
+    "bytes": 17398,
+    "raises": [
+      {
+        "from": null,
+        "to": 17398,
+        "reason": "DD #1794 M3: the hardware-profiles module stands as its own package, banked at its merged measure — main's evolution of the module (the macos-6gb profile, the generic() rename, installs, and the depth build's growth) carried whole into the package, its importers composed at their standing sizes",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

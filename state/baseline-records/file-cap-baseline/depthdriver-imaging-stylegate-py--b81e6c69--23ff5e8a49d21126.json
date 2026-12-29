@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/stylegate.py"
+  },
+  "after": [
+    "aec94a4081e60a507b9b2e2f216710028106654ed25f4f4be12bfc2e38b6fa6a"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/stylegate.py",
+    "bytes": 25275
+  }
+}

@@ -20,9 +20,12 @@ from urllib.parse import urlparse
 from depthdriver import shared
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
-from depthdriver.core import buildlist, catalog, chain, flow, profiles, roadmap
+from depthdriver import shipcatalog as catalog
+from depthdriver import chain
+from depthdriver.core import roadmap
+from depthdriver import buildlist, flow, hwprofiles as profiles
 from depthdriver.core.backends import db_path_for
-from depthdriver.core.status import Status, now_minute
+from depthdriver.status import Status, now_minute
 from depthdriver.core.store import Layout, Store
 from depthdriver.grammar import now
 from depthdriver.studio import hardware as studio_hardware
@@ -42,6 +45,7 @@ from depthdriver.studio.film import FilmMixin
 from depthdriver.studio.panels import PanelsMixin
 from depthdriver.studio.tiles import TilesMixin
 from depthdriver.studio.picchecks import PictureChecksMixin
+from depthdriver.studio.sprites import SpritesMixin
 from depthdriver.studio.server_status import ServerStatusMixin
 from depthdriver.studio.reference import ReferenceMixin
 from depthdriver.studio.paths import PathsMixin
@@ -133,7 +137,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, VoiceMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, FilmMixin, TilesMixin, PictureChecksMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin, TagSuggestionsMixin, SmokeMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, VoiceMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, FilmMixin, TilesMixin, PictureChecksMixin, SpritesMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin, TagSuggestionsMixin, SmokeMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
@@ -158,6 +162,14 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         return Layout.real(self.game)
 
     # ---- use gating: what this project does not use (issue #1780) -------------
+    def godot_import(self, into: Path, dest: str = "dd_content") -> dict:
+        """Copy this project's export and approved files into a Godot project (#3068)."""
+        from depthdriver.data import write_data_export
+        from depthdriver.godot.importer import import_content
+
+        write_data_export(self.store)
+        return import_content(self.store.lay.export, self.store.lay.subjects, into, dest)
+
     def hidden_actions(self) -> dict[str, str]:
         """The actions the Studio does not show for this project, each with
         its plain-words reason: the project's [uses] gate for the action
@@ -169,6 +181,7 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
         not refused (what stays reachable by a direct ask is the
         card's undecided point, and hiding is the decided scope)."""
         from depthdriver.config.uses import effective_uses
+        from depthdriver import bodyroute
 
         uses = effective_uses(self.game, self.profile)
         out: dict[str, str] = {}
@@ -178,6 +191,12 @@ class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, Subj
                 kind = spec.get("workflow_kind")
                 if kind:
                     why = profiles.left_out(kind, self.game.models, self.profile)
+            if why is None and name in ("smooth", "mesh", "rig") and profiles.left_out("mesh", self.game.models, self.profile):
+                # These build on a 3D model this profile cannot make (#3044).
+                why = profiles.left_out("mesh", self.game.models, self.profile)
+            if name == "animate" and why is not None and bodyroute.sprite_only(self.game) \
+                    and set(uses.animation) & {"cutout", "frames"}:
+                why = None  # animate makes 2D clips here (#3044)
             if why is not None:
                 out[name] = why
         return out

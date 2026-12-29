@@ -12,7 +12,7 @@ the form.
 import unittest
 
 from depthdriver import sound_classes
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 
 class Table(unittest.TestCase):

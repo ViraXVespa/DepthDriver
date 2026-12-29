@@ -5,6 +5,10 @@ families:
   ssd-1b:
     # Stands in for the starter [style].prompt when no style pack is named.
     style: "2D game sprite, cartoon art."
+    # Stands in for that style on a recipe of one role (#3071).
+    roles:
+      place: "2D game background, cartoon art."
+      plan: "2D game map, flat cartoon art."
     # Stands in for the starter recipes' shared closing words on an isolated subject.
     background: "(solid magenta background)"
     # Stands in for the starter recipe of one step.
@@ -20,3 +24,15 @@ families:
       item/art: "(solid magenta background), three-quarter view."
       equipment/skin: "(solid magenta background), three-quarter view."
       resource/art: "(solid magenta background), three-quarter view."
+      customization/piece: "(solid magenta background), isolated, centered, only this piece."
+      enemy/model: "(solid magenta background), full body, front view."
+      sub-boss/model: "(solid magenta background), full body, front view."
+      boss/model: "(solid magenta background), full body, front view."
+      sub-boss/portrait: "(solid magenta background), head and shoulders portrait, facing forward."
+      biome/overview: "wide landscape view, empty of people."
+      area/overview: "wide landscape view, empty of people."
+      building/interior: "interior view, straight on."
+      building/views: "full view, straight on."
+      biome/rooms: "top-down floor plan of one room."
+      biome/layout: "top-down floor plan of connected rooms."
+      area/layout: "top-down floor plan of connected rooms."

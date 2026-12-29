@@ -261,13 +261,18 @@ def _is_numbering(base_files: dict[str, str | None],
 
 
 def check(base_files: dict[str, str | None],
-          head_files: dict[str, str | None]) -> list[str]:
+          head_files: dict[str, str | None], *,
+          landing_head: bool = False) -> list[str]:
     """The gate's verdict over one change, as problem lines: the
     record files standing at the base and in the change, by name.
     A file absent from a side does not stand on that side. A lawful
     numbering (see _is_numbering) is the one change that may add a
     numbered record and remove an in-flight one: it is the
-    landing's own mechanical assignment, read exactly."""
+    landing's own mechanical assignment, read exactly. At a
+    landing head (landing_head — the head contains the base ref's
+    tip, issue #3095 slice 1) a record still standing in flight is
+    refused by _landing_head_problems: the tip is where its
+    numbering is owed."""
     if _is_numbering(base_files, head_files):
         return []
     problems: list[str] = []
@@ -317,6 +322,65 @@ def check(base_files: dict[str, str | None],
                 "taken in flight: set seq to null and let "
                 "tools/fingerprint_records.py land assign it inside "
                 "the landing change")
+    if landing_head:
+        problems.extend(_landing_head_problems(base_files, head_files))
+    return problems
+
+
+def _landing_head_problems(base_files: dict[str, str | None],
+                           head_files: dict[str, str | None]
+                           ) -> list[str]:
+    """Refuse the records still standing in flight at a landing
+    head (issue #3095, slice 1). The per-file read above judges
+    an in-flight record for form alone — its seq null, its name
+    lawful — on every head alike, so a head containing the base
+    ref's tip passed with its numbering unperformed: the one
+    refusal naming an assignment was for a number taken in
+    flight. At the tip the numbering is the landing's own act
+    inside the change, so each record the change leaves in
+    flight is refused, naming the assignment plan_assignments
+    computes over the base's standing chain — the same
+    recomputation a lawful numbering is claimed against. The
+    shape stands down where the change does not engage the
+    records: a base-standing in-flight record the change
+    neither adds nor moves past (the records surface standing
+    exactly as it stood) is another landing's to number, and
+    a change adding an in-flight record of its own engages
+    the surface by that add."""
+    in_flight = sorted(
+        name for name in head_files
+        if head_files[name] is not None and IN_FLIGHT.match(name))
+    if not in_flight:
+        return []
+    added = [name for name in in_flight
+             if base_files.get(name) is None]
+    surface_moved = set(base_files) != set(head_files) or any(
+        base_files.get(name) != head_files.get(name)
+        for name in set(base_files) & set(head_files))
+    if not added and not surface_moved:
+        return []
+    standing = set()
+    for name in base_files:
+        match = NUMBERED.match(name)
+        if match:
+            standing.add(int(match.group(1)))
+    plan = {old: (landed, seq) for old, landed, seq
+            in plan_assignments(standing, in_flight)}
+    problems: list[str] = []
+    for name in in_flight:
+        landed, seq = plan[name]
+        problems.append(
+            f"{name}: this change stands at its landing head — "
+            "its head contains the base ref's tip — so the "
+            "record's number is the machinery's assignment at "
+            f"the landing, and the assignment over the base's "
+            f"standing chain numbers it {landed} (seq {seq}): "
+            "the record stands unnumbered at the tip, a landing "
+            "not performed. Stand current with main and let "
+            "tools/fingerprint_records.py land number it inside "
+            "this change before it lands: the number is the "
+            "machinery's output, verified here by recomputation, "
+            "never a hand-carried number")
     return problems
 
 
@@ -852,7 +916,10 @@ def main(argv: list[str] | None = None) -> int:
             print("fingerprint_records: no merge-base with origin/main "
                   "(fetch it, or pass --base REF)", file=sys.stderr)
             return 2
-        problems = check(_tree_files(base), _head_files())
+        tip = _git("merge-base", "--is-ancestor",
+                   args.base or "origin/main", "HEAD")
+        problems = check(_tree_files(base), _head_files(),
+                         landing_head=tip.returncode == 0)
         if problems:
             for problem in problems:
                 print(f"fingerprint_records: {problem}")

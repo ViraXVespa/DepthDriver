@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from depthdriver import PKG_DIR, shared, yamlio
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.smoke import fixtures
 
 DECL_FILE = PKG_DIR / "catalog" / "smoke.yaml"

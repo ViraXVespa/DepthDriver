@@ -3,7 +3,8 @@ walks and the served-demo click-through judge their screens through the
 one scan module, and this test proves both programs read it."""
 import unittest
 
-from depthdriver.core import catalog, chain
+from depthdriver import shipcatalog as catalog
+from depthdriver import chain
 from tests.helpers import REPO
 from tests import screen_scan
 

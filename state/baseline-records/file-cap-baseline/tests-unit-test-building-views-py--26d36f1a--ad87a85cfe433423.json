@@ -1,0 +1,40 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_building_views.py"
+  },
+  "after": [
+    "134afd5cde1ef7f99c7781a2524d3232ff4e6433d38eb40f0055b5d5b6236f7c"
+  ],
+  "entry": {
+    "path": "tests/unit/test_building_views.py",
+    "bytes": 16184,
+    "raises": [
+      {
+        "from": null,
+        "to": 16086,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 16086,
+        "to": 16109,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 16109,
+        "to": 16119,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 16119,
+        "to": 16184,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

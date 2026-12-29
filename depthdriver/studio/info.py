@@ -20,7 +20,8 @@ backends' db_path_for.
 
 from __future__ import annotations
 
-from depthdriver.core import catalog, flow, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import flow, hwprofiles as profiles
 from depthdriver.core.backends import db_path_for
 
 
@@ -45,7 +46,7 @@ class InfoMixin:
             "type_meta": {t: {"label": self.game.types[t]["label"], "note": self.game.types[t].get("note", ""),
                               "flag_linked": self.game.flag_linked(t)} for t in types},
             "commands": {a: row for a, row in self.commands.items() if a not in hidden},
-            "steps": {t: [{**row, "actions": [a for a in row["actions"] if a not in hidden]}
+            "steps": {t: [{**row, "actions": self.offered_actions(row, hidden, t)}
                           for row in flow.plan(self.game, t)] for t in types},
             "hidden_destinations": self.hidden_destinations(),
             "action_labels": flow.action_labels(),

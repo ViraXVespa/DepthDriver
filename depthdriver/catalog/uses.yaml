@@ -41,6 +41,8 @@ kinds:
   audio:           {gate: sound, media_for: [sound]}
   video:           {gate: video, media_for: [characters, backgrounds, effects]}
   segment:         {gate: animation, value: cutout, media_for: [characters, effects]}
+  depth:           {gate: always, media_for: [characters, backgrounds, effects]}
+  pose:            {gate: always, media_for: [characters, effects]}
 actions:
   reference:    {gate: review}
   generate:     {gate: always}

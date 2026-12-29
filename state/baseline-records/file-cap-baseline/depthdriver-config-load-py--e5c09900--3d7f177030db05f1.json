@@ -1,0 +1,124 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/config/load.py"
+  },
+  "after": [
+    "0c0c03cd2c7ce867d4749f390d1f3d79f82e5c9c7a4c422ef0e712bf77e5555b"
+  ],
+  "entry": {
+    "path": "depthdriver/config/load.py",
+    "bytes": 49521,
+    "raises": [
+      {
+        "from": 35228,
+        "to": 35645,
+        "reason": "issue #1933 adds the palette-snap skip and its plain-words warning to the pack, check, load and pack-choice surfaces",
+        "issue": "#1933"
+      },
+      {
+        "from": 35645,
+        "to": 38760,
+        "reason": "the brick override pass reads help, names keys it cannot set, and refuses reused field keys; type validation gains the duplicate-field-key check (issue #1915)",
+        "issue": "#1915"
+      },
+      {
+        "from": 38760,
+        "to": 39490,
+        "reason": "the fixed project id: Game.project_id, the init minting, the record stamp and the resolve caller (issue #1959)",
+        "issue": "#1959"
+      },
+      {
+        "from": 39490,
+        "to": 41079,
+        "reason": "issue #1914: a brick's requires, inputs and gates are read \u2014 the declarations reader lands in catalog/bricks.py and its shares land in load, check, the Build list and the doctor",
+        "issue": "#1914"
+      },
+      {
+        "from": 41079,
+        "to": 42201,
+        "reason": "the hidden-name gate learns the host's case rules (issue #1859): host_folds_name_case and the folding comparison in Game.hidden",
+        "issue": "#1859"
+      },
+      {
+        "from": 42201,
+        "to": 42729,
+        "reason": "depthdriver/drivers/run.py",
+        "issue": "#1808"
+      },
+      {
+        "from": 42729,
+        "to": 44002,
+        "reason": "depthdriver/core/profiles.py",
+        "issue": "#1855"
+      },
+      {
+        "from": 44002,
+        "to": 44253,
+        "reason": "issue #1905: a pack's second step of a kind stands in the chain \u2014 numbered pack instances, the satisfaction skip removed, the overlap flag where the pack is chosen and in dd check",
+        "issue": "#1905"
+      },
+      {
+        "from": 44253,
+        "to": 44843,
+        "reason": "issue #2313: the delivery-target seam \u2014 the send and its per-subject report in the store, the export-send command in the data CLI, the export_send tool in the MCP server, and the delivery list read in config load",
+        "issue": "#2313"
+      },
+      {
+        "from": 44843,
+        "to": 45167,
+        "reason": "issue #2390: the subject-scoping change's growth, stated against the refreshed base \u2014 the CONFIG.md passage and the scoped-record lines in the run surfaces (the per-file record stands in design/baseline-growth.d/2390-subject-scoping.json)",
+        "issue": "#2390"
+      },
+      {
+        "from": 45167,
+        "to": 45875,
+        "reason": "issue #1013 piece C, the subject LoRA slot: register-lora (CLI + MCP twin + its doc rows), the subject tier in the style merge and composition, the run plan's subject-LoRA read, the verb-registration exemption, and the regenerated MCP/what-it-does inventories the new verb requires",
+        "issue": "#1013"
+      },
+      {
+        "from": 45490,
+        "to": 45980,
+        "reason": "read_or_refuse reports an unreadable relations, streams or progression file in the same plain words as other content files (issue #1856)",
+        "issue": "#1856"
+      },
+      {
+        "from": 45980,
+        "to": 46219,
+        "reason": "issue #1779 (the project use settings): the [uses] resolver lands as the new config/uses.py, one coherent module over the cap; dd setup and dd doctor scope to it (the doctor's uses read, the model-file and picks scoping, the Blender note, the setup plan narrowing), growing cli/main.py, setup/cli.py and setup/core.py; the resolver's problems join config load and dd check, growing config/load.py and core/check.py; docs/CONFIG.md grows by the [uses] section and its table rows",
+        "issue": "#1779"
+      },
+      {
+        "from": 46219,
+        "to": 46222,
+        "reason": "the scaffold template's move to templates/project (DD #1785 piece 2)",
+        "issue": "#1785"
+      },
+      {
+        "from": 46222,
+        "to": 47716,
+        "reason": "the look lock (issue #1816): look_for and the track/camera resolution in style_for",
+        "issue": "#1816"
+      },
+      {
+        "from": 47716,
+        "to": 48533,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 48533,
+        "to": 49020,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 49020,
+        "to": 49521,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

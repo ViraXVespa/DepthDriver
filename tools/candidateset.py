@@ -33,7 +33,8 @@ from depthdriver.comfy import variants  # noqa: E402
 from depthdriver.comfy import workflows as W  # noqa: E402
 from depthdriver.comfy.client import Client, ComfyError  # noqa: E402
 from depthdriver.config.host import load_host  # noqa: E402
-from depthdriver.core import catalog, profiles  # noqa: E402
+from depthdriver import shipcatalog as catalog  # noqa: E402
+from depthdriver import hwprofiles as profiles  # noqa: E402
 from depthdriver.setup import core, managed  # noqa: E402
 
 INPUTS = ["DD:image", "DD:save"]

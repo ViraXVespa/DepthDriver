@@ -7,9 +7,9 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 from depthdriver.config.host import who
-from depthdriver.core import flow
-from depthdriver.core.jobs import ACTIVE, GpuBusy, Job, Registry
-from depthdriver.core.status import now_minute
+from depthdriver import flow
+from depthdriver.jobs import ACTIVE, GpuBusy, Job, Registry
+from depthdriver.status import now_minute
 from depthdriver.data import add_link as data_link
 from depthdriver.data import add_pair_record as data_pair_add
 from depthdriver.data import add_ref as data_ref_add
@@ -514,7 +514,7 @@ class Api:
 
     # ---- "Did that work?" ----------------------------------------------------------
     # The finished job states that carry a result worth asking about — a
-    # subset of core.jobs.STATUSES (cancelled and lost jobs are never asked
+    # subset of depthdriver.jobs.STATUSES (cancelled/lost jobs are never asked
     # about), pinned to that vocabulary by a guard test.
     ASK_STATUSES = ("done", "failed", "error")
 

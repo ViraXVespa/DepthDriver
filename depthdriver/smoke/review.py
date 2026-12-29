@@ -186,7 +186,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.drivers import proportion, turnaround
 from depthdriver.mesh import corroborate as corroborate_mod
 
@@ -1410,7 +1410,7 @@ def hollow_pass_reason(explanation: str, content_words: set[str],
 # "mesh", "video" and "audio" are generation results in other media:
 # the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
-REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "matte", "preview",
                      "denoise", "inpaint", "wangmask", "mesh", "video", "audio", "figure",
                      "sheet", "downsheet", "frames", "cutout", "overlay"}
 

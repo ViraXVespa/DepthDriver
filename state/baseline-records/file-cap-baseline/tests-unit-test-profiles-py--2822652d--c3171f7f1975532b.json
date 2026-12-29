@@ -1,0 +1,46 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "tests/unit/test_profiles.py"
+  },
+  "after": [
+    "9914baa1145394b1db8397682d30d38049f226cbe90f6f939d9461f1bf784a51"
+  ],
+  "entry": {
+    "path": "tests/unit/test_profiles.py",
+    "bytes": 17306,
+    "raises": [
+      {
+        "from": null,
+        "to": 15734,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 15734,
+        "to": 17246,
+        "reason": "PickTiered (issue #1820): the tiers stand in order, a tier naming nothing standing is passed over, and the tail is the profile then the catalog",
+        "issue": "#1820"
+      },
+      {
+        "from": 17246,
+        "to": 17259,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 17259,
+        "to": 17296,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 17296,
+        "to": 17306,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      }
+    ]
+  }
+}

@@ -15,7 +15,7 @@ from depthdriver import ops
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game, set_style_pack
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.mesh import glb
 from depthdriver.ops import chains, core, plugins
 from tests.helpers import cleanup, fresh_game
