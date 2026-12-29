@@ -1,7 +1,7 @@
 # Grok Build <!-- release-check: allow (the tool's own name; it is this page's subject, DD #2650) -->
 
 This page sets up DepthDriver's MCP server (`dd mcp`) for Grok Build. <!-- release-check: allow (the tool's own name; it is this page's subject, DD #2650) -->
-What the server's tools do is in [design/mcp-server.md](../design/mcp-server.md).
+What the server's tools do is in [design/mcp-server.md](../design/mcp-server.md); Grok Bot's box setup is [grok-bot.md](grok-bot.md). <!-- release-check: allow (the tool's own name; names sibling setup page) -->
 
 ## Before you start
 

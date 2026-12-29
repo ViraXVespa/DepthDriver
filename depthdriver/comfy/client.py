@@ -471,6 +471,14 @@ class Client:
 
         return ids(running), ids(pending)
 
+    def drop_history(self, prompt_id: str) -> None:
+        """Forget one finished prompt, so the next identical graph runs again.
+
+        A cached answer names the output file the earlier run saved. That
+        run clears its own output at its close, so the cached name points
+        at a file that is already gone (issue #3093)."""
+        self._request("/history", {"delete": [prompt_id]})
+
     def history_ids(self, limit: int = 100) -> set[str] | None:
         """Prompt ids in recent history, or None when the server does not
         answer. A foreign job that arrived and finished between two queue

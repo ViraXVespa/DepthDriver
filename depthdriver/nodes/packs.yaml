@@ -19,7 +19,7 @@ packs:
     repo: https://github.com/cubiq/ComfyUI_IPAdapter_plus
     license: GPL-3.0
     rev: a0f451a5113cf9becb0847b92884cb10cbdec0ef
-    workflows: [sdxl, sdxl-edit, sdxl-turbo, sd15, sd15-edit]
+    workflows: [sdxl, sdxl-edit, sdxl-turbo, sd15, sd15-edit, sd15-pose-frames]
   - pack: ComfyUI-Hi3D
     repo: https://github.com/Aero-Ex/ComfyUI-Hi3D
     license: Hi3D Open License Agreement 1.0
@@ -38,3 +38,9 @@ packs:
     rev: null
     path: comfy_nodes/dd_seamless_tile
     workflows: [tile-seamless]
+  - pack: dd_pose
+    repo: https://github.com/ViraXVespa/DepthDriver
+    license: Apache-2.0
+    rev: null
+    path: comfy_nodes/dd_pose
+    workflows: [pose-draw]

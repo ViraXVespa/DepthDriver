@@ -150,7 +150,7 @@ class CarrierSetTests(unittest.TestCase):
                     cls.carriers[leg].add(case.id)
 
     def test_every_driver_case_carries_the_core(self):
-        self.assertEqual(len(self.carriers["core"]), 101)
+        self.assertEqual(len(self.carriers["core"]), 104)
 
     def test_the_review_leg_rides_the_review_kind_alone(self):
         self.assertEqual(self.carriers["review"],

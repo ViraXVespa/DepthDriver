@@ -23,7 +23,7 @@ from depthdriver import shipcatalog as catalog
 
 PROFILES_DIR = shared("profiles")
 DEFAULT = "16gb"
-KINDS = ("still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video", "segment", "depth")
+KINDS = ("still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video", "segment", "depth", "pose")
 TIGHT_SHARE = 0.72  # reproduces the measured "Yes" / "Yes, tight" labels in docs/VRAM.md for 16 GB
 FIT_WORDS = {
     "fits": "Fits this PC",

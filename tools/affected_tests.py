@@ -837,3 +837,6 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# DD #3110: the specimen's growth, made real.
+# ---------------------------------

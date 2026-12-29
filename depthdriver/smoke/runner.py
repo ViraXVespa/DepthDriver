@@ -545,6 +545,8 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(judge_matte(out), [out])
     if case.judge == "mask":
         return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
+    if case.judge == "pose":
+        return done(verdicts.judge_pose(out, expect_size=spec["size"]), [out])
     if case.judge == "depth":
         # The fed picture is the verdict's material alongside the map:
         # the depth reading is a comparison, not a look.

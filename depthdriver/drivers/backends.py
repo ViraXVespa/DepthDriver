@@ -313,7 +313,29 @@ class ComfyBackend(Backend):
             folder = dest or (game.wip / "gen" / leaf)
             keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",),
                     "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
-            saved = client.save_all(item, folder, keys)
+            try:
+                saved = client.save_all(item, folder, keys)
+            except Exception as exc:
+                # A cached answer can name an output the earlier run already
+                # cleared. Forget that prompt and run the graph again, once.
+                if "404" not in str(exc) or not hasattr(client, "drop_history"):
+                    raise
+                prompt = item.get("prompt")
+                prompt_id = str(prompt[1]) if isinstance(prompt, list) and len(prompt) > 1 else ""
+                if not prompt_id:
+                    raise
+                client.drop_history(prompt_id)
+                # History alone does not clear ComfyUI's node cache. The
+                # cached SaveImage names the file the earlier run deleted,
+                # so the retry changes the save prefix and writes a new file.
+                retry = W.strip_meta(p.api)
+                for node in retry.values():
+                    if isinstance(node, dict) and node.get("class_type") == "SaveImage":
+                        inputs = node.setdefault("inputs", {})
+                        prefix = str(inputs.get("filename_prefix") or "dd/retry")
+                        inputs["filename_prefix"] = f"{prefix}-again"
+                item = client.wait(client.queue(retry), timeout, cancelled=cancelled)
+                saved = client.save_all(item, folder, keys)
             # The run's close (issue #2916): the fetch above harvested
             # the run's outputs to its folder; what the server's
             # output folder still holds of this run is residue, and
