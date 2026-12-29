@@ -52,7 +52,7 @@ home_glob = ".local/share/godot/Godot_v*-stable_linux.x86_64"
 version_args = ["--version"]
 min_version = "4"
 needed_by = "the game-side tools only — a machine that never runs them never needs Godot"
-get = "Install Godot 4 (the game repos pin 4.7.2): download from https://godotengine.org/download, then either put `godot` on PATH or set GODOT_BIN to the binary."
+get = "Install Godot 4 (the game repos pin 4.8): download from https://godotengine.org/download, then either put `godot` on PATH or set GODOT_BIN to the binary."
 
 [laptop-queue]
 kind = "program"
