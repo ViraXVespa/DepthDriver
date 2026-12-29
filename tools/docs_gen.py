@@ -8,11 +8,6 @@ titles had no row in the WORKFLOWS.md table; the docs said 13 starter
 types while the templates shipped 14). Now each copy is rendered from
 the place that owns the fact (issue #2109):
 
-- **Starter-type counts.** The digits of every numbered claim the check
-  guards, rewritten from the templates (`docs_check.starter_facts`).
-  The numbers are the whole copy; the prose around them is untouched.
-- **The shipped checklist's fixture copy.** A byte copy of the template,
-  written instead of hand-copied.
 - **Field-notes routes.** `docs/field-notes/routes.yaml` rendered from
   the notes folder: each note's own `Status:` / `Read when:` header is
   the source its route mirrors. Standing entries keep their order; a
@@ -114,36 +109,6 @@ def note_header(name: str) -> tuple[str, str]:
     status = next((line.split(":", 1)[1].strip() for line in head
                    if line.startswith("Status:")), "")
     return read_when, status
-
-
-def count_files() -> list[Path]:
-    """The files docs_check.check_starters reads for numbered claims."""
-    return [REPO / "README.md", REPO / "CONTRIBUTING.md",
-            *sorted((REPO / "docs").rglob("*.md"))]
-
-
-# ------------------------------------------------------- pure text renders
-
-def _splice_groups(m: re.Match, values: tuple[tuple[int, int], ...]) -> str:
-    """The match's text with the named groups' spans replaced by values."""
-    text = m.group(0)
-    out: list[str] = []
-    last = 0
-    for group, value in values:
-        start, end = m.span(group)
-        out.append(text[last:start - m.start()])
-        out.append(str(value))
-        last = end - m.start()
-    out.append(text[last:])
-    return "".join(out)
-
-
-def render_counts(text: str, total: int, with_pixel: int) -> str:
-    """The numbered starter-type claims in one document, at the truth."""
-    text = docs_check.PAIR_RE.sub(
-        lambda m: _splice_groups(m, ((1, with_pixel), (2, total))), text)
-    return docs_check.COUNT_RE.sub(
-        lambda m: _splice_groups(m, ((1, total),)), text)
 
 
 def render_titles(text: str, declared: set[str]) -> str:
@@ -305,68 +270,61 @@ def render_routes(standing: list[str],
     return "\n".join(out) + "\n"
 
 
-def render_notes_index(text: str, status_by_file: dict[str, str]) -> str:
-    """The field-notes README's area tables at the routed notes.
+def render_notes_index(text: str, entries: list[dict]) -> str:
+    """The field-notes README's area tables, rendered from routes.yaml.
 
-    A row survives while its note is routed, with its Status cell at the
-    route's status; its Covers prose is preserved. A routed note with
-    no row gets a stub row in its area's table (a new area gets a new
-    section, before 'Adding a note')."""
+    routes.yaml is the one index (issue #1854): each area table lists
+    exactly the routed notes of that area, in routes order, with the
+    route's read-when as its Covers cell and the route's status. The
+    prose outside the tables is untouched. An area with no section yet
+    gets one before 'Adding a note'."""
+    by_area: dict[str, list[dict]] = {}
+    for entry in entries:
+        name = entry.get("file")
+        if isinstance(name, str):
+            by_area.setdefault(name.split("/", 1)[0], []).append(entry)
+
+    def rows(area: str) -> list[str]:
+        out = []
+        for entry in by_area.get(area, []):
+            covers = str(entry.get("read_when") or "").strip()
+            covers = covers[:1].upper() + covers[1:]
+            if covers and not covers.endswith("."):
+                covers += "."
+            out.append(f"| `{entry['file']}` | {covers} | {entry.get('status') or ''} |")
+        return out
+
     lines = text.split("\n")
-    seen: set[str] = set()
     out: list[str] = []
+    seen: set[str] = set()
+    area: str | None = None
     i = 0
     while i < len(lines):
         line = lines[i]
-        if line.strip() != INDEX_HEADER:
+        if line.startswith("## "):
+            m = re.search(r"\(`([\w.-]+)/`\)", line)
+            area = m.group(1) if m else None
+        if line.strip() != INDEX_HEADER or area is None:
             out.append(line)
             i += 1
             continue
         out.append(line)
         i += 1
-        while i < len(lines) and lines[i].startswith("|"):
-            row = lines[i]
+        if i < len(lines) and lines[i].strip() == "|---|---|---|":
+            out.append(lines[i])
             i += 1
-            if row.strip() == "|---|---|---|":
-                out.append(row)
-                continue
-            cells = row.split("|")
-            m = NOTE_PATH_RE.search(cells[1]) if len(cells) > 3 else None
-            if m is None:
-                out.append(row)
-                continue
-            name = m.group(1)
-            if name not in status_by_file:
-                continue  # the note left the routes; its row goes
-            seen.add(name)
-            if cells[3].strip() == status_by_file[name]:
-                out.append(row)
-            else:
-                out.append(f"| {cells[1].strip()} | {cells[2].strip()} "
-                           f"| {status_by_file[name]} |")
-        # (stub rows for this table are added by the area pass below)
+        while i < len(lines) and lines[i].startswith("|"):
+            i += 1
+        out.extend(rows(area))
+        seen.add(area)
     lines = out
-    missing = {name: status for name, status in status_by_file.items()
-               if name not in seen}
-    for name in sorted(missing):
-        area = name.split("/", 1)[0]
-        stub = (f"| `{name}` | {STUB} — what this note covers is not "
-                f"written yet | {missing[name]} |")
-        heading = next((i for i, line in enumerate(lines)
-                        if line.startswith("## ")
-                        and f"(`{area}/`)" in line), None)
-        if heading is not None:
-            head = next(i for i in range(heading, len(lines))
-                        if lines[i].strip() == INDEX_HEADER)
-            end = head + 1
-            while end < len(lines) and lines[end].startswith("|"):
-                end += 1
-            lines[end:end] = [stub]
+    for area in by_area:
+        if area in seen:
             continue
         block = [f"## {area.capitalize()} (`{area}/`)", "", INDEX_HEADER,
-                 "|---|---|---|", stub, ""]
-        anchor = next((i for i, line in enumerate(lines)
-                       if line.startswith("## Adding a note")), len(lines))
+                 "|---|---|---|", *rows(area), ""]
+        anchor = next((k for k, l in enumerate(lines)
+                       if l.startswith("## Adding a note")), len(lines))
         lines[anchor:anchor] = block
     return "\n".join(lines)
 
@@ -376,11 +334,6 @@ def render_notes_index(text: str, status_by_file: dict[str, str]) -> str:
 def renders() -> list[tuple[Path, bytes]]:
     """(path, rendered bytes) for every copy docs_check guards."""
     out: list[tuple[Path, bytes]] = []
-    total, with_pixel = docs_check.starter_facts()
-    for path in count_files():
-        rendered = render_counts(path.read_text(encoding="utf-8"),
-                                 total, with_pixel)
-        out.append((path, rendered.encode("utf-8")))
     out.append((WORKFLOWS_MD, render_titles(
         WORKFLOWS_MD.read_text(encoding="utf-8"),
         declared_title_families()).encode("utf-8")))
@@ -395,12 +348,10 @@ def renders() -> list[tuple[Path, bytes]]:
                 if isinstance(entry, dict)]
     headers = {name: note_header(name) for name in note_files()}
     out.append((ROUTES_YAML, render_routes(standing, headers).encode("utf-8")))
+    entries = [entry for entry in (yamlio.load(ROUTES_YAML).get("notes") or [])
+               if isinstance(entry, dict)]
     out.append((NOTES_INDEX, render_notes_index(
-        NOTES_INDEX.read_text(encoding="utf-8"),
-        {name: status for name, (_rw, status) in headers.items()}
-    ).encode("utf-8")))
-    template = REPO / docs_check.CHECKS_TEMPLATE
-    out.append((REPO / docs_check.CHECKS_FIXTURE, template.read_bytes()))
+        NOTES_INDEX.read_text(encoding="utf-8"), entries).encode("utf-8")))
     return out
 
 
@@ -420,7 +371,7 @@ def check() -> int:
               "regenerate the copies")
         return 1
     print("docs_gen: every docs copy matches the render of its source "
-          "(starter counts, the checklist copy, the field-notes routes "
+          "(the field-notes routes "
           "and index, the title table, the telemetry list, the model rows)")
     return 0
 

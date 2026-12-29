@@ -96,8 +96,8 @@ jobs:
   # release process (issue #2694); the instance it exists for is
   # Path.read_text(newline=) in tools/index_doc.py (#1684), a
   # stdlib call newer than the floor that passed every PR gate of
-  # its day and surfaced a day later. When a unit module gains a
-  # tools/ script as its subject, it joins this list.
+  # its day and surfaced a day later. The module list is derived
+  # at the run from the tests that load a tools/ script (issue #1854).
   floor:
     runs-on: ubuntu-latest
     steps:
@@ -115,26 +115,34 @@ jobs:
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
       - name: Tool tests on the floor interpreter (3.11)
-        run: >-
-          python -m unittest
-          tests.unit.test_affected_tests
-          tests.unit.test_build_app
-          tests.unit.test_check_pr
-          tests.unit.test_claims
-          tests.unit.test_docs_check
-          tests.unit.test_env_check
-          tests.unit.test_find_flagged
-          tests.unit.test_floor_check
-          tests.unit.test_index_doc
-          tests.unit.test_meshset
-          tests.unit.test_demo
-          tests.unit.test_pre_pr_gate
-          tests.unit.test_release_check
-          tests.unit.test_resolve_generated
-          tests.unit.test_showcase
-          tests.unit.test_verb_registration
-          tests.unit.test_vram
-
+        # The modules are derived, not listed (issue #1854): every
+        # tests/unit/test_*.py that loads a script under tools/ — by
+        # file path, by import, or through a tests/unit helper that
+        # does — runs here. A new tool test joins by loading its tool.
+        run: |
+          modules=$(python - <<'PY'
+          import re
+          from pathlib import Path
+          loads = re.compile(
+              r"""spec_from_file_location\([^)]*tools|REPO\s*/\s*["']tools["']"""
+              r"""|^\s*(from|import)\s+tools\b|sys\.path\.insert\([^)]*tools"""
+              r"""|/["']tools["']\s*/""",
+              re.M)
+          unit = Path("tests/unit")
+          helpers = {p.stem for p in unit.glob("*.py")
+                     if not p.stem.startswith("test_") and loads.search(p.read_text(encoding="utf-8"))}
+          found = []
+          for p in sorted(unit.glob("test_*.py")):
+              text = p.read_text(encoding="utf-8")
+              if loads.search(text) or any(re.search(r"\b" + h + r"\b", text) for h in helpers):
+                  found.append("tests.unit." + p.stem)
+          if not found:
+              raise SystemExit("floor leg: no unit module loads a tools/ script; the derivation found nothing")
+          print(" ".join(found))
+          PY
+          )
+          echo "floor leg modules: $modules"
+          python -m unittest $modules
   # The pass's verdict, where the release act reads it: green only
   # when every leg succeeded — the full suite's matrix on both
   # versions, and the floor leg on 3.11.

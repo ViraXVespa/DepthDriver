@@ -197,7 +197,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68511,
+    "bytes": 68251,
     "raises": [
       {
         "from": 51536,
@@ -4934,7 +4934,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 43381,
+    "bytes": 43095,
     "raises": [
       {
         "from": 25726,
@@ -5346,7 +5346,7 @@
   },
   {
     "path": "tools/docs_check.py",
-    "bytes": 29254,
+    "bytes": 26475,
     "raises": [
       {
         "from": 15793,
@@ -5412,7 +5412,7 @@
   },
   {
     "path": "tools/docs_gen.py",
-    "bytes": 18376,
+    "bytes": 16119,
     "raises": [
       {
         "from": null,
@@ -6052,7 +6052,7 @@
   },
   {
     "path": "tools/vram_check.py",
-    "bytes": 17740,
+    "bytes": 17651,
     "raises": [
       {
         "from": null,

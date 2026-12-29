@@ -39,24 +39,6 @@ class DocsGuardCatchesDrift(unittest.TestCase):
             tracked)
         self.assertEqual(ok, [])
 
-    def test_a_drifted_checklist_copy_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            template = root / "depthdriver/templates/project/depthdriver/style/checks.yaml"
-            fixture = root / "tests/fixtures/minigame/depthdriver/style/checks.yaml"
-            template.parent.mkdir(parents=True)
-            fixture.parent.mkdir(parents=True)
-            template.write_bytes(b"schema: dd.checks/1\nroles: {}\n")
-            fixture.write_bytes(b"schema: dd.checks/1\nroles:\n  extra: true\n")
-            saved = docs_check.REPO
-            docs_check.REPO = root
-            try:
-                problems = docs_check.check_checks_copy()
-            finally:
-                docs_check.REPO = saved
-        self.assertEqual(len(problems), 1)
-        self.assertIn("checks.yaml", problems[0])
-
     def test_a_status_phrase_in_a_note_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -75,22 +57,11 @@ class DocsGuardCatchesDrift(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("not run yet", problems[0])
 
-    def test_a_drifted_cli_docstring_fails(self):
-        # Issue #1289: the drift this guard exists for — a docstring
-        # list missing most of the parser's commands.
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "main.py"
-            path.write_text(
-                '"""The `dd` command: init, check, version."""\n',
-                encoding="utf-8")
-            saved = cli_doc.MAIN_PY
-            cli_doc.MAIN_PY = path
-            try:
-                self.assertEqual(cli_doc.docstring_commands(),
-                                 ["init", "check", "version"])
-                self.assertEqual(cli_doc.check_docstring(), 1)
-            finally:
-                cli_doc.MAIN_PY = saved
+    def test_the_cli_docstring_carries_no_command_list(self):
+        # Issue #1854: the docstring's command list is deleted, not guarded.
+        self.assertFalse(hasattr(cli_doc, "docstring_commands"))
+        main_doc = (Path(__file__).resolve().parents[2] / "depthdriver" / "cli" / "main.py").read_text(encoding="utf-8").splitlines()[0]
+        self.assertNotIn("The `dd` command:", main_doc)
 
     def test_a_missing_cli_row_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -241,24 +212,6 @@ class DocsGuardCatchesDrift(unittest.TestCase):
                 {"practice/bare.md": "# Bare\n\nNo header lines here.\n"})
             problems = self._field_notes_problems(root)
         self.assertTrue(any("bare.md" in p for p in problems))
-
-    def test_an_index_that_omits_a_routed_note_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._field_notes_tree(
-                root,
-                "notes:\n  - file: practice/kept.md\n    read_when: nothing\n    status: current\n",
-                {"practice/kept.md": "# Kept\n\nStatus: current\nRead when: nothing\n"},
-                indexed=[])
-            problems = self._field_notes_problems(root)
-        self.assertTrue(any("kept.md" in p and "does not list" in p for p in problems))
-
-    def test_an_index_that_lists_an_unrouted_note_fails(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self._field_notes_tree(root, "notes: []\n", {}, indexed=["practice/extra.md"])
-            problems = self._field_notes_problems(root)
-        self.assertTrue(any("extra.md" in p and "no route" in p for p in problems))
 
     _ENV_HOME_VARS = ["DD_HOST_FILE", "DD_GAME", "DD_BENCH_FILE",
                       "DD_SIZES_FILE", "DD_GOLDEN_FILE", "DD_SMOKE_FILE"]

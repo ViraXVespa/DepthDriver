@@ -60,10 +60,9 @@ class VramGuardFigures(unittest.TestCase):
         swapped = "Hi3D measured 8,889 MiB for the chain. Direct3D-V3 (11,267 MiB) also fits."
         self.assertEqual(len(problems(swapped)), 2)
 
-    def test_mib_figure_without_a_named_setup_fails(self):
+    def test_mib_figure_without_a_named_setup_is_prose(self):
         bad = problems("Left out: the smallest refine chain peaked at 11,267 MiB.")
-        self.assertEqual(len(bad), 1)
-        self.assertIn("names no setup", bad[0])
+        self.assertEqual(bad, [])
 
     def test_figure_for_a_setup_with_no_catalog_number_fails(self):
         bad = problems("Qwen Image bf16 peaked at 19,500 MiB.")

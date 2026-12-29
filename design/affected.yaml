@@ -200,10 +200,6 @@ guards:
     - depthdriver/
     - tools/docs_check.py
     - tools/docs_gen.py
-    # The minigame fixture's checks.yaml is a byte copy of
-    # the shipped checklist (issue #976). The rest of that
-    # fixture is not a docs-guard input.
-    - tests/fixtures/minigame/depthdriver/style/checks.yaml
   # The hardware profiles' validity against the catalog.
   profiles:
     - profiles/

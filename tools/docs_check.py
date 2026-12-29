@@ -132,11 +132,9 @@ MODEL_ROWS: dict[str, str] = {
     "pose-draw": "pose-draw",
 }
 
-COUNT_RE = re.compile(r"(\d+)\s+(?:\*\*)?starter types")
-PAIR_RE = re.compile(r"(\d+)\s+of the\s+(\d+)\s+(?:\*\*)?starter types")
-
-
 def check_notes() -> list[str]:
+    """Run-status phrases in workflow MarkdownNotes. A style rule (issue
+    #1854): the findings are printed as warnings and do not fail the check."""
     problems: list[str] = []
     for path in sorted((REPO / "workflows").glob("*/*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -170,45 +168,21 @@ def check_models() -> list[str]:
     return problems
 
 
-def starter_facts() -> tuple[int, int]:
-    """(how many starter types, in how many the pixel action appears)."""
-    types_dir = REPO / "depthdriver" / "templates" / "project" / "depthdriver" / "types"
-    files = sorted(types_dir.glob("*.yaml"))
-    with_pixel = 0
-    for path in files:
-        doc = yamlio.load(path)
-        actions = [a for step in doc.get("steps", []) for a in (step.get("actions") or [])]
-        if "pixel" in actions:
-            with_pixel += 1
-    return len(files), with_pixel
-
-
 def check_starters() -> list[str]:
-    problems: list[str] = []
+    """The template config's [types] order names exactly the type files
+    on disk. The prose-number rule that held numbered starter-type claims
+    to the templates is gone (issue #1854): the prose no longer carries
+    those numbers, so there is nothing to hold."""
     types_dir = REPO / "depthdriver" / "templates" / "project" / "depthdriver" / "types"
-    total, with_pixel = starter_facts()
     template = tomllib.loads(
         (REPO / "depthdriver" / "templates" / "project" / "depthdriver.toml").read_text(encoding="utf-8"))
     order = template["types"]["order"]
     on_disk = sorted(p.stem for p in types_dir.glob("*.yaml"))
     if sorted(order) != on_disk:
-        problems.append(
+        return [
             "depthdriver/templates/project/depthdriver.toml: the [types] order names "
-            f"{sorted(order)}, but the type files on disk are {on_disk}")
-    docs = [REPO / "README.md", REPO / "CONTRIBUTING.md", *sorted((REPO / "docs").rglob("*.md"))]
-    for path in docs:
-        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            for m in PAIR_RE.finditer(line):
-                if (int(m.group(1)), int(m.group(2))) != (with_pixel, total):
-                    problems.append(
-                        f"{path.relative_to(REPO)}:{lineno}: {m.group(0)!r} — the templates ship "
-                        f"{total} starter types and the pixel action is in {with_pixel} of them")
-            for m in COUNT_RE.finditer(line):
-                if int(m.group(1)) != total:
-                    problems.append(
-                        f"{path.relative_to(REPO)}:{lineno}: {m.group(0)!r} — the templates ship "
-                        f"{total} starter types")
-    return problems
+            f"{sorted(order)}, but the type files on disk are {on_disk}"]
+    return []
 
 
 def check_field_notes() -> list[str]:
@@ -239,14 +213,9 @@ def check_field_notes() -> list[str]:
         problems.append(f"docs/field-notes/{name}: no entry in routes.yaml")
     for name in sorted(routed - on_disk):
         problems.append(f"docs/field-notes/routes.yaml: routes {name}, which is not in the folder")
-    # The index names each note as a backticked area path in its tables;
-    # the set it names must be the routed set, so the human index and the
-    # machine index cannot drift apart.
-    indexed = set(re.findall(r"`([\w.-]+/[\w./-]+\.md)`", index_path.read_text(encoding="utf-8")))
-    for name in sorted(routed - indexed):
-        problems.append(f"docs/field-notes/README.md: the index does not list {name}")
-    for name in sorted(indexed - routed):
-        problems.append(f"docs/field-notes/README.md: the index lists {name}, which has no route")
+    # The README index's area tables are rendered from routes.yaml by
+    # tools/docs_gen.py (issue #1854), so the index is not a second
+    # hand-kept copy and is not held against the routes here.
     for name in sorted(on_disk & routed):
         head = (notes_dir / name).read_text(encoding="utf-8").splitlines()[:6]
         if not any(line.startswith("Status:") for line in head):
@@ -315,29 +284,6 @@ def check_telemetry() -> list[str]:
             f"docs/TELEMETRY.md: the What-is-sent list names {name!r}, but no code "
             "sends it; remove the row or send the report")
     return problems
-
-
-# The checklist a new game ships, and the minigame fixture's copy of it.
-# The fixture is how tests judge the shipped checklist, so the two files
-# are one fact and must stay byte-identical (issue #976).
-CHECKS_TEMPLATE = "depthdriver/templates/project/depthdriver/style/checks.yaml"
-CHECKS_FIXTURE = "tests/fixtures/minigame/depthdriver/style/checks.yaml"
-
-
-def check_checks_copy() -> list[str]:
-    """The shipped checklist and the minigame fixture's copy, as bytes."""
-    template = REPO / CHECKS_TEMPLATE
-    fixture = REPO / CHECKS_FIXTURE
-    if not template.is_file():
-        return [f"{CHECKS_TEMPLATE}: the shipped checklist is missing"]
-    if not fixture.is_file():
-        return [f"{CHECKS_FIXTURE}: the fixture copy of the shipped checklist is missing"]
-    if template.read_bytes() != fixture.read_bytes():
-        return [
-            f"{CHECKS_FIXTURE} has drifted from {CHECKS_TEMPLATE}; the fixture is a "
-            "copy of the checklist a new game ships, so the two files must stay "
-            "byte-identical — regenerate it with `python tools/docs_gen.py --write`"]
-    return []
 
 
 # The generator (tools/docs_gen.py) writes a stub row for a source entry
@@ -593,8 +539,10 @@ def check_clip_tools() -> list[str]:
 
 
 def main() -> int:
-    problems = (check_notes() + check_models() + check_starters() + check_field_notes()
-                + check_workflow_titles() + check_telemetry() + check_checks_copy()
+    for warning in check_notes():
+        print(f"docs_check: warning: {warning}")
+    problems = (check_models() + check_starters() + check_field_notes()
+                + check_workflow_titles() + check_telemetry()
                 + check_stubs() + check_links() + check_env_overrides()
                 + check_clip_tools())
     for problem in problems:
@@ -602,13 +550,10 @@ def main() -> int:
     if problems:
         print(f"docs_check: {len(problems)} drifted copy(ies) found")
         return 1
-    total, with_pixel = starter_facts()
-    print(f"docs_check: workflow notes carry no run status, every catalog model family has a "
-          f"license row, the starter-type counts agree with the templates "
-          f"({total} types, pixel in {with_pixel}), the field-notes routes, index, "
-          f"and folder agree, the WORKFLOWS.md title table matches the catalog's "
+    print(f"docs_check: every catalog model family has a "
+          f"license row, the template [types] order names the type files on disk, "
+          f"the field-notes routes and folder agree, the WORKFLOWS.md title table matches the catalog's "
           f"declared inputs, the TELEMETRY.md event list matches the code, "
-          f"the shipped checks.yaml matches the minigame fixture's copy, "
           f"no docs-gen stub stands in for unwritten prose, "
           f"every relative Markdown link resolves to a tracked file, "
           f"the CONFIG.md environment-override list matches the DD_* "

@@ -349,11 +349,7 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # field-notes routes, and the telemetry kinds the code sends.
     "docs": ("workflows/", "docs/", "README.md", "CONTRIBUTING.md",
              "depthdriver/templates/", "depthdriver/", "tools/docs_check.py",
-             "tools/docs_gen.py",
-             # The minigame fixture's checks.yaml is a byte copy of the
-             # shipped checklist (docs_check.check_checks_copy, issue #976).
-             # The rest of that fixture is not a docs-guard input.
-             "tests/fixtures/minigame/depthdriver/style/checks.yaml"),
+             "tools/docs_gen.py"),
     # The hardware profiles' validity against the catalog.
     "profiles": ("profiles/", "workflows/catalog.yaml", "depthdriver/catalog/",
                  "depthdriver/hwprofiles/__init__.py", "depthdriver/shipcatalog/__init__.py",
