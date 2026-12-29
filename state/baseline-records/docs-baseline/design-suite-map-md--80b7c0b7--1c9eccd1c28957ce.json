@@ -5,11 +5,11 @@
     "path": "design/suite-map.md"
   },
   "after": [
-    "56f55a891b9573797588717d1332b892fd8b1610463b6c1c89e69e2814f7c131"
+    "a10192f66d66b7cd11347728afbc630c8cbc0644a1d7e7a47cace04ffb3a5689"
   ],
   "entry": {
     "path": "design/suite-map.md",
-    "bytes": 21614,
+    "bytes": 21678,
     "raises": [
       {
         "from": null,
@@ -313,9 +313,21 @@
       },
       {
         "from": 21539,
+        "to": 21603,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      },
+      {
+        "from": 21603,
         "to": 21614,
         "reason": "the suite record names test_roadmap_board, the test for the roadmap check's batched GitHub reads",
         "issue": "#2022"
+      },
+      {
+        "from": 21614,
+        "to": 21678,
+        "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
+        "issue": "#3114"
       }
     ]
   }

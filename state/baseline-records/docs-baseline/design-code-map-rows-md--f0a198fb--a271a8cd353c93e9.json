@@ -5,7 +5,7 @@
     "path": "design/code-map-rows.md"
   },
   "after": [
-    "4ac71c842229f6c5ead4d70c6a811470bda3b3b527b16c8c328cacd02f68ac93"
+    "136c248eb232c692dc293730c411f48af3eb7b2ca0fc6a27b77e9137e9bc6128"
   ],
   "entry": {
     "path": "design/code-map-rows.md",
@@ -91,6 +91,12 @@
       },
       {
         "from": 22117,
+        "to": 22198,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      },
+      {
+        "from": 22198,
         "to": 22215,
         "reason": "the Repo tooling row names tools/coupling/, the coupling tool's pieces behind its tools/coupling.py entry, carried byte for byte with GameRight (GR #2022)",
         "issue": "#2022"
