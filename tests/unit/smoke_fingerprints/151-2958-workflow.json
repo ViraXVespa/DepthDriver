@@ -4,7 +4,7 @@
   ],
   "note": "The workflow view of the declared-contents move (issue #2958): the three SD reference stills (workflow:sdxl, workflow:sdxl-turbo, workflow:sd15) move to the new contents judge (judge_declared_contents), which holds the picture to the card's four shapes in their colours \u2014 count, colour-and-shape pairing and fill \u2014 where the old verdict was judge_picture's sanity checks with the contents read folded in as measurements only. The workflow baseline never pinned these cases' values \u2014 their current fingerprints are derived live \u2014 so the record carries only what it superseded: entries recorded under the old values are owed a re-run under the new judge, the live sweep's act.",
   "pin": "PRE_2958_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 151,
   "supersedes": {
     "workflow:sd15": "517b7e81f944b6f3",
     "workflow:sdxl": "d167a6db13b8e891",
