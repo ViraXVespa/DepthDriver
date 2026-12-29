@@ -77,10 +77,15 @@ cases:
     why: "the training job script gives its Python children a UTF-8 environment (#2684)"
     tests:
       - tests/unit/test_train.py
-  windows-branches:
-    covers: [drivers, godot-delivery, repo-tooling]
-    why: "the agent run spawn, the Godot testbed delivery and the GPU feeder take their Windows paths"
-    tests:
-      - tests/unit/test_agentrun.py
-      - tests/unit/test_godot_testbed.py
-      - tests/unit/test_gpu_feeder.py
+  windows-branches-agentrun:
+    covers: [drivers]
+    why: "the agent run spawn takes its Windows path (DD #3133); the module stays in the per-PR unit selection — the sweep runs it additionally, on each platform"
+    run: "{python} -m unittest tests.unit.test_agentrun"
+  windows-branches-testbed:
+    covers: [godot-delivery]
+    why: "the Godot testbed delivery takes its Windows paths (DD #3133); the module stays in the per-PR unit selection — the sweep runs it additionally, on each platform"
+    run: "{python} -m unittest tests.unit.test_godot_testbed"
+  windows-branches-feeder:
+    covers: [repo-tooling]
+    why: "the GPU feeder takes its Windows path (DD #3133); the module stays in the per-PR unit selection — the sweep runs it additionally, on each platform"
+    run: "{python} -m unittest tests.unit.test_gpu_feeder"
