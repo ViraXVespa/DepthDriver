@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_poseframes.py"
+  },
+  "after": [
+    "fac9fd8d319ab4cb31431a742f9f23e03e3e4eb909f986734a883adaa4d4920b"
+  ],
+  "entry": null
+}
