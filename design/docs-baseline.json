@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22198,
+    "bytes": 22296,
     "raises": [
       {
         "from": null,
@@ -362,6 +362,18 @@
         "to": 22198,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 22198,
+        "to": 22215,
+        "reason": "the Repo tooling row names tools/coupling/, the coupling tool's pieces behind its tools/coupling.py entry, carried byte for byte with GameRight (GR #2022)",
+        "issue": "#2022"
+      },
+      {
+        "from": 22215,
+        "to": 22296,
+        "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
+        "issue": "#3114"
       }
     ]
   },
@@ -965,7 +977,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21603,
+    "bytes": 21678,
     "raises": [
       {
         "from": null,
@@ -1272,6 +1284,18 @@
         "to": 21603,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 21603,
+        "to": 21614,
+        "reason": "the suite record names test_roadmap_board, the test for the roadmap check's batched GitHub reads",
+        "issue": "#2022"
+      },
+      {
+        "from": 21614,
+        "to": 21678,
+        "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
+        "issue": "#3114"
       }
     ]
   },

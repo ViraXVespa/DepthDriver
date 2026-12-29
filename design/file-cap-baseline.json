@@ -4934,7 +4934,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 43400,
+    "bytes": 43381,
     "raises": [
       {
         "from": 25726,
@@ -5329,18 +5329,6 @@
         "to": 36760,
         "reason": "the claim-form cure: on_closed frees the hold whole (tools/claims.py), and the unified claim form stated in CONTRIBUTING.md (issue #2649)",
         "issue": "#2649"
-      }
-    ]
-  },
-  {
-    "path": "tools/coupling.py",
-    "bytes": 14772,
-    "raises": [
-      {
-        "from": null,
-        "to": 14772,
-        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
-        "issue": "#2112"
       }
     ]
   },
