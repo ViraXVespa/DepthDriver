@@ -26,6 +26,7 @@ That one command:
 Each step is skipped when its result is already there, so running the command again is safe.
 Run it again after the machine sleeps: the files stay, but ComfyUI stops, and the command starts it.
 If Metal is not available, the start stops with a Metal error and does not fall through to CUDA.
+A Metal GPU timeout can leave the device unavailable until the machine restarts. A run that hits that timeout reports it in those words. When Metal stays unavailable after that timeout, the next start says the device stopped answering and that a machine restart brought it back.
 
 `--no-start` installs everything and leaves ComfyUI stopped. `--comfy-root FOLDER` puts ComfyUI
 somewhere else. ComfyUI's log is `dd-comfy.log` in its folder.

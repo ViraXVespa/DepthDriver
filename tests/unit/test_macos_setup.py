@@ -189,6 +189,17 @@ class MetalStart(unittest.TestCase):
         self.assertIn("CUDA", str(caught.exception))
         popen.assert_not_called()
 
+    def test_a_timeout_in_the_log_is_named_when_metal_stays_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dd-comfy.log").write_text(
+                "MPS command buffer execution failed: Caused GPU Timeout Error\n")
+            words = managed.metal_unavailable(root)
+        self.assertIn("stopped answering", words)
+        self.assertIn("Metal GPU timeout", words)
+        self.assertIn("machine restart", words)
+        self.assertIn("CUDA", words)
+
     def test_an_available_metal_device_starts_comfyui(self):
         proc = mock.Mock()
         proc.poll.return_value = None

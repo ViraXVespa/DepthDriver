@@ -136,6 +136,23 @@ def metal_available(root: Path) -> bool:
     return probe.returncode == 0
 
 
+def metal_unavailable(root: Path) -> str:
+    """The start refusal when this Mac's Metal device is not answering.
+
+    A GPU timeout can leave Metal unavailable until the machine restarts
+    (issue #3127). The log names that timeout when it is the last failure."""
+    log = root / "dd-comfy.log"
+    if log.is_file():
+        tail = log.read_text(errors="replace")[-4000:]
+        if "GPU Timeout" in tail or "SubmissionsIgnored" in tail:
+            return ("Metal stopped answering after a Metal GPU timeout, "
+                    "so ComfyUI cannot start on this Mac. "
+                    "A machine restart is what brought the device back. "
+                    "The start does not fall through to CUDA.")
+    return ("Metal is not available, so ComfyUI cannot start on this Mac. "
+            "The start stops here and does not fall through to CUDA.")
+
+
 def launch(profile: dict, root: Path, url: str) -> tuple[list[str], dict]:
     """The command and environment that start the profile's ComfyUI."""
     spec = profile["comfy"]
@@ -153,9 +170,7 @@ def start(profile: dict, root: Path, url: str, say=print, wait: float = 180) -> 
     # ComfyUI treats a missing Metal device as CUDA and dies inside
     # torch.cuda (issue #3112). Refuse before that start.
     if profile.get("vendor") == "apple" and not metal_available(root):
-        raise ManagedError(
-            "Metal is not available, so ComfyUI cannot start on this Mac. "
-            "The start stops here and does not fall through to CUDA.")
+        raise ManagedError(metal_unavailable(root))
     cmd, env = launch(profile, root, url)
     log = root / "dd-comfy.log"
     with open(log, "ab") as fh:
