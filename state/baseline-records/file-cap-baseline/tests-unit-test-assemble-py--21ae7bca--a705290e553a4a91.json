@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_assemble.py"
+  },
+  "after": [
+    "333352cb1932cb2d620438637be88b86d844d13b754f81dc62909760ef1ba83d"
+  ],
+  "entry": null
+}

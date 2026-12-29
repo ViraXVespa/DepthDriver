@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_rig_judge.py"
+  },
+  "after": [
+    "62a21b56eaddd537bc7ac5aacdf0fe043fdfba1b218bd43e6bfe9c5fd9ccbcc7"
+  ],
+  "entry": null
+}

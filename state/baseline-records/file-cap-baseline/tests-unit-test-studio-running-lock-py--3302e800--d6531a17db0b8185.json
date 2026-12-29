@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_studio_running_lock.py"
+  },
+  "after": [
+    "9e4cb161cb9472b9358409569b0bf5e909891b353fea2f3026ac30da518168c3"
+  ],
+  "entry": null
+}

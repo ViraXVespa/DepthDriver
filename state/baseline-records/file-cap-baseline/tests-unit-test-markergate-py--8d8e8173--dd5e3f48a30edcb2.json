@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_markergate.py"
+  },
+  "after": [
+    "693dd48c1176b941f31dbbeffb61f75c8c7281e12cab0e7240df0f28a3911b79"
+  ],
+  "entry": null
+}

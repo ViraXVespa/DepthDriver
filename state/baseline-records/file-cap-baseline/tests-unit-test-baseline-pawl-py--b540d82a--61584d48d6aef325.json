@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_baseline_pawl.py"
+  },
+  "after": [
+    "0d54038771b5531ba7a84662286359e99b6cae8b1729d3956ef8f1faf8bfb403"
+  ],
+  "entry": null
+}

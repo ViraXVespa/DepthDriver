@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_mcp.py"
+  },
+  "after": [
+    "56eb934e25311e7d332ec77fb334d330dd69ed1fe708cdc0eca0ef043b69fbaa"
+  ],
+  "entry": null
+}
