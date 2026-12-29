@@ -2,9 +2,9 @@
   "issues": [
     "#3127"
   ],
-  "note": "The territory view of the Metal GPU timeout move (issue #3127): the territory action cases hash the same ComfyUI client wait, so their fingerprints move with it. The territory baseline never pinned these cases' current values — they are derived live — so the record carries only what it superseded. Entries recorded under the old values read stale and are owed one re-run under the new.",
+  "note": "The territory view of the Metal GPU timeout move (issue #3127): the territory action cases hash the same ComfyUI client wait, so their fingerprints move with it. The territory baseline never pinned these cases' current values \u2014 they are derived live \u2014 so the record carries only what it superseded. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3127_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 152,
   "supersedes": {
     "action:animate": "205403ab11b64b5c",
     "action:body@boss/model": "efe075bc666943e5",

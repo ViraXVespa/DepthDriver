@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every action case carried until DD #3127 named a Metal GPU timeout in the ComfyUI client wait every action run stands in. The driver part each action case hashes includes comfy/client.py, so every action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3127_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 152,
   "supersedes": {
     "action:body": "8699a7820795cec6",
     "action:correct": "df2b39faf0c478b0",

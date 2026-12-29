@@ -2,9 +2,9 @@
   "issues": [
     "#3127"
   ],
-  "note": "The workflow view of the Metal GPU timeout move (issue #3127): the workflow cases hash the same ComfyUI client wait, so their fingerprints move with it. The workflow baseline never pinned these cases' current values — they are derived live — so the record carries only what it superseded. Entries recorded under the old values read stale and are owed one re-run under the new.",
+  "note": "The workflow view of the Metal GPU timeout move (issue #3127): the workflow cases hash the same ComfyUI client wait, so their fingerprints move with it. The workflow baseline never pinned these cases' current values \u2014 they are derived live \u2014 so the record carries only what it superseded. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3127_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 152,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "1b46cf06ace98aa1",
     "workflow:birefnet-v2": "76515c12006e8a18",
