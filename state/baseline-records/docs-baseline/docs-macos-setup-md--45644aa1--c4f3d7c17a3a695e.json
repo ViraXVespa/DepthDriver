@@ -4,6 +4,9 @@
   "key": {
     "path": "docs/macos-setup.md"
   },
+  "after": [
+    "a816798622e42645771574604903ed6b9413bdad29285a40d2a2015782beb021"
+  ],
   "entry": {
     "path": "docs/macos-setup.md",
     "bytes": 8488,

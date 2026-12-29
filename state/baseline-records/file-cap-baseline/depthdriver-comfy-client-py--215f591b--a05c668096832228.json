@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/comfy/client.py"
   },
+  "after": [
+    "7c31532c38f9ffc96c7f57482f7bc3492c4adb2384c76f89bc56103b52d91d10"
+  ],
   "entry": {
     "path": "depthdriver/comfy/client.py",
     "bytes": 39719,
