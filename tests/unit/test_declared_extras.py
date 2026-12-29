@@ -126,6 +126,26 @@ class SuiteDerivationTests(unittest.TestCase):
         self.assertEqual(dx.suites_for("e2e"), set())
 
 
+class TerrainAgreementTests(unittest.TestCase):
+    """The classifier's extras terrains name the legs' suites
+    (issue #3126): design/affected.yaml's extras section carries
+    each gated set's suite files as exact paths, and they are
+    exactly the files of the suites the derivation above selects
+    for the set — a suite joining or leaving a set without its
+    terrain line, or the reverse, fails here, on the change that
+    makes it. The selector's own pins for the terrains' rules
+    stand in tests/unit/test_affected_tests.py."""
+
+    def test_the_declared_terrains_name_the_derivations_suites(self):
+        import affected_tests as at
+        for extra in ("cv", "studio"):
+            declared = {p for p in at.EXTRA_TERRAINS[extra]
+                        if p.startswith("tests/unit/")}
+            derived = {"tests/unit/" + module.rsplit(".", 1)[1] + ".py"
+                       for module in dx.suites_for(extra)}
+            self.assertEqual(declared, derived, extra)
+
+
 class CompletenessTests(unittest.TestCase):
     def test_the_declaration_covers_the_product(self):
         # The prove guard's verdict on the standing tree: every

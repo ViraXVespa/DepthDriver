@@ -383,3 +383,54 @@ guards:
   # input is the wiring that installs it.
   contracts:
     - .github/workflows/gameright.yml
+
+# extras: the CI extras legs' terrains (issue #3126) — the
+# files that can stale each set leg's verdict, in the guards'
+# shape, read by tools/affected_tests.py's --extra-needed.
+# A leg runs whole when the change touches its terrain and
+# stands down (skipped by condition, in the workflow's skip
+# form) when it does not. The full triggers above stand
+# every leg up and are not repeated per set. A set with no
+# entry here (e2e today) is never stood down by this gate:
+# undeclared terrain answers run.
+#
+# The terrains stand at product grain. A suite joins a set
+# by the whole product's imports of the set's components
+# (tools/declared_extras.py's derivation), and the suites'
+# first hops reach across the product, so each terrain
+# names the product whole — the broad-subject guards'
+# (dd_check, layers, declared_deps, wheel) refusal of a
+# narrower list, for the same reason: a package list would
+# carry a silent-miss class. What stands a leg down is
+# exactly the change classes that cannot stale it: words,
+# docs, design, changelog, and tests outside the set's
+# own suites.
+extras:
+  # cv: opencv-python-headless, imported by the product's
+  # imaging package and drivers/proportion.py; the leg's
+  # suites are the derivation's cv set, named exactly —
+  # the selector's tests pin the agreement.
+  cv:
+    - depthdriver/
+    - dd.py
+    - .github/workflows/ci.yml
+    - tools/declared_extras.py
+    - tools/declared_loads.py
+    - tests/unit/test_body_route.py
+    - tests/unit/test_mesh_corroborate.py
+    - tests/unit/test_mesh_driver.py
+    - tests/unit/test_meshset.py
+    - tests/unit/test_practice_shapes.py
+    - tests/unit/test_smoke.py
+  # studio: fastapi, uvicorn, websockets and starlette,
+  # imported by the product's studio server alone; the
+  # leg's suites are the derivation's studio set, named
+  # exactly, pinned the same way.
+  studio:
+    - depthdriver/
+    - dd.py
+    - .github/workflows/ci.yml
+    - tools/declared_extras.py
+    - tools/declared_loads.py
+    - tests/unit/test_demo.py
+    - tests/unit/test_studio.py

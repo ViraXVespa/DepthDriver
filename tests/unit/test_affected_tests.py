@@ -448,6 +448,66 @@ class DeclarationForm(unittest.TestCase):
                          {"release"})
 
 
+class ExtrasScoping(unittest.TestCase):
+    """The extras legs' terrains (issue #3126): the declaration's
+    extras section, read by the module beside the guards. A leg
+    runs when the change touches its terrain, a full trigger
+    stands every leg up, and a set with no declared terrain is
+    never stood down. The terrains' agreement with the legs'
+    actual suite selection is pinned in
+    tests/unit/test_declared_extras.py, where that derivation
+    already stands paid."""
+
+    def test_the_declaration_carries_the_terrains(self):
+        self.assertEqual(set(at.EXTRA_TERRAINS), {"cv", "studio"})
+        self.assertIn("depthdriver/", at.EXTRA_TERRAINS["cv"])
+        self.assertIn("depthdriver/", at.EXTRA_TERRAINS["studio"])
+
+    def test_the_terrains_named_paths_stand(self):
+        files = [p.relative_to(REPO).as_posix() for p in REPO.rglob("*")
+                 if p.is_file() and ".git" not in p.parts]
+
+        def stands(pattern: str) -> bool:
+            if pattern.endswith("/"):
+                return (REPO / pattern).is_dir()
+            if "*" in pattern:
+                return any(fnmatch.fnmatch(name, pattern) for name in files)
+            return (REPO / pattern).is_file()
+
+        for extra, patterns in at.EXTRA_TERRAINS.items():
+            for pattern in patterns:
+                self.assertTrue(
+                    stands(pattern),
+                    f"EXTRA_TERRAINS[{extra}] names {pattern}, which does not stand")
+
+    def test_a_change_outside_both_terrains_stands_both_down(self):
+        for files in (["README.md"], ["changelog/unreleased/next-x.md"],
+                      ["docs/design/part-b.md"], ["design/roadmap.yaml"]):
+            self.assertFalse(at.extra_needed("cv", files), files)
+            self.assertFalse(at.extra_needed("studio", files), files)
+
+    def test_a_suite_file_stands_its_own_leg_up_only(self):
+        self.assertTrue(at.extra_needed("cv", ["tests/unit/test_smoke.py"]))
+        self.assertFalse(at.extra_needed("studio", ["tests/unit/test_smoke.py"]))
+        self.assertTrue(at.extra_needed("studio", ["tests/unit/test_studio.py"]))
+        self.assertFalse(at.extra_needed("cv", ["tests/unit/test_studio.py"]))
+
+    def test_a_product_change_stands_both_up(self):
+        for files in (["depthdriver/imaging/key.py"],
+                      ["depthdriver/cli/main.py"], ["dd.py"]):
+            self.assertTrue(at.extra_needed("cv", files), files)
+            self.assertTrue(at.extra_needed("studio", files), files)
+
+    def test_a_full_trigger_stands_every_leg_up(self):
+        for trigger in at.FULL_TRIGGERS:
+            self.assertTrue(at.extra_needed("cv", [trigger]), trigger)
+            self.assertTrue(at.extra_needed("studio", [trigger]), trigger)
+
+    def test_a_set_with_no_declared_terrain_always_runs(self):
+        self.assertTrue(at.extra_needed("e2e", ["README.md"]))
+        self.assertTrue(at.extra_needed("e2e", []))
+
+
 class SuiteMapAgreement(unittest.TestCase):
     """The suite record and the selection tables agree (issue #2368).
 
