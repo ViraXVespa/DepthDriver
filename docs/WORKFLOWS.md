@@ -24,6 +24,7 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
   | `DD:width`, `DD:height` | run size, from `--size` or the adjust panel; the tile workflow scales to them exactly, klein/krea/zimage size their latent with them, and a Qwen still takes a square size as its encode resolution instead |
   | `DD:seconds` | sound length, audio workflows only |
   | `DD:max_length` | review answer length, the review workflow only |
+  | `DD:pose` | one OpenPose frame, the keypoint text the pose-draw workflow turns into a map |
   | `DD:save` | the output node; its prefix is set per run |
 
 - **Saved empty.** Prompt nodes are saved with no text, and load nodes with a placeholder (`dd-input.png` or
@@ -104,3 +105,5 @@ model only approximately honours: figures can land off the even grid, spaced wro
 (issue #1014). The studio's flatanim action measures its strip against the grid before slicing
 (`depthdriver.imaging.stripgrid`) and refuses a strip whose figures do not sit on it; a strip taken from a
 bare `dd run frames` carries no such measurement, so check its grid before slicing it by equal cells.
+
+An OpenPose map is made by `sdpose`. See [pose-map.md](pose-map.md).

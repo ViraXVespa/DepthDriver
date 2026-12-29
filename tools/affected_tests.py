@@ -309,14 +309,14 @@ def pr_modules(files: list[str]) -> set[str]:
 # this registry minus the prove umbrella's own checks, plus release,
 # and every pattern below names a path that stands in the tree.
 GUARD_INPUTS: dict[str, tuple[str, ...]] = {
-    # design/roadmap.yaml and its renders (ROADMAP.md, roadmap-badge.json),
-    # judged by the GameRight tooling. README.md is not an input:
+    # design/roadmap.yaml and its renders, judged by GameRight.
+    # README.md is not an input:
     # its progress block is one render among three, and the block's own
     # staleness is caught by the full run on main; scoping it in would put
     # the roadmap guard on every README-currency change for no verdict the
     # PR path can act on.
     "roadmap": ("design/roadmap.yaml",
-                "tools/roadmap_check.py", "tools/coupling.py",
+                "tools/roadmap_check.py", "tools/roadmap_board.py", "tools/coupling.py",
                 "coupling.toml", ".githooks/"),
     # VRAM figures restated in the profiles and docs/VRAM.md, against
     # workflows/catalog.yaml.
@@ -833,3 +833,6 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# DD #3110: the specimen's growth, made real.
+# ---------------------------------

@@ -34,7 +34,7 @@ _REFERENCE_AXIS = "fidelity to the reference it was fed"
 # judges likewise carry no content axes.
 _CONTENT_JUDGES = {"picture", "wang", "card", "figure", "tile", "guide",
                    "anim", "sheet", "downsheet", "preview", "denoise",
-                   "mask", "inpaint", "wangmask", "review"}
+                   "mask", "matte", "inpaint", "wangmask", "review"}
 
 # What rests on nothing even where a review layer exists — each line
 # drawn from the judge's own *_NOT_PROVEN declaration in verdicts.py /
@@ -54,6 +54,7 @@ _RESIDUE = {
     "figure": ["whether the cloak is well made — the check reads its colour "
                "share, not its shape or fall"],
     "mask": ["whether the mask's edges are tight enough to cut a layer from"],
+    "matte": ["whether the mask's edges are tight enough to cut a sprite from"],
     "depth": ["whether the map's values are right in absolute terms — "
               "calibrated distances and fine depth detail",
               "whether the map is detailed enough to composite with"],

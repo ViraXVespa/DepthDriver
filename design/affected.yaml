@@ -130,6 +130,7 @@ guards:
   roadmap:
     - design/roadmap.yaml
     - tools/roadmap_check.py
+    - tools/roadmap_board.py
     - tools/coupling.py
     - coupling.toml
     - .githooks/

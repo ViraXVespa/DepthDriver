@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_body_route.py"
+  },
+  "after": [
+    "71afceff0ced2d6fe8a49ec9380ecde5bb9ca4e4cc4e2ffae4cd6e3f4714a431"
+  ],
+  "entry": null
+}

@@ -46,6 +46,8 @@ def _run_pictures(w: dict, kind: str, inputs: set) -> list[str]:
         pictures = ["silhouette"]
     elif kind == "segment":
         pictures = ["silhouette"]
+    elif kind == "pose":
+        pictures = ["silhouette"] if "image" in inputs else []
     elif kind == "depth":
         # The silhouette: one solid figure on a flat ground, whose
         # depth reading is known before the model runs — the figure
@@ -129,3 +131,6 @@ def _adjust_run(w: dict, kind: str, run: dict, inputs: set) -> None:
         run["expect"] = {"noise_sigma": fixtures.NOISE_SIGMA}
     if w["id"] == "frames-2d":
         run["frames"] = FRAMES_COUNT
+    if w["id"] == "sd15-pose-frames":
+        # The reference and the OpenPose map, in slot order.
+        run["pictures"] = ["silhouette", "guide"]

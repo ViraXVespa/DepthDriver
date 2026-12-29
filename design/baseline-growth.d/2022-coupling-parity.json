@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":22198,"issue":"#2022","path":"design/code-map-rows.md","reason":"the Repo tooling row names tools/coupling/, the coupling tool's pieces behind its tools/coupling.py entry, carried byte for byte with GameRight (GR #2022)","to":22215}]

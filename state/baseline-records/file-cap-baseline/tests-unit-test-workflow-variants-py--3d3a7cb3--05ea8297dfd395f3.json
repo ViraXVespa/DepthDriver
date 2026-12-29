@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_workflow_variants.py"
+  },
+  "after": [
+    "b43df3cacfaf860c2342b7e13d8d2cff63f49134acdabb097917fb91b965658a"
+  ],
+  "entry": null
+}

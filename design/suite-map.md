@@ -120,6 +120,7 @@ line.
 | test_genacct | Smoke | `tests/unit/test_genacct.py` |
 | test_geometric_judges | Smoke | `tests/unit/test_geometric_judges.py` |
 | test_glyphs | Package shell | `tests/unit/test_glyphs.py` |
+| test_godot_subjects | Studio + Export + Godot delivery | `tests/unit/test_godot_subjects.py` |
 | test_godot_testbed | Godot delivery | `tests/unit/test_godot_testbed.py` |
 | test_godot_trial | Godot delivery | `tests/unit/test_godot_trial.py` |
 | test_golden | Golden live runs | `tests/unit/test_golden.py` |
@@ -185,6 +186,7 @@ line.
 | test_platform_tests | Repo tooling | `tests/unit/test_platform_tests.py` |
 | test_post_ops | Ops + Clip | `tests/unit/test_post_ops.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
+| test_poseframes | Drivers | `tests/unit/test_poseframes.py` |
 | test_posevar | Imaging | `tests/unit/test_posevar.py` |
 | test_practice_actions | Studio | `tests/unit/test_practice_actions.py` |
 | test_practice_shapes | Smoke | `tests/unit/test_practice_shapes.py` |
@@ -209,6 +211,7 @@ line.
 | test_rig_math | Blender scripts | `tests/unit/test_rig_math.py` |
 | test_rig_stage | Drivers | `tests/unit/test_rig_stage.py` |
 | test_rigset | Repo tooling | `tests/unit/test_rigset.py` |
+| test_roadmap_board | Repo tooling | `tests/unit/test_roadmap_board.py` |
 | test_roadmap_check | Repo tooling | `tests/unit/test_roadmap_check.py` |
 | test_route | Repo tooling | `tests/unit/test_route.py` |
 | test_run_batching | Repo tooling | `tests/unit/test_run_batching.py` |

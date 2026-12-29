@@ -23,7 +23,7 @@ from depthdriver import shipcatalog as catalog
 
 PROFILES_DIR = shared("profiles")
 DEFAULT = "16gb"
-KINDS = ("still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video", "segment", "depth")
+KINDS = ("still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video", "segment", "depth", "pose")
 TIGHT_SHARE = 0.72  # reproduces the measured "Yes" / "Yes, tight" labels in docs/VRAM.md for 16 GB
 FIT_WORDS = {
     "fits": "Fits this PC",
@@ -352,6 +352,11 @@ def pick_tiered(kind: str | None, tiers: list[tuple[str, object]], profile: dict
         return None, "catalog"
     for by, wid in tiers:
         if wid and catalog.workflow(str(wid)):
+            if by == "step" and profile is not None and profile.get("vendor") \
+                    and (profile.get("models") or {}).get(kind) and str(wid) not in installs(profile):
+                # A vendor profile installs its own set; an unmarked step model
+                # outside that set gives way to the profile's pick (#3070).
+                continue
             return str(wid), by
     return _pick_tail(kind, game_models, profile)
 

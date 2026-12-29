@@ -116,6 +116,26 @@ def install_packs(profile: dict, root: Path, say=print) -> None:
             raise ManagedError("; ".join(problems))
 
 
+def metal_available(root: Path) -> bool:
+    """Whether the managed ComfyUI's PyTorch can use Metal.
+
+    Asked of that install's own Python. A missing interpreter, a probe
+    that fails, or a PyTorch that reports Metal unavailable all mean
+    the device is not there (issue #3112)."""
+    python = python_of(root)
+    if not python.is_file():
+        return False
+    try:
+        probe = subprocess.run(
+            [str(python), "-c",
+             "import torch; raise SystemExit(0 if torch.backends.mps.is_available() else 2)"],
+            capture_output=True, text=True, timeout=90,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return probe.returncode == 0
+
+
 def launch(profile: dict, root: Path, url: str) -> tuple[list[str], dict]:
     """The command and environment that start the profile's ComfyUI."""
     spec = profile["comfy"]
@@ -130,6 +150,12 @@ def start(profile: dict, root: Path, url: str, say=print, wait: float = 180) -> 
     if core.comfy_up(url):
         say(f"ComfyUI is already running at {url}")
         return
+    # ComfyUI treats a missing Metal device as CUDA and dies inside
+    # torch.cuda (issue #3112). Refuse before that start.
+    if profile.get("vendor") == "apple" and not metal_available(root):
+        raise ManagedError(
+            "Metal is not available, so ComfyUI cannot start on this Mac. "
+            "The start stops here and does not fall through to CUDA.")
     cmd, env = launch(profile, root, url)
     log = root / "dd-comfy.log"
     with open(log, "ab") as fh:

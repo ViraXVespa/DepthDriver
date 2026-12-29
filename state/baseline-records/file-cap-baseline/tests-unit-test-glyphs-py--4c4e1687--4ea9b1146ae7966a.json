@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_glyphs.py"
+  },
+  "after": [
+    "987a736b0eadfd1277b283d2c12d31b313c0e32785e95ca793c71a06ebf70e64"
+  ],
+  "entry": null
+}

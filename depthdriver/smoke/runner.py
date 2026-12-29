@@ -539,8 +539,14 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_mesh(
             out, one_body=True,
             before=fixture_paths[spec["mesh"]] if spec["mesh"] else None), [out])
+    if case.judge == "matte":
+        from depthdriver.smoke.matte import judge_matte
+
+        return done(judge_matte(out), [out])
     if case.judge == "mask":
         return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
+    if case.judge == "pose":
+        return done(verdicts.judge_pose(out, expect_size=spec["size"]), [out])
     if case.judge == "depth":
         # The fed picture is the verdict's material alongside the map:
         # the depth reading is a comparison, not a look.

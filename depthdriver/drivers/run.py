@@ -371,13 +371,51 @@ def _voiceless_floor(fields: dict | None, *, record: dict | None, game, type_id:
     if kind not in PICTURE_KINDS:
         return fields
     keys = field_keys if field_keys is not None else spoken_keys(game, type_id, step, fields)
-    if subject_words(fields, keys):
-        return fields
     lore = (record or {}).get("facets", {}).get("lore")
     description = lore.get("description") if isinstance(lore, dict) else None
-    if isinstance(description, str) and description.strip():
+    description = description if isinstance(description, str) and description.strip() else ""
+    if subject_words(fields, keys):
+        return _carried_identity(fields, record, game, type_id, step, kind, field_keys, description)
+    if description:
         return {**(fields or {}), "lore.description": description}
-    return fields
+    return _carried_identity(fields, record, game, type_id, step, kind, field_keys, "")
+
+
+_DESCRIBING = ("look", "shape", "notes")
+
+
+def _carried_identity(fields, record, game, type_id, step, kind, field_keys, description) -> dict | None:
+    """A still step that declares no describing field of its own (an overview,
+    a portrait, an interior) carries the subject's description from an earlier
+    step (#3071): the latest look, shape or notes, else the lore description,
+    else the details step's summary and mood."""
+    if record is None or field_keys is not None or kind not in ("still", "multi-ref-still"):
+        return fields
+    if (game.recipe(type_id, step) or {}).get("role") not in ("isolated", "place"):
+        return fields
+    order = game.steps(type_id)
+    if step not in order:
+        return fields
+    spec = game.step_spec(type_id, step)
+    if "panels" in (spec.get("needs") or []) or any(f.get("key") in _DESCRIBING for f in spec.get("fields") or []):
+        return fields
+    sections = record.get("sections") or {}
+
+    def said(sid: str, key: str) -> str:
+        value = ((sections.get(sid) or {}).get("data") or {}).get(key)
+        return value.strip() if isinstance(value, str) else ""
+
+    carried = next((said(sid, key) for sid in reversed(order[:order.index(step)])
+                    for key in _DESCRIBING if said(sid, key)), "")
+    carried = carried or description or " ".join(
+        w for w in (said("details", "summary"), said("details", "mood")) if w)
+    out = dict(fields or {})
+    if carried and carried not in subject_words(fields, spoken_keys(game, type_id, step, fields)):
+        out["subject.description"] = carried
+    faces = out.get("expressions")
+    if isinstance(faces, list) and faces:
+        out["subject.expression"] = f"{faces[0]} expression"
+    return out if out != (fields or {}) else fields
 
 
 def _lora_slots(have: set[str], count: int) -> list[str]:
@@ -590,7 +628,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
                                   step=step, kind=w["kind"], field_keys=field_keys)
     if fit_prompts is None:
         fit_prompts = ((getattr(game, "generation", {}) or {}).get("backend") or "comfyui") == "comfyui"
-    family = w.get("family") if fit_prompts and w["kind"] == "still" and not solo else None
+    family = w.get("family") if fit_prompts and w["kind"] in ("still", "edit") and not solo else None
     try:
         composed = compose(game, type_id, step, kind=w["kind"], fields=fields, field_keys=field_keys,
                            adjust=adjust, prompt=prompt, negative=negative, tags_pool=pool,
@@ -851,7 +889,11 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         side = min(int(w["native_px"]), 1024)
         width = height = side
     values: dict[str, object] = {"seed": seed, "save": f"dd/{subject or type_id}-{step}"}
-    if w["kind"] in PROMPT_KINDS:
+    # A segment workflow with no DD:prompt (background removal, #3067) takes no words.
+    wordless = w["kind"] == "segment" and "DD:prompt" not in W.inputs(ui)
+    if wordless:
+        composed = dict(composed, prompt="", negative="")
+    if w["kind"] in PROMPT_KINDS and not wordless:
         if not composed["prompt"] and w["kind"] != "review":
             raise RunError(f"{type_id}/{step} has no prompt: add a recipe or write one")
         values["prompt"], values["negative"] = composed["prompt"], composed["negative"]

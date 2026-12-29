@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":43317,"issue":"#3110","path":"tools/affected_tests.py","reason":"DD #3095 slice 2's failure specimen (issue #3110): the truncated-history claim's growth record","to":43400}]

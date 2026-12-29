@@ -146,3 +146,72 @@ func layer_candidates(data: Dictionary, slot: String) -> Array[String]:
 		if art_exists(layer_art_path(doc, slot)):
 			out.append(str(sid))
 	return out
+
+
+## The path of one file the subject's export names (an `art` row's
+## file, a sheet's, view's or panel's picture).
+func file_path(doc: Dictionary, file: String) -> String:
+	return art_dir.path_join(str(doc.get("type", ""))).path_join(str(doc.get("id", ""))).path_join(file)
+
+
+## The subject's approved files of one kind, optionally of one step,
+## oldest first, from the export's `art` rows.
+func art_rows(doc: Dictionary, kind := "picture", step := "") -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row in doc.get("art", []):
+		if row is Dictionary and str(row.get("kind", "")) == kind \
+				and (step == "" or str(row.get("step", "")) == step):
+			out.append(row)
+	return out
+
+
+## The newest approved picture of one step, or null when it has none.
+func step_texture(doc: Dictionary, step: String) -> Texture2D:
+	var rows := art_rows(doc, "picture", step)
+	if rows.is_empty():
+		return null
+	return load_texture(file_path(doc, str(rows[-1]["file"])))
+
+
+## The subject's packed clips as SpriteFrames, one animation per clip,
+## read from the export's `sheets` and `frames`.
+func sprite_frames(doc: Dictionary, fps := 8.0) -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	frames.remove_animation("default")
+	var layouts: Dictionary = doc.get("frames", {})
+	var rate := float(doc.get("fps", fps))
+	for sheet in doc.get("sheets", []):
+		if not (sheet is Dictionary):
+			continue
+		var clip := str(sheet.get("clip", ""))
+		var layout: Dictionary = layouts.get(clip, {})
+		var texture := load_texture(file_path(doc, str(sheet.get("picture", ""))))
+		if texture == null or layout.is_empty():
+			continue
+		frames.add_animation(clip)
+		frames.set_animation_speed(clip, rate)
+		frames.set_animation_loop(clip, bool(doc.get("loop", clip != "attack" and clip != "hurt" and clip != "death")))
+		var columns := maxi(1, int(layout.get("columns", 1)))
+		var w := int(layout.get("w", 1))
+		var h := int(layout.get("h", 1))
+		for i in int(layout.get("count", 0)):
+			var cell := AtlasTexture.new()
+			cell.atlas = texture
+			cell.region = Rect2((i % columns) * w, floori(float(i) / columns) * h, w, h)
+			frames.add_frame(clip, cell)
+	return frames
+
+
+## The subject's approved sound for a cue, or null when it has none.
+func sound(doc: Dictionary, cue: String) -> AudioStream:
+	for row in art_rows(doc, "sound"):
+		if str(row.get("cue", "")) != cue:
+			continue
+		var path := file_path(doc, str(row["file"]))
+		if path.get_extension().to_lower() == "flac":
+			path = path.get_basename() + ".wav"  # dd godot import writes FLAC as WAV
+		if ResourceLoader.exists(path):
+			var res: Variant = load(path)
+			if res is AudioStream:
+				return res
+	return null

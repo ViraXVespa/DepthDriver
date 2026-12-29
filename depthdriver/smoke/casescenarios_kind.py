@@ -79,6 +79,11 @@ _KIND_SCENARIO = {
               "performing the motion the prompt names, staying centred and whole "
               "in every sampled frame — no morphing into a different subject, no "
               "melted or broken frames, no blank frames."),
+    "pose": ("A pose-map test: the setup was given the attached picture, or an "
+             "OpenPose frame, and had to save the skeleton on black. A successful "
+             "result is a colored OpenPose skeleton on a black ground, at the "
+             "asked size — not a blank field, not a photograph, and not a "
+             "skeleton drawn in some other limb order."),
     "audio": ("A sound generation test: the setup was given the prompt below and asked "
               "to make the sound it names. The result cannot be listened to here, "
               "so the attached picture draws it: the top half is the sound's "

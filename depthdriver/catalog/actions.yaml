@@ -158,7 +158,7 @@ actions:
       fill: recipe
   frame:
     label: Center and trim a picture
-    about: Centers the picture and trims the empty edges.
+    about: Centers the picture and trims the empty edges. With the background choice ticked, it first removes the picture's background with BiRefNet.
     makes: still
     takes: picture
     gpu: false
@@ -176,10 +176,12 @@ actions:
       kind: still
       label: Still
       required: true
+    - name: remove_background
+      kind: bool
+      label: Remove the background first
     - name: out
       kind: path
       label: Framed still out
-      required: true
       advanced: true
       default: "{wip}/gen/{subject}-framed-{stamp}.png"
   proportion:
@@ -539,7 +541,7 @@ actions:
       required: true
   animate:
     label: Make the animation
-    about: Makes one animation from the subject's posed 3D model, for every facing. With no posed model the run is refused and names the step that provides one — unless the mannequin choice below is ticked, which animates the block mannequin stand-in and labels the result as the mannequin.
+    about: Makes one animation from the subject's posed 3D model, for every facing. With no posed model the run is refused and names the step that provides one — unless the mannequin choice below is ticked, which animates the block mannequin stand-in and labels the result as the mannequin. A subject on the sprite route gets 2D frames moved from its body picture, with its cutout rig's parts when it has one.
     makes: clip
     takes: mesh
     gpu: true

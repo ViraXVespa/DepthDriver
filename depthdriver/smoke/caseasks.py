@@ -23,7 +23,7 @@ _KIND_JUDGE = {"still": "picture", "multi-ref-still": "picture", "edit": "pictur
                "inpaint": "inpaint", "denoise": "denoise", "tile": "tile",
                "wang-tile": "wangmask", "frames": "guide", "mesh": "mesh",
                "refine": "mesh", "review": "review", "audio": "audio", "video": "video",
-               "segment": "mask", "depth": "depth"}
+               "segment": "mask", "depth": "depth", "pose": "pose"}
 FRAMES_COUNT = 4
 
 # The segment case receives the silhouette fixture (one solid figure on a
@@ -55,6 +55,7 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 # — the run plan then fills the scratch game's default item recipe, a
 # placeholder that describes a different picture entirely (issue #1765).
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
+                 "birefnet-v2": None,
                  "guide-redraw-img2img": GUIDE_REDRAW_PROMPT,
                  "ace-step-1.5-turbo": MUSIC_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
@@ -62,6 +63,7 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
                  "zimage-turbo": ZIMAGE_CONTROL_PROMPT,
                  "sdxl": SD_REFERENCE_PROMPT,
                  "sd15": SD_REFERENCE_PROMPT,
+                 "sd15-pose-frames": SD_REFERENCE_PROMPT,
                  "sdxl-turbo": SD_REFERENCE_PROMPT,
                  **{wid: REPAINT_PROMPT for wid in REPAINT_EDITS}}
 
@@ -98,6 +100,8 @@ _WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 # judged as plain pictures, a generation that ignored its control
 # passed (issue #1767).
 _WORKFLOW_JUDGE = {"frames-2d": "frames",
+                   "sd15-pose-frames": "picture",
+                   "birefnet-v2": "matte",
                    **{wid: "card" for wid in REPAINT_EDITS},
                    **{wid: "card" for wid in CARD_SIZED_EDITS},
                    "krea2-turbo-edit": "figure",
