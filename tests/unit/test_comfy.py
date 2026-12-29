@@ -17,6 +17,41 @@ QWEN = "qwen_image_2.1_int8_convrot.safetensors"
 HUNYUAN = "hunyuan_3d_v2.1.safetensors"
 
 
+class MetalFailure(unittest.TestCase):
+    def test_a_failed_run_with_a_gpu_timeout_is_named_in_plain_words(self):
+        # A macos draw can leave Metal unavailable until the machine
+        # restarts (issue #3127).
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if "/history/p1" in url:
+                return FakeResp(json.dumps({"p1": {"status": {
+                    "status_str": "error",
+                    "messages": [["execution_error", {"exception_message":
+                        "MPS command buffer execution failed: Caused GPU Timeout Error"}]],
+                }}}).encode())
+            raise AssertionError(url)
+        client = C.Client("http://stub", opener=opener)
+        with self.assertRaises(C.ComfyError) as caught:
+            client.wait("p1", timeout=5, poll=0)
+        self.assertIn("Metal GPU timed out", str(caught.exception))
+        self.assertIn("until the machine restarts", str(caught.exception))
+
+    def test_another_failure_keeps_the_raw_status(self):
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if "/history/p1" in url:
+                return FakeResp(json.dumps({"p1": {"status": {
+                    "status_str": "error",
+                    "messages": [["execution_error", {"exception_message": "shape mismatch"}]],
+                }}}).encode())
+            raise AssertionError(url)
+        client = C.Client("http://stub", opener=opener)
+        with self.assertRaises(C.ComfyError) as caught:
+            client.wait("p1", timeout=5, poll=0)
+        self.assertIn("shape mismatch", str(caught.exception))
+        self.assertNotIn("Metal GPU", str(caught.exception))
+
+
 class Weights(unittest.TestCase):
     def test_weights_of(self):
         self.assertEqual(C.weights_of({"1": {"class_type": "UNETLoader", "inputs": {"unet_name": QWEN}}}), QWEN)

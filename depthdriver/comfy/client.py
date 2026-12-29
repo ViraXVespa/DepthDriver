@@ -41,6 +41,23 @@ _OCCUPIED = 2 * 1024 * 1024 * 1024
 RUN_CEILING = 3600
 
 
+def metal_run_failure(messages) -> str | None:
+    """A plain Metal failure, or None when the run failed for another reason.
+
+    A macos draw can die with an MPS GPU timeout, and the device can stay
+    unavailable until the machine restarts (issue #3127). The raw status
+    messages name the command-buffer error. The run reports the timeout
+    in those words instead."""
+    text = json.dumps(messages or [], ensure_ascii=True)
+    if "GPU Timeout" in text or "kIOGPUCommandBufferCallbackErrorTimeout" in text:
+        return ("The Metal GPU timed out. On this Mac the device can stay "
+                "unavailable until the machine restarts.")
+    if "SubmissionsIgnored" in text or "no supported Metal GPU" in text:
+        return ("Metal stopped answering. On this Mac the device can stay "
+                "unavailable until the machine restarts.")
+    return None
+
+
 class ComfyError(ValueError):
     """ComfyUI refused, failed or is not answering. The message is plain words for the studio."""
 
@@ -557,6 +574,9 @@ class Client:
             if isinstance(item, dict):
                 status = item.get("status") or {}
                 if status.get("status_str") == "error":
+                    plain = metal_run_failure(status.get("messages"))
+                    if plain:
+                        raise ComfyError(plain)
                     raise ComfyError(f"ComfyUI run failed: {json.dumps(status.get('messages') or [], ensure_ascii=True)[:500]}")
                 if status.get("completed"):
                     # A cancel that landed while this poll was in flight still wins:
