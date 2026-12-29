@@ -205,6 +205,7 @@ steps:
   actions:
   - keyframes
   - animate
+  - flatanim
   - rig
   - cutout
   - i2v

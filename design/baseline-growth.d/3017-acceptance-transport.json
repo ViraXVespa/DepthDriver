@@ -1,0 +1,1 @@
+[{"baseline":"design/docs-baseline.json","from":17468,"issue":"#3017","path":"protocol/worker-discipline.md","reason":"the acceptance-transport rule's section grows the discipline text (issue #3017): an acceptance act naming a cross-machine target names its transport, or carries the absence as a stated gap","to":18363}]

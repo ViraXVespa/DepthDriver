@@ -34,8 +34,8 @@ import re
 from pathlib import Path
 
 from depthdriver.comfy import workflows as comfy_workflows
-from depthdriver.core import catalog
-from depthdriver.core.jobs import Cancelled, Job
+from depthdriver import shipcatalog as catalog
+from depthdriver.jobs import Cancelled, Job
 
 
 def _as_sentence(text: str) -> str:
@@ -913,7 +913,10 @@ class PictureChecksMixin:
             job.emit("log", "skipped clips with no frames: " + ", ".join(skipped))
         job.emit("log", f"packed {len(made)} sheet(s): " + ", ".join(sorted(sheets)))
         job.check_cancel()  # a cancel asked during the work keeps the sheets unregistered
-        return {"ok": True, "sheets": sheets, "frames": frames_meta, "added": self.register(subject_id, made, job)}
+        added = self.register(subject_id, made, job)
+        self._keep_sheets(job, subject_id, sheets, frames_meta)
+        return {"ok": True, "sheets": sheets, "frames": frames_meta,
+                "added": [dict(row, state="approved") for row in added]}
 
     def _sound(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make one cue's sound through the audio workflow and register what comes back.
@@ -1183,6 +1186,8 @@ class PictureChecksMixin:
         blend_dir = self.wip() / "blend"
         posed = (blend_dir / f"{subject_id}.blend").is_file() \
             or (blend_dir / f"{subject_id}-idle.blend").is_file()
+        if not posed and not args.get("mannequin") and self.sprite_subject(doc):
+            return self._sprite_animate(job, subject_id, doc, clip)
         model = "subject"
         if not posed:
             if not args.get("mannequin"):
@@ -1308,7 +1313,15 @@ class PictureChecksMixin:
         job.emit("stage", f"Drawing {count} frames from the key picture", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
         try:
-            plan = runner.run(self.game, "frames", workflow="frames-2d", client=self.comfy_client,
+            frames_workflow = runner.choose(self.game, "frames")["id"]
+            if frames_workflow == "sd15-pose-frames":
+                # One pose frame is not a strip. The strip sentence asks for
+                # a row of figures, and the step recipe asks for a stand.
+                pose_prompt = user_prompt or (
+                    f"{description} {clip}, facing forward, full body, mid-stride".strip())
+                return self._pose_frames(job, subject_id, doc, key_path, clip, count, folder, fw, fh,
+                                         pose_prompt, run_negative)
+            plan = runner.run(self.game, "frames", workflow=frames_workflow, client=self.comfy_client,
                               dest=folder, type_id=doc["type"], step=step, subject=subject_id,
                               # field_keys=[]: the body above already carries the
                               # subject's words, so compose must not append the
@@ -1375,6 +1388,80 @@ class PictureChecksMixin:
                 "added": self.register(subject_id, [sheet_path], job, {"clip": clip},
                                        extras=[{"seed": used["seed"], "settings": used["settings"]}]),
                 "used": [used]}
+
+    def _pose_frames(self, job: Job, subject_id: str, doc: dict, key_path: Path, clip: str,
+                     count: int, folder: Path, fw: int, fh: int, prompt: str,
+                     negative: str | None) -> dict:
+        """Draw one pose-locked frame per walk pose, then pack the sheet.
+
+        Each frame gets its own OpenPose map from pose-draw. The frame is
+        read back with sdpose. A read that misses the map is drawn again,
+        up to three times. The frames that held are packed the way flatanim
+        packs a strip."""
+        from PIL import Image
+
+        from depthdriver.studio.backend import ApiError
+        from depthdriver.drivers import finish, poseframes
+        from depthdriver.imaging import stack
+
+        side_w, side_h = max(fw, 512), max(fh, 512)
+        frames = []
+        work = folder / "pose"
+        work.mkdir(parents=True, exist_ok=True)
+        # The plate's own pose places the upper arms the garment check reads.
+        plate = poseframes.prepare_reference(
+            key_path, work / "plate.png", width=side_w, height=side_h)
+        plate_pose = poseframes.read_pose(
+            self.game, plate, work / "plate-pose", client=self.comfy_client)
+        for i in range(count):
+            job.check_cancel()
+            job.emit("stage", f"Drawing frame {i + 1} of {count}", 20 + int(50 * i / count))
+            control = poseframes.draw_walk_map(
+                self.game, work, i, width=side_w, height=side_h, client=self.comfy_client)
+            held = None
+            last_overlap = 0.0
+            for attempt in range(poseframes.POSE_TRIES):
+                drawn = poseframes.draw_frame(
+                    self.game, key_path, control, work, prompt=prompt,
+                    negative=negative,
+                    seed=1000 + i * 17 + attempt, width=side_w, height=side_h,
+                    client=self.comfy_client)
+                read = poseframes.read_pose(self.game, drawn, work, client=self.comfy_client)
+                last_overlap = poseframes.pose_overlap(control, read)
+                lifted = poseframes.lift_holds(control, read)
+                faced = poseframes.facing_holds(control, read)
+                clothed = poseframes.garment_holds(plate, plate_pose, drawn, control)
+                job.emit("log", f"flatanim: frame {i + 1} pose overlap {last_overlap:.2f}"
+                                f"{'' if lifted else ', foot not lifted'}"
+                                f"{'' if faced else ', turned from the map'}"
+                                f"{'' if clothed else ', clothes left the plate'}")
+                if poseframes.pose_holds(control, read) and clothed:
+                    held = drawn
+                    break
+            if held is None:
+                raise ApiError(502, f"frame {i + 1} missed its pose map or left the plate's clothes "
+                                    f"after {poseframes.POSE_TRIES} draws (overlap {last_overlap:.2f})")
+            try:
+                held = poseframes.cut_to_plain(
+                    self.game, held, work / f"plain-{i}", client=self.comfy_client)
+            except RuntimeError as exc:
+                raise ApiError(502, str(exc)) from None
+            with Image.open(held) as im:
+                frames.append(im.convert("RGBA"))
+        aligned, align_report = stack.align(frames, mode="baseline")
+        if align_report["problems"]:
+            job.emit("log", f"flatanim: align — {align_report['message']}: " + "; ".join(align_report["problems"]))
+        out_folder = self.wip() / "review" / f"{subject_id}-{clip}"
+        out_folder.mkdir(parents=True, exist_ok=True)
+        for i, frame in enumerate(aligned):
+            frame.save(out_folder / f"down-{i:02d}.png")
+        sheet, spec = finish.strip(aligned)
+        sheet_path = out_folder / "down-sheet.png"
+        sheet.save(sheet_path)
+        job.emit("log", f"flatanim: {clip} — {count} pose frames")
+        return {"ok": True, "clip": clip, "frames": count, "sheet_spec": spec,
+                "added": self.register(subject_id, [sheet_path], job, {"clip": clip}),
+                "used": []}
 
     def _i2v(self, job: Job, subject_id: str, args: dict) -> dict:
         """Prepare a video seed: fit the picture to the project's source size and write the clip's prompt.
@@ -1457,7 +1544,8 @@ class PictureChecksMixin:
         if args.get("image"):
             src = self.resolve_file(str(args["image"]))
         else:
-            row = (self._approved_row(doc, "still", "front") or self._approved_row(doc, "still", "side")
+            row = (self._body_picture(doc) or self._approved_row(doc, "still", "front")
+                   or self._approved_row(doc, "still", "side")
                    or self._approved_row(doc, "still", "back") or self._approved_row(doc, "still"))
             if row is None:
                 raise ApiError(409, "Approve a picture first.", gate="approvals",
@@ -1645,7 +1733,10 @@ class PictureChecksMixin:
         """Hold the shared model slot. None when the command loads no model family, or in practice mode."""
         from depthdriver.studio.backend import ApiError
         family = self.commands.get(cmd, {}).get("family")
-        if self.simulated or not family or not self.commands[cmd].get("gpu"):
+        gpu = self.commands[cmd].get("gpu")
+        if cmd == "frame" and (args or {}).get("remove_background"):
+            family, gpu = "birefnet", True  # background removal runs BiRefNet (#3087)
+        if self.simulated or not family or not gpu:
             return None
         try:
             self.store.acquire_lock(family, holder)

@@ -1,0 +1,88 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/picchecks.py"
+  },
+  "after": [
+    "c17961d1124b0ea16d0eaad5595ca9d80c92f3342e4f72c83f8e5a0f057dcdee"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/picchecks.py",
+    "bytes": 100420,
+    "raises": [
+      {
+        "from": 88940,
+        "to": 89262,
+        "reason": "the smooth review-reference fix: the smooth handler names the run's front picture, the runner records it as the review's reference, and the sim backend names it the same way",
+        "issue": "#2049"
+      },
+      {
+        "from": 89262,
+        "to": 89741,
+        "reason": "the edit handler returns the drawn picture's used entry, so an edit run records the prompt it sent",
+        "issue": "#2050"
+      },
+      {
+        "from": 89741,
+        "to": 90146,
+        "reason": "issues #2149, #2150, #2151, #2152: the checklist review's charge/settle agreement \u2014 one reply contract with no verdict field, the facing denomination and abstention, the frame-named scale charge",
+        "issue": "#2149"
+      },
+      {
+        "from": 90146,
+        "to": 90665,
+        "reason": "the overlay plate-keying fix: the _overlay docstring names the keying and its reason, and the fallback path keys the approved picture before fitting it (issue #1694)",
+        "issue": "#1694"
+      },
+      {
+        "from": 90665,
+        "to": 92183,
+        "reason": "the overlay seat read (issue #2357, slice 3): the overlay action records its placements in picchecks.py, verdicts.py gains the seat read, the runner folds it into the overlay entry, and arbitrate settles the placement claim class",
+        "issue": "#2357"
+      },
+      {
+        "from": 91237,
+        "to": 91952,
+        "reason": "the lip-sync path lands (issue #2545): style/film.py's docstring gains the mouth-direction paragraph and the compile grows; the recorded excerpts and sizes are re-saved at size",
+        "issue": "#2545"
+      },
+      {
+        "from": 91952,
+        "to": 95107,
+        "reason": "the sound slice: the sound run's class resolution, length read and finishing record grow picchecks.py; the export lift's class enrichment grows store.py; the class guarantee stated in EXPORT.md (DD #2702, DD #2703)",
+        "issue": "#2702"
+      },
+      {
+        "from": 95107,
+        "to": 95116,
+        "reason": "the Studio copy pass in project terms (DD #1785 piece 3)",
+        "issue": "#1785"
+      },
+      {
+        "from": 95116,
+        "to": 95180,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
+      },
+      {
+        "from": 95180,
+        "to": 95185,
+        "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
+        "issue": "#1794"
+      },
+      {
+        "from": 95185,
+        "to": 95697,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 95697,
+        "to": 100420,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      }
+    ]
+  }
+}

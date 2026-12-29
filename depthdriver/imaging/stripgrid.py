@@ -29,7 +29,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import STRIP_GRID_NOT_PROVEN, not_proven
+from depthdriver.notproven import STRIP_GRID_NOT_PROVEN, not_proven
 
 # Opaque strips: a pixel is content when its colour differs from the
 # strip's background by more than this (summed per-channel distance).

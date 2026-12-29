@@ -66,7 +66,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import FACEREG_NOT_PROVEN, not_proven
+from depthdriver.notproven import FACEREG_NOT_PROVEN, not_proven
 
 from . import keyreg
 from ._mask import components, flood_border

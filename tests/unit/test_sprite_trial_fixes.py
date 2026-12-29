@@ -10,7 +10,7 @@ from PIL import Image
 
 from depthdriver.cli.main import build_parser, cmd_keyset
 from depthdriver.comfy.client import Client, _free_name
-from depthdriver.core.jobs import Job
+from depthdriver.jobs import Job
 from depthdriver.drivers import cutout, run as runner
 from depthdriver.imaging import posevar
 from depthdriver.studio.backend import ApiError, Backend
@@ -116,15 +116,16 @@ class ActiveProfile(LoadedGameCase):
             posevar.edit_generator(self.game, src)("Turn the head.", 0)
         self.assertEqual(seen, ["ssd-1b-edit"])
 
-    def test_keyset_refuses_when_the_profile_leaves_frames_out(self):
+    def test_keyset_is_not_refused_for_a_missing_frames_workflow(self):
         args = build_parser().parse_args(["keyset", "--game", str(self.root), "--subject", "gold",
                                           "--step", "art", "--master", "m.png", "--guide", "a=g.png"])
         out = io.StringIO()
         with redirect_stdout(out):
             code = cmd_keyset(args)
         self.assertEqual(code, 1)
-        self.assertIn("frames", out.getvalue())
-        self.assertIn("Z-Image", out.getvalue())
+        self.assertIn("m.png", out.getvalue())
+        self.assertNotIn("Z-Image", out.getvalue())
+        self.assertNotIn("leaves", out.getvalue())
 
     def test_a_hidden_action_says_why_it_is_hidden(self):
         self.backend.set_step("gold", "start", {"action": "finish"})

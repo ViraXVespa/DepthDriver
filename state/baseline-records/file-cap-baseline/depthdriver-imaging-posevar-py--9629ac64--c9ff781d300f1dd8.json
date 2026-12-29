@@ -1,0 +1,14 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/posevar.py"
+  },
+  "after": [
+    "460d04431a732fb9261e81e2e13cd00f1736ef4d9a7c4de00eafe0c36269c839"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/posevar.py",
+    "bytes": 26736
+  }
+}

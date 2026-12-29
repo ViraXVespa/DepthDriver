@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "depthdriver/imaging/animqa.py"
+  },
+  "after": [
+    "c3f325e9c90f24bfdab3c0e7fb3b93a7705e8085a4eabd2051bbfc1b14eca723"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/animqa.py",
+    "bytes": 41387,
+    "raises": [
+      {
+        "from": 39948,
+        "to": 41392,
+        "reason": "check_collage names a frame too narrow to read for a collage grid instead of crashing on it (#1696)",
+        "issue": "#1696"
+      }
+    ]
+  }
+}

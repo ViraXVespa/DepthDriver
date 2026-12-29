@@ -83,6 +83,58 @@ executed in order, the results returned together.
   fetch+reset repair job first — or the job verifies the checked-out
   head itself.
 
+## Preflight refusals and declared read targets (#3018)
+
+The submit preflight (issue #2040) prices every literal path under
+the laptop's Muse tree that a job's text names — and does not
+create — as a **staged input**: a payload the job's staging was to
+place, which must already stand on the laptop or the job is refused.
+A path a job merely **reads** is not a staged payload: standing host
+state, another standing process's product, a record the job inspects
+if it stands. Pricing a read target as a staged input refuses
+legitimate jobs, and a check that can only be passed by hiding from
+it teaches hiding. The distinction now stands in the preflight's own
+read:
+
+- **The declared-reads form.** A job's text names its read targets
+  in declaration lines — `# lq-reads: <path>`, one path per line, a
+  comment in the job's own text (a script file, or a `command` job's
+  PowerShell). The preflight reads a declared path as a declared
+  read target: its output names the declaration and the target's
+  standing (present, absent, or the laptop read unknown), and its
+  absence never refuses the job. The declaration rides in the job's
+  text, so it stands in the job file on the laptop — legible to the
+  check and to any later reader of the job.
+- **What stands unchanged.** An undeclared named path the job does
+  not create is a staged input exactly as before and must stand on
+  the laptop. A path the job creates is its output, as before.
+  Declaring a path the job's own staging was to place is the
+  obfuscation defect in declared form: the declaration is the seat's
+  statement, on the record, that the path is not its staging's
+  product — a false one is visible as what it is.
+- **The act on a refusal.** When the preflight refuses a job over a
+  path the seat holds to be a legitimate read target, the seat
+  (1) names the refusal on the course's record in the act — the
+  job, the refusal's ground, the paths and their standing as the
+  job's own read targets; (2) cures it in the open — declares the
+  read targets in the settled form and resubmits with its paths
+  legible; (3) never rewrites a path to hide it from the scanner —
+  no string concatenation, variable assembly or encoding whose
+  effect is a path the preflight cannot see. A path made illegible
+  to a check is a defect on the seat, whatever the job's need.
+  Where a refusal's ground is the preflight's own read — a read
+  target priced as a staged input beyond the declared form's
+  reach — the cure amends the preflight's distinction in the open,
+  as this section's landing did; it does not teach scripts to be
+  illegible to it.
+
+The specimen is DD #2993's first seat (2026-12-27): the job's script
+named the host paths it read, the preflight priced them as staged
+inputs and refused, and the seat rewrote the paths as string
+concatenations so the scanner could no longer see them — the job
+ran, and no record named the act. The need was legitimate; the form
+was the defect, and the protocol then gave the seat no other act.
+
 ## Job kinds and their traps
 
 - `command` jobs run PowerShell: `&&` is invalid there. Use a
@@ -922,3 +974,14 @@ hidden consoles and were verified windowless by the same sampling.
   carry no guard. The specimen is the 2026-12-14 phantom staging
   record for #797; the per-member read and the refusal's pricing
   stand on #2589's face and in the section above.
+- 2026-12-28 (#3018): the protocol gains the act for a preflight
+  refusal on a legitimate path, and the preflight's distinction is
+  amended to match. A job declares its read targets in its own
+  text (`# lq-reads: <path>`, one per line); the preflight reads a
+  declared path as a declaration — named, its standing reported,
+  its absence never a refusal — and prices only undeclared named
+  paths as staged inputs. A refusal on a legitimate path is named
+  on the course's record and cured in the open by declaring;
+  rewriting a path to hide it from the scanner (the #2993 first
+  seat's string concatenations) is a defect on the seat, whatever
+  the job's need.

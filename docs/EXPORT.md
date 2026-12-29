@@ -75,6 +75,7 @@ names. `data.json` is written by `dd data export` (the MCP
 | `sections` | the sections themselves, below |
 | `frames`, `sheets`, `paperdoll`, `rules`, `dialog`, `audio`, `stats` | the lifted keys, below — always present, empty when nothing qualifies |
 | `fps`, `loop`, `blend` | **optional** — the timing the subject's frames play by, present only when a carried section states them; see the lifted keys, below |
+| `art` | **optional** — the subject's approved files and their steps; see the lifted keys, below |
 | `views` | **optional** — present only when the subject declares a linked view set (a building's exterior/interior pictures and its doors); see the lifted keys, below |
 | `panels` | **optional** — present only when the subject declares a panel set (a story scene's panels, with each panel's picture and any character slot's placement and layers); see the lifted keys, below |
 | `exported_at` | when this document was written (same stamp as its index row) |
@@ -132,6 +133,15 @@ in `sections`, untouched).
   object) and `sheets` (a list of strings and/or objects); if the
   animation section provides neither, the first carried section that
   provides each is used.
+  When no section states them, they come from the sheets the `sheet`
+  action packed: `frames` maps each clip to `{count, columns, w, h,
+  origin}` and `sheets` lists `{clip, picture}`, where `picture` is the
+  sheet's file name in the subject's art folder.
+- **`art`** — optional. One row per approved file on a carried step,
+  oldest first: `{file, step, kind}` with `view`, `clip`, `cue` and `cmd`
+  when known. `file` is the name inside the subject's art folder
+  (`subjects/<type>/<id>/`); `kind` is `picture`, `clip`, `sheet`, `mesh`,
+  `sound` or `video`.
 - **`fps` / `loop` / `blend`** — the timing the subject's frames play
   by: the frame rate, whether the clip loops, and how its frames
   blend with what is behind them (`normal`, or `add` — additive
@@ -408,3 +418,12 @@ the copy the step places) documents what it exercises and how it
 reads an export. It is a testbed, not a game's reader: a game still
 reads its export through its own single reader, as the contract
 above describes.
+
+## Bringing an export into Godot
+
+`dd godot import --project <project> --into <Godot project>` copies the
+export to `dd_content/export/` and each subject's approved files to
+`dd_content/art/<type>/<id>/`, with a `front.png` stage picture for the
+testbed. FLAC sounds land as WAV. Re-running refreshes the files it wrote.
+The testbed's `DDExportLoader` reads the result: `step_texture`,
+`sprite_frames` and `sound`.

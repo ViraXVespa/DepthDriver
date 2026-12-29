@@ -58,10 +58,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import roadmap_board  # noqa: E402
 import venv_paths  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -172,8 +174,9 @@ def main() -> int:
     print(f"roadmap_check: judging with GameRight {found} at {exe}"
           + (f" — {stamp}" if stamp else "")
           + " (docs/GAMERIGHT.md).", flush=True)
-    run = subprocess.run([exe, "doc", "roadmap", "check", "--root", str(REPO)],
-                         capture_output=True, text=True)
+    with tempfile.TemporaryDirectory(prefix="dd-roadmap-") as tmp:
+        run = roadmap_board.check(
+            tmp, [exe, "doc", "roadmap", "check", "--root", str(REPO)])
     sys.stdout.write(run.stdout or "")
     sys.stderr.write(run.stderr or "")
     if not run.returncode:

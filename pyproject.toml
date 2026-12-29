@@ -64,7 +64,9 @@ packages = [
   "depthdriver", "depthdriver.cli", "depthdriver.config", "depthdriver.core", "depthdriver.studio",
   "depthdriver.imaging", "depthdriver.clip", "depthdriver.mesh", "depthdriver.ops", "depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles",
   "depthdriver.comfy", "depthdriver.style", "depthdriver.drivers", "depthdriver.blender", "depthdriver.export", "depthdriver.export.godot",
-  "depthdriver.data", "depthdriver.mcp", "depthdriver.catalog", "depthdriver.smoke", "depthdriver.godot", "depthdriver.bench", "depthdriver.sizes", "depthdriver.golden", "depthdriver.setup", "depthdriver.nodes",
+  "depthdriver.data", "depthdriver.mcp", "depthdriver.buildlist", "depthdriver.flow", "depthdriver.notproven",
+  "depthdriver.hwprofiles", "depthdriver.skills", "depthdriver.status", "depthdriver.typedrift", "depthdriver.catalog", "depthdriver.smoke", "depthdriver.godot", "depthdriver.bench", "depthdriver.sizes", "depthdriver.golden", "depthdriver.setup", "depthdriver.nodes",
+  "depthdriver.bodyroute", "depthdriver.chain", "depthdriver.jobs", "depthdriver.shipcatalog",
   "depthdriver.styles", "depthdriver.glyphs", "depthdriver.bricks", "depthdriver.derivations",
 ]
 

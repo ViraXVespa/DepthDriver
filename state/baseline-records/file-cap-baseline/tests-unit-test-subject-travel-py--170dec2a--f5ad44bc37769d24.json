@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_subject_travel.py"
+  },
+  "after": [
+    "832c18e306fc9add95f6fcc6b24fffc11311c6acdd79e7c86a291dcdcb0f6570"
+  ],
+  "entry": null
+}

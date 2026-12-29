@@ -4,7 +4,7 @@ and the body, mesh and export gates), and the dispatch that hands
 each command its job body. The bodies themselves (the per-command
 runners further down backend.py) stay where they live; this module
 holds only the span the jobs banner held. Not the job store either:
-depthdriver/core/jobs.py is the queue and the Job record, a
+depthdriver/jobs is the queue and the Job record, a
 different thing that happens to share the name.
 
 The methods live on JobsMixin and Backend composes it, so the
@@ -20,7 +20,8 @@ family's other names (flow, now) come from their true homes.
 
 from __future__ import annotations
 
-from depthdriver.core import flow
+from depthdriver import flow
+from depthdriver.core import pictures as picreg
 from depthdriver.grammar import now
 
 
@@ -73,7 +74,7 @@ class JobsMixin:
         stills = stills if stills is not None else self.stills(doc)
         front = self._missing_front(stills)
         mesh = self._missing_mesh(stills)
-        open_steps = [s["label"] for s in flow.states(self.game, doc, stills)
+        open_steps = [s["label"] for s in flow.states(self.game, doc, stills, pictures=picreg)
                       if s["id"] != "export" and s["status"] != "done" and not s.get("bypassed")]
         return {"body": {"ok": not front, "needed": ["front"], "missing": front},
                 "mesh": {"ok": not mesh, "needed": ["mesh"], "missing": mesh},

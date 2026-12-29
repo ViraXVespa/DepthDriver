@@ -34,13 +34,13 @@ Rules that apply to every note here:
 | Doc | What it is |
 |---|---|
 | `README.md` | This index: every note, grouped by area. |
-| `routes.yaml` | The machine-readable index — one entry per note, with its file, its read-when, and its status. Generated from the notes' headers by `tools/docs_gen.py`; do not edit it by hand. `tools/docs_check.py` fails when the routes, this index, and the files disagree in any direction: a note with no route, a route with no note, or an index table that lists a different set than the routes. |
+| `routes.yaml` | The machine-readable index — one entry per note, with its file, its read-when, and its status. Generated from the notes' headers by `tools/docs_gen.py`; do not edit it by hand. This index's tables are rendered from it by the same tool (issue #1854). `tools/docs_check.py` fails when the routes and the files disagree: a note with no route, or a route with no note. |
 
 ## Models (`models/`)
 
 | Doc | Covers | Status |
 |---|---|---|
-| `models/models.md` | Judging or comparing models, picking sizes, a setup that "looks broken". | current |
+| `models/models.md` | Judging or comparing models, picking sizes, a setup that looks broken. | current |
 | `models/measuring.md` | VRAM figures, hardware profiles, memory ceilings. | current |
 
 ## Practice (`practice/`)
@@ -51,7 +51,7 @@ Rules that apply to every note here:
 | `practice/checks.md` | Adding a check, wondering whether a check exists, planning verification that involves the reference PC. | current |
 | `practice/generated-files.md` | Generated files, staleness, fingerprints, seeded data. | current |
 | `practice/traps.md` | A check refusing something surprising, a client refused, odd data parsing. | current |
-| `practice/working.md` | Planning or reviewing work: PR shape, audits, disagreements about what is true. | current |
+| `practice/working.md` | Planning or reviewing work — PR shape, audits, disagreements about what is true. | current |
 
 ## Adding a note
 
@@ -59,8 +59,8 @@ A lesson earns a note when it cost real time, surprised someone who knew the sys
 the kind of thing a fresh worker would otherwise rediscover by breaking something. Keep it
 short: what happened, what it taught, what to do. Put it in the area folder it belongs to,
 give it the standard header, and render its route and table row with
-`python tools/docs_gen.py --write` — the check fails until all three agree, and the row it
-writes for a new note is a stub: write its Covers prose in the same change.
+`python tools/docs_gen.py --write` — the check fails until the routes and the folder agree.
+The row it writes for a new note is a stub: write its Covers prose in the same change.
 If the lesson changes a rule elsewhere (a
 catalog figure, a check, a workflow), fix that place too — the note is the story, not the
 fix.

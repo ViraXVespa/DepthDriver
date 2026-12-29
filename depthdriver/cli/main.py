@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, migrate, types-drift, profiles, studio, build-list, skills, status, run, run-answer, keyset, img, clip, mesh, ops, data, mcp, scenarios, smoke, bench, sizes, golden, ingest, video, audio, glyphs, brand, godot, setup, nodes, telemetry, version."""
+"""The `dd` command line."""
 from __future__ import annotations
 
 import argparse
@@ -14,9 +14,10 @@ from depthdriver.config.host import host_path, load_host, physical_file, who, wr
 from depthdriver.config.load import load_game
 from depthdriver.config.uses import effective_uses
 from depthdriver.config.schema import validate
-from depthdriver.core import buildlist, catalog, profiles, skills as skills_mod
+from depthdriver import shipcatalog as catalog
+from depthdriver import buildlist, hwprofiles as profiles, skills as skills_mod
 from depthdriver.core.check import run_check
-from depthdriver.core.status import Status
+from depthdriver.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.setup.doctor import _missing_studio_packages, cmd_doctor
 from depthdriver.setup.paths import TEMPLATE_DIR
@@ -773,7 +774,7 @@ def cmd_types_drift(args) -> int:
     consumers read's citation, is named as the game's own ground,
     not as drift. A read only — bringing a copy forward is a file
     act on the game; exits 1 when a carried copy has drifted."""
-    from depthdriver.core.typedrift import type_drift
+    from depthdriver.typedrift import type_drift
 
     game, _how = _game(args)
     report = type_drift(game)
@@ -797,7 +798,7 @@ def cmd_migrate(args) -> int:
     --dry-run."""
     from depthdriver.core import migrations
     from depthdriver.core.compat import rewrite_dict_lists
-    from depthdriver.core.status import migrate_pixel_marks
+    from depthdriver.status import migrate_pixel_marks
     from depthdriver.data import migrate_mirrored_links
 
     game, _ = _game(args)
@@ -891,7 +892,7 @@ def cmd_run(args) -> int:
         print(f"{NAME}: no type called {args.type!r}; known types: {', '.join(game.type_ids())}")
         return 1
     if args.step:
-        from depthdriver.core import flow
+        from depthdriver import flow
 
         step_ids = [row["id"] for row in flow.plan(game, args.type)]
         if args.step not in step_ids:
@@ -995,7 +996,7 @@ def _run_via_backend(args, game, kw: dict, backend_name: str) -> int:
     job = execute.start_run(game, store, args.kind, backend_name=backend_name,
                             dest=Path(args.out) if args.out else None, **kw)
     seen = 0
-    from depthdriver.core.jobs import ACTIVE
+    from depthdriver.jobs import ACTIVE
     while job.status in ACTIVE:
         for event in job.events[seen:]:
             seen += 1
@@ -1064,7 +1065,7 @@ def cmd_keyset(args) -> int:
     from depthdriver.imaging.cli import _features
 
     game, _how = _game(args)
-    from depthdriver.core import profiles
+    from depthdriver import hwprofiles as profiles
     from depthdriver.drivers.run import LeftOutError
     profile = profiles.active(load_host())
     why = profiles.left_out("frames", game.models, profile)

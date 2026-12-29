@@ -41,7 +41,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import GUIDE_CHECK_NOT_PROVEN, not_proven
+from depthdriver.notproven import GUIDE_CHECK_NOT_PROVEN, not_proven
 
 from ._mask import flood_border
 

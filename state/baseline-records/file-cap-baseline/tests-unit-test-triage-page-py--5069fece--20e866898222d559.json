@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_triage_page.py"
+  },
+  "after": [
+    "344f5c6b2e59e031a5b03c30df527a976f85fb56dd98a140d034f2d4a81dad69"
+  ],
+  "entry": null
+}

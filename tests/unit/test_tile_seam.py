@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from depthdriver.comfy import workflows as W
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = ROOT / "comfy_nodes" / "dd_seamless_tile"

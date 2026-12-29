@@ -28,7 +28,7 @@ import unittest
 from PIL import Image
 
 from depthdriver.config.load import load_game
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.studio.server import make_api
 from tests.helpers import GameCase, cleanup
 from tests.walk import Walk

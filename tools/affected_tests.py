@@ -309,14 +309,14 @@ def pr_modules(files: list[str]) -> set[str]:
 # this registry minus the prove umbrella's own checks, plus release,
 # and every pattern below names a path that stands in the tree.
 GUARD_INPUTS: dict[str, tuple[str, ...]] = {
-    # design/roadmap.yaml and its renders (ROADMAP.md, roadmap-badge.json),
-    # judged by the GameRight tooling. README.md is not an input:
+    # design/roadmap.yaml and its renders, judged by GameRight.
+    # README.md is not an input:
     # its progress block is one render among three, and the block's own
     # staleness is caught by the full run on main; scoping it in would put
     # the roadmap guard on every README-currency change for no verdict the
     # PR path can act on.
     "roadmap": ("design/roadmap.yaml",
-                "tools/roadmap_check.py", "tools/coupling.py",
+                "tools/roadmap_check.py", "tools/roadmap_board.py", "tools/coupling.py",
                 "coupling.toml", ".githooks/"),
     # VRAM figures restated in the profiles and docs/VRAM.md, against
     # workflows/catalog.yaml.
@@ -349,20 +349,16 @@ GUARD_INPUTS: dict[str, tuple[str, ...]] = {
     # field-notes routes, and the telemetry kinds the code sends.
     "docs": ("workflows/", "docs/", "README.md", "CONTRIBUTING.md",
              "depthdriver/templates/", "depthdriver/", "tools/docs_check.py",
-             "tools/docs_gen.py",
-             # The minigame fixture's checks.yaml is a byte copy of the
-             # shipped checklist (docs_check.check_checks_copy, issue #976).
-             # The rest of that fixture is not a docs-guard input.
-             "tests/fixtures/minigame/depthdriver/style/checks.yaml"),
+             "tools/docs_gen.py"),
     # The hardware profiles' validity against the catalog.
     "profiles": ("profiles/", "workflows/catalog.yaml", "depthdriver/catalog/",
-                 "depthdriver/core/profiles.py", "depthdriver/core/catalog.py",
+                 "depthdriver/hwprofiles/__init__.py", "depthdriver/shipcatalog/__init__.py",
                  "depthdriver/cli/", "dd.py"),
     # The fixture game's BUILD.md (dd build-list --check): the fixture,
     # the catalog, and the loaders the list is built through.
     "game_list": ("tests/fixtures/minigame/", "workflows/catalog.yaml",
-                  "depthdriver/catalog/", "depthdriver/core/buildlist.py",
-                  "depthdriver/core/status.py", "depthdriver/core/store.py",
+                  "depthdriver/catalog/", "depthdriver/buildlist/__init__.py",
+                  "depthdriver/status/__init__.py", "depthdriver/core/store.py",
                   "depthdriver/config/", "dd.py"),
     # dd check on the fixture game validates the game against the whole
     # data ecosystem; its inputs are broad by nature.
@@ -530,15 +526,25 @@ def _importers(module: str) -> set[str]:
         re.compile(rf"^\s*import\s+{re.escape(module)}\.", re.M),
         re.compile(rf"^\s*from\s+{re.escape(module)}\.[\w.]+\s+import\b", re.M),
     ]
+    stmt_rx = None
     if parent:
-        patterns.append(re.compile(
-            rf"^\s*from\s+{re.escape(parent)}\s+import\s+[^#]*\b{re.escape(last)}\b", re.M))
+        # The name must stand in the one import statement: a bare
+        # [^#]* reaches across lines and reads a later statement's
+        # names as this one's (a `from depthdriver import flow` line
+        # followed anywhere below by the word studio selected the
+        # studio importers for test_config, issue #1794). The
+        # statement is one line, or its parenthesised span.
+        stmt_rx = re.compile(
+            rf"^\s*from\s+{re.escape(parent)}\s+import\s+(\([^)]*\)|[^\n#]*)", re.M)
+        name_rx = re.compile(rf"\b{re.escape(last)}\b")
     for path in UNIT_DIR.glob("test_*.py"):
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        if any(rx.search(text) for rx in patterns):
+        if any(rx.search(text) for rx in patterns) or (
+                stmt_rx is not None
+                and any(name_rx.search(m.group(1)) for m in stmt_rx.finditer(text))):
             out.add("tests.unit." + path.stem)
     return out - held_modules()
 
@@ -589,13 +595,13 @@ def select_tests(files: list[str]) -> set[str]:
         elif (f.startswith("depthdriver/catalog/") or f.startswith("workflows/")
               or f.startswith("schemas/")):
             # Catalog data: every test that loads the catalog or the Build list.
-            selected |= _importers("depthdriver.core.catalog")
-            selected |= _importers("depthdriver.core.buildlist")
+            selected |= _importers("depthdriver.shipcatalog")
+            selected |= _importers("depthdriver.buildlist")
         elif f == "design/roadmap.yaml":
             # The roadmap source: every test that reads it through the reader.
             selected |= _importers("depthdriver.core.roadmap")
         elif f.startswith("profiles/"):
-            selected |= _importers("depthdriver.core.catalog")
+            selected |= _importers("depthdriver.shipcatalog")
             selected.add("tests.unit.test_profiles")
         elif f.startswith(("docs/design/", "design/")):
             selected.add("tests.unit.test_bricks")  # the grep test reads the design docs
@@ -827,3 +833,6 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# DD #3110: the specimen's growth, made real.
+# ---------------------------------

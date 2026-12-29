@@ -11,7 +11,7 @@ from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
 
 from depthdriver.comfy import variants as V
 from depthdriver.comfy import workflows as W
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 WF = REPO / "workflows"
 

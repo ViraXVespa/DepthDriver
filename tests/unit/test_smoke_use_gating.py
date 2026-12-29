@@ -13,7 +13,7 @@ from unittest import mock
 
 from depthdriver.config.load import load_game
 from depthdriver.config.uses import effective_uses
-from depthdriver.core import profiles as profiles_mod
+from depthdriver import hwprofiles as profiles_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import fixtures, ledger as ledger_mod
 from depthdriver.smoke import runner as runner_mod

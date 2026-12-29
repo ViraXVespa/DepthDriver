@@ -12,7 +12,8 @@ from unittest import mock
 
 from depthdriver.cli.main import main
 from depthdriver.config.host import load_host
-from depthdriver.core import catalog, profiles
+from depthdriver import shipcatalog as catalog
+from depthdriver import hwprofiles as profiles
 from depthdriver.setup import core, gpu, managed
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -174,6 +175,30 @@ class Managed(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("nope", out)
         self.assertFalse(host.exists())
+
+
+class MetalStart(unittest.TestCase):
+    def test_a_missing_metal_device_stops_the_start_before_comfyui(self):
+        # ComfyUI treats a missing Metal device as CUDA (issue #3112).
+        with mock.patch.object(managed.core, "comfy_up", return_value=False), \
+             mock.patch.object(managed, "metal_available", return_value=False), \
+             mock.patch.object(managed.subprocess, "Popen") as popen:
+            with self.assertRaises(managed.ManagedError) as caught:
+                managed.start(_profile(), Path("/no/comfy"), "http://127.0.0.1:8188")
+        self.assertIn("Metal is not available", str(caught.exception))
+        self.assertIn("CUDA", str(caught.exception))
+        popen.assert_not_called()
+
+    def test_an_available_metal_device_starts_comfyui(self):
+        proc = mock.Mock()
+        proc.poll.return_value = None
+        with mock.patch.object(managed.core, "comfy_up", side_effect=[False, True]), \
+             mock.patch.object(managed, "metal_available", return_value=True), \
+             mock.patch.object(managed, "launch", return_value=(["python", "main.py"], {})), \
+             mock.patch.object(managed.subprocess, "Popen", return_value=proc) as popen, \
+             mock.patch("builtins.open", mock.mock_open()):
+            managed.start(_profile(), Path("/no/comfy"), "http://127.0.0.1:8188", say=lambda *_: None)
+        popen.assert_called_once()
 
 
 class MetalFixes(unittest.TestCase):

@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.drivers import run as runner
 from depthdriver.studio import backend as backend_mod
 

@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_smoke_categories.py"
+  },
+  "after": [
+    "8ab5e347c3dd58ff25f931b621541e153878a302c7bddcc5fc8e162f4febb760"
+  ],
+  "entry": null
+}

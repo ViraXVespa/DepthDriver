@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/hwprofiles/__init__.py"
+  },
+  "after": [
+    "ec449641d53f50614f488a388484c58ba9799688d94223589c6e80a945e01bca"
+  ],
+  "entry": {
+    "path": "depthdriver/hwprofiles/__init__.py",
+    "bytes": 17772,
+    "raises": [
+      {
+        "from": null,
+        "to": 17398,
+        "reason": "DD #1794 M3: the hardware-profiles module stands as its own package, banked at its merged measure \u2014 main's evolution of the module (the macos-6gb profile, the generic() rename, installs, and the depth build's growth) carried whole into the package, its importers composed at their standing sizes",
+        "issue": "#1794"
+      },
+      {
+        "from": 17398,
+        "to": 17408,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 17408,
+        "to": 17772,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      }
+    ]
+  }
+}

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from depthdriver.core.jobs import Cancelled, Job
+from depthdriver.jobs import Cancelled, Job
 from depthdriver.style.panels import (PANEL_LAYER_WORDS, PANEL_PLAYER_WORDS,
                                       PANEL_SLOT_LAYERS)
 from depthdriver.style import panels as panel_comp
@@ -249,6 +249,13 @@ class PanelsMixin:
                 used.append(self._used_entry(plan, p, note=note or cast_note,
                                              words="run" if for_this_run else None))
         job.check_cancel()
+        from depthdriver.ops import chains
+
+        try:
+            for note in chains.finish_files(self.game, doc["type"], step, made):
+                job.emit("log", note)
+        except ValueError as exc:
+            raise ApiError(400, f"The {step} recipe's ops failed: {exc}") from None
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(subject_id, made, job,

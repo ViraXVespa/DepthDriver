@@ -70,7 +70,7 @@ judge that stops being run cannot stay silent.
 """
 from __future__ import annotations
 
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 
 from . import cases as cases_mod
 from . import ledger as ledger_mod

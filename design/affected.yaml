@@ -130,6 +130,7 @@ guards:
   roadmap:
     - design/roadmap.yaml
     - tools/roadmap_check.py
+    - tools/roadmap_board.py
     - tools/coupling.py
     - coupling.toml
     - .githooks/
@@ -199,17 +200,13 @@ guards:
     - depthdriver/
     - tools/docs_check.py
     - tools/docs_gen.py
-    # The minigame fixture's checks.yaml is a byte copy of
-    # the shipped checklist (issue #976). The rest of that
-    # fixture is not a docs-guard input.
-    - tests/fixtures/minigame/depthdriver/style/checks.yaml
   # The hardware profiles' validity against the catalog.
   profiles:
     - profiles/
     - workflows/catalog.yaml
     - depthdriver/catalog/
-    - depthdriver/core/profiles.py
-    - depthdriver/core/catalog.py
+    - depthdriver/hwprofiles/__init__.py
+    - depthdriver/shipcatalog/__init__.py
     - depthdriver/cli/
     - dd.py
   # The fixture game's BUILD.md (dd build-list --check):
@@ -219,8 +216,8 @@ guards:
     - tests/fixtures/minigame/
     - workflows/catalog.yaml
     - depthdriver/catalog/
-    - depthdriver/core/buildlist.py
-    - depthdriver/core/status.py
+    - depthdriver/buildlist/__init__.py
+    - depthdriver/status/__init__.py
     - depthdriver/core/store.py
     - depthdriver/config/
     - dd.py

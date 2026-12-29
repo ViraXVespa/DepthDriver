@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_treatments.py"
+  },
+  "after": [
+    "02c24703dc1722a2e9d9b8d34454711b0363f6e283998a2694983c0d6102bb4c"
+  ],
+  "entry": {
+    "path": "tests/unit/test_treatments.py",
+    "bytes": 24371,
+    "raises": [
+      {
+        "from": null,
+        "to": 23262,
+        "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
+        "issue": "#2810"
+      },
+      {
+        "from": 23262,
+        "to": 24376,
+        "reason": "DD #2899: treat_clip's decode cure and its pinning test grow treat.py and test_treatments.py once",
+        "issue": "#2899"
+      }
+    ]
+  }
+}

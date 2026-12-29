@@ -472,7 +472,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         # The ask is the request, verbatim — the review driver sends the
         # given prompt unchanged (drivers/run.py forces it), with the test
         # card as its picture.
-        from depthdriver.core import catalog
+        from depthdriver import shipcatalog as catalog
 
         row = catalog.workflow(spec["workflow"]) or {}
         verdict = verdicts.judge_review(reply, expect=spec.get("expect"))
@@ -547,8 +547,18 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_mesh(
             out, one_body=True,
             before=fixture_paths[spec["mesh"]] if spec["mesh"] else None), [out])
+    if case.judge == "matte":
+        from depthdriver.smoke.matte import judge_matte
+
+        return done(judge_matte(out), [out])
     if case.judge == "mask":
         return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
+    if case.judge == "pose":
+        return done(verdicts.judge_pose(out, expect_size=spec["size"]), [out])
+    if case.judge == "depth":
+        # The fed picture is the verdict's material alongside the map:
+        # the depth reading is a comparison, not a look.
+        return done(verdicts.judge_depth(images[0], out, expect_size=spec["size"]), [out])
     if case.judge == "audio":
         return done(verdicts.judge_audio(out, expect_seconds=spec.get("seconds")), [out])
     if case.judge == "video":
@@ -1297,7 +1307,7 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
         # declares its SD repaint workflow this way — the mechanism
         # under test is that workflow's, not whichever the template
         # happens to pick.
-        from depthdriver.core import catalog as core_catalog
+        from depthdriver import shipcatalog as core_catalog
 
         kind = (core_catalog.actions().get(spec["action"]) or {}).get("workflow_kind")
         models = game.config.setdefault("models", {})
@@ -1555,7 +1565,7 @@ def _preflight(case, client, cache: dict) -> tuple[str | None, bool]:
     if not info:
         return None, False
     from depthdriver.comfy import workflows as W
-    from depthdriver.core import catalog
+    from depthdriver import shipcatalog as catalog
 
     row = catalog.workflow(case.run["workflow"]) or {}
     if not row.get("file"):
@@ -1635,7 +1645,8 @@ def _setup_fit(case, uses, profile, game_models) -> str | None:
     is plain words: the profile's own why for a left-out kind, the
     [uses] line's why for a closed gate. Op and command cases
     exercise no kind and no gated action: they always fit."""
-    from depthdriver.core import catalog, profiles
+    from depthdriver import shipcatalog as catalog
+    from depthdriver import hwprofiles as profiles
 
     if case.kind == "workflow":
         for wid in case.workflows:
@@ -1699,7 +1710,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
     from depthdriver.comfy.client import Client, ComfyCancelled, ComfyTimeout
     from depthdriver.config.host import load_host
     from depthdriver.config.uses import effective_uses
-    from depthdriver.core import profiles
+    from depthdriver import hwprofiles as profiles
 
     host = load_host()
     base = scratch_base or (ledger_mod.ledger_path().parent / "smoke-run")

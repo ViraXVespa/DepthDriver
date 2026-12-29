@@ -19,7 +19,7 @@ from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, 
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host, who
 from depthdriver.catalog.bricks import resolve_brick
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.data import (LORE_EXTS, SOURCES, all_associations,
                               association_feed,
                               association_words, brick_ref_declaration,
@@ -53,7 +53,7 @@ def _split(subject: str) -> tuple[str, str]:
 def _api(args):
     """The Studio's operations for this command's game (DD #2873): the
     CLI's writes go through the Studio, like every surface."""
-    from depthdriver.core.jobs import Registry
+    from depthdriver.jobs import Registry
     from depthdriver.studio.api import Api
     from depthdriver.studio.backend import Backend
     try:

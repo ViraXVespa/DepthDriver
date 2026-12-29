@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tests/unit/test_panel_composite.py"
+  },
+  "after": [
+    "690a0ce115d05df52e250f07cc1e427bfc962f512eca293fbe60364c0610bf6b"
+  ],
+  "entry": {
+    "path": "tests/unit/test_panel_composite.py",
+    "bytes": 12259,
+    "raises": [
+      {
+        "from": null,
+        "to": 12264,
+        "reason": "DD #2894: the composite flow's tests \u2014 the derivation arithmetic, both art selections, the named-gap refusals and the job's registration form",
+        "issue": "#2894"
+      }
+    ]
+  }
+}

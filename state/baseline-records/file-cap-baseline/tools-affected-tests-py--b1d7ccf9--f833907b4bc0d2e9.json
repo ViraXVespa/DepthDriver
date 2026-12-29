@@ -1,0 +1,124 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "tools/affected_tests.py"
+  },
+  "after": [
+    "9fbecac7f1fa5e8164a394b5f8c51c8c6085165cc4b657615b7f1c43e341deb2"
+  ],
+  "entry": {
+    "path": "tools/affected_tests.py",
+    "bytes": 43381,
+    "raises": [
+      {
+        "from": 25726,
+        "to": 25758,
+        "reason": "tools/coupling.py is the coupling pattern's one tool: a single stdlib file carried identically by every coupled repo",
+        "issue": "#2112"
+      },
+      {
+        "from": 25758,
+        "to": 25901,
+        "reason": "the baseline pawl's guard inputs gain the growth denominations and the growth renderer",
+        "issue": "#2179"
+      },
+      {
+        "from": 25901,
+        "to": 27121,
+        "reason": "the workflow drift check enters as a new tool over the cap, and the guard wiring grows check_pr.py and affected_tests.py",
+        "issue": "#2184"
+      },
+      {
+        "from": 27121,
+        "to": 27488,
+        "reason": "the fingerprint-records guard step and its GUARD_INPUTS registration (issue #2212)",
+        "issue": "#2212"
+      },
+      {
+        "from": 26268,
+        "to": 27036,
+        "reason": "GameRight's baseline adjudication runs in the gate beside the pawl (issue #2241): the new baseline_gr_check guard, its check_pr step and guard inputs, and its code-map row",
+        "issue": "#2241"
+      },
+      {
+        "from": 27036,
+        "to": 27631,
+        "reason": "the affected-tests selector learns that a deleted test file selects nothing (issue #2312's whole-file test cuts were the first deletions to meet the defect)",
+        "issue": "#2312"
+      },
+      {
+        "from": 27631,
+        "to": 27665,
+        "reason": "Issue #2109: the docs-copies generator build \u2014 docs_gen.py enters as recorded debt, docs_check.py grows by the stub refusal, affected_tests.py by the guard wiring; each raise denominated in design/baseline-growth.d/2109-*.json",
+        "issue": "#2109"
+      },
+      {
+        "from": 27665,
+        "to": 27666,
+        "reason": "issue #2403 (the banned-word scrub 3/5): the remaining code's accounting word is renamed in plain words; the longer plain words grow two files past their recorded sizes; the growth stands as recorded debt",
+        "issue": "#2403"
+      },
+      {
+        "from": 27642,
+        "to": 27967,
+        "reason": "the suite-record agreement pin's registry note (issue #2368): GUARD_INPUTS' header now states the agreement the SuiteMapAgreement pins check, and the dead scenarios/ pattern retires \u2014 the growth is the note",
+        "issue": "#2368"
+      },
+      {
+        "from": 27689,
+        "to": 31686,
+        "reason": "the landing-head rule (issue #2317): the selector gains the --landing-head test, and its docstring carries the mechanism's statement of what the rule catches and what it does not \u2014 the statement the acceptance requires written where the next closure can check it",
+        "issue": "#2317"
+      },
+      {
+        "from": 31686,
+        "to": 32049,
+        "reason": "DD #1795 wires the layers guard into check_pr.py and affected_tests.py and adds the Layers section and layers row to the code map and suite map",
+        "issue": "#1795"
+      },
+      {
+        "from": 32049,
+        "to": 42014,
+        "reason": "the guard table stands in the module in literal form again \u2014 the workflow generator reads the tree's guards from this file's text \u2014 with the declaration as the coupled judge's home and the two surfaces' agreement pinned by the selector's tests (issue #2925)",
+        "issue": "#2925"
+      },
+      {
+        "from": 42014,
+        "to": 42174,
+        "issue": "#2935",
+        "reason": "this change's records-dir guard inputs (+160 over DD #2925's landed size), recorded at the merge-up"
+      },
+      {
+        "from": 42174,
+        "to": 42632,
+        "reason": "the declared_deps guard's registration (issue #2946): the guard table's row in tools/affected_tests.py and the pinned guard set in its tests",
+        "issue": "#2946"
+      },
+      {
+        "from": 42580,
+        "to": 42725,
+        "reason": "the platform sweep's exclusion from the unit selection and its rows in the suite and code maps (issue #3029)",
+        "issue": "#3029"
+      },
+      {
+        "from": 42725,
+        "to": 43311,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 43311,
+        "to": 43317,
+        "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
+        "issue": "#1794"
+      },
+      {
+        "from": 43317,
+        "to": 43400,
+        "reason": "DD #3095 slice 2's failure specimen (issue #3110): the claim re-stated in claim form after the fork record's refusal at the board (PR #3111) \u2014 the raise is the specimen's own record growth",
+        "issue": "#3110"
+      }
+    ]
+  }
+}

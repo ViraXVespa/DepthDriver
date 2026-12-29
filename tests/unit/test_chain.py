@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from depthdriver.config.load import load_game
-from depthdriver.core import chain
+from depthdriver import chain
 from depthdriver.core.check import run_check
 from tests.helpers import MINIGAME, REPO, cleanup, fresh_game
 
@@ -44,7 +44,7 @@ class Stages(unittest.TestCase):
                          "finish": ["export"]})
 
     def test_plan_rows_carry_their_stage(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
 
         game = load_game(MINIGAME)
         rows = flow.plan(game, "hero")
@@ -54,7 +54,7 @@ class Stages(unittest.TestCase):
                           ("export", "finish", "Finish")])
 
     def test_plan_applies_a_subjects_chain_edits(self):
-        from depthdriver.core import flow
+        from depthdriver import flow
 
         game = load_game(MINIGAME)
         rows = flow.plan(game, "hero", [{"op": "bypass", "step": "details"}, {"op": "remove", "step": "animation"}])

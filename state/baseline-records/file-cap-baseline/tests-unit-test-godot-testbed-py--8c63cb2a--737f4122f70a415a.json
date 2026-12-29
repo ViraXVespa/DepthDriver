@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_godot_testbed.py"
+  },
+  "after": [
+    "1276206076b84694ab96f6c6ef9577ca30c70097c9776c3376a2097aec2169c3"
+  ],
+  "entry": null
+}

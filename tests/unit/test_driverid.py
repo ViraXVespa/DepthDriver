@@ -18,7 +18,7 @@ import ast
 import unittest
 
 from depthdriver.comfy import workflows as workflows_mod
-from depthdriver.core import catalog
+from depthdriver import shipcatalog as catalog
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import driverid, judgeid
 
@@ -150,7 +150,7 @@ class CarrierSetTests(unittest.TestCase):
                     cls.carriers[leg].add(case.id)
 
     def test_every_driver_case_carries_the_core(self):
-        self.assertEqual(len(self.carriers["core"]), 99)
+        self.assertEqual(len(self.carriers["core"]), 104)
 
     def test_the_review_leg_rides_the_review_kind_alone(self):
         self.assertEqual(self.carriers["review"],

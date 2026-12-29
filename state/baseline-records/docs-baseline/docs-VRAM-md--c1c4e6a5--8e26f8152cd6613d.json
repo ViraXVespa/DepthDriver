@@ -1,0 +1,46 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "shrink",
+  "key": {
+    "path": "docs/VRAM.md"
+  },
+  "after": [
+    "84b8757b1fd7b34c01b3cf4598873deefd5b369047be759ad5701df90fd9ef66"
+  ],
+  "entry": {
+    "path": "docs/VRAM.md",
+    "bytes": 10424,
+    "raises": [
+      {
+        "from": 8744,
+        "to": 9342,
+        "reason": "design/file-cap-baseline.json,design/docs-baseline.json",
+        "issue": "#1950"
+      },
+      {
+        "from": 9342,
+        "to": 9558,
+        "reason": "the VRAM sync (issue #2110): vram_check gains the --write mode and the Fits judgement; VRAM.md's intro and the generated-files inventory row name the write",
+        "issue": "#2110"
+      },
+      {
+        "from": 9558,
+        "to": 10417,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 10417,
+        "to": 10430,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 10430,
+        "to": 10446,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      }
+    ]
+  }
+}

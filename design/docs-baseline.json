@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 20805,
+    "bytes": 22296,
     "raises": [
       {
         "from": null,
@@ -320,6 +320,60 @@
         "to": 20805,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 20675,
+        "to": 21233,
+        "reason": "DD #1794 M3: the stage's folds re-derived on current main \u2014 main's profiles evolution (macos-6gb, the generic() rename, installs) carried into the hwprofiles package and its importers composed whole, the step-act and fitted-field losses in the folded importers restored",
+        "issue": "#1794"
+      },
+      {
+        "from": 21233,
+        "to": 21438,
+        "reason": "DD #1794 M4: the family lock stands in the foundation (depthdriver/filelock.py) and the job registry in its own package (depthdriver/jobs); the store's lock import re-points downward and every registry importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21438,
+        "to": 21531,
+        "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21531,
+        "to": 21690,
+        "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
+        "issue": "#1794"
+      },
+      {
+        "from": 21690,
+        "to": 21867,
+        "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
+        "issue": "#1794"
+      },
+      {
+        "from": 21867,
+        "to": 22117,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 22117,
+        "to": 22198,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      },
+      {
+        "from": 22198,
+        "to": 22215,
+        "reason": "the Repo tooling row names tools/coupling/, the coupling tool's pieces behind its tools/coupling.py entry, carried byte for byte with GameRight (GR #2022)",
+        "issue": "#2022"
+      },
+      {
+        "from": 22215,
+        "to": 22296,
+        "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
+        "issue": "#3114"
       }
     ]
   },
@@ -857,13 +911,19 @@
   },
   {
     "path": "design/studio-capability-layer.md",
-    "bytes": 16557,
+    "bytes": 16561,
     "raises": [
       {
         "from": null,
         "to": 16557,
         "reason": "the capability layer's design record and its index row (issue #2875)",
         "issue": "#2875"
+      },
+      {
+        "from": 16557,
+        "to": 16561,
+        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
       }
     ]
   },
@@ -887,7 +947,7 @@
   },
   {
     "path": "design/style-packs.md",
-    "bytes": 14773,
+    "bytes": 14789,
     "raises": [
       {
         "from": null,
@@ -906,12 +966,18 @@
         "to": 14773,
         "reason": "the design record's look-record section (issue #1816): the resolved record, the reference-seeding default, the OKLab weighing, the not-proven set-level gap, pack creation",
         "issue": "#1816"
+      },
+      {
+        "from": 14773,
+        "to": 14789,
+        "reason": "DD #1794 M3: the code map gains the Core machinery packages system row for the seven packages the stage stands up, and design docs' module paths re-point at the moved modules (depthdriver/notproven, depthdriver/skills, depthdriver/hwprofiles)",
+        "issue": "#1794"
       }
     ]
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21432,
+    "bytes": 21678,
     "raises": [
       {
         "from": null,
@@ -1200,12 +1266,42 @@
         "to": 21432,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 21432,
+        "to": 21442,
+        "reason": "DD #1794 M3: the stage's growth re-claimed against current main \u2014 the seven packages' importers at their composed sizes, the moved modules' importers main's macOS course added, and the profiles data's standing importers",
+        "issue": "#1794"
+      },
+      {
+        "from": 21442,
+        "to": 21539,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 21539,
+        "to": 21603,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      },
+      {
+        "from": 21603,
+        "to": 21614,
+        "reason": "the suite record names test_roadmap_board, the test for the roadmap check's batched GitHub reads",
+        "issue": "#2022"
+      },
+      {
+        "from": 21614,
+        "to": 21678,
+        "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
+        "issue": "#3114"
       }
     ]
   },
   {
     "path": "docs/ARCHITECTURE.md",
-    "bytes": 9394,
+    "bytes": 9879,
     "raises": [
       {
         "from": 9088,
@@ -1224,6 +1320,18 @@
         "to": 9394,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 9094,
+        "to": 9566,
+        "reason": "DD #1794 M3, on the merged tree: ARCHITECTURE re-pointed at the seven packages with main's tail carried whole, the code map's Core machinery packages row, and affected_tests' guard inputs standing over the stage's earlier claims",
+        "issue": "#1794"
+      },
+      {
+        "from": 9566,
+        "to": 9879,
+        "reason": "DD #1794 M4: the drift cures' growth \u2014 the architecture doc's package listing names the stage's new packages, and the affected-tests profiles input names the shipped catalog's new home",
+        "issue": "#1794"
       }
     ]
   },
@@ -1241,7 +1349,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 28544,
+    "bytes": 29147,
     "raises": [
       {
         "from": 16885,
@@ -1356,12 +1464,18 @@
         "to": 28544,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 28544,
+        "to": 29147,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
   {
     "path": "docs/EXPORT.md",
-    "bytes": 22849,
+    "bytes": 23932,
     "raises": [
       {
         "from": 19554,
@@ -1398,6 +1512,12 @@
         "to": 22849,
         "reason": "the documentation reorientation's project-terms wording grows the reframed docs by the longer words (DD #1790)",
         "issue": "#1790"
+      },
+      {
+        "from": 22849,
+        "to": 23932,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
       }
     ]
   },
@@ -1591,7 +1711,7 @@
   },
   {
     "path": "docs/VRAM.md",
-    "bytes": 10417,
+    "bytes": 10424,
     "raises": [
       {
         "from": 8744,
@@ -1610,6 +1730,18 @@
         "to": 10417,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 10417,
+        "to": 10430,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 10430,
+        "to": 10446,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
       }
     ]
   },
@@ -1643,7 +1775,7 @@
   },
   {
     "path": "docs/field-notes/README.md",
-    "bytes": 4041,
+    "bytes": 4038,
     "raises": [
       {
         "from": null,
@@ -1655,7 +1787,7 @@
   },
   {
     "path": "docs/field-notes/practice/generated-files.md",
-    "bytes": 10160,
+    "bytes": 10065,
     "raises": [
       {
         "from": 8167,
@@ -1714,6 +1846,24 @@
     ]
   },
   {
+    "path": "docs/macos-setup.md",
+    "bytes": 8209,
+    "raises": [
+      {
+        "from": null,
+        "to": 8112,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
+      },
+      {
+        "from": 8112,
+        "to": 8209,
+        "reason": "the Metal start refusal grows the macos setup test and the setup page",
+        "issue": "#3112"
+      }
+    ]
+  },
+  {
     "path": "protocol/coupling.md",
     "bytes": 8323,
     "raises": [
@@ -1751,7 +1901,7 @@
   },
   {
     "path": "protocol/laptop-queue.md",
-    "bytes": 51388,
+    "bytes": 55090,
     "raises": [
       {
         "from": null,
@@ -1770,6 +1920,12 @@
         "to": 51388,
         "reason": "DD #2864: protocol/laptop-queue.md carries the standing ready list's statement (the board list's derivation, standings, feeder hold, freshness bound, and the empty state's posting act); the raise is denominated in design/baseline-growth.d/2864-laptop-queue-board-list.json",
         "issue": "#2864"
+      },
+      {
+        "from": 51388,
+        "to": 55090,
+        "reason": "DD #3018: the preflight-refusal act and declared-reads form the cure adds to protocol/laptop-queue.md",
+        "issue": "#3018"
       }
     ]
   },
@@ -1793,7 +1949,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 15836,
+    "bytes": 22819,
     "raises": [
       {
         "from": null,
@@ -1824,6 +1980,48 @@
         "to": 15836,
         "issue": "#2935",
         "reason": "this change's baselines sequence (+1498 over the merged landings' size), recorded at the merge-up"
+      },
+      {
+        "from": 15836,
+        "to": 16466,
+        "reason": "protocol/worker-discipline.md restated to the landing-head form (DD #3015): the changelog, baselines and render bullets state the assignment and render at the landing head; the replacement text is longer than the successor-PR text it retires",
+        "issue": "#3015"
+      },
+      {
+        "from": 16466,
+        "to": 17468,
+        "reason": "the protocol restated to the recomputation form (issue #3053): the baselines bullet and the growth-ledger bullet state the assembly as the merge act's mechanical production, judged by recomputation, with the resolve cure's re-form stated",
+        "issue": "#3053"
+      },
+      {
+        "from": 17468,
+        "to": 18573,
+        "reason": "DD #3016: the charge-form clauses grow the worker-discipline text",
+        "issue": "#3016"
+      },
+      {
+        "from": 17468,
+        "to": 18363,
+        "reason": "DD #3017: the acceptance-transport rule's section grows the discipline text",
+        "issue": "#3017"
+      },
+      {
+        "from": 18573,
+        "to": 19468,
+        "reason": "DD #3016 merge-up under DD #3017's landing: the discipline file carries the charge-form clauses beside the acceptance-transport section; baselines re-derived under the current pair",
+        "issue": "#3016"
+      },
+      {
+        "from": 19468,
+        "to": 19759,
+        "reason": "issue #3069: the pawl's records half re-formed to the chain-form judgment with the history guard \u2014 the pawl, its tests, and the worker-discipline bullet's restated judgment form",
+        "issue": "#3069"
+      },
+      {
+        "from": 19759,
+        "to": 22819,
+        "reason": "issue #3095: the settlement restatement grows the protocol \u2014 the landing bullets restated to the machinery-composed form, the gate section carrying the at-the-tip judgment and the engagement",
+        "issue": "#3095"
       }
     ]
   },

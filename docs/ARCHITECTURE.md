@@ -4,10 +4,19 @@
 dd.py / dd (console script)      depthdriver/cli/main.py plus the data, smoke and scenario modules: every dd command
                                  (docs/CLI.md is the full list, generated from the parser)
 depthdriver/config/              find.py (which project), host.py (this machine), load.py (Game), schema.py (validator)
-depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
-                                 jobs.py (job registry), catalog.py (actions, workflows, field presets),
-                                 status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md),
-                                 profiles.py (hardware profiles: which workflow per kind, how each fits)
+depthdriver/core/                store.py (subjects, links, flags, export, lock)
+depthdriver/filelock.py          the family lock (the store's backends and the job registry share it)
+depthdriver/bodyroute/           the body routes' record half (the route option, the stored read, its fingerprint)
+depthdriver/buildlist/           BUILD.md, ROADMAP.md
+depthdriver/chain/               the step chain and its edits
+depthdriver/flow/                step gates
+depthdriver/hwprofiles/          hardware profiles: which workflow per kind, how each fits
+depthdriver/jobs/                the job registry
+depthdriver/notproven/           the not-proven vocabulary
+depthdriver/shipcatalog/         the shipped catalog (actions, workflows, field presets)
+depthdriver/skills/              the skills read
+depthdriver/status/              Working / Broken marks and notes
+depthdriver/typedrift/           the type-drift read
 depthdriver/imaging/             built-in image tools (crop, stack, compare, key, palette, ...), cli.py is `dd img`;
                                  non-generative only, see TOOLS.md; filters.py (review filters), wang.py, ocr.py
 depthdriver/clip/                ffmpeg clip tools (`dd clip`); ffmpeg is optional and found at run time

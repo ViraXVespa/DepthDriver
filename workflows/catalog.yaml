@@ -36,6 +36,7 @@ inputs:
   image2: {kind: picture, label: "Picture 2"}
   image3: {kind: picture, label: "Picture 3"}
   image4: {kind: picture, label: "Picture 4"}
+  pose: {kind: text, label: "OpenPose frame"}
   mask: {kind: picture, label: "Mask picture"}
   mesh: {kind: mesh, label: "3D model"}
   lora: {kind: text, label: "Style lock LoRA"}
@@ -69,14 +70,6 @@ candidates:
   card: "DepthDriver #718"
   state: standing
   note: "The same evaluation's second candidate: Comfy-Org's int8 convrot conversion of Qwen/Qwen3.5-9B, the newer generation in the incumbent's size class. Judged every good mesh correctly in its grid and passed a mesh with its head removed, so it did not clear the bar either; the adoption weighing stands open on DepthDriver #718's face."
-- file: moge_2_vitl_normal_fp16.safetensors
-  folder: geometry_estimation
-  size: 661859924
-  license: "CC BY-NC-SA 4.0 (non-commercial)"
-  source: {repo: microsoft/moge-2-vitl-normal, page: "https://huggingface.co/microsoft/moge-2-vitl-normal"}
-  card: "DepthDriver #1062"
-  state: chosen
-  note: "ComfyUI core's fp16 conversion of Microsoft's MoGe-2 ViT-L (normal), standing in core's own folder. Chosen on DepthDriver #1062 (2026-12-27) as the depth-map workflow's model: the weights are non-commercial, which fits the house's use and redistribution posture (no weights are redistributed; the catalog names files in the user's own store), and the choice reopens the day a priced product is built on these maps. Its adoption is that card's build — the 'make a depth map' workflow row — and this entry is struck when that row lands."
 workflows:
 # ---- pictures --------------------------------------------------------------------------------
 - id: qwen-int8
@@ -564,3 +557,69 @@ workflows:
   mps_mib: 4453   # highest of three dd run passes on the macos-6gb machine, 2026-12-27 (issue #3035)
   inputs: [DD:image, DD:prompt, DD:save]
   note: "Text-prompted segmentation in ComfyUI core nodes (SAM3_Detect): DD:prompt is the part's name and nothing else — the runner keeps the style lock out of this kind, the way review keeps its checklist alone. Saves the part's mask as a white-on-black picture. The cutout driver runs it once per named part. The model file is Meta's SAM 3.1 multiplex build in Comfy-Org's repack (not gated), in the checkpoints folder."
+- id: birefnet-v2
+  kind: segment
+  needs: gpu
+  label: Remove a picture's background (BiRefNet v2)
+  file: segment/birefnet-v2.json
+  port: M3
+  models: {plain: "BiRefNet v2 DIS5K bf16", files: [birefnet_v2_dis5k_bf16.safetensors], download: {"birefnet_v2_dis5k_bf16.safetensors": {repo: Comfy-Org/BiRefNet-v2, path: background_removal/birefnet_v2_dis5k_bf16.safetensors, folder: background_removal, size: 624812706, license: "DINOv3 License (Comfy-Org); the upstream BiRefNet-V2 card says MIT", page: "https://huggingface.co/Comfy-Org/BiRefNet-v2", gated: false}}}
+  family: birefnet
+  vram_mib: null
+  mps_mib: 3818   # highest of three runs on the macos-6gb machine, 2026-12-28 (issue #3035)
+  inputs: [DD:image, DD:save]
+  note: "Background removal in ComfyUI core nodes (RemoveBackground). It takes no prompt and saves the whole subject's mask as a white-on-black picture. The frame action's remove-background choice runs it (issue #3067). Measured only on the macOS machine so far, so vram_mib stays empty."
+# ---- depth ------------------------------------------------------------------------------------
+- id: moge-depth
+  kind: depth
+  needs: gpu
+  label: Make a depth map (MoGe-2)
+  file: depth/moge-depth.json
+  port: M7
+  models: {plain: "MoGe-2 ViT-L (normal), fp16", files: [moge_2_vitl_normal_fp16.safetensors]}
+  family: moge
+  vram_mib: null
+  inputs: [DD:image, DD:save]
+  note: "Monocular depth estimation in ComfyUI core nodes (LoadMoGeModel, MoGeInference, MoGeRender): DD:image is the picture; the model takes no words, so the row declares no prompt and the runner composes none for this kind. Saves the depth as a normalized depth picture at the picture's own size — near reads white, far reads black (the render node's disparity normalization, per picture and percentile-clipped) — the surface's one depth convention, so a saved map is consumable by reference the way the segmenter's mask is. The model file is ComfyUI core's fp16 conversion of Microsoft's MoGe-2 ViT-L (normal), in the geometry_estimation folder; the weights are CC BY-NC-SA 4.0, non-commercial (the code is MIT), chosen on issue #1062 (2026-12-27) under the house's use and redistribution posture — no weights are redistributed, the catalog names files in the user's own store — and the choice reopens the day a priced product is built on these maps."
+# ---- pose maps --------------------------------------------------------------------------------
+- id: sdpose
+  kind: pose
+  needs: gpu
+  label: Read a picture as an OpenPose map
+  file: pose/sdpose.json
+  port: M7
+  models: {plain: "SDPose whole body fp16", files: [sdpose_wholebody_fp16.safetensors], download: {"sdpose_wholebody_fp16.safetensors": {repo: Comfy-Org/SDPose, path: checkpoints/sdpose_wholebody_fp16.safetensors, folder: checkpoints, size: 1916645792, license: MIT, page: "https://huggingface.co/teemosliang/SDPose-Wholebody", gated: false}}}
+  family: sdpose
+  vram_mib: null
+  mps_mib: 5614   # highest measured ComfyUI process peak on the macos-6gb machine; the capped rerun at 512 px peaked at 5,441 MiB
+  inputs: [DD:image, DD:save]
+  note: "SDPose finds the person in DD:image. SDPoseDrawKeypoints draws the OpenPose skeleton on black: body, hands, face and feet. The model takes no words, so the row declares no prompt. The map is the picture's own size."
+- id: pose-draw
+  kind: pose
+  needs: gpu
+  label: Draw an OpenPose map from a pose frame
+  file: pose/pose-draw.json
+  port: M7
+  models: {plain: "No model: SDPoseDrawKeypoints draws the frame", files: []}
+  family: pose-draw
+  vram_mib: null
+  mps_mib: 516   # highest of three dd runs on the macos-6gb machine, 2026-12-28
+  inputs: [DD:pose, DD:save]
+  nodes:
+    - {pack: dd_pose, repo: "https://github.com/ViraXVespa/DepthDriver", rev: null, license: Apache-2.0, path: comfy_nodes/dd_pose, classes: [DDPoseKeypoints]}
+  note: "DD:pose is one OpenPose frame. DDPoseKeypoints loads it and SDPoseDrawKeypoints draws the skeleton on black, in the limb order and colors the OpenPose ControlNet reads. The workflow takes no picture and no words."
+- id: sd15-pose-frames
+  kind: frames
+  needs: gpu
+  label: One frame from a picture and an OpenPose map
+  file: frames/sd15-pose-frames.json
+  port: M7
+  models: {plain: "Stable Diffusion 1.5, OpenPose ControlNet, IP-Adapter", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors, control_v11p_sd15_openpose_fp16.safetensors], download: {"v1-5-pruned-emaonly.safetensors": {repo: Comfy-Org/stable-diffusion-1.5, path: v1-5-pruned-emaonly.safetensors, folder: checkpoints, size: 4265146304, license: "CreativeML Open RAIL-M License", page: "https://huggingface.co/Comfy-Org/stable-diffusion-1.5", gated: false}, "ip-adapter-plus_sd15.safetensors": {repo: h94/IP-Adapter, path: models/ip-adapter-plus_sd15.safetensors, folder: ipadapter, size: 98183288, license: "Apache-2.0", page: "https://huggingface.co/h94/IP-Adapter", gated: false}, "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors": {repo: Comfy-Org/CLIP-ViT-H-14-laion2B-s32B-b79K_repackaged, path: split_files/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors, folder: clip_vision, size: 2528373448, license: MIT, page: "https://huggingface.co/Comfy-Org/CLIP-ViT-H-14-laion2B-s32B-b79K_repackaged", gated: false}, "control_v11p_sd15_openpose_fp16.safetensors": {repo: comfyanonymous/ControlNet-v1-1_fp16_safetensors, path: control_v11p_sd15_openpose_fp16.safetensors, folder: controlnet, size: 722601100, license: OpenRAIL, page: "https://huggingface.co/lllyasviel/ControlNet-v1-1", gated: false}}}
+  family: sd15
+  vram_mib: null
+  mps_mib: 5893   # highest of three runs on the macos-6gb machine, 2026-12-28, under the profile's Metal caps
+  native_px: 512
+  inputs: [DD:height, DD:image, DD:image2, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  nodes:
+    - {pack: ComfyUI_IPAdapter_plus, repo: "https://github.com/cubiq/ComfyUI_IPAdapter_plus", rev: a0f451a5113cf9becb0847b92884cb10cbdec0ef, license: GPL-3.0, classes: [IPAdapterAdvanced, IPAdapterModelLoader]}
+  note: "One frame. DD:image is the approved picture and steers identity through the SD 1.5 IP-Adapter at weight 0.95. DD:image2 is the OpenPose map and steers the pose through control_v11p_sd15_openpose at strength 1.4. Denoise 1.0 lets the map move the figure, including a passing step's lifted foot. The picture is also scaled and VAE-encoded as the starting latent, for a run that asks a lower denoise."

@@ -7,7 +7,7 @@ from unittest import mock
 from depthdriver.catalog import bricks
 from depthdriver import yamlio
 from depthdriver.config.load import load_game
-from depthdriver.core import flow
+from depthdriver import flow
 from tests.helpers import cleanup, fresh_game
 
 OLD_SCHEMA = "dd." + "subflow/1"  # spelled out so the retired schema name never stands whole in the tree
@@ -602,7 +602,7 @@ gates:
         from depthdriver.catalog import bricks as bricks_mod
         from depthdriver.cli import main as cli_main
         from depthdriver.setup import doctor as setup_doctor
-        from depthdriver.core import buildlist
+        from depthdriver import buildlist
 
         brick = """schema: dd.bricks/1
 id: probe

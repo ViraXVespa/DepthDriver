@@ -4,7 +4,7 @@ Health marks are DepthDriver's standing answer to "what's broken": every model a
 
 ## Features
 
-- **A mark on every model and workflow** — Working, Broken, or Untested; "untested" is a stated state, not an absence (`depthdriver/core/check.py`, `depthdriver/core/notproven.py`, `depthdriver/core/status.py`).
+- **A mark on every model and workflow** — Working, Broken, or Untested; "untested" is a stated state, not an absence (`depthdriver/core/check.py`, `depthdriver/notproven/`, `depthdriver/status/`).
 - **Run telemetry** — runs leave telemetry behind them (`depthdriver/telemetry.py`).
 - **Marks in the Studio** — the marks stand in the Studio's tree (`depthdriver/studio/marks.py`), where a reviewer sees them next to the work.
 
