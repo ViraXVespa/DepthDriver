@@ -1,11 +1,11 @@
 {
   "baseline": "design/file-cap-baseline.json",
-  "kind": "raise",
+  "kind": "restate",
   "key": {
     "path": "depthdriver/smoke/result_verdicts.py"
   },
   "after": [
-    "166b01c3da3cbe41a91c28fe2dc3586972ac66cd0d09c1709c3a2af9628a3722"
+    "41bc33ce82aca422de08a1aee4cd97b817205d294b925b6dcb0c45e1d5653b75"
   ],
   "entry": {
     "path": "depthdriver/smoke/result_verdicts.py",
