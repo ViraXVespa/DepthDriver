@@ -1853,7 +1853,7 @@
   },
   {
     "path": "docs/macos-setup.md",
-    "bytes": 8209,
+    "bytes": 8488,
     "raises": [
       {
         "from": null,
@@ -1866,6 +1866,12 @@
         "to": 8209,
         "reason": "the Metal start refusal grows the macos setup test and the setup page",
         "issue": "#3112"
+      },
+      {
+        "from": 8209,
+        "to": 8488,
+        "reason": "a Metal GPU timeout is reported in plain words, and a later start names that timeout when Metal stays unavailable (issue #3127)",
+        "issue": "#3127"
       }
     ]
   },
