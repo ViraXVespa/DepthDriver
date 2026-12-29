@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_mesh_corroborate.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_mesh_corroborate.py",
+    "bytes": 66831,
+    "raises": [
+      {
+        "from": null,
+        "to": 66831,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

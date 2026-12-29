@@ -527,9 +527,10 @@ def needed_guards(files: list[str]) -> set[str]:
 # guards: the files that can stale each set leg's verdict. A leg runs
 # whole when the change touches its terrain and stands down otherwise.
 # The terrains stand at product grain because the legs' suite
-# selection is a whole-product derivation (tools/declared_extras.py
-# joins a suite to a set by the product's imports of the set's
-# components, wherever they stand), so a narrower list would carry
+# selection is a whole-product derivation (the declared-extras
+# derivation joins a suite to a set by the product's imports of
+# the set's components, wherever they stand), so a narrower list
+# would carry
 # the silent-miss class the broad-subject guards refuse by naming
 # depthdriver/ whole. A set with no declared terrain answers true:
 # an undeclared leg never stands down. The coupled judge carries no
