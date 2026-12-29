@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_voice_embed.py"
+  },
+  "after": [
+    "2d49f590323a68c3f7e5c625c5f614b2dff01e70632372097bbecc688e556509"
+  ],
+  "entry": null
+}

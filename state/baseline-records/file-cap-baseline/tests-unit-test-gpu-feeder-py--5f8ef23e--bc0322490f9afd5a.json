@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_gpu_feeder.py"
+  },
+  "after": [
+    "6c6c43f813e8a0ab0ac1a67f0bbb89b9eee9fd9c36f64f0d25e5b77c28ec4e3a"
+  ],
+  "entry": null
+}
