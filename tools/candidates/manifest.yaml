@@ -18,18 +18,6 @@ subject:
   negative: "blurry, low quality, deformed"
   seed: 100
 cases:
-- id: birefnet-v2
-  model: BiRefNet v2 DIS5K
-  does: Removes the background and saves the subject's mask
-  file: workflows/birefnet-v2.json
-  model_file: birefnet_v2_dis5k_bf16.safetensors
-  download: {repo: Comfy-Org/BiRefNet-v2, path: background_removal/birefnet_v2_dis5k_bf16.safetensors, folder: background_removal, size: 624812706, license: "DINOv3 License (Comfy-Org); the upstream BiRefNet-V2 card says MIT", page: "https://huggingface.co/Comfy-Org/BiRefNet-v2", gated: false}
-  input_px: 1024
-  scale: 1
-  check: mask
-  mps_mib: 3818
-  seconds: 0.9
-  future: A background-removal workflow for pictures whose background is not one flat colour, which the key op needs.
 - id: depth-anything-3
   model: Depth Anything 3 mono large
   does: Saves a grey depth map
@@ -68,15 +56,3 @@ cases:
   mps_mib: 5630
   seconds: 9.4
   future: A model upscale workflow beside the scale op, for pictures drawn small, such as SD 1.5's 512 px.
-- id: sdpose
-  model: SDPose whole body
-  does: Finds a person's pose and saves the drawn skeleton
-  file: workflows/sdpose.json
-  model_file: sdpose_wholebody_fp16.safetensors
-  download: {repo: Comfy-Org/SDPose, path: checkpoints/sdpose_wholebody_fp16.safetensors, folder: checkpoints, size: 1916645792, license: "MIT", page: "https://huggingface.co/teemosliang/SDPose-Wholebody", gated: false}
-  input_px: 1024
-  scale: 1
-  check: pose
-  mps_mib: 5614
-  seconds: 1.3
-  future: Pose keypoints for the proportions and key-reg ops, which read landmarks from the silhouette today, and pose pictures to steer generation.

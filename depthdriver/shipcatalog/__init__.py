@@ -196,7 +196,8 @@ KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still
               "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
               "tile": "Tiles", "wang-tile": "Tile edges", "frames": "Flat frames", "video": "Video", "audio": "Sound",
               "denoise": "Cleaning pictures", "segment": "Cutting out",
-              "depth": "Depth maps"}
+              "depth": "Depth maps",
+              "pose": "Pose maps"}
 
 
 def workflow_file_state(w: dict) -> str:

@@ -166,7 +166,8 @@
               "audio",
               "video",
               "segment",
-              "depth"
+              "depth",
+              "pose"
             ]
           },
           "label": {

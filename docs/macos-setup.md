@@ -62,6 +62,10 @@ once the model is loaded.
 | `scunet-denoise` | SCUNet | Cleans noise and grain | 3,025 MiB | under 1 s |
 | `stable-audio-3` | Stable Audio 3 small | Sound effects | 4,009 MiB | under 1 s |
 | `sam3-segment` | SAM 3.1 | Finds a named part of a picture | 4,453 MiB | 2 s |
+| `birefnet-v2` | BiRefNet v2 | Removes a picture's background | 3,818 MiB | under 1 s |
+| `sd15-pose-frames` | SD 1.5, OpenPose ControlNet, IP-Adapter | One frame from a picture and a pose map | 5,893 MiB | about 15 s |
+| `sdpose` | SDPose | Reads a picture as an OpenPose map | 5,614 MiB | about 5 s |
+| `pose-draw` | SDPoseDrawKeypoints | Draws a walk map from an OpenPose frame | 516 MiB | about 5 s |
 
 The first run of each model also loads it, which adds 5 to 15 seconds.
 
@@ -75,17 +79,23 @@ dd run still --workflow sd15 --type item --step art --image reference.png
 The cutout rig on this profile keeps each part's visible pixels: `ssd-1b-edit` repaints a picture
 and cannot redraw the hidden stretch of a part.
 
+Bodies are 2D on this profile. Every body step takes the sprite route, and `animate` makes 2D
+clips from the approved body picture, moving the cutout rig's parts when the subject has one.
+`frame` with `remove_background` turns a generated picture into a transparent sprite.
+
 Licenses are in [MODELS.md](MODELS.md).
 
 ## What is left out
 
-Multi-reference pictures, inpainting, review, 3D meshes, mesh refinement, tiles, frame strips and
-video are left out, because no setup of those kinds fits the budget. The profile's `[why]` lines say
-why for each. The agent can review pictures itself, and a project can send kinds to the agent's own
+Multi-reference pictures, inpainting, review, 3D meshes, mesh refinement, tiles and
+video are left out, because no setup of those kinds fits the budget. Pose frames use
+the SD 1.5 OpenPose setup. The profile's `[why]` lines say why for each left-out kind.
+The agent can review pictures itself, and a project can send kinds to the agent's own
 tools with `[uses] media = "mixed"` ([CONFIG.md](CONFIG.md#what-the-project-uses-uses)).
 
-One starter recipe, `building/views`, names the Klein workflow, which this profile does not install.
-Clear that recipe's `model` or pass `--workflow ssd-1b`.
+A recipe whose `model` names a workflow this profile does not install, as the starter
+`building/views` recipe does, runs on the profile's own pick. A recipe marked `model_override`
+still runs the model it names.
 
 ## Why ComfyUI starts this way
 
@@ -109,19 +119,17 @@ measure this profile's peaks. Measure the ComfyUI process itself.
 
 ## Candidate cases for future work
 
-Five more models fit this budget and have no workflow kind in DepthDriver yet. They are kept as
+Four more models fit this budget and have no workflow kind in DepthDriver yet. They are kept as
 candidate test cases in `tools/candidates/`. Each case is a saved ComfyUI workflow with `DD:image`
 and `DD:save`, ready to move into the catalog when its kind is built. `manifest.yaml` there records
 each model file's download source, license and the future work it is kept for. Setup does not
-install these models.
+install these models. SDPose left this set when it became the catalog's `sdpose` pose workflow.
 
 | Case | Model | What it does | Peak | Time |
 |---|---|---|---|---|
-| `birefnet-v2` | BiRefNet v2 | Removes the background | 3,818 MiB | under 1 s |
 | `depth-anything-3` | Depth Anything 3 mono large | Depth map | 2,378 MiB | under 1 s |
 | `moge-2-normals` | MoGe 2 | Normal map | 3,393 MiB | under 1 s |
 | `real-esrgan-x4` | Real-ESRGAN x4plus | Enlarges 512 to 2048 | 5,630 MiB | 9–10 s |
-| `sdpose` | SDPose | Draws a person's pose | 5,614 MiB | 1–2 s |
 
 With ComfyUI running, rerun the cases with:
 
@@ -129,10 +137,12 @@ With ComfyUI running, rerun the cases with:
 .venv/bin/python tools/candidateset.py --out ~/candidates --fetch
 ```
 
-`--fetch` downloads the missing models, about 4.3 GB for all five. The runner draws a test subject
+`--fetch` downloads the missing models, about 4 GB for all four. The runner draws a test subject
 with `ssd-1b`, or takes `--image PICTURE`, and runs each case three times. It saves the outputs and
 writes each run's check, time and peak memory to `results.jsonl`. `--list` shows the cases, and
 naming cases runs only those. The two depth models inform issue #1062's depth-map workflow.
+Making an OpenPose map from a picture, and checking a frame against it, is
+[pose-map.md](pose-map.md).
 
 Anima Turbo drew well but needed 7 to 8 GB. The fp8 and int8 builds of the larger catalog models
 have no fast path on Metal.

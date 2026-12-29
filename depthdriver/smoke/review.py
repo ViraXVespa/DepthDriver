@@ -1410,7 +1410,7 @@ def hollow_pass_reason(explanation: str, content_words: set[str],
 # "mesh", "video" and "audio" are generation results in other media:
 # the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
-REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "matte", "preview",
                      "denoise", "inpaint", "wangmask", "mesh", "video", "audio", "figure",
                      "sheet", "downsheet", "frames", "cutout", "overlay"}
 

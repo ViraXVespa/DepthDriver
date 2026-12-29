@@ -337,8 +337,9 @@ def _verdict_fns() -> dict:
     a hand-kept partial registry in verdicts.py that docstrings cited as
     the keyspace while it drifted behind the live keys, issue #1337.)"""
     from depthdriver.smoke import verdicts
+    from depthdriver.smoke.matte import judge_matte
 
-    return {"picture": verdicts.judge_picture, "tile": verdicts.judge_tile,
+    return {"matte": judge_matte, "picture": verdicts.judge_picture, "tile": verdicts.judge_tile,
             "card": verdicts.judge_card, "figure": verdicts.judge_figure,
             "guide": verdicts.judge_guide,
             "denoise": verdicts.judge_denoise, "inpaint": verdicts.judge_inpaint,
@@ -346,6 +347,7 @@ def _verdict_fns() -> dict:
             "frames": verdicts.judge_frames,
             "mesh": verdicts.judge_mesh, "mask": verdicts.judge_mask,
             "depth": verdicts.judge_depth,
+            "pose": verdicts.judge_pose,
             "cutout": verdicts.judge_cutout, "overlay": verdicts.judge_overlay,
             "audio": verdicts.judge_audio, "review": verdicts.judge_review,
             "check": verdicts.judge_check, "correct": verdicts.judge_correct,
@@ -432,11 +434,16 @@ _CERTIFIES = {
                "its proportions, placement and arm arrangement sit inside "
                "the gates read against the reference figure",
                "a substantial share of the figure reads in the declared colour"],
+    "matte": ["the mask exists and decodes",
+              "the mask covers the whole figure and none of the ground"],
     "mask": ["the mask exists and decodes",
              "the share of the picture it claims sits inside the declared band",
              "the mask sits on the part the case named — the share of it "
              "inside that part's known region, and the share of the region "
              "it covers, sit inside the gates"],
+    "pose": ["the map exists and decodes",
+             "the ground is black",
+             "a colored skeleton covers a small share of the map"],
     "depth": ["the map exists and decodes",
               "its size is the size of the picture it was made from",
               "it is not flat — its values span more than the declared line",

@@ -84,6 +84,23 @@ def cmd_trial(args) -> int:
     return 0
 
 
+def cmd_import(args) -> int:
+    from depthdriver.config.find import GameNotFound, find_game
+    from depthdriver.config.load import load_game
+    try:
+        root, _how = find_game(args.game)
+        from depthdriver.studio.backend import Backend
+
+        report = Backend(load_game(root)).godot_import(Path(args.into), args.dest)
+    except (GameNotFound, ValueError) as exc:
+        print(f"dd godot import: {exc}")
+        return 2
+    for note in report["notes"]:
+        print(f"  note: {note}")
+    print(f"Imported {len(report['subjects'])} subject(s), {len(report['files'])} file(s), into {report['dest']}.")
+    return 0
+
+
 def add_parser(sub) -> None:
     p = sub.add_parser("godot", help="set up Godot projects (the portable testbed)")
     inner = p.add_subparsers(dest="godot_cmd", required=True)
@@ -110,3 +127,9 @@ def add_parser(sub) -> None:
     t.add_argument("--force", action="store_true",
                    help="replace copies that were changed by hand (or remove refused leftovers)")
     t.set_defaults(fn=cmd_trial)
+    t = inner.add_parser("import", help="copy a project's export and approved files into a Godot project "
+                                        "(safe to re-run)")
+    t.add_argument("--project", "--game", dest="game")
+    t.add_argument("--into", default=".", help="the Godot project's folder (default: here)")
+    t.add_argument("--dest", default="dd_content", help="folder name inside the project (default: dd_content)")
+    t.set_defaults(fn=cmd_import)

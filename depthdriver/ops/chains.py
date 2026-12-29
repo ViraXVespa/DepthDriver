@@ -217,6 +217,28 @@ def apply_recipe(game, type_id: str, step: str, items: list, ops: dict[str, Op] 
     return run_chain(chain, items, Context.for_game(game, type_id), presets_for(game), ops)
 
 
+def finish_files(game, type_id: str, step: str, paths: list) -> list[str]:
+    """Run the step recipe's `ops` on each picture file an action just made, in place
+    (issue #3066). Returns the plain-words notes of any check that failed. A chain that
+    makes other than one picture from one is refused."""
+    chain = recipe_chain(game, type_id, step)
+    if not chain:
+        return []
+    ops, presets, ctx = available_ops(game), presets_for(game), Context.for_game(game, type_id)
+    notes: list[str] = []
+    for path in map(Path, paths):
+        with Image.open(path) as im:
+            picture = im.convert("RGBA")
+        res = run_chain(chain, [picture], ctx, presets, ops)
+        if len(res.items) != 1 or not isinstance(res.items[0], Image.Image):
+            raise core.OpError(f"the {type_id}/{step} recipe's ops made {len(res.items)} results from one picture; "
+                               "a recipe's ops must hand back one picture")
+        notes += [f"{path.name}: the {s['op']} op's check failed" for s in res.steps if not s["ok"]]
+        out = res.items[0]
+        (out.convert("RGB") if path.suffix.lower() in (".jpg", ".jpeg") else out).save(path)
+    return notes
+
+
 @dataclass
 class View:
     name: str
