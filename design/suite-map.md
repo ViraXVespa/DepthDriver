@@ -232,6 +232,7 @@ line.
 | test_smoke | Smoke | `tests/unit/test_smoke.py` |
 | test_smoke_artifacts | Smoke | `tests/unit/test_smoke_artifacts.py` |
 | test_smoke_categories | Smoke | `tests/unit/test_smoke_categories.py` |
+| test_smoke_contents_judge | Smoke | `tests/unit/test_smoke_contents_judge.py` |
 | test_smoke_flagged_judges | Smoke | `tests/unit/test_smoke_flagged_judges.py` |
 | test_smoke_freshderive | Smoke | `tests/unit/test_smoke_freshderive.py` |
 | test_smoke_keptrun | Smoke | `tests/unit/test_smoke_keptrun.py` |

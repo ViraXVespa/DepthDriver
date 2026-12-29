@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/smoke/caseasks.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/smoke/caseasks.py",
+    "bytes": 10241,
+    "raises": [
+      {
+        "from": null,
+        "to": 10241,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
+      }
+    ]
+  }
+}

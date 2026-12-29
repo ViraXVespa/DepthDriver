@@ -1,0 +1,34 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "restate",
+  "key": {
+    "path": "depthdriver/smoke/result_verdicts.py"
+  },
+  "after": [
+    "41bc33ce82aca422de08a1aee4cd97b817205d294b925b6dcb0c45e1d5653b75"
+  ],
+  "entry": {
+    "path": "depthdriver/smoke/result_verdicts.py",
+    "bytes": 31552,
+    "raises": [
+      {
+        "from": 15660,
+        "to": 27130,
+        "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins and the suite-map row \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
+        "issue": "#2954"
+      },
+      {
+        "from": 27130,
+        "to": 27135,
+        "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins, the suite-map row and the test doubles the ask cure re-aimed \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
+        "issue": "#2954"
+      },
+      {
+        "from": 27130,
+        "to": 31552,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
+      }
+    ]
+  }
+}

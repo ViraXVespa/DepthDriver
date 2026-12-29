@@ -3167,7 +3167,7 @@
   },
   {
     "path": "depthdriver/smoke/arbitrate.py",
-    "bytes": 41683,
+    "bytes": 41707,
     "raises": [
       {
         "from": 15980,
@@ -3210,12 +3210,30 @@
         "to": 41683,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins, the suite-map row and the test doubles the ask cure re-aimed \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 41683,
+        "to": 41707,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/artifacts.py",
     "bytes": 14063
+  },
+  {
+    "path": "depthdriver/smoke/caseasks.py",
+    "bytes": 10241,
+    "raises": [
+      {
+        "from": null,
+        "to": 10241,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
+      }
+    ]
   },
   {
     "path": "depthdriver/smoke/cases.py",
@@ -3347,7 +3365,7 @@
   },
   {
     "path": "depthdriver/smoke/judgeid.py",
-    "bytes": 36859,
+    "bytes": 37550,
     "raises": [
       {
         "from": 34503,
@@ -3384,6 +3402,12 @@
         "to": 36859,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 36859,
+        "to": 37550,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
       }
     ]
   },
@@ -3422,19 +3446,25 @@
   },
   {
     "path": "depthdriver/smoke/proofdivision.py",
-    "bytes": 10030,
+    "bytes": 10419,
     "raises": [
       {
         "from": null,
         "to": 10030,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 10030,
+        "to": 10419,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/result_verdicts.py",
-    "bytes": 27130,
+    "bytes": 31552,
     "raises": [
       {
         "from": 15660,
@@ -3447,12 +3477,18 @@
         "to": 27135,
         "reason": "the two flagged cases' cures (issues #2954, #2955): the new cutout and overlay judges, their registry entries, the declared seats, the specimen pins, the suite-map row and the test doubles the ask cure re-aimed \u2014 per-file growth declared in design/baseline-growth.d/2954-2955-flagged-cases.json",
         "issue": "#2954"
+      },
+      {
+        "from": 27130,
+        "to": 31552,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/review.py",
-    "bytes": 124810,
+    "bytes": 124843,
     "raises": [
       {
         "from": 87525,
@@ -3561,12 +3597,18 @@
         "to": 124810,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 124810,
+        "to": 124843,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
       }
     ]
   },
   {
     "path": "depthdriver/smoke/runner.py",
-    "bytes": 95494,
+    "bytes": 95694,
     "raises": [
       {
         "from": 85088,
@@ -3681,6 +3723,12 @@
         "to": 95494,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 95494,
+        "to": 95694,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
       }
     ]
   },
@@ -3698,7 +3746,7 @@
   },
   {
     "path": "depthdriver/smoke/verdicts.py",
-    "bytes": 145067,
+    "bytes": 145096,
     "raises": [
       {
         "from": 126749,
@@ -3741,6 +3789,12 @@
         "to": 145067,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 145067,
+        "to": 145096,
+        "reason": "DD #2958: the declared-contents judge \u2014 the contents read decides for the four cases that declare their contents; the smoke verdict machinery grows for the new judge",
+        "issue": "#2958"
       }
     ]
   },

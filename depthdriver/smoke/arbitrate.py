@@ -188,7 +188,7 @@ _PLACEMENT_PHRASES = ("not seated", "off centre", "off center", "not centred",
 # — the claim names a picture-sanity property, not one judge's ask.
 _PICTURE_FAMILY = {"picture", "tile", "wang", "guide", "card", "figure", "anim",
                    "sheet", "downsheet", "frames", "inpaint", "wangmask", "preview",
-                   "cutout", "overlay"}
+                   "cutout", "overlay", "contents"}
 
 # The figure judge's one named change: the cloak the ask adds. A
 # sentence naming its absence raises the figure-keeping claim the
@@ -789,7 +789,7 @@ def measured_verdicts(judge: str, measurements: dict, *, color: bool = True) -> 
         # it; on any other picture entry the settler reads nothing and
         # the property records nothing.
         add("placement", _settle_placement(measurements))
-    if judge in ("card", "picture"):
+    if judge in ("card", "picture", "contents"):
         # The contents read (issue #2340): its measurements stand only
         # on the card entries and the SD reference stills' entries the
         # runner folds them into; on any other entry the reads are
