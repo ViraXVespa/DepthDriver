@@ -5,11 +5,11 @@
     "path": "tools/docs_check.py"
   },
   "after": [
-    "54a18b8195f0cc1aa80ca6c60812a72088e0785586a7eb42d6494a9eff673041"
+    "5b444df1925e77b1d092d66f50ec06675964532ed3935a2a29ee4885f5eed859"
   ],
   "entry": {
     "path": "tools/docs_check.py",
-    "bytes": 26390,
+    "bytes": 26475,
     "raises": [
       {
         "from": 15793,
@@ -58,6 +58,18 @@
         "to": 29169,
         "reason": "the depth build (DD #1062): judge_depth and its registrations grow verdicts.py, runner.py, judgeid.py, profiles.py and docs_check.py on baselined debt, and the planted depth proofs take test_geometric_judges.py over the cap unrecorded",
         "issue": "#1062"
+      },
+      {
+        "from": 29169,
+        "to": 29200,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 29200,
+        "to": 29254,
+        "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
+        "issue": "#3090"
       }
     ]
   }
