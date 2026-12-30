@@ -1,0 +1,25 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/drivers/composite.py"
+  },
+  "entry": {
+    "path": "depthdriver/drivers/composite.py",
+    "bytes": 10693,
+    "raises": [
+      {
+        "from": null,
+        "to": 10230,
+        "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
+        "issue": "#3079"
+      },
+      {
+        "from": 10230,
+        "to": 10693,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
+      }
+    ]
+  }
+}
