@@ -83,8 +83,8 @@ follow-up below, not built here.
   named for its own list (`subject_total`, `pending_total`). The operations that return a list without paging, each bounded
   by its own ask, by one subject, or as the account of the call's own act, are: `find_scenarios` (at most
   three matches, by construction), `get_many` (one entry per subject the caller named), `set_many` and
-  `set_fields` (the account of the one change they made), `graph`, `suggest_tags`, `tag_pool` and
-  `art_needs` (one subject's own neighbourhood, proposals, tags and steps), `build` (the fixed section
+  `set_fields` (the account of the one change they made), `graph`, `tag_pool` and
+  `art_needs` (one subject's own neighbourhood, tags and steps), `build` (the fixed section
   set, sizes not rows), `audio_diarize` (one source's turns, its own call's output), and `refs_ingest`,
   `audio_batch` and `audio_backfill` (the account of the batch they ran). Every other list operation is paged; `tools/mcp_doc.py`
   holds the registry to that, against the recorded classification in `tools/mcp_registry.py`.
@@ -126,7 +126,6 @@ The inventory table renders here at the publish, generated from the MCP registry
 | `graph` | `type`, `id` | `{subject: {id, type, name, tags}, neighbours: [{rel, id, type, name, direction, props}]}`. Links in read under the inverse relation when the game declares one. |
 | `links` | `rel?`, `from?`, `to?`, `from_type?`, `to_type?`, `prop?`, `value?`, `about?`, `phase?`, `endpoint_kind?`, `participation?`, `limit?`, `offset?` | `{links: [...], total, limit, offset}` — every stored link matching all the filters given (the data layer's `find_links`, game-data.md §3.5): a prop alone asks that links carry it, with a value it must equal it or hold it in a list; `about` is a mention query, never a connection; `phase` reads a pair's sequence (`phased`, a seq, or `current`); each row names the from-subject, the relation, the target, the qualifiers the link carries and its whole props. Read-only. |
 | `upload_lore` | `filename`, `text`, `name?`, `by?` | the whole new record. `filename` ends `.md`; `text` is the markdown. The name comes from the file's first heading, or its file name. Refused in plain words when the file is not markdown, empty, or over 1 MB. |
-| `suggest_tags` | `type`, `id` | `{suggestions: [...], tags: [...]}` — the tags a local model proposes for the subject, alongside the tags it already has. Read-only: nothing is saved; a person accepts by keeping some with `set` on the tags facet. |
 | `tag_pool` | `type`, `id` | `{tags: [{tag, from, name, rel}]}` — the subject's own tags first, then the tags of everything it links to in either direction, each named once with the subject it came from. |
 | `sheet_compose` | `type`, `id`, `front?`, `side?`, `back?`, `other?`, `details?`, `lines?`, `height?`, `by?` | the sheet's registry row — `{file, status, pose, sheet: {version, sources: [{file, sha256, role}], file_sha256, composed_at, by, locked}}`. One reference-sheet image composed from the subject's own pictures (the named views, or the registry's stills by view; the details strip; a palette derived from the views; typeset identity lines) and registered in the subject's picture registry at `pictures/<id>-sheet-v<n>.png`. An unlocked earlier sheet is replaced; a locked one stands and the compose lands as the next version beside it. Needs `--write`. |
 | `sheet_lock` | `type`, `id`, `version?`, `by?` | the sheet's registry row, its `sheet.locked` now `{at, by}`. The deliberate freeze: the sheet is never overwritten while locked. Needs `--write`. |

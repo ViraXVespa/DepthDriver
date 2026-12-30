@@ -764,16 +764,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Ash covered the city" in lore_text, lore_text
         assert pg.locator("a:has-text('Original file')").count() == 1, "the kept original is not offered"
         shot("48-lore-upload", full=True)
-        # Tag suggestions (Q42): practice mode fakes them from the subject's own
-        # words; nothing is saved until the ticked ones are added, and a word
-        # can be changed first. The suggestion flow stands at the API
-        # (no app surface — the port's named gap); the ticked set is
-        # driven through the tags facet on the subject page, which is
-        # where the app keeps tags. Accept ash and grey (edited to "grey city").
-        sug = r.api("/data/lore/the-fall/tag-suggestions")[1]
-        values = [t["tag"] if isinstance(t, dict) else t for t in sug["suggestions"]]
-        assert values == ["fall", "ash", "covered", "city", "grey", "still"], values
-        assert r.api("/data/lore/the-fall/tags")[1]["tags"] == [], "asking saved tags"
+        # Tags are set by hand through the tags facet on the subject
+        # page, which is where the app keeps tags (the local-model
+        # suggestion route retired, issue #3139). Set ash and grey city.
         tags_box = pg.locator("main textarea[placeholder='One per line']")
         tags_box.fill("ash\ngrey city")
         # The facet saves on its own button, in the legacy studio
@@ -783,7 +776,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(600)
         pool = r.api("/data/lore/the-fall/tags")[1]
         assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
-        shot("50-tag-suggestions", full=True)
+        shot("50-tags", full=True)
         pg.click("button[aria-expanded]:has-text('Links')")
         form = pg.locator("main div:has(> p:text-is('Link to something'))")
         form.locator("select").nth(0).select_option(label="Describes")

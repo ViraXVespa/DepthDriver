@@ -98,15 +98,6 @@
         }
       }
     },
-    "ollama": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "url": {
-          "type": "string"
-        }
-      }
-    },
     "whisper": {
       "type": "object",
       "additionalProperties": false,

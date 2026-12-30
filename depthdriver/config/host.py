@@ -23,7 +23,6 @@ DEFAULTS: dict = {
     "train": {"sd_scripts": "", "sd_scripts_commit": "", "musubi": "", "musubi_commit": "",
               "sdxl_base": "", "flux1_base": "", "flux1_clip_l": "", "flux1_t5xxl": "",
               "flux1_ae": "", "flux2_dit": "", "flux2_vae": "", "flux2_text_encoder": ""},
-    "ollama": {"url": "http://127.0.0.1:11434"},
     "whisper": {"command": ""},
     "embedder": {"command": ""},
     "diarizer": {"command": ""},
@@ -59,8 +58,8 @@ ENV = {
 }
 
 # The template written for a new host file is generated from DEFAULTS, so the
-# two can never drift (the hand-written template once lost the [ollama]
-# section entirely, and nothing noticed). Only the wording lives here; every
+# two can never drift (the hand-written template once lost a section
+# entirely, and nothing noticed). Only the wording lives here; every
 # value comes from DEFAULTS above.
 _COMMENTS = {
     ("comfy", "root"): "ComfyUI folder that holds models/ and custom_nodes/ (Comfy Desktop: its ComfyUI folder)",

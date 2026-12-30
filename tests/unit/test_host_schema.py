@@ -169,7 +169,11 @@ class SingleSource(unittest.TestCase):
         from depthdriver.comfy.client import DEFAULT_OLLAMA, DEFAULT_URL
 
         self.assertEqual(DEFAULT_URL, DEFAULTS["comfy"]["url"])
-        self.assertEqual(DEFAULT_OLLAMA, DEFAULTS["ollama"]["url"])
+        # Ollama's address is the client's own default, not a host setting:
+        # the arbitration speaks to a machine's Ollama at the standard local
+        # address, and the host file carries no [ollama] section (issue #3139).
+        self.assertEqual(DEFAULT_OLLAMA, "http://127.0.0.1:11434")
+        self.assertNotIn("ollama", DEFAULTS)
 
     def test_schema_pins_the_defaults_and_refuses_a_bad_host(self):
         # The schema is the one mirror of DEFAULTS that doctor checks.
