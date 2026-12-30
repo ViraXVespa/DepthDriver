@@ -497,6 +497,32 @@ subject on a panel; whether a name resolves is the packet's to
 name at composition time, not the check's, because resolution
 reads the pool as it stands when the panel composes.
 
+**Appearance, and the precedence of a named form (issue #2877).**
+A cast subject's design stands on their record as the body step's
+shape — the plain description the pictures follow — and the
+composition speaks it in every panel the subject stands in, under
+its own label beside their identity (`Appearance of <name>:`,
+next to `Identity of <name>:`), as a stated part of what the
+packet carries. Before this, the packet carried only the details
+step's prose for a cast member, so a subject's design reached a
+panel only where the panel's own words restated it by hand — and
+the film's lead was drawn wrong by exactly that gap. The lore
+facet's appearance field is not spoken: it is the sourced
+evidence list the shape is drawn from, and no composition speaks
+facet evidence. Where a panel names a subject's form and the name
+resolves, the packet also states the precedence: that form's
+design governs the subject in this panel, over the record's
+general design. The ruling behind it is the Author's canon call —
+a panel's design source is named, never carried as an unranked
+contradiction — and naming is the form the cure takes: composition
+does not suppress record prose against panel prose, because no
+honest read can call two free texts contradictory without a
+design vocabulary legislated for it, and on the agent route the
+answering seat reads the packet whole and can honour the named
+side. Where nobody names a form, no precedence is stated and none
+is detected: the panel's own words lead the packet, and the
+record's identity and appearance stand labelled behind them.
+
 An *entities* table holds the scene's panel-local entities
 (issue #2569): the figures and things that recur across panels
 and need one consistent description, but are not cast subjects —

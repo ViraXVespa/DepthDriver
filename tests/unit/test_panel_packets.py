@@ -696,5 +696,110 @@ class IdentitySeparation(PanelCase):
                         words.index("Identity of Cheese Officer"))
 
 
+SHAPE = ("Silver-streaked dark hair in a tight bun, green eyes, "
+         "a green tabard over a grey dress.")
+
+
+class AppearanceAndPrecedence(PanelCase):
+    """Issue #2877: composition reads the cast's appearance fields —
+    the body step's shape stands in the packet under its own label,
+    as a stated part of what the packet carries — and where a panel
+    names a cast subject's form and the name resolves, the packet
+    states the precedence: that form's design governs the subject in
+    this panel, over the record's general design, so the two never
+    ride as an unranked contradiction. The lore facet's appearance
+    field is the sourced evidence list the shape is drawn from and
+    is not spoken."""
+
+    def with_shape(self, shape=SHAPE, lore_appearance=None):
+        doc = self.store.load("guild-receptionist")
+        doc["sections"]["body"]["data"] = {"shape": shape}
+        if lore_appearance is not None:
+            doc["facets"]["lore"] = {"appearance": lore_appearance}
+        self.store.save(doc)
+
+    def caught(self):
+        return next(r for r in PANELS if r["id"] == "caught")
+
+    def form_fields(self):
+        return {"panels": PANELS,
+                "forms": [{"panel": "caught",
+                           "subject": "guild-receptionist",
+                           "form": "film-design"}]}
+
+    def test_the_appearance_stands_under_its_own_label(self):
+        from depthdriver.style import panels as panel_comp
+
+        self.with_shape()
+        words = panel_comp.cast_words(self.game, self.store, "caught",
+                                      self.caught())
+        self.assertIn("Appearance of Guild Receptionist: "
+                      "Silver-streaked dark hair in a tight bun",
+                      words)
+        self.assertLess(words.index("Identity of Guild Receptionist"),
+                        words.index("Appearance of Guild Receptionist"))
+
+    def test_the_appearance_is_the_records_not_the_panels(self):
+        # The panel's own words state none of the design facts; the
+        # packet carries them from the record, by composition.
+        from depthdriver.style import panels as panel_comp
+
+        self.with_shape()
+        row = self.caught()
+        self.assertNotIn("green eyes", row["description"])
+        words = panel_comp.panel_words(self.game, self.store, "caught",
+                                       row, fields=self.fields)
+        self.assertIn("Appearance of Guild Receptionist:", words)
+        self.assertIn("green eyes", words)
+
+    def test_no_shape_no_appearance_sentence(self):
+        from depthdriver.style import panels as panel_comp
+
+        words = panel_comp.cast_words(self.game, self.store, "caught",
+                                      self.caught())
+        self.assertNotIn("Appearance of", words)
+
+    def test_the_lore_appearance_evidence_is_not_spoken(self):
+        from depthdriver.style import panels as panel_comp
+
+        self.with_shape(lore_appearance="- [SHOWN] Hair of starlight "
+                                        "[Source: the evidence list]")
+        words = panel_comp.cast_words(self.game, self.store, "caught",
+                                      self.caught())
+        self.assertNotIn("starlight", words)
+        self.assertIn("Appearance of Guild Receptionist:", words)
+
+    def test_a_resolved_form_governs_and_the_packet_says_so(self):
+        from depthdriver.data import add_ref
+        from depthdriver.style import panels as panel_comp
+
+        self.with_shape()
+        add_ref(self.store, "npc", "guild-receptionist",
+                _png(self.root / "wip" / "design.png"),
+                "identity", "front", tags=["film-design"])
+        words = panel_comp.cast_words(self.game, self.store, "caught",
+                                      self.caught(),
+                                      fields=self.form_fields())
+        self.assertIn("Identity of Guild Receptionist, in the "
+                      "film-design form:", words)
+        self.assertIn("Panel caught names the form 'film-design' for "
+                      "Guild Receptionist: that form's design governs "
+                      "Guild Receptionist in this panel, over the "
+                      "record's general design", words)
+
+    def test_an_unresolvable_form_governs_nothing(self):
+        from depthdriver.style import panels as panel_comp
+
+        self.with_shape()
+        words = panel_comp.cast_words(self.game, self.store, "caught",
+                                      self.caught(),
+                                      fields=self.form_fields())
+        self.assertIn("names the form 'film-design' for Guild "
+                      "Receptionist, but no entry in Guild "
+                      "Receptionist's reference pool carries that "
+                      "name", words)
+        self.assertNotIn("design governs", words)
+
+
 if __name__ == "__main__":
     unittest.main()
