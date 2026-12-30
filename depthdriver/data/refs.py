@@ -2072,11 +2072,16 @@ def _key_plate_file(store: Store, entry: dict) -> None:
     ground a laid composite keys away. A filing whose bytes do not
     decode as a picture stands under the record's-word contract
     exactly as it did — the pass does not run, no account is
-    recorded, and registration never refuses on keying."""
+    recorded, and registration never refuses on keying. The pass
+    itself is handed in on the game at the load (game.plate_keyer,
+    #1794's form): the data layer drives no imaging machinery of
+    its own, and a game that never came through the load carries
+    no pass — its plates file under the record's word alone."""
     from PIL import Image
 
-    from depthdriver.imaging import platekey
-
+    keyer = getattr(store.game, "plate_keyer", None)
+    if keyer is None:
+        return
     path = _abs(store, str(entry.get("path") or ""))
     try:
         with Image.open(path) as im:
@@ -2084,7 +2089,7 @@ def _key_plate_file(store: Store, entry: dict) -> None:
             picture = im.copy()
     except Exception:
         return
-    out, account = platekey.key_plate(picture)
+    out, account = keyer(picture)
     if account.get("changed"):
         if path.suffix.lower() in (".jpg", ".jpeg"):
             flat = Image.new("RGB", out.size, (255, 0, 255))
