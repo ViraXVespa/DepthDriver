@@ -1438,8 +1438,15 @@ def t_key(a):
 def t_plate(a):
     from . import key
     im = imgio.load(a.image)
-    out = key.remap_plate(im, parse_color(a.colour) if a.colour else None, parse_color(a.to), a.tol)
-    return {"to": hex_of(parse_color(a.to)), "outputs": [_save(out, _out(a, a.image, "plate"))]}
+    out, report = key.remap_plate(im, parse_color(a.colour) if a.colour else None, parse_color(a.to), a.tol)
+    stats = {"to": hex_of(parse_color(a.to)), **report,
+             "outputs": [_save(out, _out(a, a.image, "plate"))]}
+    if report["repainted"] == 0:
+        stats["note"] = ("no plate found on the border; the picture is unchanged"
+                         if report["plate"] is None else
+                         "nothing on the border stood within tolerance of the plate colour; "
+                         "the picture is unchanged")
+    return stats
 
 
 def t_key_figure(a):

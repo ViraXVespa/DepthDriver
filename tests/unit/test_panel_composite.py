@@ -13,7 +13,9 @@ laid from, issue #3079; the approved picture), the account (the
 lays, and the treatments performed at their layers, issue #3082),
 and the refusals: a declaration whose art does not stand is a
 named gap, never an invented picture, and nothing partial is
-written.
+written. A lay no keying cut — the key found no plate on the
+art's border — is named in the account with the ground it
+stands on (issue #3076).
 """
 from __future__ import annotations
 
@@ -459,3 +461,59 @@ class TheFacePlate(CompositeCase):
         # what stands is the face's interior, at the stated height.
         self.assertEqual(lay["size"][1], 50)
         self.assertLess(lay["size"][0], 200)
+
+
+class TheWhiteSlab(CompositeCase):
+    """Art standing on an unsaturated ground (issue #3076): the
+    keyer's plate detection accepts only a saturated plate colour
+    and finds none on white, so the key returns the picture
+    unchanged. The lay stands — the picture laid whole — but the
+    account names it: the laid entry carries the unkeyed fact
+    and the ground it stands on, never the slab in silence."""
+
+    WHITE = (255, 255, 255)
+
+    def setUp(self):
+        super().setUp()
+        # A third cast member whose art stands on a white ground:
+        # a 10x20 blue figure on white, in a 30x30 sheet — the
+        # provided reference sheet's standing shape.
+        self.store.create("npc", "Sheet Bearer", "sheet-bearer")
+        rel = "subjects/npc/sheet-bearer/still.png"
+        _plate(self.content / rel, (30, 30), self.WHITE, BLUE, (10, 5, 20, 25))
+        doc = self.store.load("sheet-bearer")
+        picreg.add_picture(doc, {"file": self._root_rel(rel),
+                                 "state": "approved", "step": "portrait"})
+        self.store.save(doc)
+        self.sheet_fields = {
+            "panels": [{"id": "caught", "description": "The bearer, off the sheet.",
+                        "cast": ["sheet-bearer"],
+                        "environment": "village-green",
+                        "player": "over-shoulder", "framing": "wide"}],
+            "environments": self.fields["environments"],
+            "placements": [
+                {"panel": "caught", "subject": "sheet-bearer",
+                 "x": 0.25, "y": 0.9, "height": 0.3, "scale": 2},
+            ],
+            "forms": [],
+        }
+
+    def test_a_white_ground_lay_is_named_unkeyed_with_its_ground(self):
+        made = self.composite(self.sheet_fields)
+        (lay,) = made["laid"]
+        self.assertTrue(lay["unkeyed"])
+        self.assertEqual(lay["ground"], "#FFFFFF")
+        self.assertEqual(lay["size"], [60, 60])
+        # The lay stands whole, as it always has — the white slab
+        # is in the picture; what changed is that the account
+        # names it. The slab's corner stands white over the green
+        # environment; the figure stands inside it.
+        out = Image.open(self.dest).convert("RGB")
+        self.assertEqual(out.getpixel((25, 35)), self.WHITE)
+        self.assertEqual(out.getpixel((50, 60)), BLUE)
+
+    def test_a_saturated_ground_lay_carries_no_such_naming(self):
+        made = self.composite()
+        lays = {lay["subject"]: lay for lay in made["laid"]}
+        self.assertNotIn("unkeyed", lays["token-bearer"])
+        self.assertNotIn("ground", lays["token-bearer"])
