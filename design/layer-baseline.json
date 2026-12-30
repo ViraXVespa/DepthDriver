@@ -302,16 +302,6 @@
       "class": "machinery->store"
     },
     {
-      "from": "depthdriver.data.suggest",
-      "to": "depthdriver.core.store",
-      "class": "machinery->store"
-    },
-    {
-      "from": "depthdriver.data.suggest",
-      "to": "depthdriver.data",
-      "class": "machinery->store"
-    },
-    {
       "from": "depthdriver.data.train",
       "to": "depthdriver.core.store",
       "class": "machinery->store"

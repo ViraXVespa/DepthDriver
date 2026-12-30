@@ -240,7 +240,7 @@ class McpCase(GameCase):
         subjects_ops = by_name["subjects"]["inputSchema"]["properties"]["op"]["enum"]
         for want in ("get", "get_many", "find", "create", "set", "set_many", "link",
                      "update_link", "graph", "links", "upload_lore", "tag_pool",
-                     "suggest_tags", "export_data"):
+                     "export_data"):
             self.assertIn(want, subjects_ops)
         self.assertEqual(by_name["subjects"]["inputSchema"]["required"], ["op"])
         img_ops = by_name["img"]["inputSchema"]["properties"]["op"]["enum"]

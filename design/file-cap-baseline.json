@@ -551,7 +551,7 @@
   },
   {
     "path": "depthdriver/comfy/client.py",
-    "bytes": 39719,
+    "bytes": 39843,
     "raises": [
       {
         "from": 28750,
@@ -594,6 +594,12 @@
         "to": 39719,
         "reason": "a Metal GPU timeout is reported in plain words, and a later start names that timeout when Metal stays unavailable (issue #3127)",
         "issue": "#3127"
+      },
+      {
+        "from": 39719,
+        "to": 39843,
+        "reason": "the Ollama scrub shrinks the suite map and the host config doc (DD #3139)",
+        "issue": "#3139"
       }
     ]
   },
@@ -659,7 +665,7 @@
   },
   {
     "path": "depthdriver/config/host.py",
-    "bytes": 20404,
+    "bytes": 20344,
     "raises": [
       {
         "from": 12180,
@@ -1439,7 +1445,7 @@
   },
   {
     "path": "depthdriver/data/cli.py",
-    "bytes": 128456,
+    "bytes": 127395,
     "raises": [
       {
         "from": 103812,
@@ -2595,7 +2601,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 240046,
+    "bytes": 239612,
     "raises": [
       {
         "from": 177543,
@@ -3878,7 +3884,7 @@
   },
   {
     "path": "depthdriver/studio/api.py",
-    "bytes": 40752,
+    "bytes": 40602,
     "raises": [
       {
         "from": 23790,
@@ -3932,7 +3938,7 @@
   },
   {
     "path": "depthdriver/studio/backend.py",
-    "bytes": 12664,
+    "bytes": 12576,
     "raises": [
       {
         "from": null,
@@ -4242,7 +4248,7 @@
   },
   {
     "path": "depthdriver/studio/sim.py",
-    "bytes": 51269,
+    "bytes": 51091,
     "raises": [
       {
         "from": 46348,
@@ -6058,7 +6064,7 @@
   },
   {
     "path": "tools/verb_registration.py",
-    "bytes": 33420,
+    "bytes": 33384,
     "raises": [
       {
         "from": 30432,

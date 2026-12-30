@@ -102,7 +102,7 @@ LIST_OPS = frozenset({
     "catalog_types", "smoke_coverage", "status", "bench_report",
     # Exempt: named in design/mcp-server.md's pagination list.
     "find_scenarios", "get_many", "set_many", "set_fields", "graph",
-    "suggest_tags", "tag_pool", "art_needs", "build",
+    "tag_pool", "art_needs", "build",
     "audio_diarize", "refs_ingest", "audio_batch", "audio_backfill",
 })
 

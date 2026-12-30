@@ -259,7 +259,6 @@ line.
 | test_stylegate | Imaging | `tests/unit/test_stylegate.py` |
 | test_subject_references | Core store & flow | `tests/unit/test_subject_references.py` |
 | test_subject_travel | Game data | `tests/unit/test_subject_travel.py` |
-| test_suggest | Game data | `tests/unit/test_suggest.py` |
 | test_telemetry | Package shell | `tests/unit/test_telemetry.py` |
 | test_temp_trees | no row — it proves the test suite's own temp-tree reaper (tests/helpers.py); test support, claimed by no row under #590 | `tests/unit/test_temp_trees.py` |
 | test_tile_seam | ComfyUI client | `tests/unit/test_tile_seam.py` |

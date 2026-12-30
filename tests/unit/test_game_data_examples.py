@@ -11,12 +11,6 @@ commands, in the form the doc now carries, against a seeded starter
 game, and pin the refusal that meets the old `stats.hp` form: it
 names the `sections.<step>.<field>` path, so the correction can be
 copied instead of guessed.
-
-`suggest-tags` is the one example not run through the CLI here: the
-CLI form asks a live local model and refuses in plain words without
-one, so the behaviour the doc promises (suggestions from the model,
-nothing saved) is exercised through the data layer with the repo's
-fake model, the shape the suggest tests established.
 """
 import io
 import json
@@ -28,7 +22,6 @@ from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import set_field, set_many
-from depthdriver.data.suggest import fake_ask, suggest_tags
 from tests.helpers import GameCase, REPO, RootCase, template_game
 
 
@@ -206,14 +199,7 @@ class Section35WorkedExamples(RootCase):
         self.assertIn("enemy has no facet 'stats'", out)
         self.assertIn("sections.stats.hp", out)
 
-        # Tag suggestions: the doc's promise is suggestions from the
-        # model and nothing saved (see the module docstring for why
-        # this runs through the data layer with the fake model).
         store = Store(self.game, Layout.real(self.game))
-        before = store.load("wolf")["facets"]["tags"]
-        result = suggest_tags(store, "enemy", "wolf", fake_ask)
-        self.assertIsInstance(result["suggestions"], list)
-        self.assertEqual(store.load("wolf")["facets"]["tags"], before)
 
         # The bulk form the tuning bullet points at: one change to
         # everything a find matches (the data layer's `set_many`,
