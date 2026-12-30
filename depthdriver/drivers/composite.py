@@ -33,7 +33,13 @@ primitives, with no model run:
    unkeyed, and its laid entry names the fact (`unkeyed`): a
    full-frame plate's border is its own content (a face plate's
    hair), and keying it finds the plate colour in the picture
-   itself (issue #3083);
+   itself (issue #3083). A keyed-path lay whose key finds no
+   plate on the art's border — the detection accepts only a
+   saturated plate colour, so art standing on an unsaturated
+   ground (a provided reference sheet's white) keys not at
+   all — lays whole as it stands, and its laid entry names
+   that too (`unkeyed`, with the `ground` it stands on): the
+   slab is never laid in silence (issue #3076);
 3. the panel's post treatments are applied in their standing order
    (style.treatments.post_treatments, through imaging.treat).
 
@@ -57,6 +63,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
+
+from depthdriver.imaging import color as color_mod
 from depthdriver.imaging import compare as compare_mod
 from depthdriver.imaging import crop as crop_mod
 from depthdriver.imaging import imgio
@@ -78,6 +87,18 @@ def _number(value) -> float | None:
         return float(str(value).strip())
     except (TypeError, ValueError):
         return None
+
+
+def _border_ground(im) -> str:
+    """The ground a picture stands on, as a hex colour: the median
+    of the border samples the keyer's own plate detection reads
+    (imaging.color's ring, at detect_colour's ring width). Named
+    on a laid entry when the key finds no plate on that border —
+    the ground is the fact the detection read and refused."""
+    rgb = np.asarray(im.convert("RGB"))
+    samples = color_mod.border_samples(rgb, 6)
+    median = np.median(samples, axis=0)
+    return imgio.hex_of(tuple(int(round(v)) for v in median))
 
 
 def _select_art(store, root: Path, panel: str, cid: str, cdoc: dict,
@@ -119,8 +140,11 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     """Composite one panel's picture from its declared layers and
     write it to `dest`. Returns the composite's record: its size,
     one laid entry per placement laid (the subject, the art's
-    source, its scale, and where it landed), and one treatments
-    entry per post treatment performed (its id, its kind, the
+    source, its scale, and where it landed — and, for a lay no
+    keying cut, the `unkeyed` fact, with the `ground` it stands
+    on where the key found no plate on its border), and one
+    treatments entry per post treatment performed (its id, its
+    kind, the
     layer it stands at — its depth — its strength, and its look
     where one stands), so a reader of the record can tell what
     the still contains beyond its lays (issue #3082). Raises
@@ -198,13 +222,14 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
         scale = scale_for(plain)
         unkeyed = (int(round(plain.width * scale)) == width
                    and int(round(plain.height * scale)) == height)
+        stats: dict | None = None
         if unkeyed:
             # A lay that covers the frame exactly lays as the frame,
             # unkeyed: its border is its own content, and keying it
             # would find the plate colour in the picture itself.
             figure = plain
         else:
-            keyed, _stats = key_mod.key(loaded)
+            keyed, stats = key_mod.key(loaded)
             figure = crop_mod.trim(keyed)
             scale = scale_for(figure)
         if figure.getchannel("A").getextrema()[1] < 1:
@@ -233,6 +258,16 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
                  "size": [int(scaled.shape[1]), int(scaled.shape[0])]}
         if unkeyed:
             entry["unkeyed"] = True
+        elif stats is not None and stats.get("colour") is None:
+            # The key found no plate on the art's border — the
+            # detection accepts only a saturated plate colour, so
+            # art standing on an unsaturated ground (a white
+            # reference sheet) keys not at all and the picture
+            # laid whole, unkeyed in fact. The entry names it and
+            # the ground it stands on: the slab is never laid in
+            # silence (issue #3076).
+            entry["unkeyed"] = True
+            entry["ground"] = _border_ground(loaded)
         laid.append(entry)
     posts = treat_style.post_treatments(fields, panel)
     if posts:
