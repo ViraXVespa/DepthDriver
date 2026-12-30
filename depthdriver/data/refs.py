@@ -79,7 +79,15 @@ scene's layers are composited from. Like a motion reference a plate
 fills no slot and supersedes nothing; unlike one it IS a picture, so
 a run whose pick names one of its tags is fed it — the form a panel
 names resolves to the plate carrying that form tag, and a plate
-carrying no form tag is the subject's general plate. A plate is filed
+carrying no form tag is the subject's general plate. The general
+plate is the plate channel for a placement that names no form
+(issue #3079): a scene's composite lays a formless placement from
+the subject's general plate before its approved picture — the
+plate is the material compositing is made from, and the formless
+placement is the case the general plate stands for. It answers no
+form by name: a placement naming a form resolves only through the
+entry carrying that form's tag, never through the general plate.
+A plate is filed
 with the mark (`add_ref`) or a standing entry is marked (`plate_ref`).
 The declaration is the record's word: the tooling records that a
 picture stands as the subject's plate in a form; whether its ground
@@ -884,8 +892,10 @@ def plates_for_form(store: Store, type_id: str, subject_id: str,
     """The subject's current plates for one form: the plates carrying the
     form as a tag — the read a compositor makes when a panel names the
     form. With no form named, every current plate. A plate carrying no
-    form tag is the subject's general plate: it answers no form by name,
-    and a flow that takes it for a form does so as its own choice."""
+    form tag is the subject's general plate: it answers no form by
+    name — a form read never returns it — and it is the plate channel
+    for a placement that names no form, the composite's formless read
+    (issue #3079)."""
     plates = plate_entries(store, type_id, subject_id)
     if form is None:
         return plates
