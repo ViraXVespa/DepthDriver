@@ -9,8 +9,11 @@ lettering stands on the picture where its placement says, a border
 object draws its border, a format object fills a row's blanks, an
 object of no performed kind is named in the account), the same
 declarations over the same picture render byte for byte the same
-picture, and the leg refuses in plain words where a panel cannot
-be typeset as it stands.
+picture, the leg refuses in plain words where a panel cannot
+be typeset as it stands, and a lettering row whose declared
+characters the standing face cannot render stands unperformed
+in the account with its missing glyphs named (issue #3080) —
+never drawn as placeholder boxes.
 """
 from __future__ import annotations
 
@@ -157,6 +160,46 @@ class TheRender(TypesetCase):
         self.assertEqual(details["caption face"]["performed"], "format")
 
 
+class TheGlyphRefusal(TypesetCase):
+    """Issue #3080: a declared character the standing face cannot
+    render is refused by name in the account, never drawn as a
+    placeholder box."""
+
+    def _with_channel_row(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"]["lettering"].append(
+            {"panel": "bins", "key": "channel", "text": "通道01",
+             "face": "a mono register", "placement": "low-left"})
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+
+    def test_the_row_stands_unperformed_and_names_its_glyphs(self):
+        self._with_channel_row()
+        self.approve_picture("bins")
+        account = self.typeset()
+        rows = {r["key"]: r for r in account["lettering"]}
+        channel = rows["channel"]
+        self.assertIsNone(channel["performed"])
+        self.assertEqual(channel["missing_glyphs"],
+                         ["通 (U+901A)", "道 (U+9053)"])
+        self.assertIn("never drawn as a placeholder box",
+                      channel["note"])
+        self.assertNotIn("at", channel)
+        # The rows the face can render still stand performed.
+        self.assertIn("at", rows["date"])
+        self.assertIn("at", rows["camera"])
+
+    def test_the_refused_row_draws_nothing(self):
+        self.approve_picture("bins")
+        plain = self.typeset(out="wip/plain.typeset.png")
+        self._with_channel_row()
+        refused = self.typeset(out="wip/refused.typeset.png")
+        digest = lambda rel: hashlib.sha256(
+            (self.root / rel).read_bytes()).hexdigest()
+        self.assertEqual(digest(plain["output"]),
+                         digest(refused["output"]))
+
+
 class TheRefusals(TypesetCase):
     def test_a_panel_that_does_not_stand_refuses(self):
         with self.assertRaises(typeset_mod.TypesetError) as caught:
@@ -204,6 +247,21 @@ class TheReading(unittest.TestCase):
                          ("centre", "centre", True))
         self.assertEqual(typeset_render._placement(""),
                          ("centre", "centre", False))
+
+    def test_the_missing_glyph_read(self):
+        font = typeset_render._font(40)
+        self.assertEqual(
+            typeset_render._missing_glyphs("CAMERA 01", font), [])
+        self.assertEqual(
+            typeset_render._missing_glyphs("通道01", font),
+            ["通", "道"])
+        # A space renders blank — it draws nothing, not a box.
+        self.assertEqual(
+            typeset_render._missing_glyphs("A B", font), [])
+        # The text's own order, each glyph named once.
+        self.assertEqual(
+            typeset_render._missing_glyphs("道通 道", font),
+            ["道", "通"])
 
     def test_a_mono_line_is_fixed_advance(self):
         strip = typeset_render._line_strip("WW", 40, "mono", "standing",

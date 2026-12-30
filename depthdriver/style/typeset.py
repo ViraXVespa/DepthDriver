@@ -39,7 +39,12 @@ the edges its words state, a face / caption / overlay object is
 the panel's format object and fills the lettering rows' blanks (a
 row's own direction stands over it, the override form detail_state
 itself uses), and any other object is named in the account as
-standing unperformed — never silently dropped. A row's timing
+standing unperformed — never silently dropped. A lettering row is
+performed only in glyphs the face holds: the embedded face is a
+small subset (it holds no CJK glyphs), and a declared character
+outside it would render as a placeholder box, so a row holding
+one is not drawn — its account entry names the missing glyphs
+as a refusal, in the same unperformed form (issue #3080). A row's timing
 (hold, enter, exit) is read and carried in the account; a still
 has no time, so the still-side render stands at full strength —
 the film leg performs timing over its segments, as it already
