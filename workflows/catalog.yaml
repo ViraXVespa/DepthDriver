@@ -578,7 +578,7 @@ workflows:
   port: M7
   models: {plain: "MoGe-2 ViT-L (normal), fp16", files: [moge_2_vitl_normal_fp16.safetensors]}
   family: moge
-  vram_mib: null
+  vram_mib: 10958   # measured peak on the gpu-host (RTX 3080 Laptop 16 GB): the smoke ledger's workflow:moge-depth figure, DD #1062's record
   inputs: [DD:image, DD:save]
   note: "Monocular depth estimation in ComfyUI core nodes (LoadMoGeModel, MoGeInference, MoGeRender): DD:image is the picture; the model takes no words, so the row declares no prompt and the runner composes none for this kind. Saves the depth as a normalized depth picture at the picture's own size — near reads white, far reads black (the render node's disparity normalization, per picture and percentile-clipped) — the surface's one depth convention, so a saved map is consumable by reference the way the segmenter's mask is. The model file is ComfyUI core's fp16 conversion of Microsoft's MoGe-2 ViT-L (normal), in the geometry_estimation folder; the weights are CC BY-NC-SA 4.0, non-commercial (the code is MIT), chosen on issue #1062 (2026-12-27) under the house's use and redistribution posture — no weights are redistributed, the catalog names files in the user's own store — and the choice reopens the day a priced product is built on these maps."
 # ---- pose maps --------------------------------------------------------------------------------
