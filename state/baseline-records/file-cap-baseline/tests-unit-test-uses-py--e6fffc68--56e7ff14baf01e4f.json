@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_uses.py"
+  },
+  "after": [
+    "5c6f1a9adc7be66243c1b777126d63cd7b62c55ea9b03d86d1f615637e515a23"
+  ],
+  "entry": {
+    "path": "tests/unit/test_uses.py",
+    "bytes": 17253,
+    "raises": [
+      {
+        "from": null,
+        "to": 17253,
+        "reason": "film.py grows by the cue sheet's declared-timeline read: framing_seconds and panel_length beside scene_cue_sheet, and the sheet's walk over every panel row",
+        "issue": "#3116"
+      }
+    ]
+  }
+}

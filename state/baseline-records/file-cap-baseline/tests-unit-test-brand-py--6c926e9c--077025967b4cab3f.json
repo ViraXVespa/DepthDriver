@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_brand.py"
+  },
+  "after": [
+    "3217b8aeb52a302e28724adff86994410a5d1cc92211dcf821e6df3e679df1c5"
+  ],
+  "entry": null
+}

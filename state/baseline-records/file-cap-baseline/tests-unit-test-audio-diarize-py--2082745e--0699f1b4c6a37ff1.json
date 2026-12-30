@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_audio_diarize.py"
+  },
+  "after": [
+    "85cfd81b5beaa34252e233da22c6c18c091c8662c201dd8c4a4d4f0c6585caea"
+  ],
+  "entry": null
+}

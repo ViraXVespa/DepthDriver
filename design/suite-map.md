@@ -184,6 +184,7 @@ line.
 | test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
 | test_pictures_registry_legacy | Core store & flow | `tests/unit/test_pictures_registry_legacy.py` |
+| test_platekey | Imaging | `tests/unit/test_platekey.py` |
 | test_platform_tests | Repo tooling | `tests/unit/test_platform_tests.py` |
 | test_post_ops | Ops + Clip | `tests/unit/test_post_ops.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |

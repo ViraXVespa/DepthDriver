@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_dialog.py"
+  },
+  "after": [
+    "c2104077796a6145d8a3d1a686c492a1bd8a3287883865614bdf79c709238054"
+  ],
+  "entry": null
+}

@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_vram.py"
+  },
+  "after": [
+    "a2ff848be9b18519422fa556b309e53435cd445ec10e7c11d94f000802b75d06"
+  ],
+  "entry": null
+}

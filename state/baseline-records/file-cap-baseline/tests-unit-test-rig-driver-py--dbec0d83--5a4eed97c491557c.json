@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_rig_driver.py"
+  },
+  "after": [
+    "f58392d2ab2bac7b10580de21ec7f304929c74a57104eb6741022bcf6bf16128"
+  ],
+  "entry": null
+}
