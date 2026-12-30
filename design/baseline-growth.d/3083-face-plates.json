@@ -1,0 +1,1 @@
+[{"baseline":"design/file-cap-baseline.json","from":10693,"issue":"#3083","path":"depthdriver/drivers/composite.py","reason":"issue #3083: the composite's lay — a lay that covers the frame exactly lays as the frame, unkeyed, its laid entry naming the fact; the frame-lay read computed beside the keyed path","to":11820}]
