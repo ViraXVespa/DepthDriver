@@ -1619,7 +1619,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 153975,
+    "bytes": 154531,
     "raises": [
       {
         "from": 139316,
@@ -1650,6 +1650,12 @@
         "to": 153975,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 153975,
+        "to": 154531,
+        "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
+        "issue": "#3079"
       }
     ]
   },
@@ -1838,6 +1844,18 @@
         "to": 34465,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/drivers/composite.py",
+    "bytes": 10230,
+    "raises": [
+      {
+        "from": null,
+        "to": 10230,
+        "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
+        "issue": "#3079"
       }
     ]
   },
@@ -4812,7 +4830,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 66460,
+    "bytes": 67769,
     "raises": [
       {
         "from": null,
@@ -4933,6 +4951,12 @@
         "to": 66460,
         "reason": "issue #2877: the panel composition reads the cast's appearance fields \u2014 appearance_words, the appearance and form-precedence sentences in cast_words, and the design record's passage",
         "issue": "#2877"
+      },
+      {
+        "from": 66460,
+        "to": 67769,
+        "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
+        "issue": "#3079"
       }
     ]
   },
