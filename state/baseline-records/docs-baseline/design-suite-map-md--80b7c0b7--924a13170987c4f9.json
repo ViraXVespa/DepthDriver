@@ -1,15 +1,15 @@
 {
   "baseline": "design/docs-baseline.json",
-  "kind": "restate",
+  "kind": "raise",
   "key": {
     "path": "design/suite-map.md"
   },
   "after": [
-    "353826bd7eda883ea5687c159742b48b7fe0cf324f3d123537041d7104138115"
+    "d07763060948033055f360efcec37263f9b89f0c288ff5cb40094ec77bb54a38"
   ],
   "entry": {
     "path": "design/suite-map.md",
-    "bytes": 21637,
+    "bytes": 21652,
     "raises": [
       {
         "from": null,
@@ -336,10 +336,10 @@
         "issue": "#2958"
       },
       {
-        "from": 21700,
-        "to": 21760,
-        "reason": "issue #3081: the suite map's unit section names test_platekey, the plate keying pass's module",
-        "issue": "#3081"
+        "from": 21577,
+        "to": 21652,
+        "reason": "the suite record names the new unit module test_mcp_scene_walk (issue #3075): the story-scene specimen's line in the Unit section, as the SuiteMapAgreement pin requires in the same change that adds the module (the board's test (0) shard named its absence; cured inside PR #3170)",
+        "issue": "#3075"
       }
     ]
   }

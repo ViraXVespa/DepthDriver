@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/ops/builtin.py"
+  },
+  "after": [
+    "f92774d5df8e4149bb70f89f1e377e483104d7786029a8855efc57f5b265c6ad"
+  ],
+  "entry": {
+    "path": "depthdriver/ops/builtin.py",
+    "bytes": 58235,
+    "raises": [
+      {
+        "from": 58134,
+        "to": 58210,
+        "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
+        "issue": "#1924"
+      },
+      {
+        "from": 58205,
+        "to": 58235,
+        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
+        "issue": "#3076"
+      }
+    ]
+  }
+}

@@ -283,7 +283,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22319,
+    "bytes": 22186,
     "raises": [
       {
         "from": null,
@@ -380,12 +380,6 @@
         "to": 22296,
         "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
         "issue": "#3114"
-      },
-      {
-        "from": 22186,
-        "to": 22319,
-        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
-        "issue": "#3081"
       }
     ]
   },
@@ -547,7 +541,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 83358,
+    "bytes": 82893,
     "raises": [
       {
         "from": 99404,
@@ -788,12 +782,6 @@
         "to": 83172,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
-      },
-      {
-        "from": 82893,
-        "to": 83358,
-        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
-        "issue": "#3081"
       }
     ]
   },
@@ -1007,7 +995,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21637,
+    "bytes": 21652,
     "raises": [
       {
         "from": null,
@@ -1334,10 +1322,10 @@
         "issue": "#2958"
       },
       {
-        "from": 21700,
-        "to": 21760,
-        "reason": "issue #3081: the suite map's unit section names test_platekey, the plate keying pass's module",
-        "issue": "#3081"
+        "from": 21577,
+        "to": 21652,
+        "reason": "the suite record names the new unit module test_mcp_scene_walk (issue #3075): the story-scene specimen's line in the Unit section, as the SuiteMapAgreement pin requires in the same change that adds the module (the board's test (0) shard named its absence; cured inside PR #3170)",
+        "issue": "#3075"
       }
     ]
   },
