@@ -564,7 +564,7 @@ def _data_tools() -> list[_Tool]:
                     step=_opt(_str("the panels step (default: panels)")),
                     out=_opt(_str("write the effects still here, under the game root (default: beside the panel's picture, as <name>.effects.png)"))),
               _h_effects),
-        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it declares its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), and it states on its face any premise the prompt asserts that the subject does not meet. For a step that makes one picture per panel row (a story scene's panels step), name the panel: the packet is that row's own — its description as the prompt's core under the type's lock, its framing, and its cast subjects' lent approved pictures as references with their role records — and a panels step asked without a panel refuses and names its panels. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
+        _Tool("prompt", "The prompt packet DepthDriver itself composes for one subject's step and a kind of run: the composed prompt, the negative, the reference pictures the run would be fed (the uploads, and which pool slots they came from), and the workflow it picks — the same packet `dd run --dry-run` prints, from the same composition, so an agent can generate the art with an external generator and file it back. The packet names the subject's identity — its name and the identity words at lore.description — or stamps plainly that it carries no identity and where identity lives; it declares its portable parts (prompt, negative, identity) against the local route's cargo (the workflow, the uploads, the ComfyUI api payload), states how the negative travels when the game's declared route takes no negative parameter (folded into the prompt, named on the packet), and it states on its face any premise the prompt asserts that the subject does not meet. For a step that makes one picture per panel row (a story scene's panels step), name the panel: the packet is that row's own — its description as the prompt's core under the type's lock, its framing, and its cast subjects' lent approved pictures as references with their role records — and a panels step asked without a panel refuses and names its panels. Read-only: it plans the run and contacts nothing. Not for the tags a prompt can reference, use tag_pool; not for generating the art here, use refs_fill; not for everything the subject still needs, use art_needs.",
               _args("type", "id", "step", "kind", type=_str("the subject type"), id=_str("the subject id"),
                     step=_str("the step whose recipe gives the prompt"),
                     kind=_str("the kind of run: still, edit, mesh, ... (a workflow kind)"),
@@ -1621,7 +1621,15 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
     generator, on either route — while `workflow`, `uploads` and `api`
     are the local route's cargo (a ComfyUI workflow id, this machine's
     file paths, the filled ComfyUI payload), which an agent-route caller
-    leaves behind. `identity` names whose prompt this is and carries the
+    leaves behind. The negative's portability is per route (issue
+    #2891): where the game's declared route takes the negative as a
+    parameter of its own, it travels as itself; where the route takes
+    none — the agent route's answering surface is prompt, images and
+    size — it travels folded into the prompt as its final sentence,
+    and the packet's `negative_delivery` record names the fold and
+    takes the negative out of the standalone portable parts; where it
+    cannot travel at all, the record names the drop. The packet never
+    declares a field portable that its route silently drops. `identity` names whose prompt this is and carries the
     subject's own identity words from `lore.description`, or stamps
     plainly that the packet carries no identity when neither the
     description nor an identity reference picture rides with it. And a
@@ -1632,6 +1640,7 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
     """
     from depthdriver.comfy.workflows import strip_meta
     from depthdriver.config.host import load_host
+    from depthdriver.drivers import backends as backends_mod
     from depthdriver.drivers import run as runner
     from depthdriver.style.compose import PICTURE_KINDS
 
@@ -1660,6 +1669,22 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
            "prompt": plan.sent.get("prompt", plan.composed["prompt"]),
            "negative": plan.sent.get("negative", plan.composed["negative"]),
            "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}
+    # The negative's delivery against the game's declared route (issue
+    # #2891), judged the way the audio capability block below judges its
+    # route: a route that takes no negative parameter receives the
+    # exclusions folded into the packet's prompt, named by the delivery
+    # record — the packet states the standing instead of handing the
+    # answering surface a field it silently drops.
+    delivery = None
+    try:
+        route = backends_mod.for_game(store.game)
+        folded, delivery = backends_mod.negative_delivery(
+            out["prompt"], out["negative"], route)
+        if delivery:
+            out["prompt"] = folded
+            out["negative_delivery"] = delivery
+    except backends_mod.BackendError:
+        delivery = None
     if plan.panel:
         out["panel"] = plan.panel
     if plan.streams_excluded:
@@ -1710,7 +1735,13 @@ def _prompt_packet(server: "Server", type_id: str, subject_id: str, step: str, k
                             "lore.description and in its reference pictures; an "
                             "agent-route caller carries it from there.")
     out["identity"] = identity
-    out["parts"] = {"portable": ["prompt", "negative", "identity"],
+    # When the negative's delivery stands on the packet (issue #2891),
+    # the negative no longer travels as a part of its own — it rides
+    # inside the prompt, or is named as not carried — so the parts
+    # declaration leaves it out and the delivery record speaks for it.
+    portable = ["prompt", "negative", "identity"] if not delivery \
+        else ["prompt", "identity"]
+    out["parts"] = {"portable": portable,
                     "local_route": ["workflow", "uploads", "api"]}
     recipe = store.game.recipe(type_id, step) or {}
     if (w.get("kind") in PICTURE_KINDS and recipe.get("lock") is not False
