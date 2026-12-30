@@ -575,5 +575,44 @@ class FilmGrammarKinds(unittest.TestCase):
             self.assertEqual(Path(named).parent.name, "dd-img-out")
 
 
+class TypeOptions(unittest.TestCase):
+    """The shipped story-scene type's treatments kind options are the
+    vocabulary's keys — one list read three ways (issue #3074): the
+    save machinery validates a row against the type's options while
+    the scene check judges it against TREATMENT_KINDS, so a kind the
+    vocabulary holds and the type omits is a row that can be judged
+    but never saved."""
+
+    def _kind_column(self, node):
+        if isinstance(node, dict):
+            if node.get("key") == "treatments" and node.get("kind") == "table":
+                for column in node.get("columns") or []:
+                    if isinstance(column, dict) and column.get("key") == "kind":
+                        return column
+            for value in node.values():
+                found = self._kind_column(value)
+                if found is not None:
+                    return found
+        elif isinstance(node, list):
+            for item in node:
+                found = self._kind_column(item)
+                if found is not None:
+                    return found
+        return None
+
+    def test_the_templates_kind_options_are_the_vocabulary(self):
+        from depthdriver import yamlio
+        from depthdriver.typedrift import TEMPLATE_TYPES
+
+        doc = yamlio.load(TEMPLATE_TYPES / "story-scene.yaml")
+        column = self._kind_column(doc)
+        self.assertIsNotNone(column)
+        options = list(column.get("options") or [])
+        self.assertEqual(sorted(options), sorted(tm.TREATMENT_KINDS))
+        labels = column.get("labels") or {}
+        for option in options:
+            self.assertIn(option, labels)
+
+
 if __name__ == "__main__":
     unittest.main()
