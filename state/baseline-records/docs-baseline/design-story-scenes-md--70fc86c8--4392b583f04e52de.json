@@ -4,6 +4,9 @@
   "key": {
     "path": "design/story-scenes.md"
   },
+  "after": [
+    "566b26f5aff927092930745f7bdd1fb7ae011ef4a3fde137de14e7465d3e2a99"
+  ],
   "entry": {
     "path": "design/story-scenes.md",
     "bytes": 57238,

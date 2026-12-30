@@ -2,33 +2,36 @@
   "baseline": "design/file-cap-baseline.json",
   "kind": "raise",
   "key": {
-    "path": "depthdriver/style/treatments.py"
+    "path": "depthdriver/imaging/treat.py"
   },
+  "after": [
+    "ee6a95a91f1b032ce6f817890d7961c5ad1dff207f10c1d490460095bb037063"
+  ],
   "entry": {
-    "path": "depthdriver/style/treatments.py",
-    "bytes": 12649,
+    "path": "depthdriver/imaging/treat.py",
+    "bytes": 14304,
     "raises": [
       {
         "from": null,
-        "to": 11910,
+        "to": 10234,
         "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
         "issue": "#2550"
       },
       {
-        "from": 11910,
-        "to": 12440,
-        "reason": "issue #2546: treatment_words and spoken_treatments take a derivation's treatment frames at the seam \u2014 the kind's frame spoken with the derivation's look and strength words standing in for the neutral ones",
-        "issue": "#2546"
-      },
-      {
-        "from": 12440,
-        "to": 12592,
+        "from": 10234,
+        "to": 12362,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
       },
       {
-        "from": 12592,
-        "to": 12649,
+        "from": 12362,
+        "to": 13186,
+        "reason": "DD #2899: treat_clip's decode cure and its pinning test grow treat.py and test_treatments.py once",
+        "issue": "#2899"
+      },
+      {
+        "from": 13186,
+        "to": 14304,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
       }
