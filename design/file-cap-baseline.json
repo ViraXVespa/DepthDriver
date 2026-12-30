@@ -197,7 +197,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68251,
+    "bytes": 68268,
     "raises": [
       {
         "from": 51536,
@@ -420,6 +420,12 @@
         "to": 68511,
         "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
+      },
+      {
+        "from": 68251,
+        "to": 68268,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
       }
     ]
   },
@@ -1619,7 +1625,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 153975,
+    "bytes": 154531,
     "raises": [
       {
         "from": 139316,
@@ -1650,6 +1656,12 @@
         "to": 153975,
         "reason": "DD #1794 M4: the shipped catalog stands in its own package (depthdriver/shipcatalog); the store side's reads of it are handed in on the Game at the load, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 153975,
+        "to": 154531,
+        "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
+        "issue": "#3079"
       }
     ]
   },
@@ -1777,7 +1789,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 34465,
+    "bytes": 39240,
     "raises": [
       {
         "from": null,
@@ -1838,6 +1850,24 @@
         "to": 34465,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 34465,
+        "to": 39240,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/drivers/composite.py",
+    "bytes": 10230,
+    "raises": [
+      {
+        "from": null,
+        "to": 10230,
+        "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
+        "issue": "#3079"
       }
     ]
   },
@@ -2009,7 +2039,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 62531,
+    "bytes": 62556,
     "raises": [
       {
         "from": 34375,
@@ -2136,6 +2166,12 @@
         "to": 62531,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 62531,
+        "to": 62556,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
       }
     ]
   },
@@ -2601,7 +2637,8 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 239612,
+    "bytes": 241525,
+    "note": "the chain stands closed at the measured size by GR #2860's repair: DD #3139's 434-byte shrink (240,046 to 239,612) is recorded here \u2014 the one span the raises do not state, left uncovered when #3139's landing restated the entry and wrote no record for the shrink",
     "raises": [
       {
         "from": 177543,
@@ -2848,6 +2885,12 @@
         "to": 240046,
         "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
+      },
+      {
+        "from": 239612,
+        "to": 241525,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
       }
     ]
   },
@@ -4812,7 +4855,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 66460,
+    "bytes": 67769,
     "raises": [
       {
         "from": null,
@@ -4933,6 +4976,12 @@
         "to": 66460,
         "reason": "issue #2877: the panel composition reads the cast's appearance fields \u2014 appearance_words, the appearance and form-precedence sentences in cast_words, and the design record's passage",
         "issue": "#2877"
+      },
+      {
+        "from": 66460,
+        "to": 67769,
+        "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
+        "issue": "#3079"
       }
     ]
   },
