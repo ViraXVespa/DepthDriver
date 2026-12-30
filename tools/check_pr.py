@@ -57,10 +57,13 @@ Python-floor scan (tools/floor_check.py: no syntax or stdlib call newer
 than pyproject.toml's declared floor, issue #1687), the front-door
 claims guard (tools/front_door_check.py: the public claims on the
 README and the feature tour against their registered proof statuses,
-issue #1207), the baseline pawl (tools/baseline_pawl.py: no
-size-baseline entry re-saves upward without its record in the
-growth ledger, issue #1730), and the
-wheel build + install smoke. Every step runs even when
+issue #1207), and the
+wheel build + install smoke. The baseline pawl and
+GameRight's baseline adjudication are not in the set:
+issue #3167 stood the size legs down (no size checks
+outside the weekly sweeps, the Author's ruling of
+2026-12-30); their tools stand whole for the weekly
+sweep's direct invocation. Every step runs even when
 an earlier step fails: the run tallies every failure and reports them
 together at the end, exiting non-zero if any step failed (issue #997),
 so one run names every broken step instead of only the first. The one
@@ -776,13 +779,6 @@ def guard_steps(files: list[str], tmp_path: Path, scoped: bool = False
     tagged.append(("fingerprint_records",
                    "fingerprint records carry no standing number in flight",
                    [VENV, "tools/fingerprint_records.py", "check"], None))
-    tagged.append(("baseline_pawl",
-                   "baseline pawl: no upward re-save without its record",
-                   [VENV, "tools/baseline_pawl.py"], None))
-    tagged.append(("baselines_gr",
-                   "GameRight baselines: no upward re-save without its "
-                   "raise record on the entry",
-                   [VENV, "tools/baseline_gr_check.py"], None))
     tagged.append(("floor",
                    "Python floor: no syntax or stdlib call newer than the floor",
                    [VENV, "tools/floor_check.py"], None))
