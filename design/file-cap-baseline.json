@@ -4765,7 +4765,7 @@
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 42450,
+    "bytes": 44835,
     "raises": [
       {
         "from": null,
@@ -4856,6 +4856,12 @@
         "to": 42450,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
         "issue": "#2897"
+      },
+      {
+        "from": 42450,
+        "to": 44835,
+        "reason": "film.py grows by the cue sheet's declared-timeline read: framing_seconds and panel_length beside scene_cue_sheet, and the sheet's walk over every panel row",
+        "issue": "#3116"
       }
     ]
   },

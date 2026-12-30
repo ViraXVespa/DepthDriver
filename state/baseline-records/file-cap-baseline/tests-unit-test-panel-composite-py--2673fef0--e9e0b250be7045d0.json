@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_panel_composite.py"
+  },
+  "after": [
+    "63606c1010a268f9511c31b6a86e37866b291f39a7fccb8278eab416310a3b8b"
+  ],
+  "entry": null
+}

@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_progression.py"
+  },
+  "after": [
+    "d173cf1573e0272b6ba3cf8b6feab57a638c7f0d7745cc23151799a63b13f4e4"
+  ],
+  "entry": null
+}

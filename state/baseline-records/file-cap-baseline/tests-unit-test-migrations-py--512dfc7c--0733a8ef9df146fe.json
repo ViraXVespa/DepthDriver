@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_migrations.py"
+  },
+  "after": [
+    "53a5bd18de00b262f19c40da72b1f10a87913f79dc04cc8d63ee2e9326487d0b"
+  ],
+  "entry": null
+}

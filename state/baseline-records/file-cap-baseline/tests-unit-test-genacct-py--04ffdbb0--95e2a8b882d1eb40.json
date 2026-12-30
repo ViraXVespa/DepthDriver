@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_genacct.py"
+  },
+  "after": [
+    "a83d8620ed2cf9c5fb08b4859940b8073e41189a7ea4f0186486a31e85efb40c"
+  ],
+  "entry": null
+}
