@@ -242,7 +242,10 @@ locally on it:
 The gate (issue #1994) runs the deterministic, locally-knowable
 discipline checks through the repo's own entry points, exactly as
 CI invokes them: the GameRight changelog check and prove umbrella
-(file-cap and docs-size growth, with their baseline records),
+(its selection over this tree carries no size check — file-cap,
+docs-size and script-cap stood down in every course by issue
+#3167, under the Author's ruling of 2026-12-30; the weekly sweep
+is the size system's only running form),
 `tools/check_pr.py`'s scoped guards, and the claim's standing on
 the issue. Each check reports PASS / MISS with the failing tool's
 own remediation words; a check that cannot run here is reported

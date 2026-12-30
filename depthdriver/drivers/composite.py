@@ -25,7 +25,15 @@ primitives, with no model run:
    perspective derivation the flow computes from the environment
    (style.panels.derived_factor — the authored scale stands as
    its override, issue #2564), and placed with its bottom-centre
-   on the placement's anchor (imaging.compare.place);
+   on the placement's anchor (imaging.compare.place). One lay is
+   never keyed: a lay that covers the frame exactly — the
+   placement states the frame's height (1.0) and the art, trimmed
+   of any transparent margin and scaled by the placement's own
+   derivation, stands at the frame's size — lays as the frame,
+   unkeyed, and its laid entry names the fact (`unkeyed`): a
+   full-frame plate's border is its own content (a face plate's
+   hair), and keying it finds the plate colour in the picture
+   itself (issue #3083);
 3. the panel's post treatments are applied in their standing order
    (style.treatments.post_treatments, through imaging.treat).
 
@@ -172,13 +180,6 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     for r, cdoc, art, source in picked:
         cid = str(r.get("subject") or "").strip()
         name = str(cdoc.get("name") or "").strip() or cid
-        keyed, _stats = key_mod.key(imgio.load(art))
-        figure = crop_mod.trim(keyed)
-        if figure.getchannel("A").getextrema()[1] < 1:
-            raise PanelError(f"keying {name}'s art leaves nothing "
-                             f"standing — the picture keys away whole, "
-                             f"so panel {panel} cannot be composited "
-                             f"from it")
         authored = _number(r.get("scale"))
         derived = panel_comp.derived_factor(env, r) \
             if authored is None else None
@@ -186,9 +187,31 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
         if multiple is None:
             multiple = 1.0
         stated = _number(r.get("height"))
-        rendered = stated * height * multiple if stated is not None \
-            else figure.height * multiple
-        scale = rendered / figure.height
+
+        def scale_for(figure) -> float:
+            rendered = stated * height * multiple if stated is not None \
+                else figure.height * multiple
+            return rendered / figure.height
+
+        loaded = imgio.load(art)
+        plain = crop_mod.trim(loaded)
+        scale = scale_for(plain)
+        unkeyed = (int(round(plain.width * scale)) == width
+                   and int(round(plain.height * scale)) == height)
+        if unkeyed:
+            # A lay that covers the frame exactly lays as the frame,
+            # unkeyed: its border is its own content, and keying it
+            # would find the plate colour in the picture itself.
+            figure = plain
+        else:
+            keyed, _stats = key_mod.key(loaded)
+            figure = crop_mod.trim(keyed)
+            scale = scale_for(figure)
+        if figure.getchannel("A").getextrema()[1] < 1:
+            raise PanelError(f"keying {name}'s art leaves nothing "
+                             f"standing — the picture keys away whole, "
+                             f"so panel {panel} cannot be composited "
+                             f"from it")
         x = _number(r.get("x"))
         y = _number(r.get("y"))
         anchor_base = ((x if x is not None else 0.5) * width,
@@ -204,10 +227,13 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
                              f"declared") from None
         base = placed["image"]
         scaled = placed["scaled"]
-        laid.append({"subject": cid, **source, "file": str(art),
-                     "scale": scale, "left": placed["left"],
-                     "top": placed["top"],
-                     "size": [int(scaled.shape[1]), int(scaled.shape[0])]})
+        entry = {"subject": cid, **source, "file": str(art),
+                 "scale": scale, "left": placed["left"],
+                 "top": placed["top"],
+                 "size": [int(scaled.shape[1]), int(scaled.shape[0])]}
+        if unkeyed:
+            entry["unkeyed"] = True
+        laid.append(entry)
     posts = treat_style.post_treatments(fields, panel)
     if posts:
         base = treat_img.apply_treatments(base, posts)
