@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/imaging/key.py"
+  },
+  "after": [
+    "6edd71ddc62cdee495655b819f8c705e2c8c776e737028f5b1e2c1f795febfc7"
+  ],
+  "entry": {
+    "path": "depthdriver/imaging/key.py",
+    "bytes": 18887,
+    "raises": [
+      {
+        "from": 17660,
+        "to": 18506,
+        "reason": "the warm-subject spill cure: the staged keyer reads the plate's hue and limits its spill cut to part-plate pixels (issue #2505)",
+        "issue": "#2505"
+      },
+      {
+        "from": 18506,
+        "to": 18887,
+        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
+        "issue": "#3076"
+      }
+    ]
+  }
+}

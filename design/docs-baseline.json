@@ -995,7 +995,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21577,
+    "bytes": 21652,
     "raises": [
       {
         "from": null,
@@ -1320,6 +1320,12 @@
         "to": 21760,
         "reason": "DD #2958: the suite record names the declared-contents judge's module (tests/unit/test_smoke_contents_judge.py)",
         "issue": "#2958"
+      },
+      {
+        "from": 21577,
+        "to": 21652,
+        "reason": "the suite record names the new unit module test_mcp_scene_walk (issue #3075): the story-scene specimen's line in the Unit section, as the SuiteMapAgreement pin requires in the same change that adds the module (the board's test (0) shard named its absence; cured inside PR #3170)",
+        "issue": "#3075"
       }
     ]
   },
