@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_scene_panels.py"
+  },
+  "after": [
+    "f434587b3a82102a0b35b9b47e8fb6b4ae8913653181d959f53e3a0de10c4b1a"
+  ],
+  "entry": null
+}

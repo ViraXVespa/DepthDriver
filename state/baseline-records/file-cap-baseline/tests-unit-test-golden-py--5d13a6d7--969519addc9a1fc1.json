@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_golden.py"
+  },
+  "after": [
+    "bf0cbf34e0a5e6fc990ba5116699196367f9727c361288a3d6812f5047caafbd"
+  ],
+  "entry": {
+    "path": "tests/unit/test_golden.py",
+    "bytes": 15725,
+    "raises": [
+      {
+        "from": null,
+        "to": 15725,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/e2e/pages_demo.py"
+  },
+  "after": [
+    "8894f9d655dda18bcb37eb44a886de9769852fd8a9e91f6839ebd78167833da9"
+  ],
+  "entry": null
+}

@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_export_contract.py"
+  },
+  "after": [
+    "c3d231a39ccd41dcc479b2143acf53e5b14a20f733ea07feca4aefa478f1fdbf"
+  ],
+  "entry": null
+}

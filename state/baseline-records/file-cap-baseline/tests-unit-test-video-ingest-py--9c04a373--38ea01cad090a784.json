@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_video_ingest.py"
+  },
+  "after": [
+    "78584714d0ddae2974907e490d4b3ff71b1d6458dd90f3c9b0cf65baef1654cd"
+  ],
+  "entry": null
+}

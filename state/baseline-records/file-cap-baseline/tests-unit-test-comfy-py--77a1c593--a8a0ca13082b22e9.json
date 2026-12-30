@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_comfy.py"
+  },
+  "after": [
+    "c73dfba05eecbcdc01535d631c7226adcf02cd6818090d46316f3af59a5c15d8"
+  ],
+  "entry": null
+}

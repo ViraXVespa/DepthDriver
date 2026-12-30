@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_store_flow.py"
+  },
+  "after": [
+    "59d9db2989c539e44095da447a34dc73468489ecd8e3d720244b70ee29619fe5"
+  ],
+  "entry": null
+}

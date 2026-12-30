@@ -2,7 +2,8 @@
 """Pick the unit tests a change touches, so a PR runs only those.
 
     python tools/affected_tests.py [--base REF] [--list] [--run] [--e2e-needed] [--all]
-                                   [--guard NAME | --guards] [--landing-head] [--head REF]
+                                   [--guard NAME | --guards] [--extra-needed SET]
+                                   [--landing-head] [--head REF]
 
 --base REF    diff base (default: the merge-base of HEAD with origin/main)
 --list        print the selected test modules, one per line (default action)
@@ -15,6 +16,10 @@
               (the declaration's guards registry; the GameRight workflow
               gates its jobs on this, one surface per job)
 --guards      print the guards the PR path runs for this change, one per line
+--extra-needed SET
+              print true when the change touches the named extras
+              set's declared terrain (the declaration's extras
+              section); a set with no declared terrain prints true
 --landing-head
               print true when the head (--head, default HEAD) already
               contains the base tip: the landing head, which the PR
@@ -23,7 +28,8 @@
 --head REF    the head the landing-head test judges (default: HEAD)
 
 The registry this module answers from — the full triggers, the
-always-run set, the guard registry, the e2e patterns — lives in
+always-run set, the guard registry, the e2e patterns, the extras
+legs' terrains — lives in
 design/affected.yaml (issue #2925), the coupled declaration
 `gameright prove affected-tests` (GameRight issues #844/#1563)
 judges this tree by. It stood hard-coded in this file until
@@ -56,11 +62,15 @@ The module's surfaces divide by consumer:
   answers are the coupled command's own, delegated to
   `gameright prove affected-tests` against the same
   declaration — the answers the generated workflow's jobs
-  consume carry the judge itself, not a reading of it. The
-  one exception is this module's own rule the judge does not
-  carry: the release guard always runs (its scope is the PR's
+  consume carry the judge itself, not a reading of it. Two
+  exceptions stand: this module's own rule the judge does not
+  carry — the release guard always runs (its scope is the PR's
   own files), so the script answers it here and unions it
-  into --guards.
+  into --guards — and the --extra-needed answer (issue #3126),
+  whose question the judge carries no mode for: which files
+  can stale an extras leg derives from this tree's own load
+  machinery, so the script answers it here from the
+  declaration's extras section.
 - The module selection stays this tree's own
   derivation. Its hand mappings are DepthDriver's data-edge
   knowledge — the tests that read the roadmap source, the
@@ -171,8 +181,10 @@ from platform_tests import held_modules  # noqa: E402
 # The declaration (design/affected.yaml, issue #2925): the registry's
 # single home. The reader below takes exactly the routes-subset shape
 # the coupled loader reads — top-level keys, "- item" lists, and the
-# guards dict of name -> list — and refuses in plain words on any
-# other shape, never silently defaulting past a file it cannot read.
+# dict sections of name -> list (the guards registry, and the extras
+# legs' terrains since issue #3126) — and refuses in plain words on
+# any other shape, never silently defaulting past a file it cannot
+# read.
 
 def _declaration_scalar(raw: str) -> str:
     raw = raw.strip()
@@ -191,14 +203,14 @@ def _load_declaration() -> dict:
         ) from exc
     data: dict = {}
     section: str | None = None
-    guard: str | None = None
+    entry: str | None = None
     for lineno, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         indent = len(line) - len(line.lstrip(" "))
         body = line.strip()
         if indent == 0:
-            guard = None
+            entry = None
             if body.startswith("- "):
                 raise RuntimeError(
                     f"affected_tests: design/affected.yaml line {lineno}: "
@@ -213,20 +225,20 @@ def _load_declaration() -> dict:
             elif rest:
                 data[section] = _declaration_scalar(rest)
             else:
-                data[section] = {} if section == "guards" else []
+                data[section] = {} if section in ("guards", "extras") else []
         elif body.startswith("- "):
             item = _declaration_scalar(body[2:])
-            if guard is not None:
-                data["guards"][guard].append(item)
+            if entry is not None:
+                data[section][entry].append(item)
             elif isinstance(data.get(section), list):
                 data[section].append(item)
             else:
                 raise RuntimeError(
                     f"affected_tests: design/affected.yaml line {lineno}: "
                     "a list item stands under no list")
-        elif indent == 2 and section == "guards" and body.endswith(":"):
-            guard = body[:-1].strip()
-            data["guards"][guard] = []
+        elif indent == 2 and section in ("guards", "extras") and body.endswith(":"):
+            entry = body[:-1].strip()
+            data[section][entry] = []
         else:
             raise RuntimeError(
                 f"affected_tests: design/affected.yaml line {lineno}: "
@@ -508,6 +520,44 @@ def needed_guards(files: list[str]) -> set[str]:
     return {g for g in ALL_GUARDS if guard_needed(g, files)}
 
 
+# ---------------------------------------------------------------------------
+# Extras scoping (issue #3126)
+#
+# The CI extras legs' terrains, declared in the registry beside the
+# guards: the files that can stale each set leg's verdict. A leg runs
+# whole when the change touches its terrain and stands down otherwise.
+# The terrains stand at product grain because the legs' suite
+# selection is a whole-product derivation (the declared-extras
+# derivation joins a suite to a set by the product's imports of
+# the set's components, wherever they stand), so a narrower list
+# would carry
+# the silent-miss class the broad-subject guards refuse by naming
+# depthdriver/ whole. A set with no declared terrain answers true:
+# an undeclared leg never stands down. The coupled judge carries no
+# extras mode — the question derives from this tree's own load
+# machinery, the module selection's species — so this answer is
+# computed here, in process, like the import surface's guard answers.
+
+EXTRA_TERRAINS: dict[str, tuple[str, ...]] = {
+    name: tuple(patterns)
+    for name, patterns in _DECL.get("extras", {}).items()
+}
+
+
+def extra_needed(extra: str, files: list[str]) -> bool:
+    """True when a change can stale the extras leg for `extra`'s verdict.
+
+    A full trigger stales every leg, in the coupled grammar's form;
+    a set with no declared terrain always runs; otherwise the leg
+    runs exactly when the change touches its declared terrain."""
+    patterns = EXTRA_TERRAINS.get(extra)
+    if patterns is None:
+        return True
+    if _full_trigger_touched(files):
+        return True
+    return any(any(_guard_match(f, p) for p in patterns) for f in files)
+
+
 def _importers(module: str) -> set[str]:
     """Unit test files whose source imports the given module, in any form:
     `import a.b.c`, `from a.b.c import x`, or `from a.b import c` — and,
@@ -766,6 +816,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="print true/false: does the change touch this guard's inputs?")
     ap.add_argument("--guards", action="store_true",
                     help="print the guards the PR path runs for this change, one per line")
+    ap.add_argument("--extra-needed", metavar="SET", default=None,
+                    help="print true/false: does the change touch this extras set's declared terrain?")
     args = ap.parse_args(argv)
     if args.landing_head:
         base = args.base
@@ -812,6 +864,9 @@ def main(argv: list[str] | None = None) -> int:
             print("true" if e2e_needed(files) else "false")
         else:
             print("true" if _coupled_verdict("--e2e-needed", files) else "false")
+        return 0
+    if args.extra_needed is not None:
+        print("true" if extra_needed(args.extra_needed, files) else "false")
         return 0
     if args.all:
         modules = all_test_modules()

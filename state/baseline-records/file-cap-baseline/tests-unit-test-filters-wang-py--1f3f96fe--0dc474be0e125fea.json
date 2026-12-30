@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_filters_wang.py"
+  },
+  "after": [
+    "70997b2c60935613420cf202429f2f7d1ca219109f6a758c7a16dcd3ce9d7297"
+  ],
+  "entry": null
+}

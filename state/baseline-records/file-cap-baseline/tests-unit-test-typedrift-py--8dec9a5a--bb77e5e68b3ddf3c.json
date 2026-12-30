@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_typedrift.py"
+  },
+  "after": [
+    "e11c5bf4861f37e46a3a2b166da29ba63a60a5d85fee79a59412d35c99b4369e"
+  ],
+  "entry": null
+}
