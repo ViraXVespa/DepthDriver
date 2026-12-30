@@ -731,7 +731,7 @@
   },
   {
     "path": "depthdriver/config/load.py",
-    "bytes": 49521,
+    "bytes": 50097,
     "raises": [
       {
         "from": 35228,
@@ -840,6 +840,12 @@
         "to": 49521,
         "reason": "DD #1794 M4: the body routes' record half stands in its own package (depthdriver/bodyroute); the store's picture registry is handed in by its callers, and the module itself is handed in on the Game at the load for the data layer's read act",
         "issue": "#1794"
+      },
+      {
+        "from": 49521,
+        "to": 50097,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
       }
     ]
   },
@@ -1625,7 +1631,7 @@
   },
   {
     "path": "depthdriver/data/refs.py",
-    "bytes": 154531,
+    "bytes": 157765,
     "raises": [
       {
         "from": 139316,
@@ -1662,6 +1668,12 @@
         "to": 154531,
         "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
         "issue": "#3079"
+      },
+      {
+        "from": 154531,
+        "to": 157765,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
       }
     ]
   },
@@ -1861,13 +1873,19 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 10230,
+    "bytes": 10693,
     "raises": [
       {
         "from": null,
         "to": 10230,
         "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
         "issue": "#3079"
+      },
+      {
+        "from": 10230,
+        "to": 10693,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
       }
     ]
   },
@@ -2518,6 +2536,18 @@
     "bytes": 10187
   },
   {
+    "path": "depthdriver/imaging/platekey.py",
+    "bytes": 18770,
+    "raises": [
+      {
+        "from": null,
+        "to": 18770,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/imaging/posevar.py",
     "bytes": 26736
   },
@@ -2637,7 +2667,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 241525,
+    "bytes": 241962,
     "note": "the chain stands closed at the measured size by GR #2860's repair: DD #3139's 434-byte shrink (240,046 to 239,612) is recorded here \u2014 the one span the raises do not state, left uncovered when #3139's landing restated the entry and wrote no record for the shrink",
     "raises": [
       {
@@ -2891,6 +2921,12 @@
         "to": 241525,
         "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
         "issue": "#2891"
+      },
+      {
+        "from": 241525,
+        "to": 241962,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
       }
     ]
   },
@@ -4177,7 +4213,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24373,
+    "bytes": 24423,
     "raises": [
       {
         "from": 22000,
@@ -4208,6 +4244,12 @@
         "to": 24373,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 24373,
+        "to": 24423,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
       }
     ]
   },
