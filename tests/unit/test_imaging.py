@@ -607,9 +607,25 @@ class Key(unittest.TestCase):
 
     def test_remap_plate_makes_one_exact_colour(self):
         im, _ = on_plate(figure(64), (0, 200, 60), noise=3.0)
-        out = key.remap_plate(im, to=(255, 0, 255))
+        out, report = key.remap_plate(im, to=(255, 0, 255))
         self.assertEqual(out.getpixel((0, 0))[:3], (255, 0, 255))
         self.assertEqual(out.getpixel((32, 20))[:3], figure(64).getpixel((32, 20))[:3])   # the subject keeps its colours
+        found = tuple(int(report["plate"][i:i + 2], 16) for i in (1, 3, 5))
+        self.assertLess(max(abs(a - b) for a, b in zip(found, (0, 200, 60))), 4)
+        self.assertGreater(report["repainted"], 0)
+
+    def test_remap_plate_names_its_pass_through(self):
+        # A picture standing on white: the border detection accepts
+        # only a saturated plate colour and finds none, so nothing
+        # is repainted — and the report names the pass-through
+        # instead of the op answering ok over an unchanged picture
+        # (issue #3076).
+        im = Image.new("RGB", (32, 32), (255, 255, 255))
+        im.paste((40, 60, 200), (10, 8, 22, 26))
+        out, report = key.remap_plate(im, to=(255, 0, 255))
+        self.assertEqual(report, {"plate": None, "repainted": 0})
+        self.assertEqual(np.asarray(out)[..., :3].tolist(),
+                         np.asarray(im)[..., :3].tolist())
 
     def test_bad_method(self):
         with self.assertRaises(ValueError):

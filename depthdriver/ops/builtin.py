@@ -266,7 +266,8 @@ def _key(ctx, im, colour, method, tol, soft):
     P("colour", "color", None, "the current background (default: detected)"), P("to", "color", "#ff00ff", "the colour to repaint it as"), P("tol", "float", 24.0, "tolerance")])
 def _plate(ctx, im, colour, to, tol):
     from depthdriver.imaging import key
-    return key.remap_plate(im, colour, to, tol)
+    out, report = key.remap_plate(im, colour, to, tol)
+    return out, report
 
 
 @op("key-figure", "Key a figure by its palette", "Key a figure off a ground by the figure's own protected colours: colours the caller declares (the protect setting, as JSON — a class name, a list of names, an HSV window, or an exact RGB colour with a tolerance) are figure even where they match the ground exactly, the silhouette is closed and the exterior flooded from the border, and every extraction carries a completeness read — protected coverage, the kept mass's protected-colour composition, crown/sole extent against the protected colours, landmark plausibility — whose verdict rides in the facts: a fragment extraction fails in plain words with the numbers. With the enclose setting, the enclosure route runs instead: the declared colours are locators for a figure standing in scenery that wears its own colours — dark pixels enclosed in the region the locators trace are figure, the same colours outside stay ground, and where no enclosure can be established the route refuses by name rather than keying the scenery. For a flat saturated plate the figure shares no colour with, the chroma key is the simpler tool.", G, [
