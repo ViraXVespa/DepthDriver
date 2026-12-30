@@ -379,6 +379,18 @@ checks:
       - "design/prove_rules.yaml|depthdriver/core/buildlist.py"
       - "design/prove_rules.yaml|depthdriver/core/flow.py"
       - "design/prove_rules.yaml|depthdriver/core/notproven.py"
+  # The size checks stand down in every course (issue
+  # #3167, carrying the Author's ruling of 2026-12-30:
+  # "There shouldn't be any size checks outside of the
+  # weekly sweeps."). file-cap carries enabled: false
+  # here: the prove umbrella never selects it over this
+  # tree again — not in a seat's local gate, not in the
+  # board's prove job, the selection being one. The
+  # standalone judge keeps its powers untouched: the
+  # weekly sweep (issue #2675's chartered act) invokes
+  # it directly, in its own pass.
+  file-cap:
+    enabled: false
   docs-size:
     # The sweep limit stands declared here deliberately:
     # the docs-size check reads the limit from this file
@@ -386,6 +398,15 @@ checks:
     # its own — the declared limit is the check's mirror
     # source, so it is this tree's configuration, not a
     # restated default.
+    #
+    # The check itself stands down (issue #3167, the
+    # Author's ruling of 2026-12-30: no size checks
+    # outside the weekly sweeps): enabled: false retires
+    # it from the umbrella's selection in every course,
+    # while the limit and tiers below stand — the
+    # standalone judge reads them from this file when
+    # the weekly sweep invokes it directly.
+    enabled: false
     limit: 8000
     tiers:
       door:
@@ -394,3 +415,11 @@ checks:
       spec:
         limit: 12000
         when: ["design/*.md"]
+  # script-cap stands down with the other size checks
+  # (issue #3167, the Author's ruling of 2026-12-30):
+  # enabled: false retires it from the umbrella's
+  # selection in every course; the standalone judge
+  # keeps its powers for the weekly sweep's direct
+  # invocation.
+  script-cap:
+    enabled: false
