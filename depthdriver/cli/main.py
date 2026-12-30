@@ -989,7 +989,7 @@ def _run_via_backend(args, game, kw: dict, backend_name: str) -> int:
             return 1
         request = backends.request_from_plan(
             plan, type_id=args.type, step=args.step, subject=args.subject,
-            mesh=kw.get("mesh"), mask=kw.get("mask"))
+            mesh=kw.get("mesh"), mask=kw.get("mask"), backend=backend)
         print(json.dumps({"backend": backend.id, "request": request}, indent=1))
         return 0
     store = kw.pop("store")
