@@ -211,14 +211,11 @@ def standing_digest(record):
     """The empty standing's identity, for post_empty_state's
     change test: the sha256 of the standing's canonical form —
     the record with the derivation's own derived_at stamp
-    excluded (the family's standing form for an identity:
-    tools/baseline_pawl.py, where a record's identity is the
-    sha256 of its canonical form). The change test compares
-    the standing, not the rendering: the posted text carries
-    the stamp, so a digest of the text differs every cycle and
-    the unchanged branch could never fire (issue #3188);
-    a digest of the standing differs only when a card's
-    standing or ground does."""
+    excluded. The change test compares the standing, not the
+    rendering: the posted text carries the stamp, so a digest
+    of the text differs every cycle and the unchanged branch
+    could never fire (issue #3188); a digest of the standing
+    differs only when a card's standing or ground does."""
     standing = {key: value for key, value in record.items()
                 if key != "derived_at"}
     canonical = json.dumps(standing, sort_keys=True,
