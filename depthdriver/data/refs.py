@@ -89,10 +89,18 @@ form by name: a placement naming a form resolves only through the
 entry carrying that form's tag, never through the general plate.
 A plate is filed
 with the mark (`add_ref`) or a standing entry is marked (`plate_ref`).
-The declaration is the record's word: the tooling records that a
-picture stands as the subject's plate in a form; whether its ground
-keys cleanly is judged by the keying operations at composite time,
-not here.
+Registration keys the plate (#3081): the acts that make a picture a
+plate — filing with the mark, marking a standing entry, replacing a
+plate entry's bytes — run the plate keying pass
+(`imaging/platekey.py`) over the filed picture, so a plate cropped
+from a cast sheet stands keyed clean, carrying no keying residue
+(no white wedge, no crop bar, no edge halo) into the composites
+that lay it, the way a plate generated on a saturated ground does.
+The pass's account rides the entry as its `keying` record — the
+ground it read, the sheet furniture it dropped, the form it found
+the picture in. A picture the pass cannot key stands as filed,
+named `unkeyed` in its account; a filing whose bytes do not decode
+as a picture stands under the record's word alone, as before.
 """
 from __future__ import annotations
 
@@ -2051,6 +2059,41 @@ def _check_tags(tags, what: str = "tags") -> list[str]:
     return out
 
 
+def _key_plate_file(store: Store, entry: dict) -> None:
+    """Run the plate keying pass (imaging/platekey.py, #3081) over a
+    plate entry's standing file, in place, and record the pass's
+    account on the entry as its `keying`. The pass runs at the acts
+    that make a picture a plate — filed with the mark, a standing
+    entry marked, a plate entry's bytes replaced — so a sheet
+    crop's residue (its white wedge, its crop bar, its edge halo)
+    is stripped at registration, not discovered at composite time.
+    The file is rewritten only when the pass changed it; a jpg's
+    keyed figure flattens over the generated plates' magenta, the
+    ground a laid composite keys away. A filing whose bytes do not
+    decode as a picture stands under the record's-word contract
+    exactly as it did — the pass does not run, no account is
+    recorded, and registration never refuses on keying."""
+    from PIL import Image
+
+    from depthdriver.imaging import platekey
+
+    path = _abs(store, str(entry.get("path") or ""))
+    try:
+        with Image.open(path) as im:
+            im.load()
+            picture = im.copy()
+    except Exception:
+        return
+    out, account = platekey.key_plate(picture)
+    if account.get("changed"):
+        if path.suffix.lower() in (".jpg", ".jpeg"):
+            flat = Image.new("RGB", out.size, (255, 0, 255))
+            flat.paste(out, mask=out.getchannel("A"))
+            out = flat
+        out.save(path)
+    entry["keying"] = account
+
+
 def add_ref(store: Store, type_id: str, subject_id: str, source,
             family: str | None = None, slot: str | None = None,
             source_kind: str = "provided", by: str | None = None,
@@ -2085,7 +2128,11 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     no slot and supersedes nothing, wherever it is filed. A video
     refuses the mark in plain words — a plate is a picture. An entry
     already in the pool keeps the kind it stands with; plate_ref is
-    the verb that marks a standing entry.
+    the verb that marks a standing entry. Filing with the mark runs
+    the plate keying pass over the picture (#3081): the filed file
+    is re-stood keyed clean when the pass changes it, and the pass's
+    account is recorded on the entry as its `keying`. `replace` over
+    a plate entry runs the pass the same way.
 
     A picture filed into an occupied slot takes the slot over (#1100):
     the slot's previous current entry is marked superseded, and when the
@@ -2134,6 +2181,10 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
             shutil.copyfile(src, dest)
             replaced = next((e for e in _refs_of(doc)["pool"]
                              if e.get("path") == entry_path), None)
+            if replaced is not None and is_plate(replaced):
+                # A plate entry's bytes replaced: the new picture is
+                # keyed at registration like a fresh plate filing.
+                _key_plate_file(store, replaced)
             if replaced is not None and replaced.get("family") == "identity":
                 # The primary picture's bytes were replaced: the design
                 # moved under every other ref (#1100). The scan below
@@ -2181,6 +2232,8 @@ def add_ref(store: Store, type_id: str, subject_id: str, source,
     refs["pool"].append(entry)
     if family is not None:
         _seat_and_note(doc, entry, family, slot, by)
+    if plate:
+        _key_plate_file(store, entry)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 
@@ -2295,11 +2348,14 @@ def plate_ref(store: Store, type_id: str, subject_id: str, name: str,
     kind: video on: marking declares that this picture is the subject's
     full-figure plate on a flat, keyable ground, the material a scene's
     layers composite from; its form rides its tags (tag_ref is the verb
-    for those). Marking changes nothing else on the entry — its family,
-    slot and tags stand as they were, and a plate fills no slot wherever
-    it sits. A motion reference refuses the mark in plain words: a
-    video is never a plate. Unmarking an entry that carries no plate
-    mark changes nothing.
+    for those). Marking runs the plate keying pass over the entry's
+    picture (#3081) and records its account on the entry as its
+    `keying` — the file itself is re-stood keyed clean when the pass
+    changes it; the entry's family, slot and tags stand as they were,
+    and a plate fills no slot wherever it sits. A motion reference
+    refuses the mark in plain words: a video is never a plate.
+    Unmarking an entry that carries no plate mark changes nothing;
+    unmarking a plate takes its `keying` account off with the mark.
     """
     doc = _doc(store, type_id, subject_id)
     entry = _find_entry(doc, name)
@@ -2308,8 +2364,10 @@ def plate_ref(store: Store, type_id: str, subject_id: str, name: str,
             raise ValueError(f"{name} is a motion reference — a plate is a picture "
                              f"on a flat, keyable ground, and a video is never one")
         entry["kind"] = "plate"
+        _key_plate_file(store, entry)
     elif is_plate(entry):
         entry.pop("kind", None)
+        entry.pop("keying", None)
     _sign(doc, by)
     return store.save(doc, propagate=False)
 

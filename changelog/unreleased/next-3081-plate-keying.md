@@ -1,0 +1,5 @@
+bump: patch
+kind: fixed
+ship: yes
+
+Plates cropped from a cast sheet no longer carry keying residue into composites. Registration now keys the plate: the acts that make a picture a plate — filing with the mark, marking a standing entry, replacing a plate entry's bytes — run a keying pass (`depthdriver/imaging/platekey.py`) over the picture, which reads the border band's ground, keeps the one figure mass (a white shirt stands; the white wedge between the figure's legs, open to the border on the unclosed colour evidence, clears), drops sheet furniture by name (detached masses, and the sheet's rule line as a crop seam where a tight crop fuses it to the frame's edge), un-mixes the edge so no halo stands, and repaints the cleared ground magenta in the generated plates' form. The pass's account rides the entry as its `keying` record; a picture with no flat ground stands as filed, named `unkeyed`, and a filing whose bytes do not decode as a picture files exactly as before. The four standing sheet-crop plates in the isekai store were re-stood through the cured registration and lay clean (issue #3081).
