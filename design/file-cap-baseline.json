@@ -1861,7 +1861,7 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 10693,
+    "bytes": 11820,
     "raises": [
       {
         "from": null,
@@ -1874,6 +1874,12 @@
         "to": 10693,
         "reason": "issue #3082: the composite account names the performed treatments at their layers",
         "issue": "#3082"
+      },
+      {
+        "from": 10693,
+        "to": 11820,
+        "reason": "issue #3083: the composite's lay \u2014 a lay that covers the frame exactly lays as the frame, unkeyed",
+        "issue": "#3083"
       }
     ]
   },
