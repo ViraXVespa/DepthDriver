@@ -7,10 +7,13 @@ the flow performs them — the environment's approved picture as the
 base plate, each placement's art keyed, scaled by the landed
 perspective derivation and laid at its anchor. These tests pin the
 arithmetic (the derived factor applied exactly, the authored scale
-standing as its override, the anchor in pixels), the two art
-selections (the form's pool entry; the approved picture), and the
-refusals: a declaration whose art does not stand is a named gap,
-never an invented picture, and nothing partial is written.
+standing as its override, the anchor in pixels), the art selections
+(the form's pool entry; the general plate a formless placement is
+laid from, issue #3079; the approved picture), the account (the
+lays, and the treatments performed at their layers, issue #3082),
+and the refusals: a declaration whose art does not stand is a
+named gap, never an invented picture, and nothing partial is
+written.
 """
 from __future__ import annotations
 
@@ -32,6 +35,7 @@ MAGENTA = (255, 0, 255)
 RED = (200, 40, 40)
 BLUE = (40, 60, 200)
 GREEN = (90, 120, 60)
+YELLOW = (240, 200, 40)
 
 
 def _plate(path: Path, size: tuple[int, int], ground, figure,
@@ -175,6 +179,79 @@ class TheComposite(CompositeCase):
                          ["guild-receptionist"])
 
 
+class TheGeneralPlate(CompositeCase):
+    """The formless placement's plate channel (issue #3079): the
+    bearer's placement names no form, so his art is read through
+    the plate channel the plate design names for that case."""
+
+    def _bearer_plate(self):
+        # The bearer's general plate: a yellow figure on magenta,
+        # filed in his pool as a plate carrying no form tag.
+        rel = "subjects/npc/token-bearer/pool/general.png"
+        _plate(self.content / rel, (30, 30), MAGENTA, YELLOW,
+               (10, 5, 20, 25))
+        doc = self.store.load("token-bearer")
+        doc["refs"]["pool"] = [{"path": rel, "kind": "plate"}]
+        self.store.save(doc)
+
+    def test_a_formless_placement_lays_the_general_plate(self):
+        # The specimen's shape: no approved picture stands, the
+        # general plate stands in the pool — the placement is laid
+        # from the plate, not refused on the missing picture.
+        self._bearer_plate()
+        doc = self.store.load("token-bearer")
+        doc["pictures"] = {}
+        self.store.save(doc)
+        made = self.composite()
+        laid = made["laid"][1]
+        self.assertEqual(laid["subject"], "token-bearer")
+        self.assertEqual(laid["via"], "general plate")
+        self.assertAlmostEqual(laid["size"][1], 60, delta=1.5)
+        with Image.open(self.dest) as im:
+            px = im.convert("RGB").getpixel(
+                (laid["left"] + laid["size"][0] // 2,
+                 laid["top"] + laid["size"][1] // 2))
+        self.assertGreater(px[0], 150)
+        self.assertGreater(px[1], 120)
+        self.assertLess(px[2], 100)
+
+    def test_the_general_plate_stands_before_the_approved_picture(self):
+        # Both channels stand: the plate — the material the design
+        # names for compositing — is laid, not the picture.
+        self._bearer_plate()
+        made = self.composite()
+        laid = made["laid"][1]
+        self.assertEqual(laid["via"], "general plate")
+        with Image.open(self.dest) as im:
+            px = im.convert("RGB").getpixel(
+                (laid["left"] + laid["size"][0] // 2,
+                 laid["top"] + laid["size"][1] // 2))
+        self.assertGreater(px[0], 150)
+        self.assertGreater(px[1], 120)
+        self.assertLess(px[2], 100)
+
+    def test_a_general_plate_answers_no_named_form(self):
+        # The receptionist gains a general plate beside her tagged
+        # one; a panel naming a form no entry carries still refuses
+        # — the general plate answers no form by name.
+        rel = "subjects/npc/guild-receptionist/pool/general.png"
+        _plate(self.content / rel, (40, 80), MAGENTA, YELLOW,
+               (10, 10, 30, 70))
+        doc = self.store.load("guild-receptionist")
+        doc["refs"]["pool"].append({"path": rel, "kind": "plate"})
+        self.store.save(doc)
+        fields = {**self.fields,
+                  "forms": [{"panel": "caught",
+                             "subject": "guild-receptionist",
+                             "form": "seated"}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("'seated'", str(caught.exception))
+        self.assertIn("reference pool carries that name",
+                      str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+
 class TheRefusals(CompositeCase):
     def test_a_panel_with_no_environment_is_a_named_gap(self):
         fields = {**self.fields,
@@ -213,6 +290,7 @@ class TheRefusals(CompositeCase):
         with self.assertRaises(PanelError) as caught:
             self.composite()
         self.assertIn("holds no approved picture yet", str(caught.exception))
+        self.assertIn("no general plate stands", str(caught.exception))
         self.assertFalse(self.dest.exists())
 
     def test_a_placement_naming_no_subject_is_refused(self):
@@ -229,6 +307,56 @@ class TheRefusals(CompositeCase):
             composite_flow.composite_panel(self.store, self.root,
                                            self.fields, "missing", self.dest)
         self.assertIn("no panel called missing", str(caught.exception))
+
+
+class TheTreatmentsAccount(CompositeCase):
+    """The account names what the still contains beyond its lays
+    (issue #3082): every post treatment the step performed, at the
+    layer it stands at — a generative treatment is declared, not
+    performed by this step, and stands in no account."""
+
+    TREATMENTS = [
+        {"id": "glitch-band", "kind": "block-glitch", "layer": "subject",
+         "strength": 0.5, "span": "panel", "panels": ["caught"]},
+        {"id": "night-grade", "kind": "color-grade", "layer": "frame",
+         "strength": 0.8, "look": "warm", "span": "panel",
+         "panels": ["caught"]},
+        {"id": "house-style", "kind": "style-shift", "layer": "frame",
+         "strength": 0.5, "span": "panel", "panels": ["caught"]},
+    ]
+    ACCOUNT = [
+        {"id": "glitch-band", "kind": "block-glitch", "layer": "subject",
+         "strength": 0.5},
+        {"id": "night-grade", "kind": "color-grade", "layer": "frame",
+         "strength": 0.8, "look": "warm"},
+    ]
+
+    def treated_fields(self):
+        return {**self.fields, "treatments": self.TREATMENTS}
+
+    def test_the_record_names_the_performed_treatments_at_their_layers(self):
+        made = self.composite(self.treated_fields())
+        self.assertEqual(made["treatments"], self.ACCOUNT)
+        self.assertEqual(len(made["laid"]), 2)
+
+    def test_a_panel_declaring_no_treatments_carries_an_empty_account(self):
+        made = self.composite()
+        self.assertEqual(made["treatments"], [])
+
+    def test_the_job_result_carries_the_treatments_beside_the_lays(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = self.treated_fields()
+        self.store.save(doc)
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        result = body(job)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["treatments"], self.ACCOUNT)
+        self.assertEqual(len(result["laid"]), 2)
 
 
 class TheJob(CompositeCase):

@@ -487,6 +487,41 @@ class McpCase(GameCase):
         self.assertNotIn("note", identity)
         self.assertNotIn("premises", packet)
 
+    def test_prompt_packet_folds_the_negative_for_an_agent_route_game(self):
+        """Issue #2891: a game declaring the agent route — whose
+        answering surface takes prompt, images and size, and no
+        negative parameter — gets a packet whose prompt carries the
+        composed negative as its final exclusion sentence, with the
+        delivery named on the packet and the negative out of the
+        standalone portable parts. Before, the packet declared the
+        negative portable and the answer step dropped it in silence."""
+        self.game.config["generation"] = {
+            "backend": "agent",
+            "agent": {"tool": "test-tools", "capabilities": ["text-to-image"]}}
+        packet = self.call("prompt", {"type": "coin", "id": "gold", "step": "art",
+                                      "kind": "still", "seed": 3})
+        self.assertEqual(packet["negative"], "text, extra coins")
+        self.assertTrue(
+            packet["prompt"].endswith("Exclude: text, extra coins."))
+        self.assertEqual(packet["negative_delivery"]["form"],
+                         "folded into the prompt")
+        self.assertEqual(packet["negative_delivery"]["backend"], "agent")
+        self.assertEqual(packet["parts"],
+                         {"portable": ["prompt", "identity"],
+                          "local_route": ["workflow", "uploads", "api"]})
+
+    def test_prompt_packet_stands_as_composed_for_a_local_route_game(self):
+        """Issue #2891: the local route takes the negative as a native
+        input, so its packet stands exactly as composed — no fold, no
+        delivery record, the negative among the portable parts."""
+        packet = self.call("prompt", {"type": "coin", "id": "gold", "step": "art",
+                                      "kind": "still", "seed": 3})
+        self.assertEqual(packet["negative"], "text, extra coins")
+        self.assertNotIn("Exclude:", packet["prompt"])
+        self.assertNotIn("negative_delivery", packet)
+        self.assertEqual(packet["parts"]["portable"],
+                         ["prompt", "negative", "identity"])
+
     def test_prompt_tool_refusals_are_plain(self):
         got = self.call("prompt", {"type": "coin", "id": "nobody", "step": "art",
                                    "kind": "still"})

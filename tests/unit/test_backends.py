@@ -670,6 +670,85 @@ class LookRecordRequest(LoadedGameCase):
             self.assertIn(key, request["look"])
 
 
+class NegativeDelivery(LoadedGameCase):
+    """Issue #2891: the composed negative on a route that takes no
+    negative parameter — the agent route's answering surface is
+    prompt, images and size — is folded into the prompt as its final
+    exclusion sentence and named by a delivery record, instead of
+    standing composed, carried, and silently dropped at the answer
+    step. A route that takes the parameter receives it as itself."""
+
+    def test_the_fold_states_the_whole_list_once_as_exclusions(self):
+        prompt, record = B.negative_delivery(
+            "One shiny coin. One coin, centered.", "text, extra coins",
+            B.AgentBackend())
+        self.assertEqual(
+            prompt,
+            "One shiny coin. One coin, centered. Exclude: text, extra coins.")
+        self.assertEqual(record["form"], "folded into the prompt")
+        self.assertEqual(record["backend"], "agent")
+        self.assertIn("takes no negative parameter", record["note"])
+
+    def test_a_route_taking_the_parameter_receives_it_as_itself(self):
+        prompt, record = B.negative_delivery(
+            "One shiny coin.", "text, extra coins", B.ComfyBackend())
+        self.assertEqual(prompt, "One shiny coin.")
+        self.assertIsNone(record)
+
+    def test_an_empty_prompt_names_the_drop(self):
+        prompt, record = B.negative_delivery("", "text, extra coins",
+                                             B.AgentBackend())
+        self.assertEqual(prompt, "")
+        self.assertEqual(record["form"], "not carried")
+        self.assertIn("dropped", record["note"])
+
+    def test_no_negative_stands_no_record(self):
+        prompt, record = B.negative_delivery("One shiny coin.", "",
+                                             B.AgentBackend())
+        self.assertEqual(prompt, "One shiny coin.")
+        self.assertIsNone(record)
+
+    def test_a_request_for_the_agent_route_carries_the_fold(self):
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertEqual(plan.composed["negative"], "text, extra coins")
+        request = B.request_from_plan(
+            plan, type_id="coin", step="art", subject=None,
+            backend=B.AgentBackend(capabilities=B.CAPABILITIES))
+        self.assertTrue(
+            request["prompt"].endswith("Exclude: text, extra coins."))
+        self.assertEqual(request["negative"], "text, extra coins")
+        self.assertEqual(request["negative_delivery"]["form"],
+                         "folded into the prompt")
+
+    def test_a_request_for_the_local_route_stands_as_composed(self):
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        request = B.request_from_plan(
+            plan, type_id="coin", step="art", subject=None,
+            backend=B.ComfyBackend())
+        self.assertEqual(request["prompt"], plan.composed["prompt"])
+        self.assertNotIn("negative_delivery", request)
+
+    def test_the_answer_instruction_names_the_fold(self):
+        session = self.root / "session"
+        session.mkdir()
+        plan = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        request = B.request_from_plan(
+            plan, type_id="coin", step="art", subject=None,
+            backend=B.AgentBackend(capabilities=B.CAPABILITIES))
+        made = _png(session / "made.png")
+        (session / B.ANSWER_FILE).write_text(
+            json.dumps({"artifacts": [{"file": str(made)}]}),
+            encoding="utf-8")
+        backend = B.AgentBackend(capabilities=B.CAPABILITIES)
+        backend.execute(self.game, plan, kind="still", dest=None, timeout=5,
+                        cancelled=None, replan=None, emit=None,
+                        session_dir=session, request=request)
+        written = json.loads((session / B.REQUEST_FILE).read_text(
+            encoding="utf-8"))
+        self.assertIn("final sentence (Exclude:", written["answer"])
+        self.assertIn("takes no negative parameter", written["answer"])
+
+
 class PackSetupAgentRoute(LoadedGameCase):
     """Issue #1820's agent-route clause: a pack's declared setup is the
     local route's machinery. The agent route's ask — prompt, negative,
