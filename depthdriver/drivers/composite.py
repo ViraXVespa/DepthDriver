@@ -297,7 +297,8 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     on where the key found no plate on its border), one
     treatments entry per post treatment performed (its id, its
     kind, the layer it stands at — its depth — its strength, and
-    its look where one stands), and the effects account — one
+    its look where one stands; a rotate's entry carries its
+    degrees in strength's place), and the effects account — one
     entry per declared effect, laid at its depth or named
     unperformed — so a reader of the record can tell what the
     still contains beyond its lays (issues #3082, #3076). Where
@@ -474,7 +475,9 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
               "laid": laid,
               "treatments": [{"id": t["id"], "kind": t["kind"],
                               "layer": t["layer"],
-                              "strength": t["strength"],
+                              **({"degrees": t["degrees"]}
+                                 if t["kind"] == "rotate"
+                                 else {"strength": t["strength"]}),
                               **({"look": t["look"]} if t["look"] else {})}
                              for t in posts],
               "effects": entries}

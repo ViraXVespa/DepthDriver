@@ -654,6 +654,24 @@ class TheTreatmentsAccount(CompositeCase):
         self.assertEqual(len(result["laid"]), 2)
 
 
+class TheRotateAccount(CompositeCase):
+    """Issue #3194: a rotate treatment performed by the composite —
+    the record names it by its degrees, in strength's place."""
+
+    def test_the_record_names_a_rotate_by_its_degrees(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "degrees": -15, "span": "panel", "panels": ["caught"]}]}
+        made = self.composite(fields)
+        self.assertEqual(made["treatments"], [
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "degrees": -15.0}])
+        plain_dest = self.root / "wip" / "plain.png"
+        composite_flow.composite_panel(self.store, self.root, self.fields,
+                                       "caught", plain_dest)
+        self.assertNotEqual(self.dest.read_bytes(), plain_dest.read_bytes())
+
+
 class TheJob(CompositeCase):
     def test_the_job_registers_the_composite_as_the_panels_picture(self):
         backend = Backend(self.game)
