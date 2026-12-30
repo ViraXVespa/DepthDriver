@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_tile_seam.py"
+  },
+  "after": [
+    "47aaf47470072f26cbc35473bd005420586411b038a1e4a03757fe99c8e1c5e1"
+  ],
+  "entry": null
+}

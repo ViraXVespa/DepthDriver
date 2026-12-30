@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_pre_pr_gate.py"
+  },
+  "after": [
+    "6d1dd0239f5aab620c4faec55709f00001289160ef8611b63a0469c583073777"
+  ],
+  "entry": null
+}

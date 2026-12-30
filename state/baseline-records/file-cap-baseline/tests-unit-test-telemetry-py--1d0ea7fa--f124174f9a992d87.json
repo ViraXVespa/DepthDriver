@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_telemetry.py"
+  },
+  "after": [
+    "16e42f50583b67062a445f70071b2bed10befad6e6b8e5999332bb489eb896a3"
+  ],
+  "entry": null
+}

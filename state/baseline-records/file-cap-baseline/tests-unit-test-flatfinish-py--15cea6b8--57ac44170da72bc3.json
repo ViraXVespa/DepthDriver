@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_flatfinish.py"
+  },
+  "after": [
+    "e71725ae9b855932a1ed350d6251e26ca65bd8bcd2d07abc346fcc06f1f6b12f"
+  ],
+  "entry": null
+}

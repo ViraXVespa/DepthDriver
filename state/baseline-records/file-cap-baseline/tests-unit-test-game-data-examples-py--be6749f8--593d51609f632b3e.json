@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_game_data_examples.py"
+  },
+  "after": [
+    "fb1e63b7796abc93e70802ad029d14b30f7cd79083d8c2d39e09b24910f7ae52"
+  ],
+  "entry": null
+}
