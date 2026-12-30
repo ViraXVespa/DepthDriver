@@ -311,6 +311,164 @@ class TheRefusals(CompositeCase):
         self.assertIn("no panel called missing", str(caught.exception))
 
 
+class TheEffects(CompositeCase):
+    """The declared effects (issue #2897) performed inside the
+    stack at their declared depths (issue #3073): laid over the
+    plate before the placements, over the subjects before the
+    treatments, over the finished frame after them — in the
+    still-side leg's performance terms, with the account naming
+    each effect laid or unperformed."""
+
+    def with_effects(self, rows, **extra):
+        return {**self.fields,
+                "effects": [dict(r, panel="caught") for r in rows],
+                **extra}
+
+    def pixel(self, x, y):
+        with Image.open(self.dest) as im:
+            return im.convert("RGB").getpixel((x, y))
+
+    def figure_centre(self, made, index=0):
+        laid = made["laid"][index]
+        return (laid["left"] + laid["size"][0] // 2,
+                laid["top"] + laid["size"][1] // 2)
+
+    def test_an_over_plate_effect_is_laid_under_the_subjects(self):
+        fields = self.with_effects([
+            {"key": "flash-a", "kind": "flash", "source": "procedural",
+             "depth": "over-plate", "strength": 1.0}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertEqual(entry["performed"], "laid")
+        self.assertEqual(entry["depth"], "over-plate")
+        # The plate stands flashed white; the subject stands over it.
+        self.assertEqual(self.pixel(2, 2), (255, 255, 255))
+        px = self.pixel(*self.figure_centre(made))
+        self.assertGreater(px[0], 150)
+        self.assertLess(px[1], 100)
+
+    def test_an_over_subjects_effect_is_laid_over_the_subjects(self):
+        fields = self.with_effects([
+            {"key": "flash-b", "kind": "flash", "source": "procedural",
+             "depth": "over-subjects", "strength": 1.0}])
+        made = self.composite(fields)
+        self.assertEqual(made["effects"][0]["performed"], "laid")
+        px = self.pixel(*self.figure_centre(made))
+        self.assertGreater(min(px), 240)
+
+    def test_an_over_frame_effect_stands_over_the_treatments(self):
+        vig = [{"id": "vig", "kind": "vignette", "layer": "frame",
+                "strength": 1.0, "panels": "caught"}]
+        under = self.with_effects(
+            [{"key": "flash-c", "kind": "flash", "source": "procedural",
+              "depth": "over-subjects", "strength": 1.0}],
+            treatments=vig)
+        self.composite(under)
+        # The vignette is applied after the over-subjects stage, so
+        # the flashed corner stands darkened by it.
+        self.assertLess(max(self.pixel(0, 0)), 200)
+        over = self.with_effects(
+            [{"key": "flash-c", "kind": "flash", "source": "procedural",
+              "depth": "over-frame", "strength": 1.0}],
+            treatments=vig)
+        self.composite(over)
+        self.assertEqual(self.pixel(0, 0), (255, 255, 255))
+
+    def test_an_art_sourced_effect_is_laid_at_its_depth(self):
+        fields = self.with_effects([
+            {"key": "bearer-ghost", "kind": "custom", "source": "art",
+             "art": "token-bearer", "depth": "over-subjects",
+             "placement": "top-left"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertEqual(entry["performed"], "laid")
+        self.assertEqual(entry["via"], "art")
+        # The bearer's picture stands centred on the top-left anchor
+        # (40, 20): its blue figure reads there, where the plain
+        # composite reads the plate's green.
+        px = self.pixel(40, 20)
+        self.assertGreater(px[2], 150)
+        self.assertLess(px[0], 100)
+
+    def test_a_plate_sourced_effect_is_laid_at_its_depth(self):
+        fields = self.with_effects([
+            {"key": "receptionist-plate", "kind": "custom",
+             "source": "plate", "art": "guild-receptionist",
+             "form": "standing", "depth": "over-plate"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertEqual(entry["performed"], "laid")
+        self.assertEqual(entry["via"], "plate")
+        self.assertEqual(entry["form"], "standing")
+        # The keyed figure stands at the frame's centre over the
+        # plate, above where the placement's figure lands.
+        px = self.pixel(100, 50)
+        self.assertGreater(px[0], 150)
+        self.assertLess(px[1], 100)
+
+    def test_a_kind_the_hand_does_not_perform_is_named_not_laid(self):
+        fields = self.with_effects([
+            {"key": "bolt", "kind": "lightning", "source": "procedural",
+             "depth": "over-subjects"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertIsNone(entry["performed"])
+        self.assertIn("no procedural render", entry["note"])
+        # Nothing was laid: the picture is the plain composite's.
+        plain = self.root / "wip" / "plain.png"
+        composite_flow.composite_panel(self.store, self.root,
+                                       self.fields, "caught", plain)
+        self.assertEqual(self.dest.read_bytes(), plain.read_bytes())
+
+    def test_an_effects_missing_material_joins_the_refusal(self):
+        fields = self.with_effects([
+            {"key": "ghost", "kind": "custom", "source": "art",
+             "art": "token-bearer", "depth": "over-frame"},
+            {"key": "seated-glow", "kind": "glow", "source": "plate",
+             "art": "guild-receptionist", "form": "seated",
+             "depth": "over-plate"}])
+        doc = self.store.load("token-bearer")
+        doc["pictures"] = {}
+        self.store.save(doc)
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        text = str(caught.exception)
+        self.assertIn("effect 'ghost'", text)
+        self.assertIn("holds no approved picture yet", text)
+        self.assertIn("effect 'seated-glow'", text)
+        self.assertIn("'seated'", text)
+        self.assertFalse(self.dest.exists())
+
+    def test_the_account_stands_in_row_order(self):
+        fields = self.with_effects([
+            {"key": "late-static", "kind": "static",
+             "source": "procedural", "depth": "over-frame"},
+            {"key": "early-glow", "kind": "glow",
+             "source": "procedural", "depth": "over-plate"}])
+        made = self.composite(fields)
+        self.assertEqual([e["key"] for e in made["effects"]],
+                         ["late-static", "early-glow"])
+        self.assertEqual([e["performed"] for e in made["effects"]],
+                         ["laid", "laid"])
+
+    def test_a_procedural_effect_renders_deterministically(self):
+        fields = self.with_effects([
+            {"key": "static-a", "kind": "static", "source": "procedural",
+             "depth": "over-frame"}])
+        self.composite(fields)
+        again = self.root / "wip" / "again.png"
+        composite_flow.composite_panel(self.store, self.root, fields,
+                                       "caught", again)
+        self.assertEqual(self.dest.read_bytes(), again.read_bytes())
+
+    def test_an_effect_at_no_depth_in_the_stack_is_named(self):
+        fields = self.with_effects([
+            {"key": "lost", "kind": "glow", "source": "procedural",
+             "depth": "behind-everything"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertIsNone(entry["performed"])
+        self.assertIn("no depth in the stack", entry["note"])
 class TheTreatmentsAccount(CompositeCase):
     """The account names what the still contains beyond its lays
     (issue #3082): every post treatment the step performed, at the
@@ -380,6 +538,25 @@ class TheJob(CompositeCase):
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["state"], "pending")
         self.assertTrue((self.root / entries[0]["file"]).is_file())
+
+    def test_the_job_carries_the_effects_account(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            **self.fields,
+            "effects": [{"key": "flash-d", "kind": "flash",
+                         "source": "procedural", "depth": "over-plate",
+                         "strength": 1.0, "panel": "caught"}]}
+        self.store.save(doc)
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        result = body(job)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["effects"][0]["key"], "flash-d")
+        self.assertEqual(result["effects"][0]["performed"], "laid")
 
     def test_the_job_refuses_a_panel_that_was_not_picked(self):
         from depthdriver.studio.backend import ApiError

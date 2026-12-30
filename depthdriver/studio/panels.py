@@ -298,7 +298,8 @@ class PanelsMixin:
                 "added": self.register(subject_id, [dest], job,
                                        extra={"panel": panel}),
                 "laid": made["laid"],
-                "treatments": made["treatments"]}
+                "treatments": made["treatments"],
+                "effects": made["effects"]}
 
     def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
                                start: Path, text: str, folder: Path) -> tuple[Path, dict] | None:
