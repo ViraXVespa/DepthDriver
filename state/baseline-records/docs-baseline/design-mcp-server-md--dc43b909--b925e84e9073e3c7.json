@@ -4,6 +4,9 @@
   "key": {
     "path": "design/mcp-server.md"
   },
+  "after": [
+    "b7fc7fc1701cda99b44f3e6ef5dfa32adb69959b91d4047109a8b646982cbc5e"
+  ],
   "entry": {
     "path": "design/mcp-server.md",
     "bytes": 83358,

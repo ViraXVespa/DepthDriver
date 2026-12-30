@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/mcp/server.py"
   },
+  "after": [
+    "f7c8a30d66e22df01b839da7113ef0d9e8a0318ddbc49271edd0a0a69d4e15f0"
+  ],
   "entry": {
     "path": "depthdriver/mcp/server.py",
     "bytes": 241962,

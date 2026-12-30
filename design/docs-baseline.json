@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22186,
+    "bytes": 22319,
     "raises": [
       {
         "from": null,
@@ -374,6 +374,12 @@
         "to": 22296,
         "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
         "issue": "#3114"
+      },
+      {
+        "from": 22186,
+        "to": 22319,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
       }
     ]
   },
@@ -535,7 +541,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 82893,
+    "bytes": 83358,
     "raises": [
       {
         "from": 99404,
@@ -776,6 +782,12 @@
         "to": 83172,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 82893,
+        "to": 83358,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
       }
     ]
   },
