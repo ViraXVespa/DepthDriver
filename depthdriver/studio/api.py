@@ -131,7 +131,6 @@ class Api:
             ("GET", r"/data", lambda q, body: {"subjects": data_find(self.b.store, q.get("type"), q.get("tag"), q.get("name"))}),
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/graph", lambda q, body, type, sid: data_graph(self.b.store, type, sid)),
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/tags", lambda q, body, type, sid: data_tags(self.b.store, type, sid)),
-            ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/tag-suggestions", lambda q, body, type, sid: self.b.suggest_tags(type, sid)),
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_get(self.b.store, type, sid)}),
             ("POST", r"/data/lore/upload", lambda q, body: {"subject": self.b.upload_lore(body)}),
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": self.data_add_link(type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who(), about=body.get("about") or None, phase=body.get("phase") or None, from_kind=body.get("from_kind") or False, to_kind=body.get("to_kind") or False, participation=body.get("participation") or None)}),

@@ -1,8 +1,6 @@
 """The transcript step of video ingest (issue #1012): speech, with timestamps.
 
-Transcription is a provider boundary, the way tag suggestions are a callable
-the studio fills with its local model and practice mode fills with a fake
-(`depthdriver.data.suggest`). This module defines the shape — a provider
+Transcription is a provider boundary. This module defines the shape — a provider
 takes an audio file and returns segments, each {start, end, text} in
 seconds — and the one real provider DepthDriver ships: an external command
 named in the host file's [whisper] section. That command is where the model

@@ -5,8 +5,11 @@ A panels step makes one picture per panel row (design/story-scenes.md,
 scene-panel-art): the row's description as the prompt's core, its
 framing, the player-character framing in words (or, for a
 character-slot panel, the words of the layer being made), each cast
-subject's own description words, and the cast subjects' lent approved
-pictures as the run's references. That composition stood only in the
+subject's own description words and their appearance — the body
+step's shape, under its own label, with the panel's named form
+stated as governing that subject's design in the panel (issue
+#2877) — and the cast subjects' lent approved pictures as the run's
+references. That composition stood only in the
 studio's panels family (studio/panels.py), so the agent route — the
 MCP surface and the generation seam behind it — planned the panels
 step as a whole and could not obtain a panel's packet at all (issue
@@ -877,6 +880,42 @@ def _form_resolves(store, cdoc: dict, form: str) -> bool:
     return any(form in refs.entry_tags(entry) for entry in pool)
 
 
+def appearance_words(game, cdoc: dict) -> str:
+    """One subject's appearance words (issue #2877): the body step's
+    `shape` field — the field the catalog declares as the plain
+    description the pictures follow — or "" when the record carries
+    none. The step is found by the field it declares, across the
+    type's steps in their declared order (the carried identity's
+    read, drivers/run.py); a game that cannot state its steps falls
+    back to the standing body step's name. The lore facet's
+    appearance field is not read here: it is the sourced evidence
+    list the shape is drawn from, and no composition speaks facet
+    evidence — speaking it would carry the record's unranked
+    per-form evidence into the packet beside the design it supports."""
+    sections = cdoc.get("sections") or {}
+    type_id = str(cdoc.get("type") or "")
+
+    def said(step_id: str) -> str:
+        data = (sections.get(step_id) or {}).get("data") or {}
+        value = data.get("shape")
+        return value.strip() if isinstance(value, str) else ""
+
+    try:
+        order = game.steps(type_id)
+    except (KeyError, TypeError, AttributeError):
+        order = []
+    for step_id in order:
+        try:
+            spec = game.step_spec(type_id, step_id)
+        except (KeyError, TypeError, AttributeError):
+            continue
+        fields = spec.get("fields") or []
+        if any(isinstance(f, dict) and f.get("key") == "shape"
+               for f in fields):
+            return said(step_id)
+    return said("body")
+
+
 def cast_words(game, store, panel: str, row: dict,
                fields: dict | None = None) -> str:
     """The identity words of a panel's cast: each cast subject's own
@@ -896,7 +935,19 @@ def cast_words(game, store, panel: str, row: dict,
     never stages. The label is the surface's separation: an answering
     seat can tell the identity text apart from what the panel stages,
     because the composition itself carries them as different kinds of
-    text."""
+    text.
+
+    The member's appearance stands beside their identity, under its
+    own label — `Appearance of <name>: <words>` — the body step's
+    shape, the design data of record, as a stated part of what the
+    packet carries (issue #2877). Before it stood here, a subject's
+    design reached a panel only where the panel's own words restated
+    it by hand. And where the panel names the member's form and the
+    name resolves, the packet states the precedence the Author's
+    canon call sets for it: that form's design governs the subject
+    in this panel, over the record's general design — a panel's
+    design source named, never carried as an unranked contradiction
+    for a generator or a seat to settle in silence."""
     bits = []
     cast = [str(c).strip() for c in row.get("cast") or [] if str(c).strip()]
     if cast and store is None:
@@ -914,11 +965,12 @@ def cast_words(game, store, panel: str, row: dict,
         # the panel prompt as if the person had written it (issue #1024).
         keys = spoken_keys(game, str(cdoc.get("type") or ""), "details", details)
         words = subject_words(details, keys)
+        name = str(cdoc.get("name") or "").strip() or cid
+        form = panel_form(fields, panel, cid) \
+            if fields is not None else None
+        resolved = bool(form and _form_resolves(store, cdoc, form))
         if words:
-            name = str(cdoc.get("name") or "").strip() or cid
-            form = panel_form(fields, panel, cid) \
-                if fields is not None else None
-            if form and _form_resolves(store, cdoc, form):
+            if resolved:
                 # The panel's named form, selected (issue #2568):
                 # the identity stands as the form's, and the
                 # packet says which form it drew.
@@ -926,17 +978,32 @@ def cast_words(game, store, panel: str, row: dict,
                             f"form: {words}")
             else:
                 bits.append(f"Identity of {name}: {words}")
-                if form:
-                    # An unresolvable name is named by the packet
-                    # itself (issue #2568's corollary, from
-                    # #2561): never silently dropped, never
-                    # silently honoured — the general identity
-                    # stands, and the packet says so.
-                    bits.append(f"Panel {panel} names the form "
-                                f"{form!r} for {name}, but no entry "
-                                f"in {name}'s reference pool carries "
-                                f"that name — the general identity "
-                                f"stands")
+        shape = appearance_words(game, cdoc)
+        if shape:
+            bits.append(f"Appearance of {name}: "
+                        f"{' '.join(shape.split()).rstrip('.')}")
+        if resolved:
+            # The panel's named source, stated as the packet's
+            # ranking (issue #2877): the named form's design
+            # governs this subject in this panel, and the record's
+            # general design — the identity and appearance the
+            # packet carries above — stands behind it, named as
+            # standing behind it.
+            bits.append(f"Panel {panel} names the form {form!r} "
+                        f"for {name}: that form's design governs "
+                        f"{name} in this panel, over the record's "
+                        f"general design")
+        elif form and words:
+            # An unresolvable name is named by the packet
+            # itself (issue #2568's corollary, from
+            # #2561): never silently dropped, never
+            # silently honoured — the general identity
+            # stands, and the packet says so.
+            bits.append(f"Panel {panel} names the form "
+                        f"{form!r} for {name}, but no entry "
+                        f"in {name}'s reference pool carries "
+                        f"that name — the general identity "
+                        f"stands")
     return ". ".join(bits)
 
 

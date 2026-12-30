@@ -277,7 +277,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22296,
+    "bytes": 22186,
     "raises": [
       {
         "from": null,
@@ -439,7 +439,7 @@
   },
   {
     "path": "design/game-data.md",
-    "bytes": 79992,
+    "bytes": 78974,
     "raises": [
       {
         "from": 73842,
@@ -535,7 +535,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 83172,
+    "bytes": 82893,
     "raises": [
       {
         "from": 99404,
@@ -797,7 +797,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 55637,
+    "bytes": 57228,
     "raises": [
       {
         "from": 20357,
@@ -906,6 +906,12 @@
         "to": 55637,
         "reason": "Grouping 23 slice 2 (DD #2554) merged over slice 1's landing: the lock schedule's growth re-banked record by record under the current pair",
         "issue": "#2554"
+      },
+      {
+        "from": 55637,
+        "to": 57228,
+        "reason": "issue #2877: the panel composition reads the cast's appearance fields \u2014 appearance_words, the appearance and form-precedence sentences in cast_words, and the design record's passage",
+        "issue": "#2877"
       }
     ]
   },
@@ -977,7 +983,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21760,
+    "bytes": 21700,
     "raises": [
       {
         "from": null,
@@ -1355,7 +1361,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 29147,
+    "bytes": 29106,
     "raises": [
       {
         "from": 16885,
@@ -2039,13 +2045,19 @@
   },
   {
     "path": "test-righting-staging.md",
-    "bytes": 294054,
+    "bytes": 294116,
     "raises": [
       {
         "from": null,
         "to": 294054,
         "reason": "DD #3014: the test-righting course's per-family staging table homed in the repo at test-righting-staging.md \u2014 the course's driving record, sized by the table it carries (197 module families, 982 class-groups)",
         "issue": "#3014"
+      },
+      {
+        "from": 294054,
+        "to": 294116,
+        "reason": "the Ollama scrub shrinks the suite map and the host config doc (DD #3139)",
+        "issue": "#3139"
       }
     ]
   }

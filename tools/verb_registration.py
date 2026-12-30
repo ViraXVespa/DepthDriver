@@ -77,7 +77,6 @@ FUNCTION_VERBS = {
     "add_link": "link",
     "remove_subject": "remove_subject",
     "upload_lore": "upload_lore",
-    "suggest_tags": "suggest_tags",
 }
 
 # Data-layer functions a /data handler may use without registering a

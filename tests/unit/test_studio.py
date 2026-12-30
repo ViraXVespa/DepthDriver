@@ -6838,7 +6838,6 @@ class ShellContract(unittest.TestCase):
             "/api/studio/data", "/api/studio/data?type=hero", "/api/studio/data?name=zzz",
             f"/api/studio/data/{stype}/{sid}", f"/api/studio/data/{stype}/{sid}/graph",
             f"/api/studio/data/{stype}/{sid}/tags",
-            f"/api/studio/data/{stype}/{sid}/tag-suggestions",
             "/api/studio/data/nope/nope", "/api/studio/data/nope/nope/graph",
             f"/api/studio/subjects/{sid}", f"/api/studio/subjects/{sid}/run-plan",
             f"/api/studio/subjects/{sid}/run-plan?step=body&cmd=generate",

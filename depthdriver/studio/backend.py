@@ -52,7 +52,6 @@ from depthdriver.studio.paths import PathsMixin
 from depthdriver.studio.info import InfoMixin
 from depthdriver.studio.recording import RecordingMixin
 from depthdriver.studio.coverage import CoverageMixin
-from depthdriver.studio.tag_suggestions import TagSuggestionsMixin
 from depthdriver.studio.smoke import SmokeMixin, loaded_stamp
 
 UI_KEY = "studio"
@@ -137,7 +136,7 @@ def commands(game: Game) -> dict[str, dict]:
     return out
 
 
-class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, VoiceMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, FilmMixin, TilesMixin, PictureChecksMixin, SpritesMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin, TagSuggestionsMixin, SmokeMixin):
+class Backend(BenchmarksMixin, FeedbackMixin, RecipesMixin, ScenariosMixin, SubjectsMixin, VoiceMixin, MarksMixin, StepsMixin, ReferencesMixin, IngestMixin, JobsMixin, StillsMixin, PanelsMixin, FilmMixin, TilesMixin, PictureChecksMixin, SpritesMixin, ServerStatusMixin, ReferenceMixin, PathsMixin, InfoMixin, RecordingMixin, CoverageMixin, SmokeMixin):
     simulated = False
 
     def __init__(self, game: Game) -> None:
