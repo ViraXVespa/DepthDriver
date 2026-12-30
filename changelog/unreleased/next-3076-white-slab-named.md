@@ -1,0 +1,5 @@
+bump: patch
+kind: fixed
+ship: yes
+
+Composite keying on an unsaturated ground no longer lays the slab whole in silence (issue #3076). The composite keyed each placement's art with no colour given, and the keyer's plate detection accepts only a saturated plate colour, so art standing on white — a provided reference sheet is the standing case — came back from the key unchanged and was laid whole, the key stats discarded. The composite now keeps the stats: when the key finds no plate on the art's border, the placement's laid entry names the lay `unkeyed` and names the `ground` it stands on (the border's median colour), the same naming the frame-covering lay already carries. The `img plate` op's answer names its pass-through the same way: `remap_plate` returns its report (the plate colour found, or none, and the pixels repainted) beside the picture, and the CLI and op answers carry it, with a plain-words note when nothing was repainted — where before the op answered ok over a byte-identical picture.
