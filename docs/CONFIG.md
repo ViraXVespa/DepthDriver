@@ -241,6 +241,8 @@ the list is the game's own work — its catalog rows, marks, seams and open ques
 ## Host file (this machine only)
 
 `DD_HOST_FILE`, else `%APPDATA%\DepthDriver\host.toml` on Windows, else `$XDG_CONFIG_HOME/depthdriver/host.toml` (falling back to `~/.config/depthdriver/host.toml` when `XDG_CONFIG_HOME` is unset).
+The machine's downloaded assets stand beside it in the same home: the typesetter's optional CJK face
+(`dd style fetch-face`) lands in a `fonts` folder beside the host file, and `DD_CJK_FACE_FILE` names that file directly where it stands elsewhere.
 Never commit it. `dd init` writes a template. `dd setup` edits it in place — and only the values it names:
 the `[gpu]` profile and card size it picked, and `[telemetry] enabled` when (and only when) you answer yes
 to its telemetry question. Its comments and every other line survive the edit.
@@ -321,7 +323,8 @@ Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_C
 `DD_GODOT`, `DD_WHISPER_CMD`, `DD_EMBEDDER_CMD`, `DD_DIARIZER_CMD` (the `[whisper]`, `[embedder]` and
 `[diarizer]` commands), `DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`, `DD_GITHUB_REPO`,
 `DD_LAPTOP_QUEUE` (where the laptop-queue client stands, for the jobs `dd data train-lora` submits),
-`DD_PROJECT` (the project folder, beside `--project`; its alias `DD_GAME` stands).
+`DD_PROJECT` (the project folder, beside `--project`; its alias `DD_GAME` stands),
+`DD_CJK_FACE_FILE` (where the typesetter's downloaded CJK face stands, if not in the `fonts` folder beside the host file).
 `DD_STUDIO_VERBOSE` turns on the studio server's request log. Practice mode: `DD_SIMULATE=1` (or
 `--simulate`); `DD_SIM_DELAY` sets seconds per fake stage. Demo mode: `DD_DEMO=1` (or `--demo`);
 `DD_DEMO_NAME` names the public name a demo serve answers to (or `--demo-name`).

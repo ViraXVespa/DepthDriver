@@ -18,6 +18,17 @@ of those pointers — this file is the credit.
   workflow runs on: the local AI route *is* ComfyUI
   workflows, saved and driven by the tooling around them.
   DepthDriver exists because this engine does.
+- **Noto Sans Mono CJK SC** — by Google and Adobe
+  (© 2014–2021 Adobe), SIL Open Font License 1.1
+  ([github.com/notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)).
+  Thanked for the monospace CJK face the typesetter takes
+  as its optional download (`dd style fetch-face` fetches
+  it from the project's own distribution into the machine's
+  asset home beside the host file, its licence text placed
+  beside it; it is never carried in this repo): a lettering
+  row's CJK characters render in it as glyphs, on the same
+  fixed grid as the row's Latin, where the download stands —
+  and refuse by name where it does not (issues #3080, #3197).
 
 ## Prior art studied
 
