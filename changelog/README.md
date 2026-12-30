@@ -23,15 +23,17 @@ PR as the change:
   2026-12-08), the count the landing's order within its week.
   A landing position exists only at landing, so no author
   assigns one. An entry may instead be written carrying a label
-  (`M.m.p-<slug>.md`), but the machinery treats a carried label
-  as provisional: the check judges the entry by its position-to-be
-  and never refuses the label, and the merge act replaces it
-  with the assigned one.
+  (`M.m.p-<slug>.md`), but a carried label is a form problem,
+  not a ride: at a head containing the base tip the check
+  claims it only where it is exactly the number the merge act
+  will assign (see *Checking a change*), and anywhere else it
+  is refused. Its cure is the return to the working name —
+  the assignment is then the machinery's at the merge.
 - **Filename at landing:** `0.<week>.<count>-<slug>.md`, assigned
-  by the merge act after the merge (see *Landing*, below): the
-  merge week's next count, read from the merged chain itself —
-  so the next number is the merge week's next count, never a
-  hand-taken minor.
+  at the merge by the machinery, on the merged tree (see
+  *Landing*, below): the merge week's next count, read from
+  the merged chain itself — so the next number is the merge
+  week's next count, never a hand-taken minor.
 - **Format:** three header lines, a blank line, then a plain-words
   summary of the change:
 
@@ -108,10 +110,14 @@ gameright doc changelog check --range origin/main...HEAD --base-ref origin/main 
 A change set fails if it adds no entry, adds more than one, or adds a
 malformed one (missing bump, missing `ship`, empty summary). Under
 the weekly mode the check judges a new entry by its position-to-be:
-a working name is lawful, and a carried label is lawful only as the
-landing-head assignment (see Landing) — the label the planner
-recomputes over the base chain, on a head containing the base tip;
-any other carried label is refused. On a landed tree
+on an ordinary head the working name is the entry's lawful ride and
+no number is judged; at a head containing the base tip — a landing
+head — an unnumbered entry is the expected state, judged against
+the number the merge act will assign it, which the verdict records
+as its position-to-be; a carried label is claimed only where it is
+exactly that assignment, and any other carried label is refused —
+its cure is the return to the working name, the assignment then
+the machinery's at the merge (see Landing). On a landed tree
 (the local check, with no change set) the same check judges the
 standing labels against the chain the standing entries themselves
 form, and names any label no merge act assigned — a versionless
@@ -120,46 +126,50 @@ entry standing on a landed tree among them.
 ## Landing
 
 A change lands in this order: the branch passes the pre-PR gate;
-the PR is merged up to current main, so its head — the **landing
-head** — contains the base tip and is the tree that lands; the
-**merge act** runs on the landing head; its mechanical commit rides
-the PR as the landing's final commit; the PR's CI reads the landing
-head green whole; and the PR merges, its entry already numbered.
+the PR's checks read its settled set green; and the PR merges, its
+entry still under its working name. The number is assigned at the
+merge, by the machinery, as part of the merge itself: the landing
+step (`gameright doc changelog land`) runs on the merged tree and
+assigns the standing working entry its number — the merge week's
+next count, in landing order over the one ordering (GameRight
+issue #2129), read from the merged chain itself, its prose and
+bump byte-identical — as one mechanical commit on the base
+branch, pushed under a lease naming the tree it was computed on.
+The assignment commit is the machinery's: it never rides the PR,
+and no seat's hand runs the step on any head. The number is
+always the machinery's output, never a hand's choice.
 
-```
-gameright doc changelog land --merged --root .
-```
+The step's invoker is the landing course, in two seats of one
+act. In-course, where the LandingConsumer drives the merge, the
+assignment runs on the merged tree as the landing's second half.
+On every other path — GitHub auto-merge, a surface's own merge —
+the LandingConsumer's post-merge leg opens its cycle with the
+same act: it reads each repo at its base branch's standing tip
+and assigns any working entry still standing there, in landing
+order, before judging further landings. A base that moves under
+the act refuses the push, and the entries still standing
+versionless on the moved tree are the leg's work on its next
+cycle. An entry that stands versionless on main is likewise the
+leg's work item, standing for its next cycle — no assignment-only
+PR travels as a catch-up vehicle, and no standing entry is a red
+for a hand to cure.
 
-The act runs on the landing head's tree. It reads the chain from
-the tree itself — at the landing head the tree's chain is the
-merged chain in every entry respect, because the head contains the
-base tip and the merge adds nothing to it — and assigns the
-change's versionless entry its number: the merge week's next count,
-its prose and bump byte-identical, verified against the weekly
-judge before anything is written, committed as one mechanical
-commit whose whole content is the rename. The change check judges
-that shape by recomputation — it re-runs the planner over the base
-chain and requires the carried label to be exactly that assignment
-— and the shape stands only at the serializing point: a head that
-does not contain the base tip, or a label the base's movement has
-overtaken, is refused, the refusal naming the assignment the
-standing base expects. Its cure is the landing act re-run: return
-the entry to its working name and run the act again on the new
-landing head. The number is always the machinery's output, never a
-hand's choice.
+The live form, as it stands: the post-merge leg's live form is
+the GameRight deployment's standing-up act — the deployment's
+LandingConsumer construction gaining a checkout root, named as
+the remainder on issue #3131's landing record. Until that wiring
+lands, the consumer's leg stands down by name in its cycle record
+and the in-course seat stands ready for any act configured with a
+root; through the interval the assignment's home is the merge act
+itself, in the machinery, never a seat's hand.
 
-There is no other branch-side step under the weekly derivation:
+There is no branch-side step under the weekly derivation:
 the branch step refuses under this repo's mode, naming the merge
 act — a branch-side assignment reads a base that can move before
 the merge, and the count it took can be taken again by a landing
 that slips in between, the taken-twice counts the old form produced
 (issue #2903's history). Nobody renumbers an entry by hand — a red
-changelog check is never cured by renaming the file. An entry that
-stands versionless on main is a pool the merge act has not numbered,
-and the landed-tree check names it as one; a catch-up over such a
-pool still travels as an assignment-only PR (a **pool assignment**,
-judged by the same recomputation) — the lapse's vehicle, never the
-course: a landing under this form leaves none standing.
+changelog check is never cured by renaming the file.
 
 ## Releases
 
