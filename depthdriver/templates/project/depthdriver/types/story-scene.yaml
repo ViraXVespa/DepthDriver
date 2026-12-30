@@ -584,6 +584,7 @@ steps:
       - posterise
       - blur
       - vignette
+      - sketch
       - negative
       labels:
         style-shift: Style shift (drawn)
@@ -596,6 +597,7 @@ steps:
         posterise: Posterise (post)
         blur: Blur (post)
         vignette: Vignette (post)
+        sketch: Sketch (post)
         negative: Negative (post)
       help: What the treatment is. A style shift has to be drawn differently, so it rides the packet as direction; every other kind is deterministic post work the tooling applies exactly — stills through the img treat op, a film take's frames inside the film job.
     - key: layer

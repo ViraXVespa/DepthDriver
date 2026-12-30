@@ -1211,7 +1211,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 281170,
+    "bytes": 281180,
     "raises": [
       {
         "from": 161972,
@@ -1446,6 +1446,12 @@
         "to": 281170,
         "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 281170,
+        "to": 281180,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
@@ -2397,7 +2403,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 130018,
+    "bytes": 130026,
     "raises": [
       {
         "from": 118368,
@@ -2446,6 +2452,12 @@
         "to": 130018,
         "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 130018,
+        "to": 130026,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
@@ -2583,7 +2595,7 @@
   },
   {
     "path": "depthdriver/imaging/treat.py",
-    "bytes": 13186,
+    "bytes": 14304,
     "raises": [
       {
         "from": null,
@@ -2602,6 +2614,12 @@
         "to": 13186,
         "reason": "DD #2899: treat_clip's decode cure and its pinning test grow treat.py and test_treatments.py once",
         "issue": "#2899"
+      },
+      {
+        "from": 13186,
+        "to": 14304,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
@@ -5005,7 +5023,7 @@
   },
   {
     "path": "depthdriver/style/treatments.py",
-    "bytes": 12592,
+    "bytes": 12649,
     "raises": [
       {
         "from": null,
@@ -5024,6 +5042,12 @@
         "to": 12592,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
+      },
+      {
+        "from": 12592,
+        "to": 12649,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
