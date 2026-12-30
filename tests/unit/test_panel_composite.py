@@ -9,9 +9,11 @@ perspective derivation and laid at its anchor. These tests pin the
 arithmetic (the derived factor applied exactly, the authored scale
 standing as its override, the anchor in pixels), the art selections
 (the form's pool entry; the general plate a formless placement is
-laid from, issue #3079; the approved picture), and the
-refusals: a declaration whose art does not stand is a named gap,
-never an invented picture, and nothing partial is written.
+laid from, issue #3079; the approved picture), the account (the
+lays, and the treatments performed at their layers, issue #3082),
+and the refusals: a declaration whose art does not stand is a
+named gap, never an invented picture, and nothing partial is
+written.
 """
 from __future__ import annotations
 
@@ -305,6 +307,56 @@ class TheRefusals(CompositeCase):
             composite_flow.composite_panel(self.store, self.root,
                                            self.fields, "missing", self.dest)
         self.assertIn("no panel called missing", str(caught.exception))
+
+
+class TheTreatmentsAccount(CompositeCase):
+    """The account names what the still contains beyond its lays
+    (issue #3082): every post treatment the step performed, at the
+    layer it stands at — a generative treatment is declared, not
+    performed by this step, and stands in no account."""
+
+    TREATMENTS = [
+        {"id": "glitch-band", "kind": "block-glitch", "layer": "subject",
+         "strength": 0.5, "span": "panel", "panels": ["caught"]},
+        {"id": "night-grade", "kind": "color-grade", "layer": "frame",
+         "strength": 0.8, "look": "warm", "span": "panel",
+         "panels": ["caught"]},
+        {"id": "house-style", "kind": "style-shift", "layer": "frame",
+         "strength": 0.5, "span": "panel", "panels": ["caught"]},
+    ]
+    ACCOUNT = [
+        {"id": "glitch-band", "kind": "block-glitch", "layer": "subject",
+         "strength": 0.5},
+        {"id": "night-grade", "kind": "color-grade", "layer": "frame",
+         "strength": 0.8, "look": "warm"},
+    ]
+
+    def treated_fields(self):
+        return {**self.fields, "treatments": self.TREATMENTS}
+
+    def test_the_record_names_the_performed_treatments_at_their_layers(self):
+        made = self.composite(self.treated_fields())
+        self.assertEqual(made["treatments"], self.ACCOUNT)
+        self.assertEqual(len(made["laid"]), 2)
+
+    def test_a_panel_declaring_no_treatments_carries_an_empty_account(self):
+        made = self.composite()
+        self.assertEqual(made["treatments"], [])
+
+    def test_the_job_result_carries_the_treatments_beside_the_lays(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = self.treated_fields()
+        self.store.save(doc)
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        result = body(job)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["treatments"], self.ACCOUNT)
+        self.assertEqual(len(result["laid"]), 2)
 
 
 class TheJob(CompositeCase):
