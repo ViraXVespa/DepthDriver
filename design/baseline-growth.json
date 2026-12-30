@@ -1643,7 +1643,6 @@
 {"baseline": "design/file-cap-baseline.json", "from": 13186, "issue": "#3084", "path": "depthdriver/imaging/treat.py", "reason": "the sketch transform (DD #3084): the pencil-register colour-dodge, its POST_KINDS entry and its kinds-list lines", "to": 14304},
 {"baseline": "design/file-cap-baseline.json", "from": 281170, "issue": "#3084", "path": "depthdriver/data/__init__.py", "reason": "the scene check's tint validation extends to the sketch kind (DD #3084)", "to": 281180},
 {"baseline": "design/file-cap-baseline.json", "from": 130018, "issue": "#3084", "path": "depthdriver/imaging/cli.py", "reason": "the treat op's description names the sketch kind (DD #3084)", "to": 130026},
-{"baseline": "design/file-cap-baseline.json", "from": null, "issue": "#3084", "path": "tests/unit/test_treatments.py", "reason": "the SketchKind tests (DD #3084): the kind's resolution and application order, the transform's terms, the check's look reading", "to": 27401},
 {"baseline": "design/docs-baseline.json", "from": 22117, "issue": "#3090", "path": "design/code-map-rows.md", "reason": "the Drivers row names poseframes, the pose-frame driver", "to": 22198},
 {"baseline": "design/docs-baseline.json", "from": 21539, "issue": "#3090", "path": "design/suite-map.md", "reason": "the suite record names the new unit module test_poseframes", "to": 21603},
 {"baseline": "design/docs-baseline.json", "from": null, "issue": "#3090", "path": "docs/macos-setup.md", "reason": "the macos-6gb setup page names the pose-frame workflows", "to": 8112},
