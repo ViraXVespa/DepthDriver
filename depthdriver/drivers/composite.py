@@ -28,11 +28,12 @@ primitives, with no model run:
 4. the panel's declared effects (issue #2897) are laid inside the
    stack at their declared depth — over the plate before the
    placements, over the subjects before the treatments, over the
-   finished frame after them — each in row order at its depth, in
-   the still-side leg's own performance terms (style/effects.py's
-   source resolution, style/effects_render.py's rendering hand):
-   a still stands at the declared strength, the timing carried in
-   the record's effects account, where an effect the hand performs
+   finished frame after them — each in row order at its depth,
+   performed the way the still-side leg performs them, through
+   the machinery this module imports from that leg (its source
+   resolution, its rendering hand), shared not copied: a still
+   stands at the declared strength, the timing carried in the
+   record's effects account, where an effect the hand performs
    no render of stands named unperformed, never silently dropped.
 
 The anchor is the placement's standing point: its x and y are frame
@@ -128,9 +129,9 @@ def _lay_effect(base, effect: dict, entry: dict, picture,
                 panel: str):
     """One effect laid over `base` at its declared strength, in
     the still-side leg's performance terms: a procedural layer
-    rendered by the hand (style/effects_render.procedural_layer),
-    or a frame-sized layer made of the source picture the
-    resolution stood (`picture`, resolved before the stage runs).
+    rendered by the hand, or a frame-sized layer made of the
+    source picture the resolution stood (`picture`, resolved
+    before the stage runs).
     Returns the new base. An effect the hand performs no
     procedural render of is laid nowhere, and its entry names it
     — the leg's form for kinds of its own it does not perform."""
