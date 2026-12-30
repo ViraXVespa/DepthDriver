@@ -61,6 +61,12 @@ accretions retired."** What stands settled under A:
 - **The two-installs rule.** No handed or gate invocation runs
   with two GameRight installs on its path. A fix worktree's venv
   is scoped to its course and removed at landing.
+- **The venv layer's scope.** Its statements stand on this
+  house's own consumption alone: the gates execute a `gameright`
+  program, and the editable install makes the pulled tree that
+  program. The published-distribution form is the release-time
+  form and carries no weight in the present pricing (the
+  Author's correction, 2026-12-30).
 - **Accretions named for retirement** — named here so they are
   not carried as standing practice beside the settlement; each
   retirement's home card is the DepthDriver desk's filing,
