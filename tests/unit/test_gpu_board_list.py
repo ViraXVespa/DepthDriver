@@ -9,7 +9,10 @@ which mechanical ground holds it — and the empty state's text,
 which is what DD #2758's face reads when nothing stands ready.
 """
 import importlib.util
+import tempfile
 import unittest
+import unittest.mock
+from pathlib import Path
 
 from tests.helpers import REPO
 
@@ -157,6 +160,97 @@ class EmptyStateTests(unittest.TestCase):
         _, record = compose([])
         text = bl.empty_state_text(record)
         self.assertIn("No open card carries needs:gpu", text)
+
+
+class PostEmptyStateTests(unittest.TestCase):
+    """The change test compares the standing, not the rendering
+    (issue #3188): the posted text carries the run's derived_at
+    stamp, so a digest of the text changed every cycle and the
+    unchanged branch never fired — the standing re-posted to
+    DD #2758 every derivation cycle. These tests run the
+    posting act against a recording stand-in for gh: no board
+    is touched."""
+
+    STAMP_LATER = "2026-12-26T05:05:00-06:00"
+
+    def post(self, record, state_path, calls):
+        class Proc:
+            returncode = 0
+            stderr = ""
+
+        def fake_run(command, **kwargs):
+            calls.append(command)
+            return Proc()
+
+        with unittest.mock.patch.object(bl.subprocess, "run",
+                                        fake_run):
+            return bl.post_empty_state("gh", bl.REPO, record,
+                                       state_path)
+
+    def empty_record(self, stamp, cards):
+        return bl.compose_board_list(cards, [], stamp)
+
+    def test_stamp_only_difference_posts_once(self):
+        cards = [card(2763, labels=["needs:gpu"])]
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "empty-state.digest"
+            calls = []
+            first = self.post(self.empty_record(STAMP, cards),
+                              state, calls)
+            second = self.post(
+                self.empty_record(self.STAMP_LATER, cards),
+                state, calls)
+        self.assertIn("posted", first)
+        self.assertEqual(
+            second, "the empty standing stands as posted; "
+                    "unchanged")
+        self.assertEqual(len(calls), 1)
+
+    def test_a_changed_standing_posts_afresh(self):
+        before = [card(2763, labels=["needs:gpu"])]
+        after = [card(2763, labels=["needs:gpu", "claimed"])]
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "empty-state.digest"
+            calls = []
+            self.post(self.empty_record(STAMP, before), state,
+                      calls)
+            outcome = self.post(
+                self.empty_record(self.STAMP_LATER, after),
+                state, calls)
+        self.assertIn("posted", outcome)
+        self.assertEqual(len(calls), 2)
+
+    def test_digest_compares_the_standing_not_the_stamp(self):
+        cards = [card(2763, labels=["needs:gpu"])]
+        one = self.empty_record(STAMP, cards)
+        two = self.empty_record(self.STAMP_LATER, cards)
+        changed = self.empty_record(
+            self.STAMP_LATER,
+            [card(2763, labels=["needs:gpu", "claimed"])])
+        self.assertNotEqual(one["derived_at"], two["derived_at"])
+        self.assertEqual(bl.standing_digest(one),
+                         bl.standing_digest(two))
+        self.assertNotEqual(bl.standing_digest(one),
+                            bl.standing_digest(changed))
+
+    def test_a_ready_lane_clears_the_mark(self):
+        empty = [card(2763, labels=["needs:gpu"])]
+        ready = [card(797, labels=["needs:gpu"])]
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "empty-state.digest"
+            calls = []
+            self.post(self.empty_record(STAMP, empty), state,
+                      calls)
+            self.assertTrue(state.exists())
+            record = bl.compose_board_list(
+                ready, [staged("e1", "DepthDriver#797")], STAMP)
+            outcome = self.post(record, state, calls)
+            self.assertEqual(outcome,
+                             "a card stands ready; nothing posted")
+            self.assertFalse(state.exists())
+            self.post(self.empty_record(self.STAMP_LATER, empty),
+                      state, calls)
+        self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":
