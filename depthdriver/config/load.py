@@ -21,6 +21,7 @@ from depthdriver.config.schema import validate
 from depthdriver import bodyroute
 from depthdriver import shipcatalog as catalog
 from depthdriver import chain
+from depthdriver.imaging import platekey
 from depthdriver.style import packs as packs_mod
 
 def host_folds_name_case() -> bool:
@@ -78,6 +79,14 @@ class Game:
     # not import the machinery's package. None on a game that never
     # came through load_game; the data layer refuses in plain words.
     body_routes: object | None = None
+    # The plate keying pass (imaging.platekey.key_plate: (image) ->
+    # (image, account)), handed in by load_game at the load (issue
+    # #3081, on #1794's form): plate registration keys a plate
+    # through it, so the data layer never reaches into the imaging
+    # machinery for the pass. None on a game that never came
+    # through load_game; registration then files the plate under
+    # the record's word alone, as it did before the pass stood.
+    plate_keyer: object | None = None
 
     # ---- paths ---------------------------------------------------------------
     def _path(self, key: str, default: str) -> Path:
@@ -866,6 +875,7 @@ def load_game(root: Path) -> Game:
     game.shipped_kind_words = catalog.KIND_WORDS
     game.chain_edits = chain.apply_edits
     game.body_routes = bodyroute
+    game.plate_keyer = platekey.key_plate
     ref = style.get("pack")
     if ref is not None:
         try:
