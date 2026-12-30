@@ -162,6 +162,64 @@ class PostApplication(unittest.TestCase):
             treat_mod.treat_image(_picture(), "grain", 1.5)
 
 
+class SketchKind(unittest.TestCase):
+    """Issue #3084: the sketch register — a post kind that performs
+    pencil-on-paper over a laid picture, deterministically, so a
+    face declared on a pencil-on-paper panel is laid true."""
+
+    def test_it_resolves_and_stands_in_application_order(self):
+        f = fields({"id": "g", "kind": "grain", "strength": 0.5, "span": "scene"},
+                   {"id": "s", "kind": "sketch", "strength": 0.9, "span": "scene",
+                    "look": "sepia"},
+                   {"id": "p", "kind": "posterise", "strength": 0.5, "span": "scene"})
+        self.assertEqual([t["kind"] for t in tm.post_treatments(f, "p1")],
+                         ["posterise", "sketch", "grain"])
+
+    def test_a_flat_picture_stands_as_paper_at_full_strength(self):
+        im = Image.new("RGBA", (64, 48), (90, 140, 200, 200))
+        out = np.asarray(treat_mod.treat_image(im, "sketch", 1.0))
+        self.assertTrue((out[..., :3] == 255).all())
+
+    def test_line_work_darkens_where_the_tones_turn(self):
+        arr = np.zeros((48, 64, 4), dtype=np.uint8)
+        arr[:, 32:] = 255
+        arr[..., 3] = 255
+        out = np.asarray(treat_mod.treat_image(Image.fromarray(arr, "RGBA"),
+                                               "sketch", 1.0))
+        self.assertEqual(int(out[24, 60, 0]), 255)
+        self.assertEqual(int(out[24, 4, 0]), 0)
+
+    def test_full_strength_leaves_no_chroma_and_the_tint_names_the_paper(self):
+        out = np.asarray(treat_mod.treat_image(_picture(), "sketch", 1.0))
+        self.assertTrue((out[..., 0] == out[..., 1]).all())
+        self.assertTrue((out[..., 1] == out[..., 2]).all())
+        tinted = np.asarray(treat_mod.treat_image(
+            Image.new("RGBA", (16, 16), (255, 255, 255, 255)),
+            "sketch", 1.0, look="sepia"))
+        self.assertGreater(int(tinted[0, 0, 0]), int(tinted[0, 0, 2]))
+
+    def test_half_strength_stands_between_the_picture_and_the_sketch(self):
+        im = _picture()
+        full = np.asarray(treat_mod.treat_image(im, "sketch", 1.0)).astype(np.float32)
+        half = np.asarray(treat_mod.treat_image(im, "sketch", 0.5)).astype(np.float32)
+        plain = np.asarray(im).astype(np.float32)
+        self.assertTrue(np.allclose(half, (plain + full) / 2, atol=1.0))
+
+    def test_the_check_reads_its_look_the_monochrome_way(self):
+        def problems(treatments) -> list[str]:
+            return [msg for _sec, msg in _scene_panel_problems(scene_doc(treatments))]
+
+        self.assertEqual(problems([
+            {"id": "s", "kind": "sketch", "strength": 0.9, "span": "scene",
+             "look": "sepia"}]), [])
+        missing = problems([{"id": "s", "kind": "sketch", "strength": 0.9,
+                             "span": "scene"}])
+        self.assertTrue(any("reads its look" in p for p in missing), missing)
+        bad = problems([{"id": "s", "kind": "sketch", "strength": 0.9,
+                         "span": "scene", "look": "purple"}])
+        self.assertTrue(any("not one of" in p for p in bad), bad)
+
+
 class ClipApplication(unittest.TestCase):
     def _clip(self, folder: Path, name: str) -> Path:
         from depthdriver.imaging.assemble import encode_clip
@@ -515,6 +573,45 @@ class FilmGrammarKinds(unittest.TestCase):
             self.assertTrue(Path(named).is_absolute())
             self.assertTrue(Path(named).is_file())
             self.assertEqual(Path(named).parent.name, "dd-img-out")
+
+
+class TypeOptions(unittest.TestCase):
+    """The shipped story-scene type's treatments kind options are the
+    vocabulary's keys — one list read three ways (issue #3074): the
+    save machinery validates a row against the type's options while
+    the scene check judges it against TREATMENT_KINDS, so a kind the
+    vocabulary holds and the type omits is a row that can be judged
+    but never saved."""
+
+    def _kind_column(self, node):
+        if isinstance(node, dict):
+            if node.get("key") == "treatments" and node.get("kind") == "table":
+                for column in node.get("columns") or []:
+                    if isinstance(column, dict) and column.get("key") == "kind":
+                        return column
+            for value in node.values():
+                found = self._kind_column(value)
+                if found is not None:
+                    return found
+        elif isinstance(node, list):
+            for item in node:
+                found = self._kind_column(item)
+                if found is not None:
+                    return found
+        return None
+
+    def test_the_templates_kind_options_are_the_vocabulary(self):
+        from depthdriver import yamlio
+        from depthdriver.typedrift import TEMPLATE_TYPES
+
+        doc = yamlio.load(TEMPLATE_TYPES / "story-scene.yaml")
+        column = self._kind_column(doc)
+        self.assertIsNotNone(column)
+        options = list(column.get("options") or [])
+        self.assertEqual(sorted(options), sorted(tm.TREATMENT_KINDS))
+        labels = column.get("labels") or {}
+        for option in options:
+            self.assertIn(option, labels)
 
 
 if __name__ == "__main__":

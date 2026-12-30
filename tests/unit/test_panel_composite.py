@@ -9,9 +9,13 @@ perspective derivation and laid at its anchor. These tests pin the
 arithmetic (the derived factor applied exactly, the authored scale
 standing as its override, the anchor in pixels), the art selections
 (the form's pool entry; the general plate a formless placement is
-laid from, issue #3079; the approved picture), and the
-refusals: a declaration whose art does not stand is a named gap,
-never an invented picture, and nothing partial is written.
+laid from, issue #3079; the approved picture), the account (the
+lays, and the treatments performed at their layers, issue #3082),
+and the refusals: a declaration whose art does not stand is a
+named gap, never an invented picture, and nothing partial is
+written. A lay no keying cut — the key found no plate on the
+art's border — is named in the account with the ground it
+stands on (issue #3076).
 """
 from __future__ import annotations
 
@@ -465,6 +469,54 @@ class TheEffects(CompositeCase):
         entry = made["effects"][0]
         self.assertIsNone(entry["performed"])
         self.assertIn("no depth in the stack", entry["note"])
+class TheTreatmentsAccount(CompositeCase):
+    """The account names what the still contains beyond its lays
+    (issue #3082): every post treatment the step performed, at the
+    layer it stands at — a generative treatment is declared, not
+    performed by this step, and stands in no account."""
+
+    TREATMENTS = [
+        {"id": "glitch-band", "kind": "block-glitch", "layer": "subject",
+         "strength": 0.5, "span": "panel", "panels": ["caught"]},
+        {"id": "night-grade", "kind": "color-grade", "layer": "frame",
+         "strength": 0.8, "look": "warm", "span": "panel",
+         "panels": ["caught"]},
+        {"id": "house-style", "kind": "style-shift", "layer": "frame",
+         "strength": 0.5, "span": "panel", "panels": ["caught"]},
+    ]
+    ACCOUNT = [
+        {"id": "glitch-band", "kind": "block-glitch", "layer": "subject",
+         "strength": 0.5},
+        {"id": "night-grade", "kind": "color-grade", "layer": "frame",
+         "strength": 0.8, "look": "warm"},
+    ]
+
+    def treated_fields(self):
+        return {**self.fields, "treatments": self.TREATMENTS}
+
+    def test_the_record_names_the_performed_treatments_at_their_layers(self):
+        made = self.composite(self.treated_fields())
+        self.assertEqual(made["treatments"], self.ACCOUNT)
+        self.assertEqual(len(made["laid"]), 2)
+
+    def test_a_panel_declaring_no_treatments_carries_an_empty_account(self):
+        made = self.composite()
+        self.assertEqual(made["treatments"], [])
+
+    def test_the_job_result_carries_the_treatments_beside_the_lays(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = self.treated_fields()
+        self.store.save(doc)
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        result = body(job)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["treatments"], self.ACCOUNT)
+        self.assertEqual(len(result["laid"]), 2)
 
 
 class TheJob(CompositeCase):
@@ -520,3 +572,125 @@ class TheJob(CompositeCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheFacePlate(CompositeCase):
+    """A full-frame face plate (issue #3083): the plate's border is
+    its own content — the subject's hair — and keying the lay finds
+    the plate colour in the picture itself. A lay that covers the
+    frame exactly lays as the frame, unkeyed; the same art below
+    the frame's height keys as it always has."""
+
+    HAIR = (183, 85, 97)   # the officer's dusty pink, #B75561
+    SKIN = (232, 190, 160)
+
+    def setUp(self):
+        super().setUp()
+        # The face plate, in the receptionist's pool under the
+        # face-close-up form: a 200x100 full-frame face — hair at
+        # every border, the face inside it — the frame's own size.
+        rel = "subjects/npc/guild-receptionist/pool/face.png"
+        path = self.content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGB", (200, 100), self.HAIR)
+        im.paste(self.SKIN, (60, 20, 140, 90))
+        im.save(path)
+        doc = self.store.load("guild-receptionist")
+        doc["refs"]["pool"].append({"path": rel, "tags": ["face-close-up"]})
+        self.store.save(doc)
+        self.face_fields = {
+            "panels": [{"id": "caught", "description": "The receptionist, full frame.",
+                        "cast": ["guild-receptionist"],
+                        "environment": "village-green",
+                        "player": "over-shoulder", "framing": "close"}],
+            "environments": self.fields["environments"],
+            "placements": [
+                {"panel": "caught", "subject": "guild-receptionist",
+                 "x": 0.5, "y": 1.0, "height": 1.0, "scale": 1.0},
+            ],
+            "forms": [{"panel": "caught", "subject": "guild-receptionist",
+                       "form": "face-close-up"}],
+        }
+
+    def test_a_face_plate_lays_whole_unkeyed(self):
+        made = self.composite(self.face_fields)
+        (lay,) = made["laid"]
+        self.assertEqual(lay["via"], "form")
+        self.assertEqual(lay["form"], "face-close-up")
+        self.assertTrue(lay["unkeyed"])
+        self.assertEqual(lay["scale"], 1.0)
+        self.assertEqual(lay["size"], [200, 100])
+        self.assertEqual((lay["left"], lay["top"]), (0, 0))
+        out = Image.open(self.dest).convert("RGB")
+        self.assertEqual(out.getpixel((2, 2)), self.HAIR)
+        self.assertEqual(out.getpixel((100, 50)), self.SKIN)
+
+    def test_the_same_art_below_the_frames_height_keys_as_always(self):
+        fields = dict(self.face_fields)
+        fields["placements"] = [
+            {"panel": "caught", "subject": "guild-receptionist",
+             "x": 0.5, "y": 1.0, "height": 0.5, "scale": 1.0},
+        ]
+        made = self.composite(fields)
+        (lay,) = made["laid"]
+        self.assertNotIn("unkeyed", lay)
+        # Keyed: the hair border went with the plate colour, and
+        # what stands is the face's interior, at the stated height.
+        self.assertEqual(lay["size"][1], 50)
+        self.assertLess(lay["size"][0], 200)
+
+
+class TheWhiteSlab(CompositeCase):
+    """Art standing on an unsaturated ground (issue #3076): the
+    keyer's plate detection accepts only a saturated plate colour
+    and finds none on white, so the key returns the picture
+    unchanged. The lay stands — the picture laid whole — but the
+    account names it: the laid entry carries the unkeyed fact
+    and the ground it stands on, never the slab in silence."""
+
+    WHITE = (255, 255, 255)
+
+    def setUp(self):
+        super().setUp()
+        # A third cast member whose art stands on a white ground:
+        # a 10x20 blue figure on white, in a 30x30 sheet — the
+        # provided reference sheet's standing shape.
+        self.store.create("npc", "Sheet Bearer", "sheet-bearer")
+        rel = "subjects/npc/sheet-bearer/still.png"
+        _plate(self.content / rel, (30, 30), self.WHITE, BLUE, (10, 5, 20, 25))
+        doc = self.store.load("sheet-bearer")
+        picreg.add_picture(doc, {"file": self._root_rel(rel),
+                                 "state": "approved", "step": "portrait"})
+        self.store.save(doc)
+        self.sheet_fields = {
+            "panels": [{"id": "caught", "description": "The bearer, off the sheet.",
+                        "cast": ["sheet-bearer"],
+                        "environment": "village-green",
+                        "player": "over-shoulder", "framing": "wide"}],
+            "environments": self.fields["environments"],
+            "placements": [
+                {"panel": "caught", "subject": "sheet-bearer",
+                 "x": 0.25, "y": 0.9, "height": 0.3, "scale": 2},
+            ],
+            "forms": [],
+        }
+
+    def test_a_white_ground_lay_is_named_unkeyed_with_its_ground(self):
+        made = self.composite(self.sheet_fields)
+        (lay,) = made["laid"]
+        self.assertTrue(lay["unkeyed"])
+        self.assertEqual(lay["ground"], "#FFFFFF")
+        self.assertEqual(lay["size"], [60, 60])
+        # The lay stands whole, as it always has — the white slab
+        # is in the picture; what changed is that the account
+        # names it. The slab's corner stands white over the green
+        # environment; the figure stands inside it.
+        out = Image.open(self.dest).convert("RGB")
+        self.assertEqual(out.getpixel((25, 35)), self.WHITE)
+        self.assertEqual(out.getpixel((50, 60)), BLUE)
+
+    def test_a_saturated_ground_lay_carries_no_such_naming(self):
+        made = self.composite()
+        lays = {lay["subject"]: lay for lay in made["laid"]}
+        self.assertNotIn("unkeyed", lays["token-bearer"])
+        self.assertNotIn("ground", lays["token-bearer"])

@@ -1,0 +1,5 @@
+bump: patch
+kind: fixed
+ship: yes
+
+An agent-authored story-scene can finish its steps on the agent surface and reach its panels-step jobs there (issue #3075). The step acts themselves — `build step_finish`, delegating to the studio backend's own `set_step` — landed with issue #3043, but the course Attempt 6's re-aimed leg was refused on stood proved nowhere in its shape: the standing walk test drove a slime subject to a generate job, and the composite's tests drove the flow directly, bypassing both the surface and the walk. A new test (tests/unit/test_mcp_scene_walk.py) walks the leg's own course through the MCP alone: the scene and its panel authored through the surface's writes, the composite job refused at the gate in the surface's words ("Finish step 'start' with build step_finish."), start, details and cast finished through `build step_finish` in walk order, and the composite job then running to done with its picture registered against the panel. The panels step's own finish still refuses on its honest blocker — a panel with no approved picture — so the op stands as the walk's real finish, not a bypass of it.

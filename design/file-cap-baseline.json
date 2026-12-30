@@ -197,7 +197,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68251,
+    "bytes": 68268,
     "raises": [
       {
         "from": 51536,
@@ -420,6 +420,12 @@
         "to": 68511,
         "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
+      },
+      {
+        "from": 68251,
+        "to": 68268,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
       }
     ]
   },
@@ -1205,7 +1211,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 281170,
+    "bytes": 281180,
     "raises": [
       {
         "from": 161972,
@@ -1440,6 +1446,12 @@
         "to": 281170,
         "reason": "DD #1794 M4: the step chain stands in its own package (depthdriver/chain); its edit-applier is handed in on the Game at the load for the store's save and the data layer's chain-edits verb, and every other importer re-points at the package",
         "issue": "#1794"
+      },
+      {
+        "from": 281170,
+        "to": 281180,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
@@ -1783,7 +1795,7 @@
   },
   {
     "path": "depthdriver/drivers/backends.py",
-    "bytes": 34465,
+    "bytes": 39240,
     "raises": [
       {
         "from": null,
@@ -1844,18 +1856,42 @@
         "to": 34465,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 34465,
+        "to": 39240,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
       }
     ]
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 10230,
+    "bytes": 13575,
     "raises": [
       {
         "from": null,
         "to": 10230,
         "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
         "issue": "#3079"
+      },
+      {
+        "from": 10230,
+        "to": 10693,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
+      },
+      {
+        "from": 10693,
+        "to": 11820,
+        "reason": "issue #3083: the composite's lay \u2014 a lay that covers the frame exactly lays as the frame, unkeyed",
+        "issue": "#3083"
+      },
+      {
+        "from": 11820,
+        "to": 13575,
+        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
+        "issue": "#3076"
       }
     ]
   },
@@ -2027,7 +2063,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 62531,
+    "bytes": 62556,
     "raises": [
       {
         "from": 34375,
@@ -2154,6 +2190,12 @@
         "to": 62531,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 62531,
+        "to": 62556,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
       }
     ]
   },
@@ -2367,7 +2409,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 130018,
+    "bytes": 130394,
     "raises": [
       {
         "from": 118368,
@@ -2416,6 +2458,18 @@
         "to": 130018,
         "reason": "the merge composition at piece 1's landing: the two landings' rises compose in imaging/cli.py and the generated index (DD #1785 piece 1)",
         "issue": "#1785"
+      },
+      {
+        "from": 130018,
+        "to": 130026,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
+      },
+      {
+        "from": 130026,
+        "to": 130394,
+        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
+        "issue": "#3076"
       }
     ]
   },
@@ -2465,13 +2519,19 @@
   },
   {
     "path": "depthdriver/imaging/key.py",
-    "bytes": 18506,
+    "bytes": 18887,
     "raises": [
       {
         "from": 17660,
         "to": 18506,
         "reason": "the warm-subject spill cure: the staged keyer reads the plate's hue and limits its spill cut to part-plate pixels (issue #2505)",
         "issue": "#2505"
+      },
+      {
+        "from": 18506,
+        "to": 18887,
+        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
+        "issue": "#3076"
       }
     ]
   },
@@ -2553,7 +2613,7 @@
   },
   {
     "path": "depthdriver/imaging/treat.py",
-    "bytes": 13186,
+    "bytes": 14304,
     "raises": [
       {
         "from": null,
@@ -2572,6 +2632,12 @@
         "to": 13186,
         "reason": "DD #2899: treat_clip's decode cure and its pinning test grow treat.py and test_treatments.py once",
         "issue": "#2899"
+      },
+      {
+        "from": 13186,
+        "to": 14304,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
@@ -2619,7 +2685,7 @@
   },
   {
     "path": "depthdriver/mcp/server.py",
-    "bytes": 239612,
+    "bytes": 241525,
     "note": "the chain stands closed at the measured size by GR #2860's repair: DD #3139's 434-byte shrink (240,046 to 239,612) is recorded here \u2014 the one span the raises do not state, left uncovered when #3139's landing restated the entry and wrote no record for the shrink",
     "raises": [
       {
@@ -2867,6 +2933,12 @@
         "to": 240046,
         "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
+      },
+      {
+        "from": 239612,
+        "to": 241525,
+        "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
+        "issue": "#2891"
       }
     ]
   },
@@ -2996,13 +3068,19 @@
   },
   {
     "path": "depthdriver/ops/builtin.py",
-    "bytes": 58205,
+    "bytes": 58235,
     "raises": [
       {
         "from": 58134,
         "to": 58210,
         "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
         "issue": "#1924"
+      },
+      {
+        "from": 58205,
+        "to": 58235,
+        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
+        "issue": "#3076"
       }
     ]
   },
@@ -4153,7 +4231,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24373,
+    "bytes": 24423,
     "raises": [
       {
         "from": 22000,
@@ -4184,6 +4262,12 @@
         "to": 24373,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 24373,
+        "to": 24423,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
       }
     ]
   },
@@ -4963,7 +5047,7 @@
   },
   {
     "path": "depthdriver/style/treatments.py",
-    "bytes": 12592,
+    "bytes": 12649,
     "raises": [
       {
         "from": null,
@@ -4982,6 +5066,12 @@
         "to": 12592,
         "reason": "DD #2718: the film-grammar treat kinds (block-glitch, posterise, negative) and the treat op's absolute output path grow treat.py, treatments.py and the imaging CLI",
         "issue": "#2718"
+      },
+      {
+        "from": 12592,
+        "to": 12649,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
@@ -5031,7 +5121,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 45726,
+    "bytes": 44247,
     "raises": [
       {
         "from": 25726,
@@ -5299,7 +5389,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 52143,
+    "bytes": 51874,
     "raises": [
       {
         "from": 29729,

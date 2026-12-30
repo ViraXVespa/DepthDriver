@@ -4943,7 +4943,7 @@ def _scene_treatment_problems(doc: dict, declared: set[str]) -> list[tuple[str, 
                 out.append((sec_name, f"{label} names a look ({look!r}), which a "
                                       f"{kind} does not read — only "
                                       f"{', '.join(LOOK_KINDS)} read a look"))
-            if kind in ("color-grade", "monochrome") and look and look not in GRADE_TINTS:
+            if kind in ("color-grade", "monochrome", "sketch") and look and look not in GRADE_TINTS:
                 out.append((sec_name, f"{label} names the tint {look!r}, which is "
                                       f"not one of: {', '.join(GRADE_TINTS)}"))
     return out

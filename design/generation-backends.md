@@ -46,6 +46,22 @@ the **step request** (schema `dd.step-request/1`):
   answer naming a different panel than its request is refused in
   plain words and never filed.
 
+The negative's delivery (issue #2891): a backend declares whether its
+execution surface takes the composed negative as a parameter of its
+own (`negative_parameter`). The local route's workflows do — the
+negative fills the graph's negative encode. The agent route's
+answering surface — prompt, images, size — does not, so a step request
+composed for that route folds the composed negative into the prompt
+as its final sentence (the whole list, once, as exclusions) and
+carries a `negative_delivery` record naming the fold; the request's
+answer instruction says the same in words. The prompt packet states
+the same delivery against the game's declared route, and its parts
+declaration no longer lists the negative as travelling on its own
+where the fold stands. A run whose prompt stands empty has no carrier
+for the fold on such a route: the record names the drop instead. A
+composed field never stands silently write-only on a route that
+cannot take it.
+
 What a backend returns is the **step outcome**: the artifact files it
 made, and its provenance — the tool that made them, and the cost when
 the route carries one. DepthDriver computes each artifact's sha256
