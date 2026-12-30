@@ -1,13 +1,19 @@
 [
   {
     "path": "AGENTS.md",
-    "bytes": 8145,
+    "bytes": 8238,
     "raises": [
       {
         "from": null,
         "to": 8145,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 8145,
+        "to": 8238,
+        "reason": "DD #3167: the local gates' size legs stand down; the restated surfaces grew in the restatement",
+        "issue": "#3167"
       }
     ]
   },
@@ -983,7 +989,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21700,
+    "bytes": 21577,
     "raises": [
       {
         "from": null,
@@ -1967,7 +1973,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 22819,
+    "bytes": 22990,
     "raises": [
       {
         "from": null,
@@ -2040,6 +2046,12 @@
         "to": 22819,
         "reason": "issue #3095: the settlement restatement grows the protocol \u2014 the landing bullets restated to the machinery-composed form, the gate section carrying the at-the-tip judgment and the engagement",
         "issue": "#3095"
+      },
+      {
+        "from": 22819,
+        "to": 22990,
+        "reason": "DD #3167: the local gates' size legs stand down; the restated surfaces grew in the restatement",
+        "issue": "#3167"
       }
     ]
   },

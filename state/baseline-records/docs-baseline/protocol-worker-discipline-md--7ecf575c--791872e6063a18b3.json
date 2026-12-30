@@ -4,6 +4,9 @@
   "key": {
     "path": "protocol/worker-discipline.md"
   },
+  "after": [
+    "5c00c92586358b98023d61caf0c41d217a11fba70baf08de17577900f1837d75"
+  ],
   "entry": {
     "path": "protocol/worker-discipline.md",
     "bytes": 22990,

@@ -4,6 +4,9 @@
   "key": {
     "path": "AGENTS.md"
   },
+  "after": [
+    "2ff6d03a5052f44a0cb395986384401daaeb527c27833b2d997eb8f3df7e3bc8"
+  ],
   "entry": {
     "path": "AGENTS.md",
     "bytes": 8238,
