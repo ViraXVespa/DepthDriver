@@ -139,7 +139,7 @@ class Selector(unittest.TestCase):
         self.assertEqual(set(at.GUARD_INPUTS), {
             "roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase", "docs",
             "profiles", "game_list", "dd_check", "meshset", "fresh_init",
-            "verb_registration", "floor", "front_door", "baseline_pawl", "baselines_gr", "app_bundle",
+            "verb_registration", "floor", "front_door", "app_bundle",
             "wheel", "code_map", "load_graph", "file_cap", "contracts", "fingerprint_records",
             "layers", "declared_deps"})
         self.assertEqual(at.ALL_GUARDS, set(at.GUARD_INPUTS) | {"release"})
@@ -156,7 +156,7 @@ class Selector(unittest.TestCase):
         for guard in ("roadmap", "vram", "mcp_doc", "cli_doc", "index_doc", "showcase",
                       "profiles", "game_list", "dd_check", "meshset",
                       "fresh_init", "verb_registration", "floor", "front_door",
-                      "baseline_pawl", "baselines_gr", "app_bundle", "wheel", "code_map",
+                      "app_bundle", "wheel", "code_map",
                       "load_graph", "file_cap", "contracts", "fingerprint_records",
                       "layers", "declared_deps"):
             self.assertNotIn(guard, needed, guard)
@@ -185,15 +185,6 @@ class Selector(unittest.TestCase):
             (["design/front-door-claims.yaml"], "front_door"),
             (["depthdriver/smoke/cases.py"], "front_door"),
             (["pyproject.toml"], "floor"),
-            (["design/file-cap-baseline.json"], "baseline_pawl"),
-            (["design/docs-baseline.json"], "baseline_pawl"),
-            (["design/baseline-growth.json"], "baseline_pawl"),
-            (["design/baseline-growth.d/2179-x.json"], "baseline_pawl"),
-            (["tools/baseline_pawl.py"], "baseline_pawl"),
-            (["tools/baseline_growth.py"], "baseline_pawl"),
-            (["design/file-cap-baseline.json"], "baselines_gr"),
-            (["design/baseline-growth.d/2241-x.json"], "baselines_gr"),
-            (["tools/baseline_gr_check.py"], "baselines_gr"),
             (["tests/unit/smoke_fingerprints/next-9001.json"], "fingerprint_records"),
             (["design/layer-baseline.json"], "layers"),
             (["depthdriver/core/store.py"], "layers"),
@@ -375,7 +366,7 @@ class DeclarationForm(unittest.TestCase):
         self.assertIn("design/affected.yaml", at.FULL_TRIGGERS)
         self.assertFalse(any(t.startswith(".github/") for t in at.FULL_TRIGGERS),
                          at.FULL_TRIGGERS)
-        self.assertEqual(len(at.GUARD_INPUTS), 26)
+        self.assertEqual(len(at.GUARD_INPUTS), 24)
         self.assertIn(".gitattributes", at.NO_TESTS)
         self.assertIn("depthdriver/studio/", at.E2E_PATTERNS)
 

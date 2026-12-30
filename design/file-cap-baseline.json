@@ -5103,7 +5103,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 45726,
+    "bytes": 44247,
     "raises": [
       {
         "from": 25726,
@@ -5371,7 +5371,7 @@
   },
   {
     "path": "tools/check_pr.py",
-    "bytes": 52143,
+    "bytes": 51874,
     "raises": [
       {
         "from": 29729,
