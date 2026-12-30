@@ -5,7 +5,7 @@ The inventory table is generated from the same composition the server itself
 serves in `depthdriver/mcp/server.py` (the root tools, one per family,
 since issue #563) — the registry is the only complete list, and the doc once
 silently omitted seven registered tools (the scenario tools, smoke
-coverage, tag suggestions, the data export) because its tables were a
+coverage, the data export) because its tables were a
 second, hand-kept copy. Now the registry is the only copy of the name list.
 
 Since the publish form (issue #2937) the table is not committed: the

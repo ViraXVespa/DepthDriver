@@ -277,9 +277,6 @@ flux2_dit = ""           # optional: the FLUX.2 DiT model a training run trains 
 flux2_vae = ""           # optional: the FLUX.2 autoencoder (ae.safetensors), when the run does not name one
 flux2_text_encoder = ""  # optional: the FLUX.2 text encoder's first split file (Qwen3 for Klein, Mistral 3 for dev), when the run does not name one
 
-[ollama]
-url = "http://127.0.0.1:11434"
-
 [whisper]
 command = ""     # optional: the transcription command for video ingest; {audio} and {out} are replaced (whisper-class tool)
 
