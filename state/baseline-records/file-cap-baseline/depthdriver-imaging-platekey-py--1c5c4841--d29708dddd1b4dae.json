@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/imaging/platekey.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/imaging/platekey.py",
+    "bytes": 18770,
+    "raises": [
+      {
+        "from": null,
+        "to": 18770,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
+      }
+    ]
+  }
+}
