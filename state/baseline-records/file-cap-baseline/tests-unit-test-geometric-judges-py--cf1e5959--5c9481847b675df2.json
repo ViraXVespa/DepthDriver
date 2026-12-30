@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_geometric_judges.py"
+  },
+  "after": [
+    "f8072b9909ae1464f02a284f21b4e6eee3e6ee5cbfd7e5a61aa06d17f50d9586"
+  ],
+  "entry": null
+}

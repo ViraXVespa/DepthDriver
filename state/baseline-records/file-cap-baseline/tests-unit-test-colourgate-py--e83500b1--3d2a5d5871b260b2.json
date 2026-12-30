@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_colourgate.py"
+  },
+  "after": [
+    "44124ad21601c2b088f480951df1ebe348d7577998b6f23ea142614a76b8f446"
+  ],
+  "entry": null
+}

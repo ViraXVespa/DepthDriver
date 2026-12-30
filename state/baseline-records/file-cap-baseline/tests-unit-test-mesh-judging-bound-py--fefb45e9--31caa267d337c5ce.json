@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_mesh_judging_bound.py"
+  },
+  "after": [
+    "e721f60094f7ffa7fc5bc6ef98e1405c9f86e6b24524bd423137c206d9378d85"
+  ],
+  "entry": null
+}

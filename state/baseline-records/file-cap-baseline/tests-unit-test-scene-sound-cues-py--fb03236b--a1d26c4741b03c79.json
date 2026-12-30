@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_scene_sound_cues.py"
+  },
+  "after": [
+    "eef9564796f1fca416ad65a0091f1480d3d2ad013c3f7e0e982693b883e64f41"
+  ],
+  "entry": null
+}

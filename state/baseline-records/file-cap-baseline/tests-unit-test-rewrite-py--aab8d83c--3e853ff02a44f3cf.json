@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_rewrite.py"
+  },
+  "after": [
+    "b61bb0d6957bceaf7b8ebcf20a5ffff2f3ef36a77b2bd510f1a5ffec11a1569e"
+  ],
+  "entry": {
+    "path": "tests/unit/test_rewrite.py",
+    "bytes": 10935,
+    "raises": [
+      {
+        "from": null,
+        "to": 10935,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

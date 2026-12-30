@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_audio_batch.py"
+  },
+  "after": [
+    "a1fdee99ee1e9bc28780a30dc58d9583df6909be5f35eb03996378039c8e3c9f"
+  ],
+  "entry": null
+}

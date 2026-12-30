@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_geometric_judges.py"
+  },
+  "after": [
+    "af59df16061b6be737660ced9370bb7aa98d806035e4e15822e8335ae01923f5"
+  ],
+  "entry": {
+    "path": "tests/unit/test_geometric_judges.py",
+    "bytes": 10813,
+    "raises": [
+      {
+        "from": null,
+        "to": 10813,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

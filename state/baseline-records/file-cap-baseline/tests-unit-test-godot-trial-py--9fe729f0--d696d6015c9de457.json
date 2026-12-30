@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_godot_trial.py"
+  },
+  "after": [
+    "7e6258ccb9f920989e5086dc37482c7216ed859fff4a9f28a66df1c8b0ab3f6f"
+  ],
+  "entry": {
+    "path": "tests/unit/test_godot_trial.py",
+    "bytes": 12931,
+    "raises": [
+      {
+        "from": null,
+        "to": 12931,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

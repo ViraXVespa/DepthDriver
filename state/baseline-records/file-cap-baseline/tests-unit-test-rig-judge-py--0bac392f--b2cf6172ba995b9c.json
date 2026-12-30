@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_rig_judge.py"
+  },
+  "after": [
+    "48fefb844baf66804b024ebad597787da7ca520556661542d64162b0e5424b83"
+  ],
+  "entry": {
+    "path": "tests/unit/test_rig_judge.py",
+    "bytes": 83579,
+    "raises": [
+      {
+        "from": null,
+        "to": 83579,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

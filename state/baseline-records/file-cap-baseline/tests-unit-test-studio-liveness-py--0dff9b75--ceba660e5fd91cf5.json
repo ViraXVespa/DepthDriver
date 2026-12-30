@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_studio_liveness.py"
+  },
+  "after": [
+    "51ed0ad71ea5e161668584efde4eebb7721490d27cbf61b7d81e0dc905de0d50"
+  ],
+  "entry": null
+}

@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_catalog_forms.py"
+  },
+  "after": [
+    "2ad919b1618cdc4b6d3fef98b44ef00a3a9c3ce3dbc8d318fe99f24e9d4893cb"
+  ],
+  "entry": null
+}

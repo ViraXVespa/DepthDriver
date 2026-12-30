@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_studio_liveness.py"
+  },
+  "after": [
+    "a6a5b74cd90ebc672bfaddbd547e4c2a82db7e10055a2d562385d970c47e111c"
+  ],
+  "entry": {
+    "path": "tests/unit/test_studio_liveness.py",
+    "bytes": 11211,
+    "raises": [
+      {
+        "from": null,
+        "to": 11211,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

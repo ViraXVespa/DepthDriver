@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_store_concurrency.py"
+  },
+  "after": [
+    "06bf1510ce909b33003bddeb65fdd05b4fecc6fbbcaca280da94de2081f90ee3"
+  ],
+  "entry": null
+}

@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_mesh_review.py"
+  },
+  "after": [
+    "65fb1b56b6f64e428a8934f6d5452c917d490f744238bc16f686b679f77a208a"
+  ],
+  "entry": null
+}

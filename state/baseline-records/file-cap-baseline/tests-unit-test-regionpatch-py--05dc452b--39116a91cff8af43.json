@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_regionpatch.py"
+  },
+  "after": [
+    "753d7e1c7c06ab9374620f2aa5499e6b25b9c8df06ea687514c59a05d7ba93d3"
+  ],
+  "entry": null
+}

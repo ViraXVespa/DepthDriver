@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_nodes.py"
+  },
+  "after": [
+    "2fac2ebad5c416d32502ec6b8b81f1d3c17290c05599d02542242f6dc30d38a5"
+  ],
+  "entry": null
+}

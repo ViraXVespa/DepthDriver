@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_panel_film.py"
+  },
+  "after": [
+    "ea56700b1cd8bf380f2ab6418e6039abcb8a2e8ef3608dd100775ca347880286"
+  ],
+  "entry": null
+}

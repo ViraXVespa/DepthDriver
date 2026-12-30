@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_mesh_corroborate.py"
+  },
+  "after": [
+    "b3fe77a527c9f0fa99c8185b1b031b69e8c32f82456612e537845f87832ab4a9"
+  ],
+  "entry": null
+}

@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_mesh_judging_bound.py"
+  },
+  "after": [
+    "9d418b378e93b00315c5166e8f35d5461a6c46e9eede6fd251b7a2a8f99bf8e6"
+  ],
+  "entry": {
+    "path": "tests/unit/test_mesh_judging_bound.py",
+    "bytes": 16935,
+    "raises": [
+      {
+        "from": null,
+        "to": 16935,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

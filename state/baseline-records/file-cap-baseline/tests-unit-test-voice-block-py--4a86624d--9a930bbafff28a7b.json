@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_voice_block.py"
+  },
+  "after": [
+    "59bca33184e3e95871e63922768b2ee8bfba63f30d7ec06790ba55d205918667"
+  ],
+  "entry": null
+}

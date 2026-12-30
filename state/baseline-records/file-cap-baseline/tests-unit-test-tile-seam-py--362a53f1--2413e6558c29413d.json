@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_tile_seam.py"
+  },
+  "after": [
+    "7a475973f2391c943b642dbda349200f9757350f27f951c1b6af9999420dd998"
+  ],
+  "entry": {
+    "path": "tests/unit/test_tile_seam.py",
+    "bytes": 11878,
+    "raises": [
+      {
+        "from": null,
+        "to": 11878,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
+      }
+    ]
+  }
+}

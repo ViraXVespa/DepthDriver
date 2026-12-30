@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_bricks.py"
+  },
+  "after": [
+    "e291c40b9f60d5ddb51182fd052ed2c7622773dfccf46481cc8a29c92bf9b621"
+  ],
+  "entry": null
+}

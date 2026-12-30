@@ -4994,7 +4994,7 @@
   },
   {
     "path": "tools/affected_tests.py",
-    "bytes": 43095,
+    "bytes": 45726,
     "raises": [
       {
         "from": 25726,
@@ -5103,6 +5103,12 @@
         "to": 43400,
         "reason": "DD #3095 slice 2's failure specimen (issue #3110): the claim re-stated in claim form after the fork record's refusal at the board (PR #3111) \u2014 the raise is the specimen's own record growth",
         "issue": "#3110"
+      },
+      {
+        "from": 43095,
+        "to": 45726,
+        "reason": "the extras classifier gate: tools/affected_tests.py gains the extras terrains read and the --extra-needed answer (issue #3126)",
+        "issue": "#3126"
       }
     ]
   },
