@@ -80,12 +80,14 @@ class EffectsError(Exception):
     """A panel's effects cannot be laid as they stand, in plain words."""
 
 
-def _source_picture(store, root: Path, panel: str, effect: dict,
-                    gaps: list[str]) -> Image.Image | None:
+def source_picture(store, root: Path, panel: str, effect: dict,
+                   gaps: list[str]) -> Image.Image | None:
     """The picture an effect's declared source stands on, or None
     with the gap named on `gaps` — standing art and declared
     plates resolve here; a procedural source is the rendering
-    hand's, and never reaches this read."""
+    hand's, and never reaches this read. The one resolution both
+    faces of the class read through: this leg, and the composite
+    step laying the effect inside its stack (issue #3073)."""
     key = effect["key"]
     art = str(effect.get("art") or "").strip()
     source = effect.get("source") or "procedural"
@@ -193,8 +195,8 @@ def effects_panel(game, store, doc: dict, step: str, panel: str,
                 entries.append(entry)
                 continue
         else:
-            picture = _source_picture(store, Path(game.root), panel,
-                                      effect, gaps)
+            picture = source_picture(store, Path(game.root), panel,
+                                     effect, gaps)
             if picture is None:
                 continue
             layer = effects_render.fit_layer(picture, base.size, effect)
