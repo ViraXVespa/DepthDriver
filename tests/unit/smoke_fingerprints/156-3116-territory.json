@@ -4,7 +4,7 @@
   ],
   "note": "The territory view of the cue-sheet timeline move (issue #3116): the territory action cases hash the same driver core leg, so their fingerprints move with it. The territory baseline never pinned these cases' current values \u2014 they are derived live \u2014 so the record carries only what it superseded, read on the merged tree over move 153. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3116_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 156,
   "supersedes": {
     "action:animate": "cc501f0fa76ea2ea",
     "action:body@boss/model": "d794bf15ac0e678e",

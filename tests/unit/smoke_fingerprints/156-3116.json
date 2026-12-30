@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every action case carried until DD #3116 timed the composed cue sheet on the scene's declared timeline. The driver part each case hashes \u2014 its core leg \u2014 covers depthdriver/style/film.py, which the change grows (framing_seconds and panel_length beside scene_cue_sheet, and the sheet's walk over every panel row), so every action fingerprint moved. Recorded on the merged tree over move 153 (DD #3139's scrub, landed while this change stood in flight): the supersedes are the fold as that landing left it. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3116_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 156,
   "supersedes": {
     "action:body": "17b72a201029f36c",
     "action:correct": "ce50219cf936a9cc",
