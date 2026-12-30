@@ -1,0 +1,19 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_treatments.py"
+  },
+  "entry": {
+    "path": "tests/unit/test_treatments.py",
+    "bytes": 27401,
+    "raises": [
+      {
+        "from": null,
+        "to": 27401,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
+      }
+    ]
+  }
+}
