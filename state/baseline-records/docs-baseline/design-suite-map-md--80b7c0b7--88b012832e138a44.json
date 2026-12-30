@@ -1,15 +1,15 @@
 {
   "baseline": "design/docs-baseline.json",
-  "kind": "raise",
+  "kind": "restate",
   "key": {
     "path": "design/suite-map.md"
   },
   "after": [
-    "faa18899ea0cc97ecd4567e36fa59cdb32c2483d9e3f80cb925511b9db1b0772"
+    "353826bd7eda883ea5687c159742b48b7fe0cf324f3d123537041d7104138115"
   ],
   "entry": {
     "path": "design/suite-map.md",
-    "bytes": 21760,
+    "bytes": 21637,
     "raises": [
       {
         "from": null,
