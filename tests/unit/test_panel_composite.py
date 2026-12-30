@@ -7,8 +7,9 @@ the flow performs them — the environment's approved picture as the
 base plate, each placement's art keyed, scaled by the landed
 perspective derivation and laid at its anchor. These tests pin the
 arithmetic (the derived factor applied exactly, the authored scale
-standing as its override, the anchor in pixels), the two art
-selections (the form's pool entry; the approved picture), and the
+standing as its override, the anchor in pixels), the art selections
+(the form's pool entry; the general plate a formless placement is
+laid from, issue #3079; the approved picture), and the
 refusals: a declaration whose art does not stand is a named gap,
 never an invented picture, and nothing partial is written.
 """
@@ -32,6 +33,7 @@ MAGENTA = (255, 0, 255)
 RED = (200, 40, 40)
 BLUE = (40, 60, 200)
 GREEN = (90, 120, 60)
+YELLOW = (240, 200, 40)
 
 
 def _plate(path: Path, size: tuple[int, int], ground, figure,
@@ -175,6 +177,79 @@ class TheComposite(CompositeCase):
                          ["guild-receptionist"])
 
 
+class TheGeneralPlate(CompositeCase):
+    """The formless placement's plate channel (issue #3079): the
+    bearer's placement names no form, so his art is read through
+    the plate channel the plate design names for that case."""
+
+    def _bearer_plate(self):
+        # The bearer's general plate: a yellow figure on magenta,
+        # filed in his pool as a plate carrying no form tag.
+        rel = "subjects/npc/token-bearer/pool/general.png"
+        _plate(self.content / rel, (30, 30), MAGENTA, YELLOW,
+               (10, 5, 20, 25))
+        doc = self.store.load("token-bearer")
+        doc["refs"]["pool"] = [{"path": rel, "kind": "plate"}]
+        self.store.save(doc)
+
+    def test_a_formless_placement_lays_the_general_plate(self):
+        # The specimen's shape: no approved picture stands, the
+        # general plate stands in the pool — the placement is laid
+        # from the plate, not refused on the missing picture.
+        self._bearer_plate()
+        doc = self.store.load("token-bearer")
+        doc["pictures"] = {}
+        self.store.save(doc)
+        made = self.composite()
+        laid = made["laid"][1]
+        self.assertEqual(laid["subject"], "token-bearer")
+        self.assertEqual(laid["via"], "general plate")
+        self.assertAlmostEqual(laid["size"][1], 60, delta=1.5)
+        with Image.open(self.dest) as im:
+            px = im.convert("RGB").getpixel(
+                (laid["left"] + laid["size"][0] // 2,
+                 laid["top"] + laid["size"][1] // 2))
+        self.assertGreater(px[0], 150)
+        self.assertGreater(px[1], 120)
+        self.assertLess(px[2], 100)
+
+    def test_the_general_plate_stands_before_the_approved_picture(self):
+        # Both channels stand: the plate — the material the design
+        # names for compositing — is laid, not the picture.
+        self._bearer_plate()
+        made = self.composite()
+        laid = made["laid"][1]
+        self.assertEqual(laid["via"], "general plate")
+        with Image.open(self.dest) as im:
+            px = im.convert("RGB").getpixel(
+                (laid["left"] + laid["size"][0] // 2,
+                 laid["top"] + laid["size"][1] // 2))
+        self.assertGreater(px[0], 150)
+        self.assertGreater(px[1], 120)
+        self.assertLess(px[2], 100)
+
+    def test_a_general_plate_answers_no_named_form(self):
+        # The receptionist gains a general plate beside her tagged
+        # one; a panel naming a form no entry carries still refuses
+        # — the general plate answers no form by name.
+        rel = "subjects/npc/guild-receptionist/pool/general.png"
+        _plate(self.content / rel, (40, 80), MAGENTA, YELLOW,
+               (10, 10, 30, 70))
+        doc = self.store.load("guild-receptionist")
+        doc["refs"]["pool"].append({"path": rel, "kind": "plate"})
+        self.store.save(doc)
+        fields = {**self.fields,
+                  "forms": [{"panel": "caught",
+                             "subject": "guild-receptionist",
+                             "form": "seated"}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("'seated'", str(caught.exception))
+        self.assertIn("reference pool carries that name",
+                      str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+
 class TheRefusals(CompositeCase):
     def test_a_panel_with_no_environment_is_a_named_gap(self):
         fields = {**self.fields,
@@ -213,6 +288,7 @@ class TheRefusals(CompositeCase):
         with self.assertRaises(PanelError) as caught:
             self.composite()
         self.assertIn("holds no approved picture yet", str(caught.exception))
+        self.assertIn("no general plate stands", str(caught.exception))
         self.assertFalse(self.dest.exists())
 
     def test_a_placement_naming_no_subject_is_refused(self):

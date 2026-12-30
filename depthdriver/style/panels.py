@@ -862,6 +862,37 @@ def form_entry(store, cdoc: dict, form: str) -> dict | None:
     return None
 
 
+def general_plate_entry(store, cdoc: dict) -> dict | None:
+    """The subject's general plate — its first current untagged plate
+    whose file stands — or None (issue #3079; the composite flow's
+    formless selection, beside form_entry's): the plate carrying no
+    form tag, the plate the plate design names for the placements
+    that name no form. Read over the run pool, the way form_entry
+    reads it, so the entry carries the run row's shape (its file,
+    its path)."""
+    from depthdriver import video_ingest
+    from depthdriver.data import refs
+
+    type_id = str(cdoc.get("type") or "")
+    subject_id = str(cdoc.get("id") or "")
+    plates = [e for e in refs.plate_entries(store, type_id, subject_id)
+              if not refs.entry_tags(e)]
+    if not plates:
+        return None
+    try:
+        pool = refs.run_pool(store, type_id, subject_id,
+                             extract_frames=video_ingest.extract_frames,
+                             format_time=video_ingest.format_time)
+    except Exception:
+        return None
+    by_path = {str(e.get("path") or ""): e for e in pool}
+    for plate in plates:
+        entry = by_path.get(str(plate.get("path") or ""))
+        if entry is not None and entry.get("exists") and entry.get("file"):
+            return entry
+    return None
+
+
 def _form_resolves(store, cdoc: dict, form: str) -> bool:
     """Whether a named form resolves for a subject (issues #2568,
     #2561): the subject's reference pool carries at least one
