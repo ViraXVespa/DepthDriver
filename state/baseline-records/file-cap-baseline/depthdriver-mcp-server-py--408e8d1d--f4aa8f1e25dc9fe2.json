@@ -10,6 +10,7 @@
   "entry": {
     "path": "depthdriver/mcp/server.py",
     "bytes": 239612,
+    "note": "the chain stands closed at the measured size by GR #2860's repair: DD #3139's 434-byte shrink (240,046 to 239,612) is recorded here \u2014 the one span the raises do not state, left uncovered when #3139's landing restated the entry and wrote no record for the shrink",
     "raises": [
       {
         "from": 177543,
@@ -257,7 +258,6 @@
         "reason": "DD #1794 M4: the stage's importers re-pointed at the moved packages (shipcatalog, chain, bodyroute, jobs) \u2014 the growth of the re-pointed files, re-measured on the final tree at the landing",
         "issue": "#1794"
       }
-    ],
-    "note": "the chain stands closed at the measured size by GR #2860's repair: DD #3139's 434-byte shrink (240,046 to 239,612) is recorded here \u2014 the one span the raises do not state, left uncovered when #3139's landing restated the entry and wrote no record for the shrink"
+    ]
   }
 }
