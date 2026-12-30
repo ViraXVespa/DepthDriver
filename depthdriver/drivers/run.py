@@ -1058,7 +1058,8 @@ def run(game, kind: str, *, client=None, backend=None, dest: Path | None = None,
         raise RunError(backend.refusal(first, missing))
     request = backends_mod.request_from_plan(
         first, type_id=str(kw.get("type_id") or ""), step=str(kw.get("step") or ""),
-        subject=kw.get("subject"), mesh=kw.get("mesh"), mask=kw.get("mask"))
+        subject=kw.get("subject"), mesh=kw.get("mesh"), mask=kw.get("mask"),
+        backend=backend)
     outcome = backend.execute(game, first, kind=kind, dest=dest, timeout=timeout,
                               cancelled=cancelled,
                               replan=lambda names: plan(game, kind, names=names,

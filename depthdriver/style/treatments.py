@@ -102,6 +102,7 @@ TREATMENT_KINDS = {
     "color-grade": {"nature": "post", "order": 50},
     "monochrome": {"nature": "post", "order": 60},
     "posterise": {"nature": "post", "order": 65},
+    "sketch": {"nature": "post", "order": 68},
     "grain": {"nature": "post", "order": 70},
     "negative": {"nature": "post", "order": 75},
 }
@@ -109,7 +110,7 @@ TREATMENT_KINDS = {
 # Which kinds read the row's `look`: a generative kind's look is its
 # target's words; a grade kind's look names a tint. Every other kind
 # reads no look, and the scene check says so when one is written.
-LOOK_KINDS = ("style-shift", "color-grade", "monochrome")
+LOOK_KINDS = ("style-shift", "color-grade", "monochrome", "sketch")
 
 # How a generative treatment's strength is said: the band floors are
 # read top-down, the first whose floor the strength meets. The words

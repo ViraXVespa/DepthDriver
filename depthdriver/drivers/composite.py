@@ -25,7 +25,21 @@ primitives, with no model run:
    perspective derivation the flow computes from the environment
    (style.panels.derived_factor — the authored scale stands as
    its override, issue #2564), and placed with its bottom-centre
-   on the placement's anchor (imaging.compare.place);
+   on the placement's anchor (imaging.compare.place). One lay is
+   never keyed: a lay that covers the frame exactly — the
+   placement states the frame's height (1.0) and the art, trimmed
+   of any transparent margin and scaled by the placement's own
+   derivation, stands at the frame's size — lays as the frame,
+   unkeyed, and its laid entry names the fact (`unkeyed`): a
+   full-frame plate's border is its own content (a face plate's
+   hair), and keying it finds the plate colour in the picture
+   itself (issue #3083). A keyed-path lay whose key finds no
+   plate on the art's border — the detection accepts only a
+   saturated plate colour, so art standing on an unsaturated
+   ground (a provided reference sheet's white) keys not at
+   all — lays whole as it stands, and its laid entry names
+   that too (`unkeyed`, with the `ground` it stands on): the
+   slab is never laid in silence (issue #3076);
 3. the panel's post treatments are applied in their standing order
    (style.treatments.post_treatments, through imaging.treat).
 
@@ -49,6 +63,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
+
+from depthdriver.imaging import color as color_mod
 from depthdriver.imaging import compare as compare_mod
 from depthdriver.imaging import crop as crop_mod
 from depthdriver.imaging import imgio
@@ -70,6 +87,18 @@ def _number(value) -> float | None:
         return float(str(value).strip())
     except (TypeError, ValueError):
         return None
+
+
+def _border_ground(im) -> str:
+    """The ground a picture stands on, as a hex colour: the median
+    of the border samples the keyer's own plate detection reads
+    (imaging.color's ring, at detect_colour's ring width). Named
+    on a laid entry when the key finds no plate on that border —
+    the ground is the fact the detection read and refused."""
+    rgb = np.asarray(im.convert("RGB"))
+    samples = color_mod.border_samples(rgb, 6)
+    median = np.median(samples, axis=0)
+    return imgio.hex_of(tuple(int(round(v)) for v in median))
 
 
 def _select_art(store, root: Path, panel: str, cid: str, cdoc: dict,
@@ -111,9 +140,16 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     """Composite one panel's picture from its declared layers and
     write it to `dest`. Returns the composite's record: its size,
     one laid entry per placement laid (the subject, the art's
-    source, its scale, and where it landed), and the post treatments
-    applied. Raises PanelError, naming every gap, when a declaration
-    the panel makes has no standing art to perform it."""
+    source, its scale, and where it landed — and, for a lay no
+    keying cut, the `unkeyed` fact, with the `ground` it stands
+    on where the key found no plate on its border), and one
+    treatments entry per post treatment performed (its id, its
+    kind, the
+    layer it stands at — its depth — its strength, and its look
+    where one stands), so a reader of the record can tell what
+    the still contains beyond its lays (issue #3082). Raises
+    PanelError, naming every gap, when a declaration the panel
+    makes has no standing art to perform it."""
     row = panel_comp.panel_row(fields, panel)
     if row is None:
         ids = ", ".join(str(r.get("id")) for r in panel_comp.panel_rows(fields)
@@ -168,13 +204,6 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     for r, cdoc, art, source in picked:
         cid = str(r.get("subject") or "").strip()
         name = str(cdoc.get("name") or "").strip() or cid
-        keyed, _stats = key_mod.key(imgio.load(art))
-        figure = crop_mod.trim(keyed)
-        if figure.getchannel("A").getextrema()[1] < 1:
-            raise PanelError(f"keying {name}'s art leaves nothing "
-                             f"standing — the picture keys away whole, "
-                             f"so panel {panel} cannot be composited "
-                             f"from it")
         authored = _number(r.get("scale"))
         derived = panel_comp.derived_factor(env, r) \
             if authored is None else None
@@ -182,9 +211,32 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
         if multiple is None:
             multiple = 1.0
         stated = _number(r.get("height"))
-        rendered = stated * height * multiple if stated is not None \
-            else figure.height * multiple
-        scale = rendered / figure.height
+
+        def scale_for(figure) -> float:
+            rendered = stated * height * multiple if stated is not None \
+                else figure.height * multiple
+            return rendered / figure.height
+
+        loaded = imgio.load(art)
+        plain = crop_mod.trim(loaded)
+        scale = scale_for(plain)
+        unkeyed = (int(round(plain.width * scale)) == width
+                   and int(round(plain.height * scale)) == height)
+        stats: dict | None = None
+        if unkeyed:
+            # A lay that covers the frame exactly lays as the frame,
+            # unkeyed: its border is its own content, and keying it
+            # would find the plate colour in the picture itself.
+            figure = plain
+        else:
+            keyed, stats = key_mod.key(loaded)
+            figure = crop_mod.trim(keyed)
+            scale = scale_for(figure)
+        if figure.getchannel("A").getextrema()[1] < 1:
+            raise PanelError(f"keying {name}'s art leaves nothing "
+                             f"standing — the picture keys away whole, "
+                             f"so panel {panel} cannot be composited "
+                             f"from it")
         x = _number(r.get("x"))
         y = _number(r.get("y"))
         anchor_base = ((x if x is not None else 0.5) * width,
@@ -200,10 +252,23 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
                              f"declared") from None
         base = placed["image"]
         scaled = placed["scaled"]
-        laid.append({"subject": cid, **source, "file": str(art),
-                     "scale": scale, "left": placed["left"],
-                     "top": placed["top"],
-                     "size": [int(scaled.shape[1]), int(scaled.shape[0])]})
+        entry = {"subject": cid, **source, "file": str(art),
+                 "scale": scale, "left": placed["left"],
+                 "top": placed["top"],
+                 "size": [int(scaled.shape[1]), int(scaled.shape[0])]}
+        if unkeyed:
+            entry["unkeyed"] = True
+        elif stats is not None and stats.get("colour") is None:
+            # The key found no plate on the art's border — the
+            # detection accepts only a saturated plate colour, so
+            # art standing on an unsaturated ground (a white
+            # reference sheet) keys not at all and the picture
+            # laid whole, unkeyed in fact. The entry names it and
+            # the ground it stands on: the slab is never laid in
+            # silence (issue #3076).
+            entry["unkeyed"] = True
+            entry["ground"] = _border_ground(loaded)
+        laid.append(entry)
     posts = treat_style.post_treatments(fields, panel)
     if posts:
         base = treat_img.apply_treatments(base, posts)
@@ -211,4 +276,8 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     imgio.save(base, dest)
     return {"path": dest, "panel": panel, "size": [width, height],
             "laid": laid,
-            "treatments": [t["kind"] for t in posts]}
+            "treatments": [{"id": t["id"], "kind": t["kind"],
+                            "layer": t["layer"],
+                            "strength": t["strength"],
+                            **({"look": t["look"]} if t["look"] else {})}
+                           for t in posts]}

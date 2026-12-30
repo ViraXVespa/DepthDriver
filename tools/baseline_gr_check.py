@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GameRight's baseline adjudication, run beside the baseline pawl.
+"""GameRight's baseline adjudication, in its standalone form.
 
 The pawl (issue #1730) fails a change
 whose size baseline re-saves upward without its record — the
@@ -33,13 +33,18 @@ that proof, and it does not stand entire:
   GameRight (no record on the entry). Neither read subsumes
   the other, so neither retires.
 
-This check is the parallel adoption that proof supports: it
-runs GameRight's adjudication in the gate beside the pawl,
-so a change must satisfy both records — which is the form
-the standing save flow already authors. The pawl remains
-the operative guard; this check's verdicts accumulating
-beside it across live landings are the evidence #1939's
-retirement step will be judged on.
+This check was the parallel adoption that proof supports:
+it ran GameRight's adjudication in the gate beside the
+pawl, so a change had to satisfy both records — which is
+the form the standing save flow already authors. Since
+issue #3167 (the Author's ruling of 2026-12-30: no size
+checks outside the weekly sweeps) it runs as a guard
+step nowhere — not in tools/check_pr.py's set, not
+beside the pawl: it stands as a standalone adjudication
+the weekly sweep invokes directly in its own pass, or
+a hand charter invokes for a named read. The pawl
+stands down the same way; both tools keep their powers
+whole for that invocation.
 
 The adjudication runs through `gameright prove file-cap
 --baseline-base <base>`: the file-cap check is the one whose

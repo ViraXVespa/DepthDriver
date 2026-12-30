@@ -336,22 +336,25 @@ def key(im: Image.Image, colour=None, method: str = "auto", **kw) -> tuple[Image
 
 # ------------------------------------------------------------------ plate repaint
 
-def remap_plate(im: Image.Image, colour=None, to=(255, 0, 255), tol: float = 24.0) -> Image.Image:
+def remap_plate(im: Image.Image, colour=None, to=(255, 0, 255), tol: float = 24.0) -> tuple[Image.Image, dict]:
     """Repaint the flat plate as one exact colour `to` (opaque) so later steps can key it with a tight tolerance.
 
     colour: the plate colour, or found on the border. Pixels within `tol` (RGB distance) of the plate that connect to the
     border are plate; so is a one-pixel fringe around them that is within 2 x `tol` (mostly plate, a mix with the
-    subject's edge). A picture with no plate comes back unchanged."""
+    subject's edge). Returns (picture, report): the report names the plate colour found (or None) and how many
+    pixels were repainted — a picture with no plate on its border, or with nothing standing within tolerance of
+    the plate, comes back unchanged and the report says so (repainted 0), never a silent pass-through
+    (issue #3076)."""
     src = im.convert("RGBA")
     arr = np.array(src)
     rgb = np.ascontiguousarray(arr[..., :3])
     if colour is None:
         colour, _h, _s = detect_colour(rgb)
         if colour is None:
-            return src
+            return src, {"plate": None, "repainted": 0}
     d = np.sqrt(((rgb.astype(np.float32) - np.array(colour, np.float32)) ** 2).sum(-1))
     plate = flood_border(d <= tol)
     sel = plate | (dilate(plate, 1) & (d <= 2.0 * tol))
     arr[sel, :3] = np.array(to, np.uint8)
     arr[sel, 3] = 255
-    return Image.fromarray(arr, "RGBA")
+    return Image.fromarray(arr, "RGBA"), {"plate": hex_of(colour), "repainted": int(sel.sum())}
