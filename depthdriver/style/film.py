@@ -262,7 +262,7 @@ def panel_length(row: dict) -> float | None:
     other statement the way it stands over the run's length — and
     where the row states none, the length its framing declares
     (framing_seconds). None where neither stands. The film leg's
-    own read is row_seconds and stands untouched: a segment's
+    own length read stands untouched by this one: a segment's
     length is an execution read, with the run's length as its
     designed fallback; the sheet's timeline is the scene as
     authored, and reads what the authoring declared."""
