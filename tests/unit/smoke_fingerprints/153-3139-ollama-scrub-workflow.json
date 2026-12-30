@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every workflow case carried until DD #3139 removed DepthDriver's Ollama surface. The driver part each workflow case hashes stands inside the core leg's closure, which holds the ComfyUI client's host read (Client.from_host); the scrub rewrites that read \u2014 the [ollama] host section is gone and the client carries Ollama's address as its own default \u2014 so every workflow fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3139_OLLAMA_SCRUB_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 153,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "6f4519c497163fe4",
     "workflow:birefnet-v2": "9018f46567f84ab9",

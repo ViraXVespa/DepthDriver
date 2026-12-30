@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every territory action case carried until DD #3139 removed DepthDriver's Ollama surface. The driver part each territory case hashes stands inside the core leg's closure, which holds the ComfyUI client's host read (Client.from_host); the scrub rewrites that read \u2014 the [ollama] host section is gone and the client carries Ollama's address as its own default \u2014 so every territory fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3139_OLLAMA_SCRUB_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 153,
   "supersedes": {
     "action:animate": "52b4c6d8dec3932c",
     "action:body@boss/model": "039162945d26d7dc",

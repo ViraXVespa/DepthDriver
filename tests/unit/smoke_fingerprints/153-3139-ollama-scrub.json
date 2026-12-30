@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every action case carried until DD #3139 removed DepthDriver's Ollama surface. The driver part each action case hashes stands inside the core leg's closure, which holds the ComfyUI client's host read (Client.from_host); the scrub rewrites that read \u2014 the [ollama] host section is gone and the client carries Ollama's address as its own default \u2014 so every action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3139_OLLAMA_SCRUB_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 153,
   "supersedes": {
     "action:body": "d1ce5add84ea9eb0",
     "action:correct": "9d0e691789504b88",
