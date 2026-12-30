@@ -1,0 +1,25 @@
+{
+  "baseline": "design/docs-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "AGENTS.md"
+  },
+  "entry": {
+    "path": "AGENTS.md",
+    "bytes": 8238,
+    "raises": [
+      {
+        "from": null,
+        "to": 8145,
+        "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
+        "issue": "#3035"
+      },
+      {
+        "from": 8145,
+        "to": 8238,
+        "reason": "DD #3167: the local gates' size legs stand down; the restated surfaces grew in the restatement",
+        "issue": "#3167"
+      }
+    ]
+  }
+}
