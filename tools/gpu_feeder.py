@@ -38,11 +38,37 @@ condition is unmet is HELD — not a candidate, and not blocking
 (the order governs among releasable entries; in-programme order
 is carried by the conditions themselves). A hold is named in the
 cycle's state with the condition's current state, every cycle,
-so a held entry is a visible wait, never a silent one. A
-predecessor that ended failed / refused / skipped / withdrawn
-never meets its condition on its own: the hold names the
-terminal state, and release is an agent act (unstage, re-stage).
-The design declaration stands on issue #431.
+so a held entry is a visible wait, never a silent one.
+
+The queue's default motion is forward (issue #3173; the Author,
+2026-12-30: "Shouldn't that queue work on a 'work is not
+happening, start the next job' principal?" — principal as
+transmitted, read principle): when work is not happening, the
+queue starts the next job. A lane idle over an unstarted queued
+job is a defect state, in one of two cures: the cycle starts the
+job, or the hold that prevents it announces itself to the job's
+owner — the ground named, the owner charged — in the cycle that
+finds it standing. Silence is not a third state. Holds stand in
+the taxonomy's three forms. A sequencing hold (the
+predecessor's course still standing) the cycle evaluates and
+releases itself, when the predecessor's job succeeds. A safety
+hold (the predecessor ended failed / refused / skipped; a route
+standing broken; an entry carrying no route) keeps gating: the
+cycle announces it in the state's announcements, entry by entry
+with its owner, and release past a failure remains an agent act
+(unstage, re-stage) — the feeder never guesses past a failure. A
+relic (the condition's ground no longer stands — the
+predecessor entry withdrawn, the named job's record gone) the
+cycle dissolves, recording the dissolution on the entry's
+record, and the entry is judged on its remaining standings. One
+form stands outside the three: a predecessor dispatched without
+a job id — the record's defect — is announced every cycle and
+never released. #2394/#2864's release-is-an-agent-act semantics
+stands superseded where it conflicts. The principle's design
+home is the generic resource queue system's record (GameRight,
+design/signal-resource-monitor.md — GR #1716 Question 1's
+settlement); this file carries the live generation's form. The
+design declaration stands on issue #431.
 
 Staging pickup (issue #2638, harvest-keyed by issue #2656):
 the pickup's question is the harvest state, never the stager's
@@ -394,51 +420,72 @@ def condition_of(entry):
 
 
 def condition_state(entry, entries_by_id, job_result, job_standing):
-    """A release condition's state as (met, text, dead), read from
-    the queue's own records. job_result(job_id) is the job's done
-    result dict or None; job_standing(job_id) is the folder the
-    job's file stands in, or None. dead is True when the condition
-    can never meet without an agent act — the predecessor ended
-    failed / refused / skipped / withdrawn, or is nowhere in the
-    records — and the text says so; a live wait (predecessor not
-    yet dispatched, its job still standing) is dead=False."""
+    """A release condition's state as (met, text, kind), read from
+    the queue's own records (issue #2394; the taxonomy, issue
+    #3173). job_result(job_id) is the job's done result dict or
+    None; job_standing(job_id) is the folder the job's file
+    stands in, or None. `kind` names an unmet condition's hold
+    form: "sequencing" — the predecessor's course still stands,
+    and the cycle releases the entry in its own act when the
+    predecessor's job succeeds; "safety" — the predecessor's
+    failure genuinely bars the entry: it can never meet, the
+    cycle announces the hold to the entry's owner, and release
+    past the failure is an agent act; "relic" — the condition's
+    ground no longer stands (the predecessor entry withdrawn,
+    the named job's record gone, the reference naming nothing in
+    the registry): the cycle dissolves the condition and records
+    the dissolution on the entry's record; "gap" — the
+    predecessor stands dispatched without a job id, so its
+    course can be neither proved nor cleared: announced, never
+    released, never silent. A met condition carries "met"."""
     cond = condition_of(entry)
     if cond is None:
-        return True, "no release condition", False
+        return True, "no release condition", "met"
     kind, ref = cond
     if kind == "entry":
         pred = entries_by_id.get(ref)
         if pred is None:
             return False, (f"predecessor entry {ref} not in the "
-                           f"registry — held; release is an agent act"), True
+                           f"registry — a relic: the cycle "
+                           f"dissolves the condition"), "relic"
         status = pred.get("status", "staged")
         if status == "withdrawn":
-            return False, (f"predecessor entry {ref} withdrawn — held; "
-                           f"release is an agent act"), True
+            return False, (f"predecessor entry {ref} withdrawn "
+                           f"— a relic: the cycle dissolves the "
+                           f"condition"), "relic"
         if status == "skipped":
             return False, (f"predecessor entry {ref} skipped "
                            f"({pred.get('skip_reason', 'no reason recorded')})"
-                           f" — held; release is an agent act"), True
+                           f" — held; a safety hold: the cycle "
+                           f"announces it, and release past it is "
+                           f"an agent act"), "safety"
         if status != "dispatched":
-            return False, f"predecessor entry {ref} not yet dispatched", False
+            return False, (f"predecessor entry {ref} not yet "
+                           f"dispatched"), "sequencing"
         job_id = pred.get("dispatched_job_id")
         if not job_id:
-            return False, (f"predecessor entry {ref} dispatched without "
-                           f"a job id — held; release is an agent act"), True
+            return False, (f"predecessor entry {ref} dispatched "
+                           f"without a job id — the record's "
+                           f"defect: the cycle announces the hold "
+                           f"and never releases it"), "gap"
     else:
         job_id = ref
     result = job_result(job_id)
     if result is not None:
         status = result.get("status")
         if status == "succeeded":
-            return True, f"job {job_id} succeeded", False
-        return False, (f"job {job_id} {status} — held; release is "
-                       f"an agent act"), True
+            return True, f"job {job_id} succeeded", "met"
+        return False, (f"job {job_id} {status} — held; a safety "
+                       f"hold: the cycle announces it, and "
+                       f"release past the failure is an agent "
+                       f"act"), "safety"
     standing = job_standing(job_id)
     if standing:
-        return False, f"job {job_id} standing in the queue ({standing})", False
-    return False, (f"job {job_id} not found in the queue's records "
-                   f"— held; release is an agent act"), True
+        return False, (f"job {job_id} standing in the queue "
+                       f"({standing})"), "sequencing"
+    return False, (f"job {job_id} not found in the queue's "
+                   f"records — a relic: the cycle dissolves the "
+                   f"condition"), "relic"
 
 
 # The chain declaration's default stall window, in minutes, when a
@@ -623,10 +670,19 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
     be read); left unset, the set is derived lazily from the
     CLI's own parser the first time a dd entry needs it.
     `conditions` injects the release conditions' evaluated
-    states, {entry_id: (met, text, dead)} as condition_state
+    states, {entry_id: (met, text, kind)} as condition_state
     returns them; an entry carrying a condition whose state is
     unmet is held — named in condition_holds, not a candidate,
-    and never blocking the entries behind it. `broken_routes`
+    and never blocking the entries behind it — except a relic
+    (issue #3173): its ground no longer stands, so the plan
+    names it in dissolutions and judges the entry on its
+    remaining standings; the caller records the dissolution on
+    the entry's record. The plan also composes the cycle's
+    announcements (issue #3173): every safety or gap condition
+    hold and every route hold, entry by entry with its owner —
+    the holds whose only cure is an announcement, carried in
+    the cycle's state in the cycle that finds them standing.
+    `broken_routes`
     injects the routes standing broken, {route: {job, status,
     ...}} as run_cycle computes them; an entry on a broken route,
     or carrying no route declaration at all, is held the same
@@ -653,6 +709,7 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
                 and e.get("status", "staged") == "staged"]
     skips, candidates, condition_holds, route_holds = [], {}, [], []
     board_holds = []
+    dissolutions = []
     chain_candidates, plain_candidates, reservations = {}, {}, []
     for entry in sorted(standing, key=order_key):
         problem = entry_problem(entry)
@@ -671,12 +728,19 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
             skips.append((entry, problem))
             continue
         if condition_of(entry) is not None:
-            met, text, dead = (conditions or {}).get(
+            met, text, kind = (conditions or {}).get(
                 entry["id"], (False, "release condition not evaluated",
-                              False))
+                              "gap"))
             if not met:
-                condition_holds.append((entry, text, dead))
-                continue
+                if kind == "relic":
+                    # The condition's ground no longer stands:
+                    # the cycle dissolves it (the caller records
+                    # the dissolution on the entry's record) and
+                    # the entry is judged on what remains.
+                    dissolutions.append((entry, text))
+                else:
+                    condition_holds.append((entry, text, kind))
+                    continue
         route = entry.get("route")
         if not (isinstance(route, str) and route.strip()):
             route_holds.append((entry, None,
@@ -791,11 +855,27 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
             # class are therefore empty): the standing accounting.
             cpu_dispatch(cpu, 0, 0)
     hold_texts = [f"held: {e['id']} waits on {text}"
-                  for e, text, _dead in condition_holds]
+                  for e, text, _kind in condition_holds]
     hold_texts += [f"route-held: {e['id']} — {text}"
                    for e, _route, text in route_holds]
     hold_texts += [f"board-held: {e['id']} — {text}"
                    for e, text in board_holds]
+    # The announcements (issue #3173): the holds whose only cure
+    # is an announcement — safety and gap condition holds, and
+    # route holds (a broken route, a route-less entry) — each
+    # with the ground named and the entry's owner charged.
+    # Sequencing holds and board holds stand named in their own
+    # state sections, their grounds already stated; they are not
+    # re-announced here.
+    announcements = [
+        {"entry": e["id"], "owner": e.get("issue"), "hold": kind,
+         "ground": text}
+        for e, text, kind in condition_holds
+        if kind in ("safety", "gap")]
+    announcements += [
+        {"entry": e["id"], "owner": e.get("issue"),
+         "hold": "safety", "ground": text}
+        for e, _route, text in route_holds]
     if dispatches:
         why = "dispatched"
     elif not standing:
@@ -809,6 +889,8 @@ def plan_cycle(entries, gpu_pending, gpu_running, cpu_jobs, lane,
             "holds": holds, "condition_holds": condition_holds,
             "route_holds": route_holds, "board_holds": board_holds,
             "hold_texts": hold_texts,
+            "announcements": announcements,
+            "dissolutions": dissolutions,
             "chain_reservations": reservations}
 
 
@@ -1205,15 +1287,36 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
     for entry_id, record in outcome_records.items():
         target = entries_by_id.get(entry_id)
         if target is not None and "outcome" not in target:
-            mutations[entry_id] = {"outcome": record}
+            mutations.setdefault(entry_id, {}).update(
+                {"outcome": record})
             if record["route_broken"]:
                 log_lines.append(
                     f"{now_iso()} route broken: {target.get('route')} "
                     f"(entry {entry_id}, job {record['job']} "
                     f"{record['status']})")
+    # Relic dissolutions (issue #3173): the cycle dissolves a
+    # condition whose ground no longer stands and records the
+    # dissolution on the entry's record — the condition fields
+    # nulled, the dissolution standing beside them. Merged, not
+    # assigned: an entry dissolved and dispatched in the same
+    # cycle carries both records.
+    dissolutions = []
+    for entry, text in plan["dissolutions"]:
+        cond = condition_of(entry)
+        label = (f"entry {cond[1]}" if cond[0] == "entry"
+                 else f"job {cond[1]}")
+        record = {"condition": label, "ground": text,
+                  "at": now_iso()}
+        mutations.setdefault(entry["id"], {}).update({
+            "after_entry": None, "after_job": None,
+            "condition_dissolved": record})
+        dissolutions.append({"entry": entry["id"], **record})
+        log_lines.append(f"{now_iso()} dissolve {entry['id']} "
+                         f"({entry.get('title', '?')}): {text}")
     for entry, reason in plan["skips"]:
-        mutations[entry["id"]] = {"status": "skipped", "skip_reason": reason,
-                                  "skipped_at": now_iso()}
+        mutations.setdefault(entry["id"], {}).update(
+            {"status": "skipped", "skip_reason": reason,
+             "skipped_at": now_iso()})
         log_lines.append(f"{now_iso()} skip {entry['id']} "
                          f"({entry.get('title', '?')}): {reason}")
 
@@ -1222,9 +1325,10 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
         job = build_job(entry, new_job_id(entry["title"]), now_iso())
         dispatched.append({"entry": entry["id"], "job": job["id"],
                            "at": job["created_at"], "lane": lane_name})
-        mutations[entry["id"]] = {"status": "dispatched",
-                                  "dispatched_job_id": job["id"],
-                                  "dispatched_at": job["created_at"]}
+        mutations.setdefault(entry["id"], {}).update(
+            {"status": "dispatched",
+             "dispatched_job_id": job["id"],
+             "dispatched_at": job["created_at"]})
         log_lines.append(f"{now_iso()} dispatch {entry['id']} "
                          f"({entry['title']}) as job {job['id']} "
                          f"({lane_name} lane)")
@@ -1485,8 +1589,11 @@ def run_cycle(queue_root, dry_run=False, script_exists=None,
              "after": (f"entry {e['after_entry']}"
                        if e.get("after_entry") is not None
                        else f"job {e['after_job']}"),
-             "state": text, "dead": dead}
-            for e, text, dead in plan["condition_holds"]],
+             "state": text, "kind": kind,
+             "dead": kind in ("safety", "gap")}
+            for e, text, kind in plan["condition_holds"]],
+        "announcements": plan["announcements"],
+        "dissolutions": dissolutions,
         "route_holds": [
             {"entry": e["id"], "route": route, "state": text}
             for e, route, text in plan["route_holds"]],

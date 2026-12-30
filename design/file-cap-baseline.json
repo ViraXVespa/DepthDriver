@@ -5771,7 +5771,7 @@
   },
   {
     "path": "tools/gpu_feeder.py",
-    "bytes": 71468,
+    "bytes": 77092,
     "raises": [
       {
         "from": null,
@@ -5832,6 +5832,12 @@
         "to": 71468,
         "reason": "DD #2864: the board list's read in the feeder cycle \u2014 the record's normalisation, the freshness bound, the plan's board hold, and the state's board sections; the raise is denominated in design/baseline-growth.d/2864-gpu-feeder-board-hold.json",
         "issue": "#2864"
+      },
+      {
+        "from": 71468,
+        "to": 77092,
+        "reason": "the queue principle (issue #3173): condition_state classifies an unmet release condition as sequencing, safety, relic or the gap, plan_cycle dissolves relics and composes the cycle's announcements, and run_cycle records each dissolution on its entry and publishes the announcements in the feeder's state; the file crosses the cap with the addition and stands recorded",
+        "issue": "#3173"
       }
     ]
   },
