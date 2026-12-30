@@ -1867,7 +1867,7 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 13575,
+    "bytes": 11820,
     "raises": [
       {
         "from": null,
@@ -1886,12 +1886,6 @@
         "to": 11820,
         "reason": "issue #3083: the composite's lay \u2014 a lay that covers the frame exactly lays as the frame, unkeyed",
         "issue": "#3083"
-      },
-      {
-        "from": 11820,
-        "to": 13575,
-        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
-        "issue": "#3076"
       }
     ]
   },
@@ -2409,7 +2403,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 130394,
+    "bytes": 130026,
     "raises": [
       {
         "from": 118368,
@@ -2464,12 +2458,6 @@
         "to": 130026,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
-      },
-      {
-        "from": 130026,
-        "to": 130394,
-        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
-        "issue": "#3076"
       }
     ]
   },
@@ -2519,19 +2507,13 @@
   },
   {
     "path": "depthdriver/imaging/key.py",
-    "bytes": 18887,
+    "bytes": 18506,
     "raises": [
       {
         "from": 17660,
         "to": 18506,
         "reason": "the warm-subject spill cure: the staged keyer reads the plate's hue and limits its spill cut to part-plate pixels (issue #2505)",
         "issue": "#2505"
-      },
-      {
-        "from": 18506,
-        "to": 18887,
-        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
-        "issue": "#3076"
       }
     ]
   },
@@ -3068,19 +3050,13 @@
   },
   {
     "path": "depthdriver/ops/builtin.py",
-    "bytes": 58235,
+    "bytes": 58205,
     "raises": [
       {
         "from": 58134,
         "to": 58210,
         "reason": "recipe chains and review prepare pass the subject's type to Context.for_game (issue #1924)",
         "issue": "#1924"
-      },
-      {
-        "from": 58205,
-        "to": 58235,
-        "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
-        "issue": "#3076"
       }
     ]
   },
