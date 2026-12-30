@@ -106,12 +106,24 @@ TREATMENT_KINDS = {
     "sketch": {"nature": "post", "order": 68},
     "grain": {"nature": "post", "order": 70},
     "negative": {"nature": "post", "order": 75},
+    "rotate": {"nature": "post", "order": 80},
 }
 
 # Which kinds read the row's `look`: a generative kind's look is its
 # target's words; a grade kind's look names a tint. Every other kind
 # reads no look, and the scene check says so when one is written.
 LOOK_KINDS = ("style-shift", "color-grade", "monochrome", "sketch")
+
+# The one kind that reads no strength: a rotate's turn is stated in
+# the row's `degrees` (clockwise, the imaging suite's own convention
+# — its file-level rotate op turns "by an angle in degrees,
+# clockwise"), because a turn has no mix for a strength to state.
+# It stands last in the application order: the turn is of the
+# finished frame, after every kind that treats the picture's
+# content. The scene check judges the form with the look rule's
+# symmetry — a rotate names degrees and no strength, and a degrees
+# value on any other kind is refused.
+DEGREES_KINDS = ("rotate",)
 
 # How a generative treatment's strength is said: the band floors are
 # read top-down, the first whose floor the strength meets. The words
@@ -161,10 +173,13 @@ def panel_treatments(fields: dict | None, panel: str) -> list[dict]:
     `strength` the panel's *effective* strength — a ramp's strength
     interpolated across its span's panels in panel-table order (the
     first panel carries `strength`, the last `strength_to`, the ones
-    between their share of the line). Rows the vocabulary does not
-    hold (an unknown kind, an unnumbered strength) resolve to nothing:
-    `dd check` reports them on the scene, and the composition never
-    speaks or applies a treatment it cannot read."""
+    between their share of the line). A rotate row resolves by its
+    turn instead: its entry carries `degrees` in strength's place,
+    the angle holding constant across its span. Rows the vocabulary
+    does not hold (an unknown kind, an unnumbered strength, a rotate
+    with no degrees) resolve to nothing: `dd check` reports them on
+    the scene, and the composition never speaks or applies a
+    treatment it cannot read."""
     from depthdriver.style.panels import panel_rows
 
     panel_ids = [str(r.get("id") or "") for r in panel_rows(fields) if r.get("id")]
@@ -175,22 +190,31 @@ def panel_treatments(fields: dict | None, panel: str) -> list[dict]:
         if spec is None:
             continue
         strength = _number(row.get("strength"))
-        if strength is None:
+        degrees = _number(row.get("degrees")) if kind in DEGREES_KINDS \
+            else None
+        if kind in DEGREES_KINDS:
+            if degrees is None:
+                continue
+        elif strength is None:
             continue
         targets = _span_panels(fields, row, panel_ids)
         if panel not in targets:
             continue
-        effective = strength
-        far = _number(row.get("strength_to"))
-        if far is not None and len(targets) > 1:
-            share = targets.index(panel) / (len(targets) - 1)
-            effective = strength + (far - strength) * share
-        out.append({"id": str(row.get("id") or ""), "kind": kind,
-                    "nature": spec["nature"],
-                    "layer": str(row.get("layer") or "frame").strip(),
-                    "strength": effective,
-                    "look": str(row.get("look") or "").strip(),
-                    "span": str(row.get("span") or "panel").strip()})
+        entry = {"id": str(row.get("id") or ""), "kind": kind,
+                 "nature": spec["nature"],
+                 "layer": str(row.get("layer") or "frame").strip(),
+                 "look": str(row.get("look") or "").strip(),
+                 "span": str(row.get("span") or "panel").strip()}
+        if kind in DEGREES_KINDS:
+            entry["degrees"] = degrees
+        else:
+            effective = strength
+            far = _number(row.get("strength_to"))
+            if far is not None and len(targets) > 1:
+                share = targets.index(panel) / (len(targets) - 1)
+                effective = strength + (far - strength) * share
+            entry["strength"] = effective
+        out.append(entry)
     return out
 
 
@@ -250,12 +274,20 @@ def post_treatments(fields: dict | None, panel: str) -> list[dict]:
     legs consume it: {id, kind, layer, strength, look, seed} — the
     seed derived from the treatment's id and the panel, so two panels
     under one grain treatment do not share one noise field, and the
-    same panel treated again seeds identically."""
+    same panel treated again seeds identically. A rotate carries its
+    `degrees` in strength's place (see DEGREES_KINDS)."""
     import zlib
 
     picked = [t for t in panel_treatments(fields, panel) if t["nature"] == "post"]
     picked.sort(key=lambda t: TREATMENT_KINDS[t["kind"]]["order"])
-    return [{"id": t["id"], "kind": t["kind"], "layer": t["layer"],
-             "strength": t["strength"], "look": t["look"],
-             "seed": zlib.crc32(f"{t['id']}|{panel}".encode("utf-8"))}
-            for t in picked]
+    out = []
+    for t in picked:
+        entry = {"id": t["id"], "kind": t["kind"], "layer": t["layer"],
+                 "look": t["look"],
+                 "seed": zlib.crc32(f"{t['id']}|{panel}".encode("utf-8"))}
+        if t["kind"] in DEGREES_KINDS:
+            entry["degrees"] = t["degrees"]
+        else:
+            entry["strength"] = t["strength"]
+        out.append(entry)
+    return out
