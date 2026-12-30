@@ -1867,7 +1867,7 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 13575,
+    "bytes": 18526,
     "raises": [
       {
         "from": null,
@@ -1892,6 +1892,12 @@
         "to": 13575,
         "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
         "issue": "#3076"
+      },
+      {
+        "from": 13575,
+        "to": 18526,
+        "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
+        "issue": "#3073"
       }
     ]
   },
@@ -4231,7 +4237,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24423,
+    "bytes": 24467,
     "raises": [
       {
         "from": 22000,
@@ -4268,6 +4274,12 @@
         "to": 24423,
         "reason": "issue #3082: the composite account names the performed treatments at their layers",
         "issue": "#3082"
+      },
+      {
+        "from": 24423,
+        "to": 24467,
+        "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
+        "issue": "#3073"
       }
     ]
   },
@@ -4723,13 +4735,19 @@
   },
   {
     "path": "depthdriver/style/effects.py",
-    "bytes": 11476,
+    "bytes": 11620,
     "raises": [
       {
         "from": null,
         "to": 11476,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
         "issue": "#2897"
+      },
+      {
+        "from": 11476,
+        "to": 11620,
+        "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
+        "issue": "#3073"
       }
     ]
   },

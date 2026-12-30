@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/style/effects.py"
   },
+  "after": [
+    "d4b731657e95444a8f53429997f7bebe8be7a9b83b8037b3a2295507c14043fa"
+  ],
   "entry": {
     "path": "depthdriver/style/effects.py",
     "bytes": 11620,
