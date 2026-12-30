@@ -227,7 +227,7 @@ The full course order within this tier is this list's order; tiers 1–2 above a
 162. tests/unit/test_post_ops.py — never-fired 7 of 7 (a 0, b 0)
 163. tests/unit/test_repeated_work.py — never-fired 7 of 7 (a 0, b 0)
 164. tests/unit/test_smoke_keptrun.py — never-fired 7 of 7 (a 0, b 0)
-165. tests/unit/test_suggest.py — never-fired 7 of 7 (a 0, b 0)
+165. (the tag-suggestions test module — retired with its feature, issue #3139; never-fired 7 of 7 at the anchor, not re-counted)
 166. tests/unit/test_video_batch.py — never-fired 7 of 7 (a 0, b 0)
 167. tests/unit/test_views.py — never-fired 7 of 7 (a 0, b 0)
 168. tests/unit/test_agent_tune.py — never-fired 6 of 6 (a 0, b 0)
@@ -1885,10 +1885,8 @@ Never-fired 7 of 7 occurrences (a 0, b/infra 0, b/test-defect 0). Purpose: Preve
 
 - **KeptRunTests** — 7 tests, never-fired 7 (a 0, b 0). Judges: Prevents: a case's kept-run diagnosis going back to hand assembly — packet, outputs, card and graph hunted down one artefact at a time from wherever they happen to live,… Drift: unchanged since the anchor.
 
-### tests/unit/test_suggest.py
-Never-fired 7 of 7 occurrences (a 0, b/infra 0, b/test-defect 0). Purpose: (no module docstring; the module's tests are grouped by class below) Drift within standing families: unchanged.
-
-- **SuggestTags** — 7 tests, never-fired 7 (a 0, b 0). Judges: Tests over suggest tags (no docstring; from the class name). Drift: unchanged since the anchor.
+### The tag-suggestions tests (retired, issue #3139)
+The module stood at 7 tests (the SuggestTags class), never-fired 7 of 7 at the anchor, judging the tag-suggestions feature. The feature retired whole on the Author's decision (issue #3139) and the module was removed with it; its population leaves the course's count here, in the removing change, as the drift form requires.
 
 ### tests/unit/test_video_batch.py
 Never-fired 7 of 7 occurrences (a 0, b/infra 0, b/test-defect 0). Purpose: Batch video ingest (issue #1082): a manifest, per-item state, resume. Drift within standing families: unchanged.
