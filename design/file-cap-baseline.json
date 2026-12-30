@@ -4812,7 +4812,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 63281,
+    "bytes": 66460,
     "raises": [
       {
         "from": null,
@@ -4927,6 +4927,12 @@
         "to": 63281,
         "reason": "DD #1794 M2: the code-map's Studio row names the new voice surface (voice.py), the routed path the stage's pairs travel",
         "issue": "#1794"
+      },
+      {
+        "from": 63281,
+        "to": 66460,
+        "reason": "issue #2877: the panel composition reads the cast's appearance fields \u2014 appearance_words, the appearance and form-precedence sentences in cast_words, and the design record's passage",
+        "issue": "#2877"
       }
     ]
   },

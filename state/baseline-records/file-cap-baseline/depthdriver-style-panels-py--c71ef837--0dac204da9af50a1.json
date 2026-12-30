@@ -4,6 +4,9 @@
   "key": {
     "path": "depthdriver/style/panels.py"
   },
+  "after": [
+    "cc33ea8dbae4ce6c2b492a500f0f7bbf9f673cdd8c5dcc6eb478118fd2584258"
+  ],
   "entry": {
     "path": "depthdriver/style/panels.py",
     "bytes": 66460,
