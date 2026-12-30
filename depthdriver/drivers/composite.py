@@ -111,9 +111,13 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     """Composite one panel's picture from its declared layers and
     write it to `dest`. Returns the composite's record: its size,
     one laid entry per placement laid (the subject, the art's
-    source, its scale, and where it landed), and the post treatments
-    applied. Raises PanelError, naming every gap, when a declaration
-    the panel makes has no standing art to perform it."""
+    source, its scale, and where it landed), and one treatments
+    entry per post treatment performed (its id, its kind, the
+    layer it stands at — its depth — its strength, and its look
+    where one stands), so a reader of the record can tell what
+    the still contains beyond its lays (issue #3082). Raises
+    PanelError, naming every gap, when a declaration the panel
+    makes has no standing art to perform it."""
     row = panel_comp.panel_row(fields, panel)
     if row is None:
         ids = ", ".join(str(r.get("id")) for r in panel_comp.panel_rows(fields)
@@ -211,4 +215,8 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     imgio.save(base, dest)
     return {"path": dest, "panel": panel, "size": [width, height],
             "laid": laid,
-            "treatments": [t["kind"] for t in posts]}
+            "treatments": [{"id": t["id"], "kind": t["kind"],
+                            "layer": t["layer"],
+                            "strength": t["strength"],
+                            **({"look": t["look"]} if t["look"] else {})}
+                           for t in posts]}
