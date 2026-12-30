@@ -1,0 +1,22 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "tests/unit/test_data_refs.py"
+  },
+  "after": [
+    "d6235d7e33651581a7ef3f77cf72ac25bece279bca06c07504babfaa54b48427"
+  ],
+  "entry": {
+    "path": "tests/unit/test_data_refs.py",
+    "bytes": 125285,
+    "raises": [
+      {
+        "from": null,
+        "to": 125285,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
+      }
+    ]
+  }
+}

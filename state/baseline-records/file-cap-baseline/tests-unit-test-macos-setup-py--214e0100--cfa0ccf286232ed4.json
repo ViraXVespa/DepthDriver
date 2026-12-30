@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_macos_setup.py"
+  },
+  "after": [
+    "70994f3d3aeb362dd2fc334bffcaf5f58dec53fb41fa031f1b9da9901b09d7f5"
+  ],
+  "entry": null
+}

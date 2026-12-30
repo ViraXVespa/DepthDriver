@@ -159,6 +159,7 @@ line.
 | test_mcp | MCP server | `tests/unit/test_mcp.py` |
 | test_mcp_approvals | MCP server | `tests/unit/test_mcp_approvals.py` |
 | test_mcp_client | MCP server | `tests/unit/test_mcp_client.py` |
+| test_mcp_scene_walk | MCP server | `tests/unit/test_mcp_scene_walk.py` |
 | test_mcp_service | MCP server | `tests/unit/test_mcp_service.py` |
 | test_mesh | Mesh | `tests/unit/test_mesh.py` |
 | test_mesh_corroborate | Mesh | `tests/unit/test_mesh_corroborate.py` |
@@ -183,6 +184,7 @@ line.
 | test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
 | test_pictures_registry_legacy | Core store & flow | `tests/unit/test_pictures_registry_legacy.py` |
+| test_platekey | Imaging | `tests/unit/test_platekey.py` |
 | test_platform_tests | Repo tooling | `tests/unit/test_platform_tests.py` |
 | test_post_ops | Ops + Clip | `tests/unit/test_post_ops.py` |
 | test_pose_variants | Drivers | `tests/unit/test_pose_variants.py` |
@@ -289,8 +291,6 @@ line.
 | Suite | Row it proves | The suite's files |
 | --- | --- | --- |
 | app_bundle | Repo tooling | `tools/app_bundle_check.py` |
-| baseline_pawl | Repo tooling | `tools/baseline_pawl.py` |
-| baselines_gr | Repo tooling | `tools/baseline_gr_check.py` |
 | cli_doc | Repo tooling | `tools/cli_doc.py` |
 | code_map | the code-map itself — its verdict judges every row's claims in design/code-map-rows.md | design/code-map-rows.md, read by the carried code-map check |
 | dd_check | Core store & flow | `depthdriver/core/check.py, over tests/fixtures/minigame` |

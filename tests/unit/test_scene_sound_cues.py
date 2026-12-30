@@ -264,6 +264,95 @@ class CueSheet(RootCase):
         self.assertTrue(any("states no length" in n for n in sheet["notes"]))
 
 
+DECLARED_PANELS = [
+    {"id": "open", "description": "The village at dusk, held wide.",
+     "cast": [], "player": "absent",
+     "framing": "wide establishing shot · 5 s · locked"},
+    {"id": "held", "description": "The empty street, still standing.",
+     "cast": [], "player": "absent",
+     "framing": "held wide · 2.5 s · static"},
+    {"id": "close", "description": "The receptionist, arms folded.",
+     "cast": [], "player": "absent",
+     "framing": "close two-shot · 1.5 s · the camera pushes in"},
+]
+DECLARED_BEATS = [
+    {"panel": "open", "speaker": "", "player": False,
+     "lines": [], "cues": ["scene-bed"]},
+    {"panel": "close", "speaker": "", "player": False,
+     "lines": [], "cues": ["door-slam"]},
+]
+
+
+def _sheet(panels, beats=DECLARED_BEATS, sounds=TIMED_SOUNDS):
+    doc = {"sections": {
+        "panels": {"data": {"panels": panels, "sounds": sounds}},
+        "script": {"data": {"beats": beats}}}}
+    return film_comp.scene_cue_sheet(doc, "panels")
+
+
+class CueSheetDeclaredTimeline(unittest.TestCase):
+    """Issue #3116: the sheet's timeline is the scene's declared
+    timeline. A panel row that states no `seconds` field still
+    states its length where its framing declares one — a whole
+    segment that is exactly a number of seconds — and every panel
+    occupies its span in the timeline, clip-asking or not, so a
+    cue standing past an unfilmed panel is timed across the gap.
+    Before this, such a scene compiled with every `at` null: the
+    lengths stood in the rows, in the framing's own segment, and
+    the compile read neither them nor the panels that asked for
+    no clip."""
+
+    def test_lengths_declared_in_the_framing_time_the_sheet(self):
+        sheet = _sheet(DECLARED_PANELS)
+        self.assertEqual(sheet["notes"], [])
+        self.assertEqual(sheet["bed"][0]["at"], 0.0)
+        slam = sheet["cues"][0]
+        self.assertEqual(slam["cue"], "door-slam")
+        # 5 s of "open" and 2.5 s of the unfilmed, cue-less "held"
+        # stand before it: the gap is in the timeline, not out of it.
+        self.assertEqual(slam["at"], 7.5)
+
+    def test_the_seconds_field_stands_over_the_framing(self):
+        panels = [dict(DECLARED_PANELS[0], seconds=3.0),
+                  DECLARED_PANELS[2]]
+        beats = [{"panel": "close", "speaker": "", "player": False,
+                  "lines": [], "cues": ["door-slam"]}]
+        sheet = _sheet(panels, beats=beats)
+        self.assertEqual(sheet["cues"][0]["at"], 3.0)
+
+    def test_a_framing_declaring_two_lengths_declares_none(self):
+        panels = [dict(DECLARED_PANELS[0],
+                       framing="wide · 2 s · turning · 3 s · static"),
+                  DECLARED_PANELS[2]]
+        beats = [{"panel": "close", "speaker": "", "player": False,
+                  "lines": [], "cues": ["door-slam"]}]
+        sheet = _sheet(panels, beats=beats)
+        self.assertIsNone(sheet["cues"][0]["at"])
+        self.assertTrue(any("panel open states no length" in n
+                            for n in sheet["notes"]), sheet["notes"])
+
+    def test_a_zero_length_segment_declares_none(self):
+        panels = [dict(DECLARED_PANELS[0],
+                       framing="wide establishing shot · 0 s · locked"),
+                  DECLARED_PANELS[2]]
+        beats = [{"panel": "close", "speaker": "", "player": False,
+                  "lines": [], "cues": ["door-slam"]}]
+        sheet = _sheet(panels, beats=beats)
+        self.assertIsNone(sheet["cues"][0]["at"])
+
+    def test_framing_seconds_reads_the_segment_whole(self):
+        row = {"framing": "face close-up · 1.5 s · static"}
+        self.assertEqual(film_comp.framing_seconds(row), 1.5)
+        # Prose that merely ends in s, or carries the number inside
+        # a longer segment, declares nothing.
+        self.assertIsNone(film_comp.framing_seconds(
+            {"framing": "behind glass, the street holds"}))
+        self.assertIsNone(film_comp.framing_seconds(
+            {"framing": "a 1.5 s push-in, held"}))
+        self.assertIsNone(film_comp.framing_seconds({}))
+        self.assertIsNone(film_comp.framing_seconds({"framing": None}))
+
+
 class AudioPacketComposition(RootCase):
     """Issue #2840: a bare audio plan on a scene step composes its
     packet from the scene's declared cues — the bed's declaration and

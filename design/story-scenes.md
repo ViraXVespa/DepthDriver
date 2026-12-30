@@ -669,7 +669,7 @@ the pass.
 **Treatments on a scene (issue #2550).** A scene may also author
 *treatments*: named effects over a span of the scene — a style shift,
 chromatic aberration, a colour grade, grain, glitch, monochrome,
-blur, a vignette — recorded as rows of a treatments table on the
+blur, a vignette, a sketch — recorded as rows of a treatments table on the
 panels step. A row names its kind, the layer it acts on (the frame
 composite, or the environment, subject or detail layer — treatments
 are per-layer, the way locks are), its strength, the span it covers

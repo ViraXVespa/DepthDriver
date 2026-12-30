@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_storage_backends.py"
+  },
+  "after": [
+    "b65083678840cc287c06dd338b008cc48f15d64a020bc982fddf98f3e3258b13"
+  ],
+  "entry": null
+}

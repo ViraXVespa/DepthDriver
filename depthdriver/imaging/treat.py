@@ -28,6 +28,12 @@ The kinds and their terms:
   form cannot speak.
 - ``posterise`` — each channel quantised to a count of levels
   that shrinks as strength grows, down to two at full strength.
+- ``sketch`` — the pencil register (issue #3084): the picture's
+  luminance colour-dodged against its own inverted, blurred
+  luminance, so line work darkens where the tones turn and flat
+  fields stand as paper; mixed in by strength and multiplied by
+  the paper tint its look names (the monochrome form — unnamed
+  is untinted paper).
 - ``negative`` — the frame inverted, mixed in by strength: at
   full strength every value stands at its complement.
 - ``vignette`` — a radial darkening that starts past the frame's
@@ -70,7 +76,7 @@ from depthdriver.style.treatments import DEFAULT_TINT, GRADE_TINTS
 
 POST_KINDS = ("blur", "chromatic-aberration", "glitch", "block-glitch",
               "vignette", "color-grade", "monochrome", "posterise",
-              "negative", "grain")
+              "sketch", "negative", "grain")
 
 
 def _check(kind: str, strength: float) -> None:
@@ -149,6 +155,20 @@ def _block_glitch(arr: np.ndarray, strength: float, seed: int) -> np.ndarray:
     return out
 
 
+def _sketch(rgb: Image.Image, strength: float, look: str) -> np.ndarray:
+    grey = rgb.convert("L")
+    w, h = grey.size
+    blurred = Image.eval(grey, lambda v: 255 - v).filter(
+        ImageFilter.GaussianBlur(radius=max(1.0, min(w, h) / 64.0)))
+    tone = np.asarray(grey).astype(np.float32)
+    shade = np.asarray(blurred).astype(np.float32)
+    paper = np.clip(tone * 255.0 / np.maximum(255.0 - shade, 1.0), 0.0, 255.0)
+    tint = np.array(_tint(look) if str(look or "").strip() else (1.0, 1.0, 1.0),
+                    dtype=np.float32)
+    out = np.asarray(rgb).astype(np.float32)
+    return out * (1.0 - strength) + (paper[..., None] * tint) * strength
+
+
 def _posterise(arr: np.ndarray, strength: float) -> np.ndarray:
     levels = max(2, int(round(256 * (1.0 - strength) ** 2)))
     return np.floor(arr / 255.0 * (levels - 1) + 0.5) / (levels - 1) * 255.0
@@ -170,12 +190,14 @@ def treat_rgb(arr: np.ndarray, kind: str, strength: float, *,
     strength = float(strength)
     if strength == 0.0:
         return arr
-    if kind in ("blur", "chromatic-aberration"):
+    if kind in ("blur", "chromatic-aberration", "sketch"):
         im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
         if kind == "blur":
             im = im.filter(ImageFilter.GaussianBlur(radius=strength * 6.0))
-        else:
+        elif kind == "chromatic-aberration":
             im = _aberration(im, strength)
+        else:
+            return _sketch(im, strength, look)
         return np.asarray(im).astype(np.float32)
     out = arr.astype(np.float32)
     if kind == "glitch":

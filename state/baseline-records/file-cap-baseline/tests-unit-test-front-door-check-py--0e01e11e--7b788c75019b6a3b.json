@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_front_door_check.py"
+  },
+  "after": [
+    "43e2d0c2a55a4a29bf34897a596a3a5da9dbb352fa040820571c631c222dd7f1"
+  ],
+  "entry": null
+}

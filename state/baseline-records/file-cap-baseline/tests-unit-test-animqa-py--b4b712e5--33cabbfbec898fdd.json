@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_animqa.py"
+  },
+  "after": [
+    "fc91cf6e94e4047769bd93514117a669b86ab783924f03e745c84070c22f70f6"
+  ],
+  "entry": null
+}

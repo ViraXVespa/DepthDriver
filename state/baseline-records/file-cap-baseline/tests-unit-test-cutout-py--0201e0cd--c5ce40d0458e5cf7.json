@@ -1,0 +1,11 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "remove",
+  "key": {
+    "path": "tests/unit/test_cutout.py"
+  },
+  "after": [
+    "d2b8caf922dd6ae8a3ed76195a615e9fe18fd4da166015ca7b951f93d1d56a47"
+  ],
+  "entry": null
+}

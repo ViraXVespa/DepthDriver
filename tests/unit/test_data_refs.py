@@ -9,6 +9,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
+from PIL import Image, ImageDraw
+
 from depthdriver import clip, video_ingest
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate as validate_schema
@@ -475,6 +478,71 @@ class Plates(RefsBase):
         doc = plate_ref(self.store, "hero", "hero", "sprite.png", plate=False)
         self.assertNotIn("kind", doc["refs"]["pool"][-1])
         self.assertEqual(plate_entries(self.store, "hero", "hero"), [])
+
+    def sheet_crop_pic(self, name: str) -> Path:
+        """A real PNG in the sheet crop's shape (#3081): a figure on
+        white with the sheet's rule bar above it and the sheet's
+        white between its legs."""
+        im = Image.new("RGB", (120, 220), (255, 255, 255))
+        dr = ImageDraw.Draw(im)
+        dr.rectangle([0, 2, 119, 5], fill=(22, 20, 57))
+        dr.ellipse([45, 14, 75, 48], fill=(240, 200, 160))
+        dr.rectangle([38, 44, 82, 110], outline=(40, 60, 160), width=5)
+        dr.rectangle([43, 49, 77, 105], fill=(255, 255, 255))
+        dr.rectangle([40, 108, 56, 196], fill=(40, 60, 160))
+        dr.rectangle([64, 108, 80, 196], fill=(40, 60, 160))
+        dr.rectangle([38, 194, 57, 214], fill=(20, 20, 20))
+        dr.rectangle([63, 194, 82, 214], fill=(20, 20, 20))
+        path = self.outside / name
+        im.save(path)
+        return path
+
+    def test_a_sheet_crop_plate_is_keyed_at_filing(self):
+        doc = add_ref(self.store, "hero", "hero", self.sheet_crop_pic("crop.png"),
+                      plate=True)
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual(entry["keying"]["form"], "keyed")
+        self.assertTrue(entry["keying"]["dropped"])
+        filed = np.asarray(Image.open(self.game.content / entry["path"]).convert("RGBA")).astype(int)
+        opaque = filed[filed[..., 3] > 0][:, :3]
+        bar = (np.abs(opaque - np.array([22, 20, 57])).sum(axis=1) < 30)
+        self.assertEqual(int(bar.sum()), 0, "the crop bar stands in the filed plate")
+        magenta = (np.abs(filed[..., :3] - np.array([255, 0, 255])).sum(axis=2) == 0)
+        self.assertTrue(magenta.any(), "the cleared ground does not stand magenta")
+
+    def test_a_saturated_ground_plate_files_clean_and_unchanged(self):
+        im = Image.new("RGB", (100, 160), (255, 0, 255))
+        dr = ImageDraw.Draw(im)
+        dr.ellipse([35, 10, 65, 40], fill=(240, 200, 160))
+        dr.rectangle([30, 40, 70, 100], fill=(40, 60, 160))
+        dr.rectangle([34, 100, 47, 140], fill=(40, 60, 160))
+        dr.rectangle([53, 100, 66, 140], fill=(40, 60, 160))
+        src = self.outside / "generated.png"
+        im.save(src)
+        doc = add_ref(self.store, "hero", "hero", src, plate=True)
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual(entry["keying"]["form"], "clean")
+        self.assertEqual((self.game.content / entry["path"]).read_bytes(),
+                         src.read_bytes())
+
+    def test_marking_a_standing_entry_keys_it(self):
+        add_ref(self.store, "hero", "hero", self.sheet_crop_pic("crop.png"))
+        doc = plate_ref(self.store, "hero", "hero", "crop.png")
+        entry = doc["refs"]["pool"][-1]
+        self.assertEqual(entry["keying"]["form"], "keyed")
+        filed = np.asarray(Image.open(self.game.content / entry["path"]).convert("RGBA")).astype(int)
+        opaque = filed[filed[..., 3] > 0][:, :3]
+        bar = (np.abs(opaque - np.array([22, 20, 57])).sum(axis=1) < 30)
+        self.assertEqual(int(bar.sum()), 0)
+        doc = plate_ref(self.store, "hero", "hero", "crop.png", plate=False)
+        self.assertNotIn("keying", doc["refs"]["pool"][-1])
+
+    def test_a_non_picture_plate_filing_carries_no_keying_account(self):
+        # The record's-word contract stands: a filing whose bytes do
+        # not decode as a picture files as it always did, unkeyed and
+        # unaccounted — registration never refuses on keying.
+        doc = add_ref(self.store, "hero", "hero", self.pic("plate.png"), plate=True)
+        self.assertNotIn("keying", doc["refs"]["pool"][-1])
 
     def test_plates_for_form_reads_the_form_tag(self):
         add_ref(self.store, "hero", "hero", self.pic("chibi.png"),

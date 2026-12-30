@@ -1,13 +1,19 @@
 [
   {
     "path": "AGENTS.md",
-    "bytes": 8145,
+    "bytes": 8238,
     "raises": [
       {
         "from": null,
         "to": 8145,
         "reason": "DD #3035: the macos-6gb profile, its one-step setup and its documentation",
         "issue": "#3035"
+      },
+      {
+        "from": 8145,
+        "to": 8238,
+        "reason": "DD #3167: the local gates' size legs stand down; the restated surfaces grew in the restatement",
+        "issue": "#3167"
       }
     ]
   },
@@ -277,7 +283,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22186,
+    "bytes": 22319,
     "raises": [
       {
         "from": null,
@@ -374,6 +380,12 @@
         "to": 22296,
         "reason": "Merge-up union: the merged tree's generated renders measure above either landing's recorded claim; the raise records the merged measurement.",
         "issue": "#3114"
+      },
+      {
+        "from": 22186,
+        "to": 22319,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
       }
     ]
   },
@@ -535,7 +547,7 @@
   },
   {
     "path": "design/mcp-server.md",
-    "bytes": 82893,
+    "bytes": 83358,
     "raises": [
       {
         "from": 99404,
@@ -776,6 +788,12 @@
         "to": 83172,
         "reason": "DD #3041: fixes from the sprite trial",
         "issue": "#3041"
+      },
+      {
+        "from": 82893,
+        "to": 83358,
+        "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
+        "issue": "#3081"
       }
     ]
   },
@@ -797,7 +815,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 57228,
+    "bytes": 57238,
     "raises": [
       {
         "from": 20357,
@@ -912,6 +930,12 @@
         "to": 57228,
         "reason": "issue #2877: the panel composition reads the cast's appearance fields \u2014 appearance_words, the appearance and form-precedence sentences in cast_words, and the design record's passage",
         "issue": "#2877"
+      },
+      {
+        "from": 57228,
+        "to": 57238,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
@@ -983,7 +1007,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21700,
+    "bytes": 21712,
     "raises": [
       {
         "from": null,
@@ -1308,6 +1332,18 @@
         "to": 21760,
         "reason": "DD #2958: the suite record names the declared-contents judge's module (tests/unit/test_smoke_contents_judge.py)",
         "issue": "#2958"
+      },
+      {
+        "from": 21577,
+        "to": 21652,
+        "reason": "the suite record names the new unit module test_mcp_scene_walk (issue #3075): the story-scene specimen's line in the Unit section, as the SuiteMapAgreement pin requires in the same change that adds the module (the board's test (0) shard named its absence; cured inside PR #3170)",
+        "issue": "#3075"
+      },
+      {
+        "from": 21652,
+        "to": 21712,
+        "reason": "Merge-up union at DD #3081's landing: the merged suite record carries every side's rows \u2014 DD #3075's test_mcp_scene_walk line and this change's test_platekey line \u2014 restated over the merged tree at its merged measurement",
+        "issue": "#3081"
       }
     ]
   },
@@ -1967,7 +2003,7 @@
   },
   {
     "path": "protocol/worker-discipline.md",
-    "bytes": 22819,
+    "bytes": 22990,
     "raises": [
       {
         "from": null,
@@ -2040,6 +2076,12 @@
         "to": 22819,
         "reason": "issue #3095: the settlement restatement grows the protocol \u2014 the landing bullets restated to the machinery-composed form, the gate section carrying the at-the-tip judgment and the engagement",
         "issue": "#3095"
+      },
+      {
+        "from": 22819,
+        "to": 22990,
+        "reason": "DD #3167: the local gates' size legs stand down; the restated surfaces grew in the restatement",
+        "issue": "#3167"
       }
     ]
   },

@@ -40,6 +40,21 @@ workflows are the catalogue's own). The agent route's declaration is
 the project's, written at setup in the game's ``[generation]``
 section; an agent backend with no declaration holds none, and every
 step it is asked to run names the missing declaration.
+
+A backend also declares whether its execution surface takes the
+composed **negative** as a parameter of its own
+(`negative_parameter`). The local route's workflows do — the negative
+fills the graph's negative encode. The agent route's answering
+surface takes prompt, images and size, and no negative: a negative
+carried to it as its own field was composed, carried, and silently
+discarded at the answer step (issue #2891). `negative_delivery` is
+the delivery every portable form of the plan passes through: on a
+route that takes no negative parameter, the composed negative is
+folded into the prompt as its final sentence — the whole list, once,
+as exclusions — and a `negative_delivery` record on the request or
+packet names the fold; a run whose prompt stands empty has no
+carrier for the fold, and the record names the drop instead. A
+composed field never stands silently write-only.
 """
 from __future__ import annotations
 
@@ -164,6 +179,43 @@ def required_capabilities(plan) -> list[str]:
     return [c for c in CAPABILITIES if c in needed]
 
 
+def negative_delivery(prompt, negative, backend) -> tuple[str, dict | None]:
+    """The composed negative's delivery to one route (issue #2891):
+    (the prompt as it travels, the delivery record or None).
+
+    A route that takes the negative as a parameter of its own (the
+    local route's workflows) receives it as itself, and no record
+    stands. A route that takes none — the agent route's answering
+    surface is prompt, images and size — receives it folded into the
+    prompt as its final sentence, the whole composed list stated once
+    as exclusions, and the record names the fold beside the `negative`
+    field, which stands as the record of what was composed. A run
+    whose prompt stands empty has no carrier for the fold on such a
+    route: the negative is not carried, and the record names the drop
+    — a field never stands silently write-only."""
+    if backend is None or getattr(backend, "negative_parameter", False):
+        return prompt, None
+    neg = str(negative or "").strip()
+    if not neg:
+        return prompt, None
+    words = str(prompt or "")
+    if not words.strip():
+        return prompt, {"form": "not carried", "backend": backend.id,
+                        "note": (f"the {backend.id} route takes no negative "
+                                 f"parameter and this run's prompt stands "
+                                 f"empty, so the composed negative has no "
+                                 f"carrier on this route: its exclusions are "
+                                 f"dropped, and this record is their naming")}
+    sentence = f"Exclude: {neg.rstrip('.')}."
+    head = words.rstrip()
+    sep = " " if head.endswith((".", "!", "?")) else ". "
+    return head + sep + sentence, {
+        "form": "folded into the prompt", "backend": backend.id,
+        "note": (f"the {backend.id} route takes no negative parameter, so "
+                 f"the composed negative rides in the prompt as its final "
+                 f"sentence; the negative field stands as its record")}
+
+
 def panel_identity(plan) -> str | None:
     """A plan's panel identity, as the step request carries it: a
     panels step's run names its panel row on the request itself
@@ -178,11 +230,19 @@ def panel_identity(plan) -> str | None:
 
 
 def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
-                      mesh: Path | None = None, mask: Path | None = None) -> dict:
+                      mesh: Path | None = None, mask: Path | None = None,
+                      backend: "Backend | None" = None) -> dict:
     """One planned run as the step request every backend receives: the
     plan's portable parts, declared against its local cargo the way
     the MCP prompt packet declares them (issue #2063). The filled
     ComfyUI graph is the local route's own and never travels.
+
+    `backend` is the route the request is composed for: the composed
+    negative passes through `negative_delivery` for it (issue #2891),
+    so a route that takes no negative parameter receives the
+    exclusions folded into the request's prompt, with the delivery
+    named on the request. No backend named: the words stand as
+    composed, the caller's own statement to make.
 
     References are the picture files the run is fed (the plan's
     uploads, in feed order), each enriched with its role record from
@@ -212,11 +272,15 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
     size = None
     if used.get("width") is not None and used.get("height") is not None:
         size = {"width": int(used["width"]), "height": int(used["height"])}
+    prompt_words = plan.sent.get("prompt", plan.composed.get("prompt", ""))
+    negative_words = plan.sent.get("negative", plan.composed.get("negative", ""))
+    prompt_words, delivery = negative_delivery(prompt_words, negative_words,
+                                               backend)
     request = {"schema": REQUEST_SCHEMA,
                "subject": subject, "type": type_id, "step": step,
                "kind": plan.workflow["kind"], "workflow": plan.workflow["id"],
-               "prompt": plan.sent.get("prompt", plan.composed.get("prompt", "")),
-               "negative": plan.sent.get("negative", plan.composed.get("negative", "")),
+               "prompt": prompt_words,
+               "negative": negative_words,
                "references": references,
                "size": size,
                "seed": used.get("seed"),
@@ -224,6 +288,8 @@ def request_from_plan(plan, *, type_id: str, step: str, subject: str | None,
                "makes": makes_for(plan.workflow["kind"]),
                "settings": {k: v for k, v in used.items() if k != "seed"},
                "warnings": list(plan.warnings)}
+    if delivery:
+        request["negative_delivery"] = delivery
     if plan.composed.get("scoped"):
         request["scoped"] = plan.composed["scoped"]
     if getattr(plan, "look", None):
@@ -246,11 +312,16 @@ class Backend:
     """One execution route. `capabilities` is the frozenset the route
     declares it holds, or None for a route that satisfies every step
     by construction (the local route: its workflows are the
-    catalogue's own)."""
+    catalogue's own). `negative_parameter` declares whether the
+    route's execution surface takes the composed negative as a
+    parameter of its own (issue #2891): a route that has not declared
+    it is treated as taking none, so its requests and packets carry
+    the negative folded and named, never silently dropped."""
 
     id = ""
     label = ""
     capabilities: frozenset | None = frozenset()
+    negative_parameter = False
 
     def missing(self, plan) -> list[str]:
         """The capabilities this step requires that the route does not
@@ -284,6 +355,7 @@ class ComfyBackend(Backend):
     id = "comfyui"
     label = "ComfyUI (the local route)"
     capabilities = None
+    negative_parameter = True
 
     def __init__(self, client=None) -> None:
         self.client = client
@@ -416,6 +488,19 @@ class AgentBackend(Backend):
             "your route carries a cost>\"} — or answer through DepthDriver "
             "(dd run-answer, the MCP generate_answer). DepthDriver files the "
             "artifacts and writes the step record itself." + panel_words)
+        delivery = request.get("negative_delivery") or {}
+        if delivery.get("form") == "folded into the prompt":
+            request["answer"] += (
+                " The prompt's final sentence (Exclude: …) is the run's "
+                "composed negative, folded in because your generation "
+                "surface takes no negative parameter; the request's "
+                "negative field stands as its record.")
+        elif delivery.get("form") == "not carried":
+            request["answer"] += (
+                " The request's composed negative could not be carried: "
+                "your surface takes no negative parameter and the prompt "
+                "stands empty — the drop stands named in the request's "
+                "negative_delivery record.")
         request["answer"] += (
             " If your tools refuse the request — a safety check or any "
             "refusal on your side — answer the refusal instead: write "

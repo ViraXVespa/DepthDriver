@@ -226,6 +226,52 @@ def row_seconds(row: dict) -> float | None:
     return seconds if seconds > 0 else None
 
 
+def framing_seconds(row: dict) -> float | None:
+    """The length a panel row's framing declares, or None (issue
+    #3116): the storyboard flow's authored rows state the length
+    inside the framing, as one whole ·-separated segment that is
+    exactly a number of seconds and nothing else ("… · 1.5 s · …").
+    Exactly one such segment, more than none, is a length the
+    compile can stand behind; a framing carrying none — or carrying
+    the shape twice over, two lengths and no way to choose — declares
+    no length here. The framing's remaining words are the author's
+    own, spoken in the panel's packet; only the declared segment is
+    read as data, and only whole."""
+    framing = (row or {}).get("framing")
+    if not isinstance(framing, str):
+        return None
+    found: list[float] = []
+    for segment in framing.split("·"):
+        text = segment.strip()
+        if not text.endswith("s"):
+            continue
+        try:
+            seconds = float(text[:-1].strip())
+        except ValueError:
+            continue
+        found.append(seconds)
+    if len(found) != 1 or found[0] <= 0:
+        return None
+    return found[0]
+
+
+def panel_length(row: dict) -> float | None:
+    """A panel row's length for the cue sheet's declared timeline
+    (issue #3116): the row's stated `seconds` first — the row's
+    timing, the designed carriage (issue #2540), standing over any
+    other statement the way it stands over the run's length — and
+    where the row states none, the length its framing declares
+    (framing_seconds). None where neither stands. The film leg's
+    own length read stands untouched by this one: a segment's
+    length is an execution read, with the run's length as its
+    designed fallback; the sheet's timeline is the scene as
+    authored, and reads what the authoring declared."""
+    stated = row_seconds(row)
+    if stated is not None:
+        return stated
+    return framing_seconds(row)
+
+
 def panel_picture(doc: dict, root, step: str, panel: str) -> dict | None:
     """The panel's approved picture, as {path, kept, step} — the row a
     clip starts from.
@@ -540,10 +586,15 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
 
     The timestamp is the compile's own arithmetic: the start of the
     panel the beat plays on, summing the authored lengths of the
-    clip-asking panels before it in table order. Where a panel before
-    it states no length the compile can stand behind, no time is
-    invented: the cue's `at` stands None and the sheet's notes name
-    the panel whose length is unstated. Cues the scene declares under
+    panels before it in table order — every panel, clip-asking or
+    not, because the sheet's timeline is the scene's declared
+    timeline, and a panel the film has not reached yet still
+    occupies its span in it, gaps included (issue #3116). A panel's
+    length is panel_length's read: its stated `seconds`, or the
+    length its framing declares where it states none. Where a panel
+    before it states no length the compile can stand behind, no time
+    is invented: the cue's `at` stands None and the sheet's notes
+    name the panel whose length is unstated. Cues the scene declares under
     the bed class stand apart in the sheet's `bed` — the bed is the
     one declaration a renderer lays under everything, not a cue at a
     moment. A cue a beat names that the scene does not declare is
@@ -563,20 +614,23 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
     starts: dict[str, float | None] = {}
     at = 0.0
     timed = True
+    unstated: str | None = None
     for row in panel_comp.panel_rows(fields):
         pid = str(row.get("id") or "")
-        if not pid or not row_wants_clip(row):
+        if not pid:
             continue
         starts[pid] = round(at, 3) if timed else None
-        secs = row_seconds(row)
+        secs = panel_length(row)
         if secs is None:
             timed = False
+            if unstated is None:
+                unstated = pid
         else:
             at += secs
     cues: list[dict] = []
     bed: list[dict] = []
     notes: list[str] = []
-    named_untimed: set[str] = set()
+    untimed_named = False
     current = ""
     for place, beat in enumerate(_beat_rows(doc), start=1):
         named = str(beat.get("panel") or "").strip()
@@ -602,11 +656,12 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
                 str(row.get("class") or "") or sound_classes.default_key())
             if stated:
                 cue["stated"] = stated
-            if cue["at"] is None and current and current not in named_untimed:
-                named_untimed.add(current)
-                notes.append(f"panel {current} states no length the compile "
-                             f"can stand behind, so the cues on it carry no "
-                             f"timestamp — their place is their panel and beat")
+            if cue["at"] is None and current and not untimed_named:
+                untimed_named = True
+                notes.append(f"panel {unstated or current} states no length "
+                             f"the compile can stand behind, so no cue at "
+                             f"or after it carries a timestamp — their "
+                             f"place is their panel and beat")
             (bed if cue.get("class") == "bed" else cues).append(cue)
     return {"cues": cues, "bed": bed, "notes": notes}
 
