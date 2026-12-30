@@ -995,7 +995,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21700,
+    "bytes": 21760,
     "raises": [
       {
         "from": null,
@@ -1320,6 +1320,12 @@
         "to": 21760,
         "reason": "DD #2958: the suite record names the declared-contents judge's module (tests/unit/test_smoke_contents_judge.py)",
         "issue": "#2958"
+      },
+      {
+        "from": 21700,
+        "to": 21760,
+        "reason": "issue #3081: the suite map's unit section names test_platekey, the plate keying pass's module",
+        "issue": "#3081"
       }
     ]
   },
