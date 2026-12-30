@@ -394,7 +394,12 @@ class ConditionTests(FeederCase):
     predecessor's success promotes itself when that job completes
     — no agent act in the path — and a hold is a named wait in the
     feeder's own state, never a block on the entries behind it and
-    never a guess past a failure."""
+    never a guess past a failure. Under the queue principle
+    (issue #3173) the holds stand in the taxonomy's forms: a live
+    wait is sequencing (the cycle releases it), a dead condition
+    over a failure is a safety hold (the cycle announces it; the
+    gating stands), and a condition whose ground is gone is a
+    relic (the cycle dissolves it, recorded on the entry)."""
 
     def job_result(self, job_id, status):
         (self.root / "done" / f"{job_id}.result.json").write_text(
@@ -416,6 +421,9 @@ class ConditionTests(FeederCase):
         self.assertIn("not yet dispatched",
                       state["condition_holds"][0]["state"])
         self.assertFalse(state["condition_holds"][0]["dead"])
+        self.assertEqual(state["condition_holds"][0]["kind"],
+                         "sequencing")
+        self.assertEqual(state["announcements"], [])
         # The runner finishes the predecessor's job, successfully.
         pred_job = jobs[0]["id"]
         (self.root / "pending" / f"{pred_job}.json").unlink()
@@ -449,8 +457,17 @@ class ConditionTests(FeederCase):
         hold = state["condition_holds"][0]
         self.assertEqual(hold["entry"], "succ")
         self.assertTrue(hold["dead"])
+        self.assertEqual(hold["kind"], "safety")
         self.assertIn("failed", hold["state"])
         self.assertIn("agent act", hold["state"])
+        # The safety hold announces itself in the same cycle:
+        # the entry, its owner, the ground.
+        self.assertEqual(len(state["announcements"]), 1)
+        note = state["announcements"][0]
+        self.assertEqual(note["entry"], "succ")
+        self.assertEqual(note["owner"], "DepthDriver#797")
+        self.assertEqual(note["hold"], "safety")
+        self.assertIn("failed", note["ground"])
         by_id = {e["id"]: e for e in self.registry()}
         self.assertEqual(by_id["succ"]["status"], "staged")
 
@@ -472,21 +489,45 @@ class ConditionTests(FeederCase):
         unmet = entry("unmet", after_job="job-gone", priority=9)
         self.stage([met, unmet])
         state = self.cycle()
+        # The met condition releases its entry; the gone job's
+        # condition is a relic — dissolved in the same cycle, so
+        # its entry dispatches too, first by plan order.
+        self.assertEqual([j["feeder_entry"] for j in self.pending_jobs()],
+                         ["unmet"])
+        self.assertEqual(state["condition_holds"], [])
+        self.assertEqual(len(state["dissolutions"]), 1)
+        self.assertEqual(state["dissolutions"][0]["entry"], "unmet")
+        self.assertIn("not found", state["dissolutions"][0]["ground"])
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertIsNone(by_id["unmet"]["after_job"])
+        self.assertIn("condition_dissolved", by_id["unmet"])
+        # The runner takes the dissolved entry's job; the met
+        # entry dispatches on the next cycle.
+        for p in (self.root / "pending").glob("*.json"):
+            p.unlink()
+        self.cycle()
         self.assertEqual([j["feeder_entry"] for j in self.pending_jobs()],
                          ["met"])
-        hold = state["condition_holds"][0]
-        self.assertEqual(hold["entry"], "unmet")
-        self.assertTrue(hold["dead"])
-        self.assertIn("not found", hold["state"])
 
-    def test_withdrawn_predecessor_holds_dead(self):
+    def test_withdrawn_predecessor_dissolves_as_relic(self):
         pred = entry("pred", status="withdrawn")
         succ = entry("succ", after_entry="pred")
         self.stage([pred, succ])
         state = self.cycle()
-        self.assertEqual(self.pending_jobs(), [])
-        self.assertTrue(state["condition_holds"][0]["dead"])
-        self.assertIn("withdrawn", state["condition_holds"][0]["state"])
+        # The withdrawn predecessor's condition is a relic: the
+        # cycle dissolves it and the successor starts in the
+        # same cycle — no agent act in the path.
+        self.assertEqual([j["feeder_entry"] for j in self.pending_jobs()],
+                         ["succ"])
+        self.assertEqual(state["condition_holds"], [])
+        self.assertEqual(state["dissolutions"][0]["entry"], "succ")
+        self.assertIn("withdrawn", state["dissolutions"][0]["ground"])
+        by_id = {e["id"]: e for e in self.registry()}
+        self.assertEqual(by_id["succ"]["status"], "dispatched")
+        self.assertIsNone(by_id["succ"]["after_entry"])
+        record = by_id["succ"]["condition_dissolved"]
+        self.assertEqual(record["condition"], "entry pred")
+        self.assertIn("withdrawn", record["ground"])
 
     def test_both_conditions_is_skipped_named(self):
         bad = entry("bad", after_entry="pred", after_job="job-x")
@@ -514,6 +555,99 @@ class ConditionTests(FeederCase):
         self.assertEqual(self.registry()[0]["status"], "skipped")
         self.assertIn("names the entry itself",
                       self.registry()[0]["skip_reason"])
+
+
+class PrincipleTests(FeederCase):
+    """The queue's default motion is forward (issue #3173): a
+    hold the cycle cannot release is never silent — a safety
+    hold and the gap form announce themselves to the entry's
+    owner in the state's announcements, in every cycle that
+    finds them standing, and keep gating; a relic dissolves.
+    The specimens run on scratch queue state, as every test in
+    this file does."""
+
+    def job_result(self, job_id, status):
+        (self.root / "done" / f"{job_id}.result.json").write_text(
+            json.dumps({"id": job_id, "status": status}),
+            encoding="utf-8")
+
+    def test_safety_hold_announced_every_cycle_never_released(self):
+        pred = entry("pred", priority=5,
+                     staged_at="2026-12-14T09:00:00-06:00")
+        succ = entry("succ", priority=9, after_entry="pred",
+                     staged_at="2026-12-14T09:05:00-06:00")
+        self.stage([pred, succ])
+        self.cycle()
+        pred_job = self.pending_jobs()[0]["id"]
+        (self.root / "pending" / f"{pred_job}.json").unlink()
+        self.job_result(pred_job, "failed")
+        for _ in range(2):
+            state = self.cycle()
+            self.assertEqual(self.pending_jobs(), [])
+            self.assertEqual(len(state["announcements"]), 1)
+            note = state["announcements"][0]
+            self.assertEqual(note["entry"], "succ")
+            self.assertEqual(note["owner"], "DepthDriver#797")
+            self.assertEqual(note["hold"], "safety")
+            self.assertIn("failed", note["ground"])
+            by_id = {e["id"]: e for e in self.registry()}
+            self.assertEqual(by_id["succ"]["status"], "staged")
+            self.assertEqual(by_id["succ"]["after_entry"], "pred")
+
+    def test_gap_hold_announced_and_never_released(self):
+        # The predecessor stands dispatched without a job id:
+        # its course can be neither proved nor cleared.
+        pred = entry("pred", status="dispatched")
+        succ = entry("succ", after_entry="pred")
+        self.stage([pred, succ])
+        for _ in range(2):
+            state = self.cycle()
+            self.assertEqual(self.pending_jobs(), [])
+            hold = state["condition_holds"][0]
+            self.assertEqual(hold["entry"], "succ")
+            self.assertEqual(hold["kind"], "gap")
+            self.assertTrue(hold["dead"])
+            note = state["announcements"][0]
+            self.assertEqual(note["entry"], "succ")
+            self.assertEqual(note["hold"], "gap")
+            self.assertIn("without a job id", note["ground"])
+            by_id = {e["id"]: e for e in self.registry()}
+            self.assertEqual(by_id["succ"]["status"], "staged")
+
+    def test_broken_route_hold_is_announced(self):
+        a1 = entry("a1", priority=9, route="route-a")
+        self.stage([a1])
+        self.cycle()
+        a_job = self.pending_jobs()[0]
+        (self.root / "pending" / f"{a_job['id']}.json").unlink()
+        (self.root / "done" / f"{a_job['id']}.job.json").write_text(
+            json.dumps(a_job), encoding="utf-8")
+        (self.root / "done" / f"{a_job['id']}.result.json").write_text(
+            json.dumps({"id": a_job["id"], "status": "failed",
+                        "finished_at": "2026-12-14T11:00:00-06:00"}),
+            encoding="utf-8")
+        entries = self.registry()
+        entries.append(entry("a2", priority=8, route="route-a",
+                             staged_at="2026-12-14T10:30:00-06:00"))
+        self.stage(entries)
+        state = self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        notes = [n for n in state["announcements"]
+                 if n["entry"] == "a2"]
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]["hold"], "safety")
+        self.assertEqual(notes[0]["owner"], "DepthDriver#797")
+        self.assertIn("route route-a broken", notes[0]["ground"])
+
+    def test_routeless_entry_is_announced(self):
+        self.stage([entry("noroute", route=None)])
+        state = self.cycle()
+        self.assertEqual(self.pending_jobs(), [])
+        self.assertEqual(len(state["announcements"]), 1)
+        note = state["announcements"][0]
+        self.assertEqual(note["entry"], "noroute")
+        self.assertEqual(note["hold"], "safety")
+        self.assertIn("route not declared", note["ground"])
 
 
 class RouteTests(FeederCase):
