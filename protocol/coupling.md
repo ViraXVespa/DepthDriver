@@ -1,12 +1,79 @@
 # The coupling pattern — coupled repos as live trees
 
 **Status: settled** (DepthDriver #2112, with the GameRight companion
-PR; the Author's brief of 2026-12-15). This is the house pattern:
+PR; the Author's brief of 2026-12-15). **Re-priced and re-settled
+2026-12-30 — decision A, stated in the next section.** This is the house pattern:
 every repo pair that consumes each other instantiates this document
 rather than inventing its own arrangement. the game hub (both of
 its dependencies) and isekai-time instantiate it in their own builds
 after this one; the GameRight side of this build is the same
 pattern's other face.
+
+## The settled form — decision A (2026-12-30)
+
+The pricing of 2026-12-30 (DepthDriver #2112, on its face) measured
+this pattern against the Author's sentence:
+
+> "The idea is that one pull from main on DD should also pull in
+> the GameRight repo. I dunno where all of your extra steps and a
+> venv came into this."
+
+Her decision, 2026-12-30, verbatim: **"A — the idea kept whole;
+accretions retired."** What stands settled under A:
+
+- **The pull-carry is the design.** One pull on this repo's main
+  pulls the GameRight repo with it; the githooks advance is that
+  idea's form. The pull alone cannot carry exactly two things,
+  and both stand inside its machinery, not beside it: a change to
+  the distribution *set* (the advance's install-metadata refresh)
+  and a program the gates can execute (the prescribed venv's
+  editable installs — the pull's view, one setup act per clone).
+  Every other step past the pull justifies itself in the pull's
+  terms or retires.
+- **The nested repo is a working repo.** The Author's
+  declaration, 2026-12-30, verbatim: "Another part of this
+  setup's concept is that DD workers should be able to fix GR
+  issues they encounter in place (within the GR repo nested
+  within the DD repo) so they can get those freebies when they
+  arise." The coupled checkout is a checkout, never a worktree:
+  all work in it happens in worktrees off it, on either repo's
+  courses. A DepthDriver seat that meets a GameRight defect in
+  its course fixes it in place, in this form:
+  1. Claim the GameRight card in place, in GameRight's fixed
+     claim form, gated on GameRight's standing claims for the
+     same door/job read in the act — an in-place claim is gated
+     for anything conflicting. The claim itself is the GameRight
+     desk's notification; no relay stands between.
+  2. Fix in a GameRight worktree off the coupled checkout (its
+     own venv where the fix's gates need one, scoped to the
+     course and removed at the landing).
+  3. Land the fix through GameRight's own doors whole — its
+     gates, its watcher verdict, its strict landing.
+  4. Consume the fix only once landed, via the pull. The
+     encountering course's own gates keep judging with the
+     coupled tree at its landed head until then.
+
+  Routing a GameRight defect to the GameRight desk is retired as
+  the default: in-place is the default, and routing stands for
+  named exceptions only — a conflicting claim standing, a
+  GameRight design question, a fix larger than the course that
+  met it.
+- **The two-installs rule.** No handed or gate invocation runs
+  with two GameRight installs on its path. A fix worktree's venv
+  is scoped to its course and removed at landing.
+- **Accretions named for retirement** — named here so they are
+  not carried as standing practice beside the settlement; each
+  retirement's home card is the DepthDriver desk's filing,
+  pointed from #2112's face:
+  - the status venv's dedicated second checkout and its
+    pull-plus-reinstall refresh discipline — it re-homes onto
+    the coupled tree, which the pull already brings to main;
+  - per-act venvs standing beyond the two-installs rule — the
+    standing population is swept under the rule;
+  - `tools/coupling.py`'s hand-carried byte-identity — the verb
+    stands in each tree (each tree's hooks run it); its identity
+    re-homes onto GameRight's toolsets or relaxes to a versioned
+    copy, the form decided with the GameRight desk.
 
 ## Why
 
