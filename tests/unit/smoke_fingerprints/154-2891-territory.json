@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every territory action case carried until DD #2891 taught the packet's negative to reach the agent route. The driver part each territory case hashes stands inside the same core leg's closure, which holds the route contract in drivers/backends.py; the delivery rewrite recorded in next-2891.json moves it the same way, so every territory action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_2891_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 154,
   "supersedes": {
     "action:animate": "ed0f5f61a2db9768",
     "action:body@boss/model": "43b897fca31d82c1",

@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every action case carried until DD #2891 taught the packet's negative to reach the agent route. The driver part each action case hashes stands inside the core leg's closure, which holds the route contract in drivers/backends.py; this change rewrites that contract \u2014 a backend now declares whether it takes a negative parameter, and the one delivery function folds the composed negative into the prompt as explicit exclusions for the routes that do not \u2014 so every action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_2891_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 154,
   "supersedes": {
     "action:body": "b0211a8ff775221c",
     "action:correct": "629e52e342241397",

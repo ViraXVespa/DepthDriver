@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every workflow case carried until DD #2891 taught the packet's negative to reach the agent route. The driver part each workflow case hashes stands inside the same core leg's closure, which holds the route contract in drivers/backends.py; the delivery rewrite recorded in next-2891.json moves it the same way, so every workflow fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_2891_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 154,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "2b0d977c0d0667ce",
     "workflow:birefnet-v2": "ac530bb2ed7a4e2c",
