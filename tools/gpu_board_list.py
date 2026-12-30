@@ -207,6 +207,22 @@ def empty_state_text(record):
     return "\n".join(lines) + "\n"
 
 
+def standing_digest(record):
+    """The empty standing's identity, for post_empty_state's
+    change test: the sha256 of the standing's canonical form —
+    the record with the derivation's own derived_at stamp
+    excluded. The change test compares the standing, not the
+    rendering: the posted text carries the stamp, so a digest
+    of the text differs every cycle and the unchanged branch
+    could never fire (issue #3188); a digest of the standing
+    differs only when a card's standing or ground does."""
+    standing = {key: value for key, value in record.items()
+                if key != "derived_at"}
+    canonical = json.dumps(standing, sort_keys=True,
+                           separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 # --- the live reads -------------------------------------------------
 
 
@@ -294,15 +310,17 @@ def store_list(client, record):
 
 def post_empty_state(gh, repo, record, state_path):
     """Post the empty standing to the lane card when it changed.
-    The state file carries the last posted text's hash; a lane
-    that stands ready clears it, so the next empty episode posts
-    afresh. Returns what happened, for the caller's line."""
+    The state file carries the last posted standing's digest
+    (standing_digest — the standing's canonical form, its
+    derived-at stamp excluded); a lane that stands ready
+    clears it, so the next empty episode posts afresh. Returns
+    what happened, for the caller's line."""
     text = empty_state_text(record)
     if text is None:
         if state_path is not None:
             Path(state_path).unlink(missing_ok=True)
         return "a card stands ready; nothing posted"
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    digest = standing_digest(record)
     if state_path is not None and Path(state_path).exists() \
             and Path(state_path).read_text(
                 encoding="utf-8").strip() == digest:
