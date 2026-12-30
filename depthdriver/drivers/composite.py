@@ -15,8 +15,11 @@ primitives, with no model run:
    and the plate's own size is the frame;
 2. each placement, in row order, lays its subject's art down: the
    pool entry carrying the form the panel names for the subject
-   (the #2561/#2568 tag selection), or the subject's approved
-   picture where the panel names no form — keyed off its flat
+   (the #2561/#2568 tag selection), or — where the panel names no
+   form — the subject's general plate, the untagged plate the
+   plate design names for exactly those placements (issue #3079),
+   or the subject's approved picture where no general plate
+   stands — keyed off its flat
    ground (imaging.key), trimmed to its content (imaging.crop),
    scaled to the height the placement states, crossed with the
    perspective derivation the flow computes from the environment
@@ -73,8 +76,11 @@ def _select_art(store, root: Path, panel: str, cid: str, cdoc: dict,
                 form: str | None, gaps: list[str]) -> tuple[Path, dict] | None:
     """(art file, its record) for one placement's subject, or None
     with the gap named on `gaps`: the form's pool entry where the
-    panel names a form, else the subject's approved picture — the
-    two standing selections, and no third invented."""
+    panel names a form; else the subject's general plate — the
+    plate channel the plate design names for a placement naming
+    no form (issue #3079) — or the subject's approved picture
+    where no general plate stands: the standing selections, and
+    no further invented."""
     name = str(cdoc.get("name") or "").strip() or cid
     if form:
         entry = panel_comp.form_entry(store, cdoc, form)
@@ -85,11 +91,16 @@ def _select_art(store, root: Path, panel: str, cid: str, cdoc: dict,
                     f"but no entry in {name}'s reference pool carries "
                     f"that name")
         return None
+    plate = panel_comp.general_plate_entry(store, cdoc)
+    if plate is not None:
+        return plate["file"], {"via": "general plate",
+                                "path": plate["path"]}
     crow = panel_comp.cast_picture(cdoc, root)
     if crow is not None:
         return root / str(crow.get("kept") or crow["path"]), \
             {"via": "approved picture", "path": crow["path"]}
-    gaps.append(f"{name} holds no approved picture yet, and panel "
+    gaps.append(f"{name} holds no approved picture yet and no general "
+                f"plate stands in their reference pool, and panel "
                 f"{panel} names no form for them — there is no "
                 f"standing art to lay")
     return None
