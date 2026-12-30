@@ -170,21 +170,13 @@ mostly prose in `design/`.
   carry no name and still surface, unnamed. The flagged list an editor is answered with can mark the
   flags their own change set raised (`mine`, when the asker is named); other editors' flags stay
   visible, attributed.
-- **Picking tags (shipped).** How tags are picked is decided (question 42: suggested by a local model by
-  default, for a person to accept; hand-written tags stay as an alternate route). The tags editor on the
-  subject page offers **Suggest tags**: a local model (Ollama, at the host file's `[ollama]` url; the model
-  is `[ollama] model` when set, else the first one installed) reads the subject's recorded words — its name,
-  its description and lore, and the names and tags of the subjects it links to — and proposes short tags.
-  When no local model answers, the ask refuses in plain words and the hand-written route is right there.
-  The suggestions come back as a list to pick from: each one can be ticked or left, and its words can be
-  changed before accepting. Nothing is written by asking, and nothing suggested is saved until the person
-  adds the ticked ones — accepting saves through the same data layer as a hand-written save, so accepted
-  tags are ordinary subject tags and join the tag pool. Suggestions the subject already has are not offered
-  again. Every surface shares the one shape in `depthdriver/data/suggest.py`: `dd data suggest-tags
-  <type>/<id>` (prints the list, saves nothing), `GET /data/<type>/<id>/tag-suggestions`, and the MCP
-  `suggest_tags` tool (read-only — it writes nothing). Practice mode fakes the suggestions
-  deterministically from the subject's own words (its name, then its description and lore, then its
-  neighbours' names and tags), so the whole flow can be tried with no model running.
+- **Picking tags (shipped).** Tags are hand-written in the tags editor, or set by an agent through the
+  data layer; either way they are ordinary subject tags and join the tag pool. How tags were picked was
+  decided at question 42 (suggested by a local model by default, for a person to accept), and the
+  suggestion route stood shipped on every surface until the Author retired it (2026-12-29, issue
+  #3139): DepthDriver carries no local-model surface, so no surface proposes tags — the tags editor
+  offers the hand-written route, and the pool a prompt can reference is the subject's own tags and its
+  neighbours'.
 - **Naming a tag pool in a prompt recipe (shipped).** A recipe's `prompt` or `negative` — and a prompt written
   in the adjust panel in place of the recipe's — may name the tag pool of the subject being made, with the
   same `{...}` shape the style packs already use for `{canvas_px}`:
@@ -279,8 +271,7 @@ mostly prose in `design/`.
   template subject of the same type; the MCP `create` tool is the same call), `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
   lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --prop chance=0.25`, `dd data graph
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
-  `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
-  `dd data suggest-tags <type>/<id>` (tag suggestions from the local model; saves nothing). Every write goes through the same validation the studio uses.
+  `dd data tags <type>/<id>` (the tags a prompt can reference for one subject). Every write goes through the same validation the studio uses.
 - **Querying links across the game (shipped, relation-model slice 4).** `graph` reads one subject at a
   time; the query the prop grammar makes worth asking — "every `protects` link whose stance includes
   `lethal`" — spans the whole game. The data layer's `find_links(store, rel=None, prop=None,

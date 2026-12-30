@@ -39,7 +39,6 @@ from depthdriver.data.bodyroute import sprite_read_view
 from depthdriver.data.voice import (citation_of, subject_voice_rules,
                                     voice_rule_feed, voice_rule_words, voice_view)
 from depthdriver.data.progression import load_progression
-from depthdriver.data.suggest import ollama_ask, suggest_tags
 
 
 def _split(subject: str) -> tuple[str, str]:
@@ -1658,25 +1657,6 @@ def cmd_sheet_verify(args) -> int:
     return 1 if problems else 0
 
 
-def cmd_suggest_tags(args) -> int:
-    try:
-        type_id, subject_id = _split(args.subject)
-        result = suggest_tags(_store(args), type_id, subject_id, ollama_ask(load_host()))
-    except ValueError as exc:
-        print(f"{NAME}: {exc}")
-        return 1
-    if args.json:
-        print(json.dumps(result, indent=1))
-        return 0
-    for tag in result["suggestions"]:
-        print(f"  {tag}")
-    if not result["suggestions"]:
-        print("  (no suggestions)")
-    print("Nothing was saved. To keep some, set the tags with dd data set "
-          f"{type_id}/{subject_id} tags \"...\"")
-    return 0
-
-
 def cmd_flags(args) -> int:
     try:
         progression = load_progression(_store(args).game)
@@ -2087,11 +2067,6 @@ def add_parser(sub) -> None:
     p.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_tags)
-    g2 = d.add_parser("suggest-tags", help="ask the local model for tag suggestions for one subject (saves nothing; accept with dd data set)")
-    g2.add_argument("subject", help="the subject, as type/id")
-    g2.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)
-    g2.add_argument("--json", action="store_true")
-    g2.set_defaults(fn=cmd_suggest_tags)
     r = d.add_parser("refs", help="show a subject's reference pool against its planned tree (families, slots, gaps)")
     r.add_argument("subject", help="the subject, as type/id")
     r.add_argument("--project", "--game", dest="game", default=argparse.SUPPRESS)

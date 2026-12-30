@@ -25,9 +25,12 @@ from depthdriver.config.host import DEFAULTS as _HOST_DEFAULTS
 from depthdriver.config.host import output_dir as _host_output_dir
 
 # Host-less call sites fall back to the host file's own defaults — the one
-# definition in config/host.py, never a second copy of the addresses.
+# definition in config/host.py, never a second copy of the address.
 DEFAULT_URL = _HOST_DEFAULTS["comfy"]["url"]
-DEFAULT_OLLAMA = _HOST_DEFAULTS["ollama"]["url"]
+# Ollama's address is the client's own default, not a host setting: the
+# arbitration speaks to whatever Ollama a machine runs, at the standard
+# local address, and DepthDriver carries no Ollama surface of its own.
+DEFAULT_OLLAMA = "http://127.0.0.1:11434"
 _WEIGHT_KEYS = ("unet_name", "ckpt_name", "clip_name", "model")
 # An idle ComfyUI holds about 1 GiB of VRAM; a loaded weight sits above 2 GiB.
 _OCCUPIED = 2 * 1024 * 1024 * 1024
@@ -303,9 +306,8 @@ class Client:
     @classmethod
     def from_host(cls, host: dict, wip: Path | None = None) -> "Client":
         comfy = host.get("comfy") or {}
-        oll = (host.get("ollama") or {}).get("url") or DEFAULT_OLLAMA
         return cls(str(comfy.get("url") or DEFAULT_URL), notes_dir=None if wip is None else Path(wip) / "_comfy",
-                   ollama=oll, output_dir=_host_output_dir(host))
+                   output_dir=_host_output_dir(host))
 
     # -- raw requests
     def _request(self, path: str, payload: dict | None = None, timeout: float = 180) -> dict:

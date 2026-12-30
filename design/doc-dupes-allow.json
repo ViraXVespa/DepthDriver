@@ -1040,10 +1040,6 @@
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
   {
-    "sentence": "suggest_tags — Tags a local model proposes for one subject, for a person to accept (arguments:",
-    "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
-  },
-  {
     "sentence": "the artifact files you made with your own tools from the run's step request, the tool you used, and the cost when your route carries one (arguments:",
     "why": "docs/INDEX.md is generated from design/mcp-server.md by tools/index_doc.py and carries its prose verbatim - the source doc is the home, the index the generated mirror; the repeat is the generation working as built, and the page is never edited by hand."
   },
