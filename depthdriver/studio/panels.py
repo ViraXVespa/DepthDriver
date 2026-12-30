@@ -274,7 +274,12 @@ class PanelsMixin:
         imaging suite, and the result is registered as the panel's
         picture, pending review like a generated one. A declaration
         whose art does not stand refuses the job in plain words,
-        naming every gap — the flow's own refusal, carried through."""
+        naming every gap — the flow's own refusal, carried through.
+        Where a declared effect's performance is a full-field
+        terminal state, the flow separates it (issue #3191): the
+        registered picture is the panel's still, and the
+        performance stands in the job's outs as its own artefact,
+        unregistered."""
         from depthdriver.studio.backend import ApiError
         from depthdriver.drivers import composite as composite_flow
 
@@ -294,12 +299,24 @@ class PanelsMixin:
             raise ApiError(400, str(exc)) from None
         job.check_cancel()
         job.emit("log", f"composite: saved the composite of panel {panel} to {self.rel(dest)}")
-        return {"ok": True, "outs": [self.rel(dest)],
-                "added": self.register(subject_id, [dest], job,
-                                       extra={"panel": panel}),
-                "laid": made["laid"],
-                "treatments": made["treatments"],
-                "effects": made["effects"]}
+        result = {"ok": True, "outs": [self.rel(dest)],
+                  "added": self.register(subject_id, [dest], job,
+                                         extra={"panel": panel}),
+                  "laid": made["laid"],
+                  "treatments": made["treatments"],
+                  "effects": made["effects"]}
+        if made.get("effects_output") is not None:
+            # A terminal performance separated from the still
+            # (issue #3191): the performance stands in the job's
+            # outs as its own artefact — the registered picture
+            # stays the panel's still alone.
+            performed = self.rel(made["effects_output"])
+            result["outs"].append(performed)
+            result["effects_output"] = performed
+            job.emit("log", f"composite: a declared effect's terminal "
+                            f"performance stands separately at {performed}; "
+                            f"the panel's still is the registered picture")
+        return result
 
     def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
                                start: Path, text: str, folder: Path) -> tuple[Path, dict] | None:
