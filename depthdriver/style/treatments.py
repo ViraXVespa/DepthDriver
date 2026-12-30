@@ -85,6 +85,7 @@ GRADE_TINTS = {
     "warm": (1.12, 0.99, 0.80),
     "sepia": (1.07, 0.96, 0.74),
     "faded": (1.03, 1.01, 0.95),
+    "magenta": (1.16, 0.74, 1.13),
 }
 DEFAULT_TINT = "cool"
 

@@ -220,6 +220,35 @@ class SketchKind(unittest.TestCase):
         self.assertTrue(any("not one of" in p for p in bad), bad)
 
 
+class MagentaTint(unittest.TestCase):
+    """Issue #3193: the magenta grade — a named tint in the closed
+    table, so a declared saturated magenta grade is performed data,
+    read the same way by the check, the grade and the tinted kinds."""
+
+    def test_the_table_carries_it_and_the_performer_resolves_it(self):
+        self.assertIn("magenta", tm.GRADE_TINTS)
+        self.assertEqual(treat_mod._tint("magenta"), tm.GRADE_TINTS["magenta"])
+
+    def test_a_full_strength_grade_moves_a_neutral_frame_magenta(self):
+        im = Image.new("RGBA", (16, 16), (128, 128, 128, 255))
+        out = np.asarray(treat_mod.treat_image(
+            im, "color-grade", 1.0, look="magenta"))[..., :3]
+        self.assertGreater(int(out[0, 0, 0]), 128)
+        self.assertLess(int(out[0, 0, 1]), 128)
+        self.assertGreater(int(out[0, 0, 2]), 128)
+
+    def test_the_check_accepts_the_name_on_a_grade_and_a_monochrome(self):
+        def problems(treatments) -> list[str]:
+            return [msg for _sec, msg in _scene_panel_problems(scene_doc(treatments))]
+
+        self.assertEqual(problems([
+            {"id": "g", "kind": "color-grade", "strength": 1.0, "span": "scene",
+             "look": "magenta"}]), [])
+        self.assertEqual(problems([
+            {"id": "m", "kind": "monochrome", "strength": 1.0, "span": "scene",
+             "look": "magenta"}]), [])
+
+
 class ClipApplication(unittest.TestCase):
     def _clip(self, folder: Path, name: str) -> Path:
         from depthdriver.imaging.assemble import encode_clip

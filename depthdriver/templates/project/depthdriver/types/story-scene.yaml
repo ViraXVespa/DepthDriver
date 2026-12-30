@@ -645,7 +645,7 @@ steps:
     - key: look
       label: Look
       kind: text
-      help: What a kind reads its words or tint from. A style shift names its target look in your own words (a watercolor wash, black-and-pink neon line art) — those words ride every panel of the span unchanged. A colour grade or monochrome names a tint instead — cool, warm, sepia or faded (cool when blank). Other kinds read no look.
+      help: What a kind reads its words or tint from. A style shift names its target look in your own words (a watercolor wash, black-and-pink neon line art) — those words ride every panel of the span unchanged. A colour grade or monochrome names a tint instead — cool, warm, sepia, faded or magenta (cool when blank). Other kinds read no look.
   - key: effects
     label: Effects
     kind: table

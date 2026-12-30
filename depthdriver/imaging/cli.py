@@ -1894,7 +1894,7 @@ def _setup_treat(p):
     _a(p, "--kind", required=True, choices=list(POST_KINDS), help="the post treatment to apply (issue #2550)")
     _a(p, "--strength", type=float, required=True, help="the treatment's strength, 0 to 1")
     _a(p, "--seed", type=int, default=0, help="the seed for the seeded kinds (grain, glitch); the same seed repeats exactly (default 0)")
-    _a(p, "--look", help="the tint a color-grade or monochrome names (cool, warm, sepia, faded; default cool)")
+    _a(p, "--look", help="the tint a color-grade or monochrome names (cool, warm, sepia, faded, magenta; default cool)")
     _out_flag(p)
 
 
