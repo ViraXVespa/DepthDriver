@@ -1861,13 +1861,19 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 10230,
+    "bytes": 10693,
     "raises": [
       {
         "from": null,
         "to": 10230,
         "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
         "issue": "#3079"
+      },
+      {
+        "from": 10230,
+        "to": 10693,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
       }
     ]
   },
@@ -4177,7 +4183,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24373,
+    "bytes": 24423,
     "raises": [
       {
         "from": 22000,
@@ -4208,6 +4214,12 @@
         "to": 24373,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 24373,
+        "to": 24423,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
       }
     ]
   },
