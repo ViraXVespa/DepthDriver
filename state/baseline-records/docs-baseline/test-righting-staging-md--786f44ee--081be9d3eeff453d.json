@@ -4,6 +4,9 @@
   "key": {
     "path": "test-righting-staging.md"
   },
+  "after": [
+    "3e02f880b29fd93b8af7d21d8155574c018af7f96d8fd3d880c99c5be102c66e"
+  ],
   "entry": {
     "path": "test-righting-staging.md",
     "bytes": 294116,

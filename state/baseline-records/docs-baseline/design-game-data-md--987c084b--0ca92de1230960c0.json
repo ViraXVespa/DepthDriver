@@ -4,6 +4,9 @@
   "key": {
     "path": "design/game-data.md"
   },
+  "after": [
+    "5225101ac1dfc2051398dfa90ca297dc821938fac8b7ce89e9fd8b6eeda6071e"
+  ],
   "entry": {
     "path": "design/game-data.md",
     "bytes": 78974,

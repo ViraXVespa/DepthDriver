@@ -4,6 +4,9 @@
   "key": {
     "path": "docs/CONFIG.md"
   },
+  "after": [
+    "469605b4901a9313d3188a281716dc19ef6d423d0425458e30a4cd998a40a978"
+  ],
   "entry": {
     "path": "docs/CONFIG.md",
     "bytes": 29106,
