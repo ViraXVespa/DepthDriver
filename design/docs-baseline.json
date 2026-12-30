@@ -815,7 +815,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 57228,
+    "bytes": 57238,
     "raises": [
       {
         "from": 20357,
@@ -930,6 +930,12 @@
         "to": 57228,
         "reason": "issue #2877: the panel composition reads the cast's appearance fields \u2014 appearance_words, the appearance and form-precedence sentences in cast_words, and the design record's passage",
         "issue": "#2877"
+      },
+      {
+        "from": 57228,
+        "to": 57238,
+        "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
+        "issue": "#3084"
       }
     ]
   },
