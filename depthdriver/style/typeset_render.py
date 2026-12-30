@@ -22,6 +22,12 @@ Detail objects are performed in their kinds: a border is drawn,
 a face / caption / overlay object is the panel's format object
 and fills the lettering rows' blanks, and any other object is
 named in the account as standing unperformed — never dropped.
+A lettering row is performed only in glyphs the face holds: a
+declared character the face cannot render would draw as the
+face's missing-glyph box, so a row holding one is not drawn —
+its account entry names the missing glyphs as a refusal, in
+the same unperformed form. Never silent placeholder boxes
+(issue #3080).
 """
 
 from __future__ import annotations
@@ -40,6 +46,33 @@ def _font(size: int):
         return ImageFont.load_default(size)
     except TypeError:  # Pillow older than 10.1
         return ImageFont.load_default()
+
+
+_NOTDEF = "\uffff"  # a noncharacter no face carries
+
+
+def _mask(font, ch: str):
+    m = font.getmask(ch, mode="L")
+    return m.getbbox(), bytes(m)
+
+
+def _missing_glyphs(text: str, font) -> list[str]:
+    """The declared characters the face cannot render, in the
+    text's own order. A character is missing when its mask is the
+    face's missing-glyph box — byte for byte the mask of U+FFFF,
+    a noncharacter no face carries, whose mask is that box. A
+    character that renders blank (a space) draws nothing, not a
+    box, and is never named."""
+    box = _mask(font, _NOTDEF)
+    missing, seen = [], set()
+    for ch in text:
+        if ch == "\n" or ch in seen:
+            continue
+        seen.add(ch)
+        mask = _mask(font, ch)
+        if mask[0] is not None and mask == box:
+            missing.append(ch)
+    return missing
 
 
 def _face(words: str) -> str:
@@ -204,14 +237,29 @@ def render(image: Image.Image, rows: list[dict],
         declared = row.get("scale")
         if isinstance(declared, (int, float)) and declared > 0:
             size = max(6, int(size * declared))
-        strip, size = _fit_size(str(row["text"]), size, face, weight,
-                                ink, w, full)
         entry = {"key": row["key"], "text": row["text"], "face": face,
                  "weight": weight, "ink": ink, "size": size,
                  "placement": "full-frame" if full else f"{v}-{hh}"}
         for field in ("hold", "enter", "exit"):
             if row.get(field) is not None:
                 entry[field] = row[field]
+        missing = _missing_glyphs(str(row["text"]), _font(size))
+        if missing:
+            named = ", ".join(f"{ch} (U+{ord(ch):04X})"
+                              for ch in missing)
+            entry["performed"] = None
+            entry["missing_glyphs"] = [
+                f"{ch} (U+{ord(ch):04X})" for ch in missing]
+            entry["note"] = (
+                f"the standing face holds no glyph for {named} — "
+                f"the row stands unperformed: a declared character "
+                f"the face cannot render is refused by name, never "
+                f"drawn as a placeholder box")
+            account["lettering"].append(entry)
+            continue
+        strip, size = _fit_size(str(row["text"]), size, face, weight,
+                                ink, w, full)
+        entry["size"] = size
         placed.append((entry, strip, (v, hh, full)))
         account["lettering"].append(entry)
     margin_x, margin_y = max(8, w // 40), max(8, h // 40)

@@ -5130,6 +5130,18 @@
     ]
   },
   {
+    "path": "depthdriver/style/typeset_render.py",
+    "bytes": 11669,
+    "raises": [
+      {
+        "from": null,
+        "to": 11669,
+        "reason": "issue #3080: typeset_render.py takes its first baseline record for the glyph-coverage read",
+        "issue": "#3080"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/telemetry.py",
     "bytes": 18045
   },
