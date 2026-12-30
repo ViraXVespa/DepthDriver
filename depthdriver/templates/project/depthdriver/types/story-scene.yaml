@@ -582,6 +582,7 @@ steps:
       - monochrome
       - blur
       - vignette
+      - sketch
       labels:
         style-shift: Style shift (drawn)
         chromatic-aberration: Chromatic aberration (post)
@@ -591,6 +592,7 @@ steps:
         monochrome: Monochrome (post)
         blur: Blur (post)
         vignette: Vignette (post)
+        sketch: Sketch (post)
       help: What the treatment is. A style shift has to be drawn differently, so it rides the packet as direction; every other kind is deterministic post work the tooling applies exactly — stills through the img treat op, a film take's frames inside the film job.
     - key: layer
       label: Layer
