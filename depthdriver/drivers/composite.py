@@ -24,7 +24,16 @@ primitives, with no model run:
    its override, issue #2564), and placed with its bottom-centre
    on the placement's anchor (imaging.compare.place);
 3. the panel's post treatments are applied in their standing order
-   (style.treatments.post_treatments, through imaging.treat).
+   (style.treatments.post_treatments, through imaging.treat);
+4. the panel's declared effects (issue #2897) are laid inside the
+   stack at their declared depth — over the plate before the
+   placements, over the subjects before the treatments, over the
+   finished frame after them — each in row order at its depth, in
+   the still-side leg's own performance terms (style/effects.py's
+   source resolution, style/effects_render.py's rendering hand):
+   a still stands at the declared strength, the timing carried in
+   the record's effects account, where an effect the hand performs
+   no render of stands named unperformed, never silently dropped.
 
 The anchor is the placement's standing point: its x and y are frame
 shares, y the ground point the derivation itself reads against the
@@ -33,13 +42,14 @@ an unstated y stands on the frame's bottom edge, where a standing
 figure's feet rest.
 
 A declaration whose art does not stand is a named gap, never an
-invented picture: every gap the panel carries is collected and the
-run refuses once, naming them all, and no partial composite is
-written. A placement naming a subject with no record behind it is
-refused the way the composition itself refuses it. Lettering and
-standing detail objects are not laid here — they are the typesetting
-leg's (issue #2895) — and neither is generative fill, which keeps
-its sanctioned place as a generation pass declared per panel.
+invented picture: every gap the panel carries — a placement's or
+an effect's — is collected and the run refuses once, naming them
+all, and no partial composite is written. A placement naming a
+subject with no record behind it is refused the way the composition
+itself refuses it. Lettering and standing detail objects are not
+laid here — they are the typesetting leg's (issue #2895) — and
+neither is generative fill, which keeps its sanctioned place as a
+generation pass declared per panel.
 """
 
 from __future__ import annotations
@@ -51,6 +61,8 @@ from depthdriver.imaging import crop as crop_mod
 from depthdriver.imaging import imgio
 from depthdriver.imaging import key as key_mod
 from depthdriver.imaging import treat as treat_img
+from depthdriver.style import effects as effects_mod
+from depthdriver.style import effects_render
 from depthdriver.style import panels as panel_comp
 from depthdriver.style import treatments as treat_style
 
@@ -95,14 +107,78 @@ def _select_art(store, root: Path, panel: str, cid: str, cdoc: dict,
     return None
 
 
+def _effect_entry(effect: dict) -> dict:
+    """One declared effect's account entry, in the still-side
+    leg's shape (style/effects.py): the declaration it states —
+    its kind, its source, its depth, its blend — with its timing
+    carried beside it, and `performed` standing None until the
+    stage at its depth lays it or names it."""
+    entry: dict = {"key": effect["key"], "kind": effect["kind"],
+                   "source": effect.get("source") or "procedural",
+                   "depth": effect.get("depth") or "over-frame",
+                   "blend": effect.get("blend") or "normal"}
+    for field in ("shape", "from", "to", "at"):
+        if effect.get(field) is not None:
+            entry[field] = effect[field]
+    entry["performed"] = None
+    return entry
+
+
+def _lay_effect(base, effect: dict, entry: dict, picture,
+                panel: str):
+    """One effect laid over `base` at its declared strength, in
+    the still-side leg's performance terms: a procedural layer
+    rendered by the hand (style/effects_render.procedural_layer),
+    or a frame-sized layer made of the source picture the
+    resolution stood (`picture`, resolved before the stage runs).
+    Returns the new base. An effect the hand performs no
+    procedural render of is laid nowhere, and its entry names it
+    — the leg's form for kinds of its own it does not perform."""
+    if entry["source"] == "procedural":
+        layer = effects_render.procedural_layer(effect, base.size,
+                                                panel)
+        if layer is None:
+            entry["note"] = ("the rendering hand performs no "
+                             "procedural render of this kind — it "
+                             "names standing art or a plate as its "
+                             "source, or stands as data for a tool "
+                             "of its own")
+            return base
+    else:
+        layer = effects_render.fit_layer(picture, base.size, effect)
+        entry["via"] = entry["source"]
+        if effect.get("art"):
+            entry["art"] = effect["art"]
+        if effect.get("form"):
+            entry["form"] = effect["form"]
+    strength = effect.get("strength")
+    strength = strength if isinstance(strength, (int, float)) \
+        and not isinstance(strength, bool) else 1.0
+    entry["strength"] = strength
+    entry["performed"] = "laid"
+    return effects_render.lay(base, layer, entry["blend"], strength)
+
+
+def _lay_depth(base, pairs: list, resolved: dict, panel: str):
+    """One depth's effects laid over `base`, in row order: each
+    pair is an effect and its account entry, the entry marked as
+    the laying or the naming leaves it."""
+    for effect, entry in pairs:
+        base = _lay_effect(base, effect, entry,
+                           resolved.get(effect["key"]), panel)
+    return base
+
+
 def composite_panel(store, root: Path, fields: dict | None, panel: str,
                     dest: Path) -> dict:
     """Composite one panel's picture from its declared layers and
     write it to `dest`. Returns the composite's record: its size,
     one laid entry per placement laid (the subject, the art's
-    source, its scale, and where it landed), and the post treatments
-    applied. Raises PanelError, naming every gap, when a declaration
-    the panel makes has no standing art to perform it."""
+    source, its scale, and where it landed), the post treatments
+    applied, and the effects account — one entry per declared
+    effect, laid at its depth or named unperformed. Raises
+    PanelError, naming every gap, when a declaration the panel
+    makes has no standing art to perform it."""
     row = panel_comp.panel_row(fields, panel)
     if row is None:
         ids = ", ".join(str(r.get("id")) for r in panel_comp.panel_rows(fields)
@@ -147,12 +223,35 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
         got = _select_art(store, root, panel, cid, cdoc, form, gaps)
         if got is not None:
             picked.append((r, cdoc, got[0], got[1]))
+
+    effects = panel_comp.panel_effects(fields, panel)
+    entries: list[dict] = []
+    resolved: dict[str, object] = {}
+    for effect in effects:
+        entry = _effect_entry(effect)
+        entries.append(entry)
+        if entry["depth"] not in panel_comp.EFFECT_DEPTHS:
+            entry["note"] = (f"stands at depth {entry['depth']!r}, "
+                             f"which is no depth in the stack — "
+                             f"the scene check names it on the scene")
+            continue
+        if entry["source"] != "procedural":
+            picture = effects_mod.source_picture(store, root, panel,
+                                                 effect, gaps)
+            if picture is not None:
+                resolved[effect["key"]] = picture
     if gaps:
         raise PanelError(f"Panel {panel} cannot be composited: "
                          + "; ".join(gaps) + ".")
 
+    by_depth: dict[str, list] = {}
+    for effect, entry in zip(effects, entries):
+        by_depth.setdefault(entry["depth"], []).append((effect, entry))
+
     base = imgio.load(base_path)
     width, height = base.size
+    base = _lay_depth(base, by_depth.get("over-plate", []),
+                      resolved, panel)
     laid: list[dict] = []
     for r, cdoc, art, source in picked:
         cid = str(r.get("subject") or "").strip()
@@ -193,11 +292,16 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
                      "scale": scale, "left": placed["left"],
                      "top": placed["top"],
                      "size": [int(scaled.shape[1]), int(scaled.shape[0])]})
+    base = _lay_depth(base, by_depth.get("over-subjects", []),
+                      resolved, panel)
     posts = treat_style.post_treatments(fields, panel)
     if posts:
         base = treat_img.apply_treatments(base, posts)
+    base = _lay_depth(base, by_depth.get("over-frame", []),
+                      resolved, panel)
     dest.parent.mkdir(parents=True, exist_ok=True)
     imgio.save(base, dest)
     return {"path": dest, "panel": panel, "size": [width, height],
             "laid": laid,
-            "treatments": [t["kind"] for t in posts]}
+            "treatments": [t["kind"] for t in posts],
+            "effects": entries}
