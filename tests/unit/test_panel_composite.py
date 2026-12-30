@@ -393,3 +393,69 @@ class TheJob(CompositeCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheFacePlate(CompositeCase):
+    """A full-frame face plate (issue #3083): the plate's border is
+    its own content — the subject's hair — and keying the lay finds
+    the plate colour in the picture itself. A lay that covers the
+    frame exactly lays as the frame, unkeyed; the same art below
+    the frame's height keys as it always has."""
+
+    HAIR = (183, 85, 97)   # the officer's dusty pink, #B75561
+    SKIN = (232, 190, 160)
+
+    def setUp(self):
+        super().setUp()
+        # The face plate, in the receptionist's pool under the
+        # face-close-up form: a 200x100 full-frame face — hair at
+        # every border, the face inside it — the frame's own size.
+        rel = "subjects/npc/guild-receptionist/pool/face.png"
+        path = self.content / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGB", (200, 100), self.HAIR)
+        im.paste(self.SKIN, (60, 20, 140, 90))
+        im.save(path)
+        doc = self.store.load("guild-receptionist")
+        doc["refs"]["pool"].append({"path": rel, "tags": ["face-close-up"]})
+        self.store.save(doc)
+        self.face_fields = {
+            "panels": [{"id": "caught", "description": "The receptionist, full frame.",
+                        "cast": ["guild-receptionist"],
+                        "environment": "village-green",
+                        "player": "over-shoulder", "framing": "close"}],
+            "environments": self.fields["environments"],
+            "placements": [
+                {"panel": "caught", "subject": "guild-receptionist",
+                 "x": 0.5, "y": 1.0, "height": 1.0, "scale": 1.0},
+            ],
+            "forms": [{"panel": "caught", "subject": "guild-receptionist",
+                       "form": "face-close-up"}],
+        }
+
+    def test_a_face_plate_lays_whole_unkeyed(self):
+        made = self.composite(self.face_fields)
+        (lay,) = made["laid"]
+        self.assertEqual(lay["via"], "form")
+        self.assertEqual(lay["form"], "face-close-up")
+        self.assertTrue(lay["unkeyed"])
+        self.assertEqual(lay["scale"], 1.0)
+        self.assertEqual(lay["size"], [200, 100])
+        self.assertEqual((lay["left"], lay["top"]), (0, 0))
+        out = Image.open(self.dest).convert("RGB")
+        self.assertEqual(out.getpixel((2, 2)), self.HAIR)
+        self.assertEqual(out.getpixel((100, 50)), self.SKIN)
+
+    def test_the_same_art_below_the_frames_height_keys_as_always(self):
+        fields = dict(self.face_fields)
+        fields["placements"] = [
+            {"panel": "caught", "subject": "guild-receptionist",
+             "x": 0.5, "y": 1.0, "height": 0.5, "scale": 1.0},
+        ]
+        made = self.composite(fields)
+        (lay,) = made["laid"]
+        self.assertNotIn("unkeyed", lay)
+        # Keyed: the hair border went with the plate colour, and
+        # what stands is the face's interior, at the stated height.
+        self.assertEqual(lay["size"][1], 50)
+        self.assertLess(lay["size"][0], 200)
