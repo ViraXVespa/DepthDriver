@@ -232,5 +232,142 @@ class CouplingStampTests(unittest.TestCase):
             self.assertIsNone(gate.coupling_stamp(str(exe)))
 
 
+class CouplingGenerationTests(unittest.TestCase):
+    """The generated copy (DD #3183): setup writes this tree's
+    coupling tool copy from the coupled GameRight source, advance
+    refreshes it, and the drift read names a copy standing behind.
+    The generation helpers are file machinery — these tests build
+    plain trees with known tool files and read the standings."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="dd-gen-")
+        self.addCleanup(self._tmp.cleanup)
+        base = Path(self._tmp.name)
+        self.source = base / "GameRight"
+        self.host = base / "host"
+        self.write_source({
+            "tools/coupling.py": "#!/usr/bin/env python3\n# entry\n",
+            "tools/coupling/__init__.py": "# init\n",
+            "tools/coupling/cli.py": "# cli\n",
+            "tools/coupling/generation.py": "# the form itself\n",
+        })
+        (self.host / "tools" / "coupling").mkdir(parents=True)
+        (self.host / "tools" / "coupling.py").write_text(
+            "#!/usr/bin/env python3\n"
+            + coupling.mark_line("gameright") + "\n# stale entry\n",
+            encoding="utf-8")
+
+    def write_source(self, files: dict) -> None:
+        for rel, text in files.items():
+            path = self.source / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+    def test_write_marks_matches_render_and_reads_current(self) -> None:
+        self.assertEqual(coupling.source_partner(self.host), "gameright")
+        written = coupling.write_generated(
+            self.host, self.source, "gameright")
+        self.assertIn("tools/coupling.py", written)
+        rendered = coupling.render_generated(self.source, "gameright")
+        for rel, text in rendered.items():
+            self.assertEqual(
+                (self.host / rel).read_text(encoding="utf-8"), text)
+        entry = (self.host / "tools" / "coupling.py").read_text(
+            encoding="utf-8")
+        self.assertTrue(entry.startswith(
+            "#!/usr/bin/env python3\n# GENERATED from the coupled "
+            "gameright tree"))
+        self.assertEqual(
+            coupling.generated_drift(self.host, self.source, "gameright"),
+            [])
+        self.assertEqual(coupling.write_generated(
+            self.host, self.source, "gameright"), [])
+
+    def test_drift_names_a_moved_source_and_refresh_clears(self) -> None:
+        coupling.write_generated(self.host, self.source, "gameright")
+        self.write_source({"tools/coupling/cli.py": "# cli, moved\n"})
+        self.assertEqual(
+            coupling.generated_drift(self.host, self.source, "gameright"),
+            ["tools/coupling/cli.py"])
+        coupling.write_generated(self.host, self.source, "gameright")
+        self.assertEqual(
+            coupling.generated_drift(self.host, self.source, "gameright"),
+            [])
+
+    def test_drift_names_a_piece_the_source_dropped(self) -> None:
+        coupling.write_generated(self.host, self.source, "gameright")
+        extra = self.host / "tools" / "coupling" / "retired.py"
+        extra.write_text("# a piece the source no longer carries\n",
+                         encoding="utf-8")
+        self.assertEqual(
+            coupling.generated_drift(self.host, self.source, "gameright"),
+            ["tools/coupling/retired.py"])
+        coupling.write_generated(self.host, self.source, "gameright")
+        self.assertFalse(extra.exists())
+
+    def test_source_carries_form(self) -> None:
+        self.assertTrue(coupling.source_carries_form(self.source))
+        bare = Path(self._tmp.name) / "Bare"
+        (bare / "tools" / "coupling").mkdir(parents=True)
+        (bare / "tools" / "coupling.py").write_text(
+            "# entry\n", encoding="utf-8")
+        self.assertFalse(coupling.source_carries_form(bare))
+
+
+class CouplingStatusDriftTests(unittest.TestCase):
+    """The status drift read, end to end: a generated copy standing
+    current is named current; a source move names it BEHIND with
+    the differing file, before any refresh."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="dd-drift-")
+        self.addCleanup(self._tmp.cleanup)
+        base = Path(self._tmp.name)
+        origin_src = base / "origin-src"
+        origin_src.mkdir(parents=True)
+        git(origin_src, "init", "-q", "-b", "main", ".")
+        for rel, text in {
+                "tools/coupling.py": "#!/usr/bin/env python3\n# entry\n",
+                "tools/coupling/cli.py": "# cli\n",
+                "tools/coupling/generation.py": "# the form itself\n",
+        }.items():
+            path = origin_src / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        git(origin_src, "add", ".")
+        git(origin_src, *IDENT, "commit", "-q", "-m", "source")
+        git(base, "clone", "-q", "--bare", str(origin_src),
+            str(base / "origin"))
+        self.source = base / "GameRight"
+        git(base, "clone", "-q", str(base / "origin"), str(self.source))
+        self.host = make_repo(base / "host")
+        (self.host / "tools" / "coupling").mkdir(parents=True)
+        (self.host / "tools" / "coupling.py").write_text(
+            "#!/usr/bin/env python3\n"
+            + coupling.mark_line("gameright") + "\n# stale entry\n",
+            encoding="utf-8")
+        self.partners = [{"name": "gameright",
+                          "url": str(base / "origin"),
+                          "dir": "GameRight", "branch": "main"}]
+
+    def status(self) -> str:
+        import io
+        from contextlib import redirect_stdout
+        out = io.StringIO()
+        with redirect_stdout(out):
+            coupling.cmd_status(self.host, self.partners)
+        return out.getvalue()
+
+    def test_status_names_current_then_behind(self) -> None:
+        coupling.write_generated(self.host, self.source, "gameright")
+        self.assertIn("the generated copy stands current",
+                      self.status())
+        (self.source / "tools" / "coupling" / "cli.py").write_text(
+            "# cli, moved\n", encoding="utf-8")
+        out = self.status()
+        self.assertIn("the generated copy stands BEHIND", out)
+        self.assertIn("tools/coupling/cli.py", out)
+
+
 if __name__ == "__main__":
     unittest.main()

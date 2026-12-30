@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
+# GENERATED from the coupled gameright tree — written by tools/coupling.py setup, refreshed by advance; never edit this copy. The tool's one home is the gameright tree (DD #3183).
 """The coupling between this repo and its coupled partners.
 
 The house pattern (protocol/coupling.md): two repos that consume
 each other stop trading installed copies and couple as live trees.
 This repo's `coupling.toml` declares its partners; this tool is the
-pattern's one moving part, carried identically by every coupled
-repo (stdlib only, no dependencies of its own):
+pattern's one moving part (stdlib only, no dependencies of its
+own). Its one home is the coupled GameRight tree (DD #3183,
+retiring GR #2022's byte-identical hand-carry): every other
+coupled tree carries a generated copy of it — written by `setup`
+from the coupled GameRight tree, refreshed by `advance` when that
+tree moves, marked as generated in its header, and never edited
+where it stands generated. A fix to the tool lands in the home
+tree through its own doors and reaches the other trees by the
+pull, as content:
 
   setup    the one-time per-clone act: point git at the committed
            hooks, record where each partner checkout lives on this
@@ -29,7 +37,9 @@ repo (stdlib only, no dependencies of its own):
            pull that triggered it: this verb always exits 0.
 
   status   the read: each partner's path, HEAD, relation to its
-           origin main, and the consuming venv's state.
+           origin main, and the consuming venv's state — and,
+           where this tree's copy is generated, its drift against
+           its source, named.
 
 Nothing here ever pushes, merges a conflict, or touches a partner
 with uncommitted work. Advancing is fast-forward only, and only on
@@ -37,6 +47,14 @@ the branch the declaration names.
 """
 from __future__ import annotations
 from .cli import main  # noqa: F401
+from .generation import (
+    generated_drift,  # noqa: F401
+    mark_line,  # noqa: F401
+    render_generated,  # noqa: F401
+    source_carries_form,  # noqa: F401
+    source_partner,  # noqa: F401
+    write_generated,  # noqa: F401
+)
 from .gitops import (
     DECLARATION,  # noqa: F401
     _git,  # noqa: F401

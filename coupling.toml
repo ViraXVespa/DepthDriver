@@ -46,6 +46,10 @@ packages = [
   "packages/gameright-signal",
 ]
 venv = "~/.venvs/gameright"
+# This repo's coupling tool copy is likewise derived from that
+# tree (DD #3183): the tool's one home is the partner's tree, and
+# the copy standing in this tree is generated from it — setup
+# writes it, advance refreshes it, status reads its drift.
 
 [[partner]]
 name = "whatdwellsbelow" # release-check: allow (coupling partner declaration: the partner's name is the mechanism's coordinate — its repo and sibling dir — an operational fact, not game content)

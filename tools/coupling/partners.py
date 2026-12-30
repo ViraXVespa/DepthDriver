@@ -1,9 +1,11 @@
+# GENERATED from the coupled gameright tree — written by tools/coupling.py setup, refreshed by advance; never edit this copy. The tool's one home is the gameright tree (DD #3183).
 from __future__ import annotations
 import json
 import os
 import subprocess
 from pathlib import Path
 from .gitops import _git
+from .generation import source_carries_form, source_partner, write_generated
 
 
 MARKER = "coupling.json"
@@ -100,6 +102,17 @@ def _advance_one(root: Path, partner: dict) -> None:
         return
     print(f"coupling: {name}: advanced {head[:8]}..{remote[:8]} "
           f"to {branch}")
+    # Generated-copy refresh (DD #3183): where this tree's tool
+    # copy is generated from the partner that just advanced, the
+    # copy is refreshed from the advanced tree in the same act —
+    # the pull that moved the source is the pull that refreshes
+    # the copy standing in its name.
+    if source_partner(root) == name and source_carries_form(tree):
+        written = write_generated(root, tree, name)
+        if written:
+            print(f"coupling: {name}: the generated coupling tool "
+                  f"copy refreshed from the advanced tree "
+                  f"({len(written)} file(s))")
     # Consumption refresh: when this repo consumes the partner, the
     # prescribed venv's editable installs are the tree — but their
     # dist metadata (the version the gates name) is written at

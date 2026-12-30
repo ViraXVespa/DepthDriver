@@ -1,3 +1,4 @@
+# GENERATED from the coupled gameright tree — written by tools/coupling.py setup, refreshed by advance; never edit this copy. The tool's one home is the gameright tree (DD #3183).
 from __future__ import annotations
 import argparse
 import json
@@ -5,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from .partners import MARKER, _install_editable, _venv_python, _write_marker, partner_path
+from .generation import generated_drift, source_carries_form, source_head, source_partner, write_generated
 from .gitops import _git
 from .packages import resolve_packages
 
@@ -28,6 +30,7 @@ def _set_config(root: Path, key: str, value: str) -> None:
 def cmd_setup(root: Path, partners: list[dict], args: argparse.Namespace) -> int:
     if not args.no_config:
         _set_config(root, "core.hooksPath", ".githooks")
+    located: dict[str, Path] = {}
     for partner in partners:
         name = partner["name"]
         tree = (Path(args.partner_path).expanduser()
@@ -45,6 +48,7 @@ def cmd_setup(root: Path, partners: list[dict], args: argparse.Namespace) -> int
                   if ok else f"coupling: {name}: clone into {tree} FAILED")
             if not ok:
                 continue
+        located[name] = tree
         if not args.no_config:
             _set_config(root, f"coupling.{name}.path", str(tree))
         packages = partner.get("packages") or []
@@ -86,6 +90,27 @@ def cmd_setup(root: Path, partners: list[dict], args: argparse.Namespace) -> int
                   f"editable installs, no copy")
         else:
             print(f"coupling: {name}: editable install into {venv} FAILED")
+    # The generated tool copy (DD #3183): where this tree's copy
+    # is generated from a partner this run located, setup is the
+    # act that writes it — from the source tree as it stands now
+    # that the partner is cloned or found.
+    generated_from = source_partner(root)
+    if generated_from is not None and generated_from in located:
+        tree = located[generated_from]
+        head = source_head(tree)
+        if not source_carries_form(tree):
+            print(f"coupling: {generated_from}: the source at {tree} "
+                  f"({head}) does not yet carry the generated form — "
+                  f"this tree's tool copy stands as committed")
+        else:
+            written = write_generated(root, tree, generated_from)
+            if written:
+                print(f"coupling: {generated_from}: this tree's coupling "
+                      f"tool copy generated from {tree} ({head}) — "
+                      f"{len(written)} file(s) written")
+            else:
+                print(f"coupling: {generated_from}: this tree's coupling "
+                      f"tool copy already current with {tree} ({head})")
     return 0
 
 
@@ -123,4 +148,34 @@ def cmd_status(root: Path, partners: list[dict]) -> int:
                       f"marker — not a coupled install (re-run setup)")
             else:
                 print(f"  venv {venv_path}: not created (run setup)")
+    # The generated copy's drift (DD #3183): read against the
+    # source tree as it stands, and named — a copy standing
+    # behind its source is a stated standing, never a silent one.
+    generated_from = source_partner(root)
+    if generated_from is not None:
+        declared = next((p for p in partners
+                         if p.get("name") == generated_from), None)
+        tree = partner_path(root, declared) if declared else None
+        if tree is None or not (tree / ".git").exists():
+            print(f"coupling tool: this tree's copy is generated "
+                  f"from {generated_from}, whose checkout does not "
+                  f"stand here — its currency cannot be read")
+        elif not source_carries_form(tree):
+            print(f"coupling tool: this tree's copy is generated "
+                  f"from {generated_from}, whose source at {tree} "
+                  f"does not yet carry the generated form — the "
+                  f"copy's currency cannot be read against it")
+        else:
+            drift = generated_drift(root, tree, generated_from)
+            head = source_head(tree)
+            if drift:
+                print(f"coupling tool: the generated copy stands "
+                      f"BEHIND {generated_from}'s source ({head}) — "
+                      f"{len(drift)} file(s) differ: "
+                      f"{', '.join(drift)}; re-run setup to "
+                      f"regenerate it")
+            else:
+                print(f"coupling tool: the generated copy stands "
+                      f"current with {generated_from}'s source "
+                      f"({head})")
     return 0

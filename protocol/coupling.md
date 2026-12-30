@@ -113,12 +113,16 @@ Every instantiation states itself in these four terms:
   `.githooks/post-checkout`) run the host's `tools/coupling.py
   advance`, which fast-forwards the dependency checkout to its
   origin main and refreshes the consuming venv's install metadata
-  when the tree moved.
+  when the tree moved. Where the host's coupling tool copy is
+  generated from that dependency (the tool's home is GameRight's
+  tree), the same advance refreshes the generated copy from the
+  advanced tree.
 - **Reverse carrier** — what advances the host on a dependency
   pull. The same pattern's other face: the dependency carries the
-  identical hooks and tool, with the host declared as *its*
-  partner, so a pull in the dependency's checkout advances the
-  host checkout the same way.
+  same hooks, and the tool in its own standing — the source in
+  the tool's home tree, a generated copy in the other trees —
+  with the host declared as *its* partner, so a pull in the
+  dependency's checkout advances the host checkout the same way.
 - **Edit flow** — how edits in the dependency commit and push
   home. There is no vendored copy to edit: the dependency's files
   are edited **in its own checkout**, which is an ordinary clone
@@ -138,8 +142,18 @@ Every instantiation states itself in these four terms:
    what is true everywhere is committed — machine-specific state
    (where a checkout actually lives here) is git config, never
    committed.
-2. **`tools/coupling.py`**: the one moving part, stdlib-only,
-   carried identically by every coupled repo. Three verbs:
+2. **`tools/coupling.py`**: the one moving part, stdlib-only.
+   Its one home is GameRight's tree (DD #3183, retiring GR
+   #2022's byte-identical hand-carry): every other coupled repo
+   carries a **generated copy** of it — written by `setup` from
+   the coupled GameRight tree, refreshed by `advance` when that
+   tree moves, marked as generated in its header, and never
+   edited where it stands generated. A fix to the tool lands in
+   GameRight's tree through GameRight's doors and reaches the
+   other trees by the pull, as content; a source that does not
+   yet carry the generated form is not generated from — the copy
+   stands as committed and the verbs name the standing. Three
+   verbs:
    - `setup` — the one-time per-clone act: set `core.hooksPath` to
      the committed `.githooks`, record each partner's path in git
      config (`coupling.<name>.path`), clone a partner that is
@@ -154,7 +168,11 @@ Every instantiation states itself in these four terms:
      always exits 0: **a coupling failure is a note, never a
      failed pull.**
    - `status` — the read: each partner's path, HEAD, relation to
-     its origin main, and the venv's coupling state.
+     its origin main, and the venv's coupling state — and, where
+     the tree's tool copy is generated, its drift against its
+     source, named: current, behind (the differing files), or
+     unreadable against a source that does not stand or does not
+     yet carry the form.
 3. **`.githooks/post-merge` and `.githooks/post-checkout`**: thin
    shims that run `advance` and always exit 0. Post-merge is the
    pull carrier; post-checkout (branch checkouts only) is the
@@ -178,9 +196,12 @@ consumer (DepthDriver's workflows use `.coupling/<Partner>`,
 gitignored), then run the consumer's own setup in its CI form
 (`tools/coupling.py setup --partner-path … --no-config`, with
 `--venv …` or `--current` choosing where the editable installs
-land). CI therefore judges with the partner's main exactly as a
-coupled workstation does — no surface keeps a published-copy
-route.
+land). The same setup regenerates the tree's coupling tool copy
+from the checked-out partner where that partner carries the
+generated form, so CI runs the source's current tool form as a
+coupled workstation's pull leaves it. CI therefore judges with the
+partner's main exactly as a coupled workstation does — no surface
+keeps a published-copy route.
 
 ## Guards, stated once for every instantiation
 
@@ -199,6 +220,10 @@ route.
 - Per-clone setup is one command and idempotent; a fresh clone is
   uncoupled until it runs, and says so (`status`) rather than
   pretending.
+- A generated tool copy is machinery output: never hand-edited
+  in the tree that carries it. A hand edit is drift — named by
+  `status`, cured by regeneration from the source, never by
+  carrying the edit back by hand.
 
 ## Environment note
 
