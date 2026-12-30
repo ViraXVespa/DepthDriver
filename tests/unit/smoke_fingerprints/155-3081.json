@@ -2,9 +2,9 @@
   "issues": [
     "#3081"
   ],
-  "note": "The fingerprints every action case carried until DD #3081 keyed the plate at registration. The driver part each action case hashes stands inside the core leg's closure, which holds the game load and the pool read in data/refs.py; this change stands the plate keying pass in that read's own module — _key_plate_file and its calls in add_ref and plate_ref — and hands the pass in at the load (game.plate_keyer in config/load.py), so every action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
+  "note": "The fingerprints every action case carried until DD #3081 keyed the plate at registration. The driver part each action case hashes stands inside the core leg's closure, which holds the game load and the pool read in data/refs.py; this change stands the plate keying pass in that read's own module \u2014 _key_plate_file and its calls in add_ref and plate_ref \u2014 and hands the pass in at the load (game.plate_keyer in config/load.py), so every action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3081_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 155,
   "supersedes": {
     "action:body": "3587ef3a422bdebf",
     "action:correct": "673fc08337ae8213",
