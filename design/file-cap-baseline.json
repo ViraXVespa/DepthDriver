@@ -4339,7 +4339,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 25439,
+    "bytes": 25487,
     "raises": [
       {
         "from": 22000,
@@ -4388,6 +4388,12 @@
         "to": 25439,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3195"
+      },
+      {
+        "from": 25439,
+        "to": 25487,
+        "reason": "issue #3223: the composite job result carries the elements account \u2014 PanelMaker._composite picks elements beside laid, treatments and effects",
+        "issue": "#3223"
       }
     ]
   },
