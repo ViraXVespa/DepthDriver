@@ -104,10 +104,11 @@ def _level_account(plan) -> dict | None:
     (`composed["cues"]`) stands its bed apart, and the bed class's
     stated loudness target is the level the track is declared at.
     With a target standing, each saved sound is finished to it in
-    place — measured, one linear gain bounded by the true-peak cap,
-    re-measured — before it is filed, and the
+    place — measured, leveled under the true-peak cap (the pass's
+    dynamics stage standing in where the cap binds on the linear
+    gain, issue #3212), re-measured — before it is filed, and the
     account carries the delivered measures beside the target, the
-    cap's defect named where it binds. With no bed target standing,
+    cap's defect named where it still binds. With no bed target standing,
     no target is invented (the sound-class table's own rule): the
     sounds are measured only, and the account carries the measured
     loudness against a target of None. A pass that cannot run on a
@@ -140,6 +141,12 @@ def _level_account(plan) -> dict | None:
                               "cap_dbtp": fin["cap_dbtp"],
                               "defect": fin["defect"],
                               "provenance": fin["provenance"]})
+                if fin.get("dynamics") is not None:
+                    # The dynamics stage ran on this sound (issue
+                    # #3212): the account names what the pass did —
+                    # its settings and its measured effect — beside
+                    # the delivered measures.
+                    entry["dynamics"] = fin["dynamics"]
             else:
                 m = audio_measures.measure_audio(path)
                 entry.update({"loudness_lufs": m["integrated_lufs"],
