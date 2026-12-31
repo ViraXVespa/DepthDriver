@@ -1949,7 +1949,7 @@
   },
   {
     "path": "protocol/coupling.md",
-    "bytes": 13908,
+    "bytes": 14164,
     "raises": [
       {
         "from": null,
@@ -1974,6 +1974,12 @@
         "to": 13908,
         "reason": "the re-home own growths at the re-stood tip, recorded under the issue",
         "issue": "#3183"
+      },
+      {
+        "from": 13908,
+        "to": 14164,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3211"
       }
     ]
   },

@@ -72,8 +72,13 @@ accretions retired."** What stands settled under A:
   retirement's home card is the DepthDriver desk's filing,
   pointed from #2112's face:
   - the status venv's dedicated second checkout and its
-    pull-plus-reinstall refresh discipline — it re-homes onto
-    the coupled tree, which the pull already brings to main;
+    pull-plus-reinstall refresh discipline — **retired**
+    (DD #3181): the status read runs from the coupled tree in
+    the path form, the caller's environment taking the tree's
+    path set and entry point with no install standing beside
+    it; the second checkout and the venv are removed in the
+    retirement's landing act. The packet's run stays its
+    consumer's act;
   - per-act venvs standing beyond the two-installs rule — the
     standing population is swept under the rule;
   - `tools/coupling.py`'s hand-carried byte-identity — the verb
