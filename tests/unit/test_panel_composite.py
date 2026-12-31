@@ -537,6 +537,75 @@ class TheRotateAccount(CompositeCase):
         self.assertNotEqual(self.dest.read_bytes(), plain_dest.read_bytes())
 
 
+class TheUnreadTreatments(CompositeCase):
+    """Issue #3204: a treatment row the resolution cannot read is a
+    named gap, never a silent omission from a done job's account —
+    the run refuses once, naming the row and its cause, and writes
+    nothing. (On stale serving code S24's rotate row was dropped
+    exactly this way; the refusal is owed by any code, stale or
+    current, that meets a kind it does not hold.)"""
+
+    def test_a_kind_the_vocabulary_does_not_hold_refuses_by_name(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "mono-known", "kind": "monochrome", "layer": "frame",
+             "strength": 1.0, "span": "panel", "panels": ["caught"]},
+            {"id": "mystery-row", "kind": "zanzibar-haze", "layer": "frame",
+             "strength": 0.5, "span": "panel", "panels": ["caught"]}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        message = str(caught.exception)
+        self.assertIn("'mystery-row'", message)
+        self.assertIn("'zanzibar-haze'", message)
+        self.assertIn("the treatment vocabulary does not hold", message)
+        self.assertFalse(self.dest.exists())
+
+    def test_a_rotate_with_no_degrees_refuses_by_name(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "span": "panel", "panels": ["caught"]}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("name the turn in the row's degrees column",
+                      str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_an_unnumbered_strength_refuses_by_name(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "haze", "kind": "grain", "layer": "frame",
+             "strength": "lots", "span": "panel", "panels": ["caught"]}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("names strength 'lots', which is not a number",
+                      str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_an_unread_row_covering_another_panel_refuses_nothing(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "elsewhere", "kind": "zanzibar-haze", "layer": "frame",
+             "strength": 0.5, "span": "panel", "panels": ["elsewhere"]}]}
+        made = self.composite(fields)
+        self.assertEqual(made["treatments"], [])
+
+    def test_the_full_known_stack_names_every_declaration(self):
+        # S24's stack in its landed forms (issues #3193, #3194):
+        # monochrome, negative, rotate — each performed, each named
+        # in the account, in the standing application order.
+        fields = {**self.fields, "treatments": [
+            {"id": "mono", "kind": "monochrome", "layer": "frame",
+             "strength": 1.0, "look": "cool", "span": "panel",
+             "panels": ["caught"]},
+            {"id": "neg", "kind": "negative", "layer": "frame",
+             "strength": 1.0, "span": "panel", "panels": ["caught"]},
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "degrees": -15, "span": "panel", "panels": ["caught"]}]}
+        made = self.composite(fields)
+        self.assertEqual([t["id"] for t in made["treatments"]],
+                         ["mono", "neg", "turn"])
+        self.assertEqual(made["treatments"][2],
+                         {"id": "turn", "kind": "rotate", "layer": "frame",
+                          "degrees": -15.0})
+
+
 class TheJob(CompositeCase):
     def test_the_job_registers_the_composite_as_the_panels_picture(self):
         backend = Backend(self.game)

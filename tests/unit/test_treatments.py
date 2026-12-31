@@ -49,6 +49,27 @@ class Resolution(unittest.TestCase):
                    {"id": "y", "kind": "grain", "strength": "lots", "span": "scene"})
         self.assertEqual(tm.panel_treatments(f, "p1"), [])
 
+    def test_unread_treatments_name_each_row_the_resolution_drops(self):
+        f = fields({"id": "x", "kind": "sparkle", "strength": 0.5, "span": "scene"},
+                   {"id": "y", "kind": "grain", "strength": "lots", "span": "scene"},
+                   {"id": "z", "kind": "rotate", "span": "scene"},
+                   {"id": "ok", "kind": "grain", "strength": 0.5, "span": "scene"})
+        unread = tm.unread_treatments(f, "p1")
+        self.assertEqual([u["id"] for u in unread], ["x", "y", "z"])
+        self.assertIn("names kind 'sparkle', which the treatment "
+                      "vocabulary does not hold", unread[0]["problem"])
+        self.assertIn("names strength 'lots', which is not a number",
+                      unread[1]["problem"])
+        self.assertIn("name the turn in the row's degrees column",
+                      unread[2]["problem"])
+
+    def test_unread_treatments_read_only_the_panels_own_rows(self):
+        f = fields({"id": "x", "kind": "sparkle", "strength": 0.5,
+                    "span": "run", "panels": ["p2"]})
+        self.assertEqual(tm.unread_treatments(f, "p1"), [])
+        self.assertEqual([u["id"] for u in tm.unread_treatments(f, "p2")],
+                         ["x"])
+
     def test_post_treatments_stand_in_the_fixed_application_order(self):
         f = fields({"id": "g", "kind": "grain", "strength": 0.5, "span": "scene"},
                    {"id": "v", "kind": "vignette", "strength": 0.5, "span": "scene"},
