@@ -283,7 +283,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22588,
+    "bytes": 22787,
     "raises": [
       {
         "from": null,
@@ -404,6 +404,12 @@
         "to": 22588,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3217"
+      },
+      {
+        "from": 22588,
+        "to": 22787,
+        "reason": "DD #3213: the per-kind effect performers \u2014 the build's own growth: the composite's dispatch and the effects hand carry the per-kind tools, and the code map's Style row carries their modules",
+        "issue": "#3213"
       }
     ]
   },
