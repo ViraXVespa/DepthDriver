@@ -17,10 +17,10 @@
 #
 # The direct: section names the gate's remaining steps in the
 # declaration itself (GameRight #659's grammar), where #2013's
-# record used to carry them: the claim check and
-# tools/check_pr.py's scoped guards — each computed from the
-# branch, the interpreter, or the change's own files, so no static
-# command can declare them. It also accounts for the CI surface
+# record used to carry them: the claim check,
+# tools/check_pr.py's scoped guards and the store-carriage leg
+# — each computed from the branch, the interpreter, or the
+# change's own files, so no static command can declare them. It also accounts for the CI surface
 # names the declared set does not carry as entries: roadmap rides
 # inside the scoped guards, and contracts and load-graph are
 # prove-family checks the declared prove umbrella selects over
@@ -68,6 +68,7 @@ direct:
   claim: names the branch's own issue, which a static declaration cannot know — the gate runs it as a direct step
   commit messages: the gate scans the branch's own commit messages for the CI-skip directive class and the house-private strings (tools/message_scan.py, issue #2133) — computed from the branch's commits against the base, so no static command can declare it
   scoped guards: tools/check_pr.py's guards, computed from the change's own files under GUARD_INPUTS scope, with chain semantics a declaration has no form for
+  store carriage: the gate runs the standing type-drift read (depthdriver/typedrift, issue #2893) over each consuming store named in design/carriage-stores.yaml, measured against the branch's own template tree — computed from the branch's changed files, since the leg is owed only when the range touches depthdriver/templates/project/**, so no static command can declare it (issue #3224)
   roadmap: runs inside the scoped guards (tools/roadmap_check.py), scoped by its GUARD_INPUTS — named here so the coverage read accounts for CI's roadmap job
   contracts: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
   load-graph: a prove-family check — the declared prove umbrella selects it over the change set; CI carries it as its own input-gated job
