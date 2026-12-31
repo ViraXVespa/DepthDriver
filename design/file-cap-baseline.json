@@ -4879,7 +4879,7 @@
   },
   {
     "path": "depthdriver/style/elements_render.py",
-    "bytes": 18428,
+    "bytes": 22161,
     "raises": [
       {
         "from": null,
@@ -4892,6 +4892,12 @@
         "to": 18428,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3225"
+      },
+      {
+        "from": 18428,
+        "to": 22161,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3226"
       }
     ]
   },
