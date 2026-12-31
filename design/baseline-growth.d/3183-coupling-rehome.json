@@ -1,0 +1,26 @@
+[
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 22424,
+  "issue": "#3183",
+  "path": "design/code-map-rows.md",
+  "reason": "issue #3183: the coupling re-home \u2014 the code map gains the re-rendered generated copy rows (the path verb in, the venv and marker machinery out)",
+  "to": 22519
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 35726,
+  "issue": "#3183",
+  "path": "docs/GAMERIGHT.md",
+  "reason": "issue #3183: the coupling re-home \u2014 the GAMERIGHT account restated to the coupled checkout install form (GR #2962 form (a))",
+  "to": 35953
+ },
+ {
+  "baseline": "design/docs-baseline.json",
+  "from": 12206,
+  "issue": "#3183",
+  "path": "protocol/coupling.md",
+  "reason": "issue #3183: the coupling re-home \u2014 the protocol verb face restated to the tool as it stands (four verbs, setup in path form)",
+  "to": 13908
+ }
+]
