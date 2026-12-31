@@ -1997,7 +1997,7 @@
   },
   {
     "path": "protocol/laptop-queue.md",
-    "bytes": 55090,
+    "bytes": 58765,
     "raises": [
       {
         "from": null,
@@ -2022,6 +2022,12 @@
         "to": 55090,
         "reason": "DD #3018: the preflight-refusal act and declared-reads form the cure adds to protocol/laptop-queue.md",
         "issue": "#3018"
+      },
+      {
+        "from": 55090,
+        "to": 58765,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3179"
       }
     ]
   },
