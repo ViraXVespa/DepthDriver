@@ -152,14 +152,20 @@ Every instantiation states itself in these four terms:
    GameRight's tree through GameRight's doors and reaches the
    other trees by the pull, as content; a source that does not
    yet carry the generated form is not generated from — the copy
-   stands as committed and the verbs name the standing. Three
+   stands as committed and the verbs name the standing. Four
    verbs:
    - `setup` — the one-time per-clone act: set `core.hooksPath` to
      the committed `.githooks`, record each partner's path in git
      config (`coupling.<name>.path`), clone a partner that is
-     missing into its sibling directory, and build the consuming
-     venv as editable installs of the partner tree, stamping it
-     with a `coupling.json` marker (partner, path, HEAD).
+     missing into its sibling directory, and — for a partner this
+     repo consumes — state the path set the partner tree's own
+     declaration derives (the path form, GR #2924: no venv is
+     built and nothing is installed). Where this tree's tool copy
+     is generated from a partner the run located, setup is also
+     the act that writes the copy.
+   - `path` — print one consumed partner's path set, one line and
+     nothing else, for a consumer's shim to put on its import
+     path (GR #2924).
    - `advance` — the hooks' verb: for each partner, fetch, and
      fast-forward to origin main **only** when the checkout is on
      the declared branch, clean, and not diverged. Anything else —
@@ -194,9 +200,8 @@ CI has no standing checkouts, so a workflow instantiates the same
 shape transiently: check the partner out at its main beside the
 consumer (DepthDriver's workflows use `.coupling/<Partner>`,
 gitignored), then run the consumer's own setup in its CI form
-(`tools/coupling.py setup --partner-path … --no-config`, with
-`--venv …` or `--current` choosing where the editable installs
-land). The same setup regenerates the tree's coupling tool copy
+(`tools/coupling.py setup --partner-path … --no-config`). The
+same setup regenerates the tree's coupling tool copy
 from the checked-out partner where that partner carries the
 generated form, so CI runs the source's current tool form as a
 coupled workstation's pull leaves it. CI therefore judges with the
@@ -210,13 +215,12 @@ keeps a published-copy route.
 - A partner on the wrong branch, diverged, offline, or missing is
   a printed note; the pull or checkout that triggered the advance
   succeeds regardless.
-- The advance's consumption refresh reinstalls the editable
-  packages with `--no-deps` (metadata currency only), and only
-  into a venv whose coupling marker names the tree that advanced —
-  a venv coupled to another checkout of the partner is not the
-  advance's business. A partner change that alters the dependency
-  set itself is a `setup` re-run — named here so nobody
-  reads a stale dependency set as the pattern failing silently.
+- No consumption refresh follows the advance (the path form,
+  GR #2924): a consumer reads the partner tree as it stands at
+  invocation, so a tree that moved is consumed moved, with no
+  install standing between to restate. The one refresh the
+  advance performs is the generated tool copy's, where a tree's
+  copy is generated from the partner that advanced.
 - Per-clone setup is one command and idempotent; a fresh clone is
   uncoupled until it runs, and says so (`status`) rather than
   pretending.
