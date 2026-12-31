@@ -16,6 +16,17 @@ or one binding a subject the panel places no figure of — is a
 named gap the run refuses on, in issue #3204's form. The render
 is deterministic: the same declarations over the same figure
 render byte for byte.
+
+The thigh landmark's spans (issue #3222) are pinned at the
+hand's own level: a spread standing in the landmark row merges
+with a leg there, so the spans are read from the rows below,
+where the spread does not follow the legs down — a caped plate
+takes two bands, one per leg, and no rope over the spread; a
+single run that is the legs themselves, joined at the landmark
+and separate below, splits at the figure's own gaps; a skirt
+standing merged above and below alike keeps the one band; and
+where nothing stands below to read, the landmark row's own runs
+stand as the fallback.
 """
 from __future__ import annotations
 
@@ -31,6 +42,7 @@ from depthdriver.data import _scene_element_problems
 from depthdriver.drivers import composite as composite_flow
 from depthdriver.style import elements_render
 from depthdriver.style import panels as panel_comp
+from depthdriver.style.elements_render import draw_elements
 from depthdriver.style.panels import PanelError
 from tests.helpers import RootCase, template_game
 
@@ -420,6 +432,101 @@ class TheCapedFigure(ElementsCase):
         self.composite(dest=plain_dest)
         self.assertEqual(self.dest.read_bytes(),
                          plain_dest.read_bytes())
+
+
+class TheThighLandmark(unittest.TestCase):
+    """The thighs spans, read from the rows below the landmark
+    (issue #3222): synthetic figures at the hand's own level —
+    a head and torso over the shapes each case names, in a
+    240x400 figure, so the landmark row stands at y = 280 and
+    the rows below it at 296, 312 and 328."""
+
+    HEAD = (104, 8, 136, 48)
+    TORSO = (92, 48, 148, 268)
+    ROPE = {"kind": "rope", "anchor": "thighs",
+            "words": "a hemp rope"}
+    Y = 280  # the landmark row: 0.70 of the figure's height
+
+    def figure(self, *rects):
+        im = Image.new("RGBA", (240, 400), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(im)
+        for left, top, right, bottom in (self.HEAD, self.TORSO,
+                                         *rects):
+            draw.rectangle([left, top, right - 1, bottom - 1],
+                           fill=(200, 40, 40, 255))
+        return im
+
+    def drawn(self, figure):
+        plain = figure.copy()
+        bound, outcomes = draw_elements(figure, [dict(self.ROPE)])
+        return plain, bound, outcomes
+
+    def assert_rope(self, plain, bound, x):
+        self.assertNotEqual(bound.getpixel((x, self.Y)),
+                            plain.getpixel((x, self.Y)))
+
+    def assert_no_rope(self, plain, bound, x):
+        self.assertEqual(bound.getpixel((x, self.Y)),
+                         plain.getpixel((x, self.Y)))
+
+    def test_a_caped_plate_takes_two_bands_and_no_rope_over_the_spread(self):
+        # The legs stand apart; a cape stands merged with the
+        # right leg at the landmark row and ends above the rows
+        # below, and a cape tail stands apart at the row.
+        plain, bound, outcomes = self.drawn(self.figure(
+            (76, 268, 120, 392),      # the left leg
+            (132, 268, 176, 392),     # the right leg
+            (156, 236, 216, 286),     # the cape, merged at the row
+            (224, 277, 236, 283)))    # the cape's tail, standing apart
+        (outcome,) = outcomes
+        self.assertEqual(outcome["performed"], "laid")
+        self.assert_rope(plain, bound, 98)    # the left leg's band
+        self.assert_rope(plain, bound, 154)   # the right leg's band
+        # No rope over the cape's own columns, nor on its tail:
+        # the merged run's band is the leg's span, read below.
+        self.assert_no_rope(plain, bound, 196)
+        self.assert_no_rope(plain, bound, 230)
+
+    def test_a_single_run_of_both_legs_splits_at_the_figures_gaps(self):
+        # The legs stand joined in one run at the landmark row
+        # and apart below it, with a real gap between them: the
+        # run is the limbs themselves, and the bands are the
+        # legs' spans, split at the gap the rows below name.
+        plain, bound, outcomes = self.drawn(self.figure(
+            (70, 268, 190, 292),      # both legs, joined at the row
+            (70, 293, 110, 392),      # the left leg below
+            (150, 293, 190, 392)))    # the right leg below
+        (outcome,) = outcomes
+        self.assertEqual(outcome["performed"], "laid")
+        self.assert_rope(plain, bound, 90)
+        self.assert_rope(plain, bound, 170)
+        self.assert_no_rope(plain, bound, 130)  # the joined middle
+
+    def test_a_skirt_merged_above_and_below_keeps_the_one_band(self):
+        # A skirt stands as one run at the landmark row and as
+        # the same run in every row below: nothing narrower
+        # stands to cut it to, and the one wide band stands,
+        # inset as the lone wide run's form stands.
+        plain, bound, outcomes = self.drawn(self.figure(
+            (56, 200, 184, 392)))     # the skirt
+        (outcome,) = outcomes
+        self.assertEqual(outcome["performed"], "laid")
+        self.assert_rope(plain, bound, 76)
+        self.assert_rope(plain, bound, 120)
+        self.assert_rope(plain, bound, 164)
+        self.assert_no_rope(plain, bound, 60)  # inside the inset
+
+    def test_nothing_below_to_read_stands_as_the_fallback(self):
+        # A plate cropped at the knees: the legs end just under
+        # the landmark row, and no row below stands to read —
+        # the landmark row's own runs stand as the spans.
+        plain, bound, outcomes = self.drawn(self.figure(
+            (76, 268, 120, 290),      # the left leg, cropped
+            (132, 268, 176, 290)))    # the right leg, cropped
+        (outcome,) = outcomes
+        self.assertEqual(outcome["performed"], "laid")
+        self.assert_rope(plain, bound, 98)
+        self.assert_rope(plain, bound, 154)
 
 
 if __name__ == "__main__":
