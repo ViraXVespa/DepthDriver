@@ -197,7 +197,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68268,
+    "bytes": 68363,
     "raises": [
       {
         "from": 51536,
@@ -426,6 +426,12 @@
         "to": 68268,
         "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
         "issue": "#2891"
+      },
+      {
+        "from": 68268,
+        "to": 68363,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
       }
     ]
   },
@@ -5161,13 +5167,19 @@
   },
   {
     "path": "depthdriver/style/typeset_render.py",
-    "bytes": 11669,
+    "bytes": 17149,
     "raises": [
       {
         "from": null,
         "to": 11669,
         "reason": "issue #3080: typeset_render.py takes its first baseline record for the glyph-coverage read",
         "issue": "#3080"
+      },
+      {
+        "from": 11669,
+        "to": 17149,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
       }
     ]
   },
