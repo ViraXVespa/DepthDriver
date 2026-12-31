@@ -20,7 +20,10 @@ moves — and is never edited here.
 """
 # The flags this entry still accepts, now declared in its pieces
 # (named here so the entry keeps naming its own command line):
-#   --current --no-config --no-venv --partner --partner-path --venv
+#   --no-config --partner --partner-path
+# The setup verb's install flags (--venv, --current, --no-venv)
+# retired with the venv form itself (GR #2924): consumption is
+# the path form, stated by the setup and path verbs.
 from __future__ import annotations
 
 import importlib.util

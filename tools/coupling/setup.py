@@ -1,14 +1,19 @@
 # GENERATED from the coupled gameright tree — written by tools/coupling.py setup, refreshed by advance; never edit this copy. The tool's one home is the gameright tree (DD #3183).
 from __future__ import annotations
 import argparse
-import json
 import subprocess
 import sys
 from pathlib import Path
-from .partners import MARKER, _install_editable, _venv_python, _write_marker, partner_path
-from .generation import generated_drift, source_carries_form, source_head, source_partner, write_generated
+from .partners import partner_path
+from .generation import (
+    generated_drift,
+    source_carries_form,
+    source_head,
+    source_partner,
+    write_generated,
+)
 from .gitops import _git
-from .packages import resolve_packages
+from .packages import path_set
 
 
 def _set_config(root: Path, key: str, value: str) -> None:
@@ -51,45 +56,20 @@ def cmd_setup(root: Path, partners: list[dict], args: argparse.Namespace) -> int
         located[name] = tree
         if not args.no_config:
             _set_config(root, f"coupling.{name}.path", str(tree))
-        packages = partner.get("packages") or []
-        if not packages or args.no_venv:
-            _, head = _git(tree, "rev-parse", "--short", "HEAD")
-            print(f"coupling: {name}: partner ready at {tree} ({head})")
-            continue
-        # The install list is the tree's own derivation, read
-        # now that the tree stands located (issue #1004): the
-        # declared list is the check, the tree is the source.
-        packages, notes = resolve_packages(partner, tree)
-        for note in notes:
-            print(f"coupling: {name}: {note}")
-        if args.current:
-            if _install_editable(Path(sys.executable), tree, packages,
-                                 no_deps=False):
-                print(f"coupling: {name}: editable installs from {tree} "
-                      f"in the current interpreter")
-            else:
-                print(f"coupling: {name}: editable install FAILED")
-            continue
-        venv = Path(args.venv or partner["venv"]).expanduser()
-        python = _venv_python(venv)
-        if not python.is_file():
-            try:
-                run = subprocess.run([sys.executable, "-m", "venv", str(venv)],
-                                     capture_output=True, text=True,
-                                     timeout=300)
-                ok = run.returncode == 0
-            except (OSError, subprocess.SubprocessError):
-                ok = False
-            if not ok:
-                print(f"coupling: {name}: venv creation at {venv} FAILED")
-                continue
-        if _install_editable(python, tree, packages, no_deps=False):
-            _write_marker(venv, partner, tree, packages)
-            _, head = _git(tree, "rev-parse", "--short", "HEAD")
-            print(f"coupling: {name}: {venv} now views {tree} ({head}) — "
-                  f"editable installs, no copy")
-        else:
-            print(f"coupling: {name}: editable install into {venv} FAILED")
+        _, head = _git(tree, "rev-parse", "--short", "HEAD")
+        print(f"coupling: {name}: partner ready at {tree} ({head})")
+        if partner.get("packages"):
+            # Consumption is the path form (GR #2924): no venv
+            # is built and nothing is installed — setup states
+            # the path set the tree's own declaration derives,
+            # the line a consumer's shim puts on its import
+            # path. The declared list is the check read against
+            # the tree (issue #1004), its notes printed here.
+            joined, notes = path_set(partner, tree)
+            for note in notes:
+                print(f"coupling: {name}: {note}")
+            print(f"coupling: {name}: consume by path — "
+                  f"PYTHONPATH={joined}")
     # The generated tool copy (DD #3183): where this tree's copy
     # is generated from a partner this run located, setup is the
     # act that writes it — from the source tree as it stands now
@@ -114,6 +94,48 @@ def cmd_setup(root: Path, partners: list[dict], args: argparse.Namespace) -> int
     return 0
 
 
+def cmd_path(root: Path, partners: list[dict], args: argparse.Namespace) -> int:
+    """The ``path`` verb: print the one path-set line for a
+    consumed partner, and nothing else on stdout — a shim
+    consumes it verbatim:
+
+        PYTHONPATH=$(python3 tools/coupling.py path --partner gameright) \\
+            <consumer-python> -m gameright
+
+    Notes and refusals go to stderr, so the line a shell
+    captures is never polluted by them.
+    """
+    consumed = [p for p in partners if p.get("packages")]
+    if args.partner is not None:
+        consumed = [p for p in consumed if p.get("name") == args.partner]
+        if not consumed:
+            print(f"coupling: no consumed partner named {args.partner} "
+                  f"is declared", file=sys.stderr)
+            return 1
+    if len(consumed) != 1:
+        names = ", ".join(p.get("name", "?") for p in consumed) or "none"
+        print(f"coupling: the path verb names one consumed partner "
+              f"(--partner); declared consumed partners: {names}",
+              file=sys.stderr)
+        return 1
+    partner = consumed[0]
+    tree = (Path(args.partner_path).expanduser()
+            if args.partner_path else partner_path(root, partner))
+    if not (tree / ".git").exists():
+        print(f"coupling: {partner['name']}: no checkout at {tree} — "
+              f"run tools/coupling.py setup", file=sys.stderr)
+        return 1
+    joined, notes = path_set(partner, tree)
+    for note in notes:
+        print(f"coupling: {partner['name']}: {note}", file=sys.stderr)
+    if not joined:
+        print(f"coupling: {partner['name']}: the tree at {tree} "
+              f"derives an empty path set", file=sys.stderr)
+        return 1
+    print(joined)
+    return 0
+
+
 def cmd_status(root: Path, partners: list[dict]) -> int:
     for partner in partners:
         name = partner["name"]
@@ -135,19 +157,6 @@ def cmd_status(root: Path, partners: list[dict]) -> int:
                         else "diverged")
         print(f"{name}: {tree} — HEAD {head}, origin/{branch} {remote} "
               f"({relation})" + ("; uncommitted work present" if dirty else ""))
-        venv = partner.get("venv")
-        if venv:
-            venv_path = Path(venv).expanduser()
-            marker = venv_path / MARKER
-            if marker.is_file():
-                data = json.loads(marker.read_text(encoding="utf-8"))
-                print(f"  venv {venv_path}: coupled to "
-                      f"{data.get('path')} at {str(data.get('head'))[:8]}")
-            elif _venv_python(venv_path).is_file():
-                print(f"  venv {venv_path}: exists but carries no coupling "
-                      f"marker — not a coupled install (re-run setup)")
-            else:
-                print(f"  venv {venv_path}: not created (run setup)")
     # The generated copy's drift (DD #3183): read against the
     # source tree as it stands, and named — a copy standing
     # behind its source is a stated standing, never a silent one.

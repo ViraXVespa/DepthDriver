@@ -3,9 +3,12 @@ guards are the pattern's safety — a partner is fast-forwarded only
 when it stands clean on its declared branch, and every other state
 is a printed note with the tree left alone and exit 0. These tests
 build real git repos in a temp dir and run the advance verb against
-them; the pip/venv half of setup is not exercised here (it is
-proven by the coupling's own demonstrations), only its config
-half, and only where the host's git keeps repo-local config.
+them; setup's clone half is not exercised here (it is proven by
+the coupling's own demonstrations), only its config half, and
+only where the host's git keeps repo-local config. The retired
+venv machinery's scope tests stood here until the path form
+(GR #2924) retired that machinery whole; their re-home is this
+build (DD #3183, the seam GR #2924's landing named).
 """
 import argparse
 import importlib.util
@@ -170,30 +173,6 @@ class CouplingConfigTests(unittest.TestCase):
                          self.host.parent / "Partner")
 
 
-class VenvCouplingScopeTests(unittest.TestCase):
-    """An advance refreshes only the venv coupled to the tree that
-    advanced — never a venv coupled to another checkout."""
-
-    def test_marker_naming_the_tree(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="dd-scope-") as tmp:
-            base = Path(tmp)
-            tree = make_repo(base / "GameRight")
-            venv = base / "venv"
-            venv.mkdir()
-            (venv / "coupling.json").write_text(
-                '{"partner": "gameright", "path": "%s", "head": null, '
-                '"packages": []}' % tree, encoding="utf-8")
-            self.assertTrue(coupling._venv_coupled_to(venv, tree))
-            other = make_repo(base / "Other")
-            self.assertFalse(coupling._venv_coupled_to(venv, other))
-
-    def test_no_marker_no_coupling(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="dd-scope-") as tmp:
-            base = Path(tmp)
-            self.assertFalse(
-                coupling._venv_coupled_to(base / "venv", base / "tree"))
-
-
 class CouplingStampTests(unittest.TestCase):
     """roadmap_check's stamp: a venv carrying the coupling marker
     names the coupled tree's live HEAD; a venv without one earns
@@ -250,6 +229,10 @@ class CouplingGenerationTests(unittest.TestCase):
             "tools/coupling/__init__.py": "# init\n",
             "tools/coupling/cli.py": "# cli\n",
             "tools/coupling/generation.py": "# the form itself\n",
+            "tools/coupling/setup.py":
+                "from .generation import write_generated\n",
+            "tools/coupling/partners.py":
+                "from .generation import write_generated\n",
         })
         (self.host / "tools" / "coupling").mkdir(parents=True)
         (self.host / "tools" / "coupling.py").write_text(
@@ -313,6 +296,23 @@ class CouplingGenerationTests(unittest.TestCase):
             "# entry\n", encoding="utf-8")
         self.assertFalse(coupling.source_carries_form(bare))
 
+    def test_the_piece_alone_is_not_the_form(self) -> None:
+        # A source carrying the generation piece without the
+        # wiring does not carry the form: generating from it
+        # would render the wiring away, after which no verb
+        # could refresh the copy or read its drift.
+        partial = Path(self._tmp.name) / "Partial"
+        (partial / "tools" / "coupling").mkdir(parents=True)
+        (partial / "tools" / "coupling.py").write_text(
+            "# entry\n", encoding="utf-8")
+        (partial / "tools" / "coupling" / "generation.py").write_text(
+            "# the form itself\n", encoding="utf-8")
+        (partial / "tools" / "coupling" / "setup.py").write_text(
+            "# no wiring\n", encoding="utf-8")
+        (partial / "tools" / "coupling" / "partners.py").write_text(
+            "# no wiring\n", encoding="utf-8")
+        self.assertFalse(coupling.source_carries_form(partial))
+
 
 class CouplingStatusDriftTests(unittest.TestCase):
     """The status drift read, end to end: a generated copy standing
@@ -330,6 +330,10 @@ class CouplingStatusDriftTests(unittest.TestCase):
                 "tools/coupling.py": "#!/usr/bin/env python3\n# entry\n",
                 "tools/coupling/cli.py": "# cli\n",
                 "tools/coupling/generation.py": "# the form itself\n",
+                "tools/coupling/setup.py":
+                    "from .generation import write_generated\n",
+                "tools/coupling/partners.py":
+                    "from .generation import write_generated\n",
         }.items():
             path = origin_src / rel
             path.parent.mkdir(parents=True, exist_ok=True)

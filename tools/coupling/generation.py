@@ -45,12 +45,29 @@ def source_partner(root: Path) -> str | None:
 
 def source_carries_form(source_tree: Path) -> bool:
     """Whether the source tree carries the generated form itself
-    — this piece standing in its tools/coupling/. A source that
-    predates the form is not generated from: the copy stands as
-    committed and the verbs name the standing, the same shape as
-    the package derivation's unchecked case. Generation from a
-    formless source would write the form away."""
-    return (source_tree / PIECES / "generation.py").is_file()
+    — this piece standing in its tools/coupling/, with the
+    generation wiring standing in its setup and partners pieces.
+    The wiring is part of the form's substance, and the gate
+    reads the whole form, not its marker piece: a source carrying
+    this piece alone would open the gate, and the first refresh
+    would render the wiring away — after which no verb could
+    refresh the copy or read its drift, a silent one-way
+    degradation. A source that predates the form is not generated
+    from: the copy stands as committed and the verbs name the
+    standing, the same shape as the package derivation's
+    unchecked case. Generation from a formless source would
+    write the form away."""
+    pieces = source_tree / PIECES
+    if not (pieces / "generation.py").is_file():
+        return False
+    for name in ("setup.py", "partners.py"):
+        try:
+            text = (pieces / name).read_text(encoding="utf-8")
+        except OSError:
+            return False
+        if "from .generation import" not in text:
+            return False
+    return True
 
 
 def _marked(text: str, partner: str) -> str:

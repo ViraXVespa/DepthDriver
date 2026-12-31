@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from .gitops import DECLARATION, declaration, repo_root
 from .partners import cmd_advance
-from .setup import cmd_setup, cmd_status
+from .setup import cmd_path, cmd_setup, cmd_status
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,16 +22,18 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--partner-path", default=None,
                     help="where the partner checkout lives "
                          "(default: git config, else the declared sibling)")
-    sp.add_argument("--venv", default=None,
-                    help="the consuming venv (default: the declared one)")
-    sp.add_argument("--current", action="store_true",
-                    help="install the partner's packages editable into "
-                         "the current interpreter instead of a venv "
-                         "(the CI form)")
-    sp.add_argument("--no-venv", action="store_true",
-                    help="hooks and config only; skip the venv")
     sp.add_argument("--no-config", action="store_true",
                     help="skip this clone's git config (the CI form)")
+    pp = sub.add_parser("path", help="print a consumed partner's "
+                                     "path set, one line, for a "
+                                     "consumer's import path (GR #2924)")
+    pp.add_argument("--partner", default=None,
+                    help="the consumed partner whose path set to "
+                         "print (required where more than one "
+                         "consumed partner is declared)")
+    pp.add_argument("--partner-path", default=None,
+                    help="where the partner checkout lives "
+                         "(default: git config, else the declared sibling)")
     sub.add_parser("status", help="name each partner's state")
     args = ap.parse_args(argv)
     root = repo_root()
@@ -50,4 +52,6 @@ def main(argv: list[str] | None = None) -> int:
                       f"is declared in {DECLARATION}")
                 return 1
         return cmd_setup(root, partners, args)
+    if args.verb == "path":
+        return cmd_path(root, partners, args)
     return cmd_status(root, partners)
