@@ -197,7 +197,7 @@
   },
   {
     "path": "depthdriver/cli/main.py",
-    "bytes": 68268,
+    "bytes": 68363,
     "raises": [
       {
         "from": 51536,
@@ -426,6 +426,12 @@
         "to": 68268,
         "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
         "issue": "#2891"
+      },
+      {
+        "from": 68268,
+        "to": 68363,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
       }
     ]
   },
@@ -1217,7 +1223,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 281180,
+    "bytes": 283968,
     "raises": [
       {
         "from": 161972,
@@ -1458,6 +1464,12 @@
         "to": 281180,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
+      },
+      {
+        "from": 281180,
+        "to": 283968,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -1879,7 +1891,7 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 13575,
+    "bytes": 24063,
     "raises": [
       {
         "from": null,
@@ -1904,6 +1916,30 @@
         "to": 13575,
         "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
         "issue": "#3076"
+      },
+      {
+        "from": 13575,
+        "to": 18526,
+        "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
+        "issue": "#3073"
+      },
+      {
+        "from": 18526,
+        "to": 18712,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
+      },
+      {
+        "from": 18712,
+        "to": 23587,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3195"
+      },
+      {
+        "from": 23587,
+        "to": 24063,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3206"
       }
     ]
   },
@@ -1939,7 +1975,7 @@
   },
   {
     "path": "depthdriver/drivers/execute.py",
-    "bytes": 10547,
+    "bytes": 14494,
     "raises": [
       {
         "from": null,
@@ -1958,6 +1994,12 @@
         "to": 10547,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 10547,
+        "to": 14494,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3209"
       }
     ]
   },
@@ -2075,7 +2117,7 @@
   },
   {
     "path": "depthdriver/drivers/run.py",
-    "bytes": 62556,
+    "bytes": 63246,
     "raises": [
       {
         "from": 34375,
@@ -2208,6 +2250,12 @@
         "to": 62556,
         "reason": "the packet's negative on the agent route (DD #2891): the delivery function, the backend declaration and the answer sentence in backends.py; the packet fold and parts restatement in the MCP server; one backend argument at each of the two request call sites",
         "issue": "#2891"
+      },
+      {
+        "from": 62556,
+        "to": 63246,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3207"
       }
     ]
   },
@@ -2421,7 +2469,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 130394,
+    "bytes": 131424,
     "raises": [
       {
         "from": 118368,
@@ -2482,6 +2530,12 @@
         "to": 130394,
         "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
         "issue": "#3076"
+      },
+      {
+        "from": 130394,
+        "to": 131424,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -2637,7 +2691,7 @@
   },
   {
     "path": "depthdriver/imaging/treat.py",
-    "bytes": 14304,
+    "bytes": 16573,
     "raises": [
       {
         "from": null,
@@ -2662,6 +2716,12 @@
         "to": 14304,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
+      },
+      {
+        "from": 14304,
+        "to": 16573,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -4261,7 +4321,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24423,
+    "bytes": 25439,
     "raises": [
       {
         "from": 22000,
@@ -4298,6 +4358,18 @@
         "to": 24423,
         "reason": "issue #3082: the composite account names the performed treatments at their layers",
         "issue": "#3082"
+      },
+      {
+        "from": 24423,
+        "to": 24467,
+        "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
+        "issue": "#3073"
+      },
+      {
+        "from": 24467,
+        "to": 25439,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3195"
       }
     ]
   },
@@ -4753,19 +4825,25 @@
   },
   {
     "path": "depthdriver/style/effects.py",
-    "bytes": 11476,
+    "bytes": 11620,
     "raises": [
       {
         "from": null,
         "to": 11476,
         "reason": "the effects layer class (issue #2897): two new modules stand over the cap at their first standing, five baselined files grown by the change's own lines",
         "issue": "#2897"
+      },
+      {
+        "from": 11476,
+        "to": 11620,
+        "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
+        "issue": "#3073"
       }
     ]
   },
   {
     "path": "depthdriver/style/film.py",
-    "bytes": 44835,
+    "bytes": 45482,
     "raises": [
       {
         "from": null,
@@ -4862,6 +4940,12 @@
         "to": 44835,
         "reason": "film.py grows by the cue sheet's declared-timeline read: framing_seconds and panel_length beside scene_cue_sheet, and the sheet's walk over every panel row",
         "issue": "#3116"
+      },
+      {
+        "from": 44835,
+        "to": 45482,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3207"
       }
     ]
   },
@@ -5083,7 +5167,7 @@
   },
   {
     "path": "depthdriver/style/treatments.py",
-    "bytes": 12649,
+    "bytes": 16798,
     "raises": [
       {
         "from": null,
@@ -5108,6 +5192,36 @@
         "to": 12649,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
+      },
+      {
+        "from": 12649,
+        "to": 14047,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
+      },
+      {
+        "from": 14047,
+        "to": 16798,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3206"
+      }
+    ]
+  },
+  {
+    "path": "depthdriver/style/typeset_render.py",
+    "bytes": 17149,
+    "raises": [
+      {
+        "from": null,
+        "to": 11669,
+        "reason": "issue #3080: typeset_render.py takes its first baseline record for the glyph-coverage read",
+        "issue": "#3080"
+      },
+      {
+        "from": 11669,
+        "to": 17149,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
       }
     ]
   },
@@ -5723,7 +5837,7 @@
   },
   {
     "path": "tools/gpu_board_list.py",
-    "bytes": 15607,
+    "bytes": 16466,
     "raises": [
       {
         "from": null,
@@ -5736,12 +5850,18 @@
         "to": 15607,
         "reason": "DD #2888: the board-list derivation learns the deferred state",
         "issue": "#2888"
+      },
+      {
+        "from": 15607,
+        "to": 16466,
+        "reason": "the empty standing's dedup cure and its tests (issue #3188)",
+        "issue": "#3188"
       }
     ]
   },
   {
     "path": "tools/gpu_feeder.py",
-    "bytes": 71468,
+    "bytes": 77092,
     "raises": [
       {
         "from": null,
@@ -5802,6 +5922,12 @@
         "to": 71468,
         "reason": "DD #2864: the board list's read in the feeder cycle \u2014 the record's normalisation, the freshness bound, the plan's board hold, and the state's board sections; the raise is denominated in design/baseline-growth.d/2864-gpu-feeder-board-hold.json",
         "issue": "#2864"
+      },
+      {
+        "from": 71468,
+        "to": 77092,
+        "reason": "the queue principle (issue #3173): condition_state classifies an unmet release condition as sequencing, safety, relic or the gap, plan_cycle dissolves relics and composes the cycle's announcements, and run_cycle records each dissolution on its entry and publishes the announcements in the feeder's state; the file crosses the cap with the addition and stands recorded",
+        "issue": "#3173"
       }
     ]
   },

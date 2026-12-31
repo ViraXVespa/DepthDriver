@@ -36,6 +36,19 @@ The kinds and their terms:
   is untinted paper).
 - ``negative`` — the frame inverted, mixed in by strength: at
   full strength every value stands at its complement.
+- ``rotate`` — the finished frame turned by the row's `degrees`,
+  clockwise (the imaging suite's own convention, performed by
+  imaging.crop.rotate, the file-level op's primitive): the one
+  kind that reads no strength, because a turn has no mix — a
+  strength of zero's analogue is a turn of zero degrees, which
+  likewise returns the picture unchanged. The frame's canvas is
+  held at non-right angles, the corners the turn exposes standing
+  transparent (black where the picture is flattened); a right
+  angle is the primitive's exact transpose, no pixel blended or
+  invented, and the frame's sides swap. It
+  stands last in the vocabulary's order (style/treatments.py):
+  the turn is of the finished frame, after every kind that
+  treats the picture's content.
 - ``vignette`` — a radial darkening that starts past the frame's
   middle and deepens with strength; the centre is untouched.
 - ``color-grade`` — a tint multiplied over the whole frame, mixed in
@@ -76,13 +89,15 @@ from depthdriver.style.treatments import DEFAULT_TINT, GRADE_TINTS
 
 POST_KINDS = ("blur", "chromatic-aberration", "glitch", "block-glitch",
               "vignette", "color-grade", "monochrome", "posterise",
-              "sketch", "negative", "grain")
+              "sketch", "negative", "grain", "rotate")
 
 
 def _check(kind: str, strength: float) -> None:
     if kind not in POST_KINDS:
         raise ValueError(f"there is no post treatment called {kind!r} — "
                          f"the post kinds are: {', '.join(POST_KINDS)}")
+    if kind == "rotate":
+        return
     if not 0.0 <= float(strength) <= 1.0:
         raise ValueError(f"a treatment's strength is 0 to 1, not {strength!r}")
 
@@ -183,10 +198,21 @@ def _vignette(arr: np.ndarray, strength: float) -> np.ndarray:
     return arr * (1.0 - strength * 0.8 * fall)[..., None]
 
 
-def treat_rgb(arr: np.ndarray, kind: str, strength: float, *,
-              seed: int = 0, look: str = "") -> np.ndarray:
-    """One RGB frame (float or uint8 array) under one post treatment."""
+def treat_rgb(arr: np.ndarray, kind: str, strength: float = 1.0, *,
+              seed: int = 0, look: str = "", degrees: float = 0.0) -> np.ndarray:
+    """One RGB frame (float or uint8 array) under one post treatment.
+    A rotate reads `degrees` in strength's place (see the module
+    note): its strength is not consulted."""
     _check(kind, strength)
+    if kind == "rotate":
+        if float(degrees) % 360.0 == 0.0:
+            return arr
+        from depthdriver.imaging import crop as crop_mod
+
+        im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+        turned = crop_mod.rotate(im, float(degrees), method="bicubic",
+                                 canvas="keep", bg=(0, 0, 0))
+        return np.asarray(turned.convert("RGB")).astype(np.float32)
     strength = float(strength)
     if strength == 0.0:
         return arr
@@ -225,14 +251,27 @@ def treat_rgb(arr: np.ndarray, kind: str, strength: float, *,
     return out
 
 
-def treat_image(im: Image.Image, kind: str, strength: float, *,
-                seed: int = 0, look: str = "") -> Image.Image:
+def treat_image(im: Image.Image, kind: str, strength: float = 1.0, *,
+                seed: int = 0, look: str = "", degrees: float = 0.0) -> Image.Image:
     """One picture under one post treatment: RGB treated, alpha
-    carried untouched, the picture's own mode restored."""
+    carried untouched, the picture's own mode restored. A rotate
+    reads `degrees` in strength's place, and is the one kind whose
+    geometry moves the alpha with the picture — a turn that left
+    the alpha standing would tear the picture from its own
+    outline."""
     _check(kind, strength)
+    if kind == "rotate":
+        if float(degrees) % 360.0 == 0.0:
+            return im
+        from depthdriver.imaging import crop as crop_mod
+
+        turned = crop_mod.rotate(im.convert("RGBA"), float(degrees),
+                                 method="bicubic", canvas="keep")
+        return turned.convert("RGB") if im.mode == "RGB" else turned
     rgba = im.convert("RGBA")
     arr = np.asarray(rgba).astype(np.float32)
-    treated = treat_rgb(arr[..., :3], kind, strength, seed=seed, look=look)
+    treated = treat_rgb(arr[..., :3], kind, strength, seed=seed, look=look,
+                        degrees=degrees)
     out = np.dstack([np.clip(treated, 0, 255), arr[..., 3]]).astype(np.uint8)
     treated_im = Image.fromarray(out, "RGBA")
     return treated_im.convert("RGB") if im.mode == "RGB" else treated_im
@@ -246,9 +285,14 @@ def apply_treatments(im: Image.Image, treatments: list[dict],
     seeded kinds move and its static kinds hold."""
     out = im
     for t in treatments:
-        out = treat_image(out, str(t["kind"]), float(t["strength"]),
-                          seed=int(t.get("seed") or 0) + frame_index,
-                          look=str(t.get("look") or ""))
+        if str(t["kind"]) == "rotate":
+            out = treat_image(out, "rotate",
+                              seed=int(t.get("seed") or 0) + frame_index,
+                              degrees=float(t.get("degrees") or 0.0))
+        else:
+            out = treat_image(out, str(t["kind"]), float(t["strength"]),
+                              seed=int(t.get("seed") or 0) + frame_index,
+                              look=str(t.get("look") or ""))
     return out
 
 

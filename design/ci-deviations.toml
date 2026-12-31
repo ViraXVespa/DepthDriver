@@ -39,9 +39,14 @@ action = "removed"
 reason = "folded into the surfaces job (issue #2843), with the roadmap entry: the floor check is ungated and runs as its own step inside the fold, counted by the fold's tally like the gated checks."
 
 [[deviation]]
+job = "changelog"
+action = "removed"
+reason = "folded into the surfaces job (issue #3180), with the roadmap entry: the last doc check still paying the solo coupled setup — two checkouts and the install — for a check whose own run is seconds. Inside the fold it keeps its standing form: ungated, pull-request-only by its step condition, diff-scoped by its own tooling, counted by the fold's tally, and its verdict is posted as a companion check run under its own name, so the required context `changelog` is carried, not dropped. The declaration retires when the generator emits the checks in a shared-setup form of its own."
+
+[[deviation]]
 job = "surfaces"
 action = "added"
-reason = "the fold of the six small generated checks (issue #2843): one job paying the coupled setup once, carrying roadmap, code-map, contracts, load-graph and file-cap as gated step groups with their skip verdicts, floor-check as an ungated step, and a closing tally that fails the job if any check that ran did not pass. The declaration retires when the generator emits the checks in a shared-setup form of its own."
+reason = "the fold of the small generated checks (issue #2843; the changelog check joined the fold under issue #3180): one job paying the coupled setup once, carrying roadmap, code-map, contracts, load-graph and file-cap as gated step groups with their skip verdicts, floor-check as an ungated step, the changelog check as an ungated pull-request-only step whose verdict is posted as a companion check run under its own name, and a closing tally that fails the job if any check that ran did not pass. The declaration retires when the generator emits the checks in a shared-setup form of its own."
 
 # Hand-owned remainders (GameRight issue #1734): the workflows
 # that stand outside the generated set and interact with it,

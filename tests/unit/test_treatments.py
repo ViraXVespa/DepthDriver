@@ -49,6 +49,27 @@ class Resolution(unittest.TestCase):
                    {"id": "y", "kind": "grain", "strength": "lots", "span": "scene"})
         self.assertEqual(tm.panel_treatments(f, "p1"), [])
 
+    def test_unread_treatments_name_each_row_the_resolution_drops(self):
+        f = fields({"id": "x", "kind": "sparkle", "strength": 0.5, "span": "scene"},
+                   {"id": "y", "kind": "grain", "strength": "lots", "span": "scene"},
+                   {"id": "z", "kind": "rotate", "span": "scene"},
+                   {"id": "ok", "kind": "grain", "strength": 0.5, "span": "scene"})
+        unread = tm.unread_treatments(f, "p1")
+        self.assertEqual([u["id"] for u in unread], ["x", "y", "z"])
+        self.assertIn("names kind 'sparkle', which the treatment "
+                      "vocabulary does not hold", unread[0]["problem"])
+        self.assertIn("names strength 'lots', which is not a number",
+                      unread[1]["problem"])
+        self.assertIn("name the turn in the row's degrees column",
+                      unread[2]["problem"])
+
+    def test_unread_treatments_read_only_the_panels_own_rows(self):
+        f = fields({"id": "x", "kind": "sparkle", "strength": 0.5,
+                    "span": "run", "panels": ["p2"]})
+        self.assertEqual(tm.unread_treatments(f, "p1"), [])
+        self.assertEqual([u["id"] for u in tm.unread_treatments(f, "p2")],
+                         ["x"])
+
     def test_post_treatments_stand_in_the_fixed_application_order(self):
         f = fields({"id": "g", "kind": "grain", "strength": 0.5, "span": "scene"},
                    {"id": "v", "kind": "vignette", "strength": 0.5, "span": "scene"},
@@ -218,6 +239,115 @@ class SketchKind(unittest.TestCase):
         bad = problems([{"id": "s", "kind": "sketch", "strength": 0.9,
                          "span": "scene", "look": "purple"}])
         self.assertTrue(any("not one of" in p for p in bad), bad)
+
+
+class MagentaTint(unittest.TestCase):
+    """Issue #3193: the magenta grade — a named tint in the closed
+    table, so a declared saturated magenta grade is performed data,
+    read the same way by the check, the grade and the tinted kinds."""
+
+    def test_the_table_carries_it_and_the_performer_resolves_it(self):
+        self.assertIn("magenta", tm.GRADE_TINTS)
+        self.assertEqual(treat_mod._tint("magenta"), tm.GRADE_TINTS["magenta"])
+
+    def test_a_full_strength_grade_moves_a_neutral_frame_magenta(self):
+        im = Image.new("RGBA", (16, 16), (128, 128, 128, 255))
+        out = np.asarray(treat_mod.treat_image(
+            im, "color-grade", 1.0, look="magenta"))[..., :3]
+        self.assertGreater(int(out[0, 0, 0]), 128)
+        self.assertLess(int(out[0, 0, 1]), 128)
+        self.assertGreater(int(out[0, 0, 2]), 128)
+
+    def test_the_check_accepts_the_name_on_a_grade_and_a_monochrome(self):
+        def problems(treatments) -> list[str]:
+            return [msg for _sec, msg in _scene_panel_problems(scene_doc(treatments))]
+
+        self.assertEqual(problems([
+            {"id": "g", "kind": "color-grade", "strength": 1.0, "span": "scene",
+             "look": "magenta"}]), [])
+        self.assertEqual(problems([
+            {"id": "m", "kind": "monochrome", "strength": 1.0, "span": "scene",
+             "look": "magenta"}]), [])
+
+
+class RotateKind(unittest.TestCase):
+    """Issue #3194: the rotate kind — a panel's frame rotation as a
+    declared post treatment, its turn stated in degrees in strength's
+    place, performed by the imaging suite's own rotate primitive."""
+
+    def test_it_resolves_by_its_degrees_and_stands_last(self):
+        f = fields({"id": "inv", "kind": "negative", "strength": 1.0,
+                    "span": "panel", "panels": ["p1"]},
+                   {"id": "turn", "kind": "rotate", "degrees": -15,
+                    "span": "panel", "panels": ["p1"]},
+                   {"id": "mono", "kind": "monochrome", "strength": 1.0,
+                    "span": "panel", "panels": ["p1"], "look": "cool"})
+        posts = tm.post_treatments(f, "p1")
+        self.assertEqual([t["kind"] for t in posts],
+                         ["monochrome", "negative", "rotate"])
+        self.assertEqual(posts[-1]["degrees"], -15.0)
+        self.assertNotIn("strength", posts[-1])
+
+    def test_a_rotate_with_no_degrees_resolves_to_nothing(self):
+        f = fields({"id": "turn", "kind": "rotate", "span": "scene"})
+        self.assertEqual(tm.post_treatments(f, "p1"), [])
+
+    def test_a_quarter_turn_clockwise_swaps_the_sides_exactly(self):
+        im = Image.new("RGBA", (4, 2), (10, 20, 30, 255))
+        im.putpixel((0, 0), (255, 0, 0, 255))
+        out = treat_mod.treat_image(im, "rotate", degrees=90)
+        self.assertEqual(out.size, (2, 4))
+        self.assertEqual(out.getpixel((1, 0)), (255, 0, 0, 255))
+
+    def test_a_zero_turn_changes_nothing(self):
+        im = _picture()
+        self.assertEqual(_bytes(treat_mod.treat_image(im, "rotate", degrees=0)),
+                         _bytes(im))
+        self.assertEqual(_bytes(treat_mod.treat_image(im, "rotate", degrees=360)),
+                         _bytes(im))
+
+    def test_a_slant_keeps_the_frame_and_repeats_exactly(self):
+        im = _picture()
+        a = treat_mod.treat_image(im, "rotate", degrees=-15)
+        b = treat_mod.treat_image(im, "rotate", degrees=-15)
+        self.assertEqual(a.size, im.size)
+        self.assertEqual(_bytes(a), _bytes(b))
+        self.assertNotEqual(_bytes(a), _bytes(im))
+
+    def test_the_resolved_form_performs_through_apply_treatments(self):
+        f = fields({"id": "turn", "kind": "rotate", "degrees": 90,
+                    "span": "panel", "panels": ["p1"]})
+        out = treat_mod.apply_treatments(_picture(), tm.post_treatments(f, "p1"))
+        plain = _picture()
+        self.assertEqual(out.size, (plain.size[1], plain.size[0]))
+
+    def test_the_check_judges_the_form(self):
+        def problems(treatments) -> list[str]:
+            return [msg for _sec, msg in _scene_panel_problems(scene_doc(treatments))]
+
+        self.assertEqual(problems([
+            {"id": "t", "kind": "rotate", "degrees": -15, "span": "panel",
+             "panels": ["p1"]}]), [])
+        missing = problems([{"id": "t", "kind": "rotate", "span": "scene"}])
+        self.assertTrue(any("reads its turn" in p for p in missing), missing)
+        with_strength = problems([
+            {"id": "t", "kind": "rotate", "degrees": 10, "strength": 0.5,
+             "span": "scene"}])
+        self.assertTrue(any("does not read" in p for p in with_strength),
+                        with_strength)
+        ramped = problems([
+            {"id": "t", "kind": "rotate", "degrees": 10, "strength_to": 0.5,
+             "span": "scene"}])
+        self.assertTrue(any("does not read" in p for p in ramped), ramped)
+        on_another = problems([
+            {"id": "g", "kind": "grain", "strength": 0.5, "degrees": 10,
+             "span": "scene"}])
+        self.assertTrue(any("only a rotate reads" in p for p in on_another),
+                        on_another)
+        out_of_range = problems([
+            {"id": "t", "kind": "rotate", "degrees": 400, "span": "scene"}])
+        self.assertTrue(any("outside the turn's range" in p
+                            for p in out_of_range), out_of_range)
 
 
 class ClipApplication(unittest.TestCase):

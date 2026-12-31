@@ -263,6 +263,18 @@ class CueSheet(RootCase):
         self.assertIsNone(slam["at"])
         self.assertTrue(any("states no length" in n for n in sheet["notes"]))
 
+    def test_the_sheet_carries_its_timelines_span(self):
+        # Issue #3202: the span is the packet's declared length — the
+        # sum the compile already walks to time the cues (5.0 + 2.5).
+        sheet = film_comp.scene_cue_sheet(self.doc, "panels")
+        self.assertEqual(sheet["seconds"], 7.5)
+
+    def test_a_length_less_panel_leaves_the_span_unstated_not_invented(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"]["panels"] = PANELS
+        sheet = film_comp.scene_cue_sheet(doc, "panels")
+        self.assertIsNone(sheet["seconds"])
+
 
 DECLARED_PANELS = [
     {"id": "open", "description": "The village at dusk, held wide.",
@@ -414,6 +426,53 @@ class AudioPacketComposition(RootCase):
         packet = _prompt_packet(server, "story-scene", "caught-at-the-bins",
                                 "panels", "audio")
         self.assertNotIn("capability", packet)
+
+    def test_the_declared_length_reaches_the_job_request(self):
+        # Issue #3202: the plan takes the sheet's span as its seconds,
+        # so the step request a backend receives states the length the
+        # packet declares — before this it carried null and the graph's
+        # saved default rendered in silence.
+        from depthdriver.drivers import backends as B
+
+        p = self._plan()
+        self.assertEqual(p.used.get("seconds"), 7.5)
+        request = B.request_from_plan(p, type_id="story-scene", step="panels",
+                                      subject="caught-at-the-bins")
+        self.assertEqual(request["seconds"], 7.5)
+        self.assertEqual(request["settings"]["seconds"], 7.5)
+
+    def test_a_callers_stated_seconds_stand_over_the_sheets(self):
+        from depthdriver.config.host import load_host
+        from depthdriver.drivers import run as R
+
+        doc = self.store.load("caught-at-the-bins")
+        fields = doc["sections"]["panels"]["data"]
+        p = R.plan(self.game, "audio", type_id="story-scene", step="panels",
+                   subject="caught-at-the-bins", fields=fields,
+                   store=self.store, host=load_host(), seconds=3.0)
+        self.assertEqual(p.used.get("seconds"), 3.0)
+
+    def test_the_leg_shape_a_75_3_second_declared_timeline(self):
+        # The specimen Attempt 7's sound leg priced (F-A7-07): panels
+        # declaring 75.3 s in sum — the request carries 75.3, read from
+        # the request itself, not from a render.
+        from depthdriver.config.host import load_host
+        from depthdriver.drivers import backends as B
+        from depthdriver.drivers import run as R
+
+        panels = [dict(TIMED_PANELS[0], seconds=40.0),
+                  dict(TIMED_PANELS[1], seconds=35.3)]
+        store = filled_store(template_game("Audio packet 75.3 specimen"),
+                             panels=panels, beats=TIMED_BEATS,
+                             sounds=TIMED_SOUNDS)
+        doc = store.load("caught-at-the-bins")
+        fields = doc["sections"]["panels"]["data"]
+        p = R.plan(store.game, "audio", type_id="story-scene", step="panels",
+                   subject="caught-at-the-bins", fields=fields,
+                   store=store, host=load_host())
+        request = B.request_from_plan(p, type_id="story-scene", step="panels",
+                                      subject="caught-at-the-bins")
+        self.assertEqual(request["seconds"], 75.3)
 
     def test_a_callers_own_ask_still_travels_alone(self):
         from depthdriver.config.host import load_host

@@ -45,8 +45,12 @@ python3 tools/coupling.py setup
 
 That points git at the committed hooks, clones GameRight beside
 this checkout if it is missing, records where it lives in this
-clone's git config, and builds the venv. `python3 tools/coupling.py
-status` reads the coupling's state; `advance` is the verb the
+clone's git config, and builds the venv. The same setup writes
+this repo's coupling tool copy from the GameRight tree — the
+tool's one home (DD #3183) — and `advance` refreshes that copy
+when the tree moves. `python3 tools/coupling.py
+status` reads the coupling's state, the generated copy's drift
+against its source included; `advance` is the verb the
 hooks run.
 
 ## Where the roadmap lives in the tooling split

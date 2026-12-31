@@ -4843,13 +4843,15 @@ def _scene_treatment_problems(doc: dict, declared: set[str]) -> list[tuple[str, 
     declared options, the composer's words and this check are one
     list read three ways. A row is judged whole: its kind, layer and
     span against the vocabulary; its strengths as numbers in range,
-    a ramp's far end only on a span a ramp can cross; its span's
+    a ramp's far end only on a span a ramp can cross, and a rotate's
+    turn as a number of degrees standing in strength's place; its span's
     panels against the scene's declared panels; its `look` present
     exactly where the kind reads one, and a grade's tint a named one.
     Like the panel graph, a broken treatment is `dd check`'s to
     report, not the table machinery's to refuse at save time."""
     from depthdriver.style.treatments import (
-        GRADE_TINTS, LOOK_KINDS, TREATMENT_KINDS, TREATMENT_LAYERS, TREATMENT_SPANS)
+        DEGREES_KINDS, GRADE_TINTS, LOOK_KINDS, TREATMENT_KINDS,
+        TREATMENT_LAYERS, TREATMENT_SPANS)
 
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
@@ -4907,17 +4909,58 @@ def _scene_treatment_problems(doc: dict, declared: set[str]) -> list[tuple[str, 
             if span not in TREATMENT_SPANS:
                 out.append((sec_name, f"{label} names span {span!r}, which is not "
                                       f"one of: {', '.join(TREATMENT_SPANS)}"))
-            if row.get("strength") is None:
-                out.append((sec_name, f"{label} names no strength — a treatment "
-                                      f"carries a strength from 0 to 1"))
+            if kind in DEGREES_KINDS:
+                degrees = row.get("degrees")
+                if degrees is None:
+                    out.append((sec_name, f"{label} is a {kind}, which reads its "
+                                          f"turn from the row — name the turn in "
+                                          f"the row's degrees column"))
+                elif isinstance(degrees, bool):
+                    out.append((sec_name, f"{label} names degrees {degrees!r}, "
+                                          f"which is not a number — a turn is a "
+                                          f"number of degrees from -360 to 360"))
+                else:
+                    try:
+                        turn = float(str(degrees).strip())
+                    except (TypeError, ValueError):
+                        out.append((sec_name, f"{label} names degrees "
+                                              f"{degrees!r}, which is not a "
+                                              f"number — a turn is a number of "
+                                              f"degrees from -360 to 360"))
+                    else:
+                        if not -360.0 <= turn <= 360.0:
+                            out.append((sec_name, f"{label} names degrees "
+                                                  f"{degrees!r}, outside the "
+                                                  f"turn's range — a turn is a "
+                                                  f"number of degrees from "
+                                                  f"-360 to 360"))
+                if row.get("strength") is not None:
+                    out.append((sec_name, f"{label} names a strength "
+                                          f"({row.get('strength')!r}), which a "
+                                          f"{kind} does not read — its turn "
+                                          f"stands in degrees"))
+                if row.get("strength_to") is not None:
+                    out.append((sec_name, f"{label} ramps (it names "
+                                          f"strength_to), which a {kind} does "
+                                          f"not read — a turn holds one angle "
+                                          f"across its span"))
             else:
-                strength_of(row, "strength", label, sec_name)
-            if row.get("strength_to") is not None:
-                strength_of(row, "strength_to", label, sec_name)
-                if span == "panel":
-                    out.append((sec_name, f"{label} ramps (it names strength_to) over "
-                                          f"a single-panel span — a ramp needs a run "
-                                          f"or scene span to cross"))
+                if row.get("degrees") is not None:
+                    out.append((sec_name, f"{label} names degrees "
+                                          f"({row.get('degrees')!r}), which "
+                                          f"only a rotate reads — a {kind} "
+                                          f"carries a strength"))
+                if row.get("strength") is None:
+                    out.append((sec_name, f"{label} names no strength — a treatment "
+                                          f"carries a strength from 0 to 1"))
+                else:
+                    strength_of(row, "strength", label, sec_name)
+                if row.get("strength_to") is not None:
+                    strength_of(row, "strength_to", label, sec_name)
+                    if span == "panel":
+                        out.append((sec_name, f"{label} ramps (it names strength_to) over "
+                                              f"a single-panel span — a ramp needs a run "
+                                              f"or scene span to cross"))
             named = row.get("panels")
             if isinstance(named, str):
                 named = named.splitlines()

@@ -1,12 +1,8 @@
+# GENERATED from the coupled gameright tree — written by tools/coupling.py setup, refreshed by advance; never edit this copy. The tool's one home is the gameright tree (DD #3183).
 from __future__ import annotations
-import json
-import os
-import subprocess
 from pathlib import Path
 from .gitops import _git
-
-
-MARKER = "coupling.json"
+from .generation import source_carries_form, source_partner, write_generated
 
 
 def partner_path(root: Path, partner: dict) -> Path:
@@ -17,49 +13,6 @@ def partner_path(root: Path, partner: dict) -> Path:
     if rc == 0 and out:
         return Path(out).expanduser()
     return root.parent / partner["dir"]
-
-
-def _venv_python(venv: Path) -> Path:
-    if os.name == "nt":
-        return venv / "Scripts" / "python.exe"
-    return venv / "bin" / "python"
-
-
-def _install_editable(python: Path, tree: Path, packages: list[str],
-                      no_deps: bool) -> bool:
-    args = [str(python), "-m", "pip", "install"]
-    if no_deps:
-        args.append("--no-deps")
-    for pkg in packages:
-        args += ["-e", str(tree / pkg)]
-    try:
-        run = subprocess.run(args, capture_output=True, text=True, timeout=900)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return run.returncode == 0
-
-
-def _venv_coupled_to(venv: Path, tree: Path) -> bool:
-    """Whether the venv's coupling marker names this tree — the
-    only venv an advance may refresh."""
-    marker = venv / MARKER
-    if not marker.is_file():
-        return False
-    try:
-        data = json.loads(marker.read_text(encoding="utf-8"))
-        return Path(str(data.get("path", ""))).resolve() == tree.resolve()
-    except (OSError, ValueError):
-        return False
-
-
-def _write_marker(venv: Path, partner: dict, tree: Path,
-                  packages: list[str]) -> None:
-    rc, head = _git(tree, "rev-parse", "HEAD")
-    marker = {"partner": partner["name"], "path": str(tree),
-              "head": head if rc == 0 else None,
-              "packages": list(packages)}
-    (venv / MARKER).write_text(json.dumps(marker, indent=2) + "\n",
-                               encoding="utf-8")
 
 
 def _advance_one(root: Path, partner: dict) -> None:
@@ -100,27 +53,25 @@ def _advance_one(root: Path, partner: dict) -> None:
         return
     print(f"coupling: {name}: advanced {head[:8]}..{remote[:8]} "
           f"to {branch}")
-    # Consumption refresh: when this repo consumes the partner, the
-    # prescribed venv's editable installs are the tree — but their
-    # dist metadata (the version the gates name) is written at
-    # install time, so a tree that moved gets its metadata
-    # refreshed. Only a venv coupled to THIS tree is refreshed: a
-    # venv coupled to another checkout of the partner (a scratch
-    # setup, another desk's tree) is not this advance's business.
-    # --no-deps: a partner change that alters the dependency set
-    # itself is a setup re-run, not an advance.
-    packages = partner.get("packages") or []
-    venv = partner.get("venv")
-    if packages and venv:
-        venv_path = Path(venv).expanduser()
-        python = _venv_python(venv_path)
-        if python.is_file() and _venv_coupled_to(venv_path, tree):
-            if _install_editable(python, tree, packages, no_deps=True):
-                _write_marker(venv_path, partner, tree, packages)
-            else:
-                print(f"coupling: {name}: the tree advanced but the "
-                      f"venv's metadata refresh failed — re-run "
-                      f"tools/coupling.py setup")
+    # The generated tool copy's refresh (DD #3183): where this
+    # tree's tool copy is generated from the partner that just
+    # advanced, the copy is refreshed from the advanced tree in
+    # the same act — the pull that moved the source is the pull
+    # that refreshes the copy standing in its name. This is the
+    # tool copy's refresh, not a consumption refresh: the note
+    # below states the consumption form, which stands untouched.
+    if source_partner(root) == name and source_carries_form(tree):
+        written = write_generated(root, tree, name)
+        if written:
+            print(f"coupling: {name}: the generated coupling tool "
+                  f"copy refreshed from the advanced tree "
+                  f"({len(written)} file(s))")
+    # No refresh follows the advance (GR #2924): consumption is
+    # the path form — a consumer reads the tree as it stands at
+    # invocation, so a tree that moved is consumed moved, with
+    # no install standing between to restate. The retired form
+    # refreshed a prescribed venv's editable installs here; the
+    # venv and its marker machinery are retired whole.
 
 
 def cmd_advance(root: Path, partners: list[dict]) -> int:

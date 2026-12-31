@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# GENERATED from the coupled gameright tree — written by tools/coupling.py setup, refreshed by advance; never edit this copy. The tool's one home is the gameright tree (DD #3183).
 """The coupling tool's entry (tools/coupling.py), kept at this path
 because the hooks and the documented commands run it by path.
 
@@ -11,12 +12,18 @@ where a plain `import coupling` would find this entry instead of
 the package. The entry re-exports the package's names so such a
 reader sees the same module surface as before the split.
 
-GameRight and DepthDriver carry this entry and the pieces
-identically (GR #2022).
+This entry's one home is GameRight's tree (DD #3183, retiring
+GR #2022's byte-identical hand-carry): DepthDriver's copy of the
+entry and the pieces is generated from the coupled GameRight
+tree — written by `setup`, refreshed by `advance` when that tree
+moves — and is never edited here.
 """
 # The flags this entry still accepts, now declared in its pieces
 # (named here so the entry keeps naming its own command line):
-#   --current --no-config --no-venv --partner --partner-path --venv
+#   --no-config --partner --partner-path
+# The setup verb's install flags (--venv, --current, --no-venv)
+# retired with the venv form itself (GR #2924): consumption is
+# the path form, stated by the setup and path verbs.
 from __future__ import annotations
 
 import importlib.util

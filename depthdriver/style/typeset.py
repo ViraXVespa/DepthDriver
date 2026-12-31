@@ -25,12 +25,15 @@ MCP surface serves it as the `typeset` tool.
 
 The direction is prose ("a condensed grotesque", "low in the
 frame"), so the rendering hand holds standing tables that read
-it, stated there once: the face is Pillow's embedded default at
-the computed size — no system font is ever resolved, so a render
-cannot vary with a machine's font library, the form
-data/sheet.py's typesetting of a reference sheet's identity lines
-already stands in — with face words for the fixed-advance and
-condensed forms; weight words stroked in the opposing ink;
+it, stated there once: the standing face is Pillow's embedded
+default at the computed size, with the CJK face standing as
+the fallback for the glyphs it does not hold where this
+machine has taken its optional download (issue #3197) — no
+system font is ever resolved, so a render cannot vary with a
+machine's font library, the form data/sheet.py's typesetting
+of a reference sheet's identity lines already stands in — with
+face words for the fixed-advance and condensed forms; weight
+words stroked in the opposing ink;
 placement words read as an anchor on two axes; the standing size
 the frame height // 18 times the declared scale, refit once
 against the frame; the ink white unless dark words state black.
@@ -39,16 +42,28 @@ the edges its words state, a face / caption / overlay object is
 the panel's format object and fills the lettering rows' blanks (a
 row's own direction stands over it, the override form detail_state
 itself uses), and any other object is named in the account as
-standing unperformed — never silently dropped. A row's timing
+standing unperformed — never silently dropped. A lettering row is
+performed only in glyphs the faces hold: the embedded face is
+a small subset (it holds no CJK glyphs); a declared character
+it lacks renders in the downloaded CJK face where that face
+stands and holds it (issue #3197), and a character no standing
+face renders — the CJK face undownloaded, or a glyph outside
+both faces — would render as a placeholder box, so a row
+holding one is not drawn — its account entry names the missing
+glyphs as a refusal, in the same unperformed form (issue
+#3080). A row's timing
 (hold, enter, exit) is read and carried in the account; a still
 has no time, so the still-side render stands at full strength —
 the film leg performs timing over its segments, as it already
 carries these rows as data.
 
 Determinism: the output's pixels are a function of the source
-picture's bytes, the panel's lettering rows, its detail objects
-and the rendering hand's tables — the same declarations over the
-same picture render the same picture, byte for byte. The product
+picture's bytes, the panel's lettering rows, its detail objects,
+the rendering hand's tables and this machine's CJK-download
+standing — the same declarations over the same picture on the
+same standing render the same picture, byte for byte, and the
+account names the face where it drew, so the standing a render
+was made under is read from its account. The product
 is a new picture written beside the panel's approved picture as
 its typeset still, with its account; it is not registered as
 approved — approval is a person's act through the standing

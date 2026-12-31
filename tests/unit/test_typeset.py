@@ -9,8 +9,19 @@ lettering stands on the picture where its placement says, a border
 object draws its border, a format object fills a row's blanks, an
 object of no performed kind is named in the account), the same
 declarations over the same picture render byte for byte the same
-picture, and the leg refuses in plain words where a panel cannot
-be typeset as it stands.
+picture, the leg refuses in plain words where a panel cannot
+be typeset as it stands, and a lettering row whose declared
+characters no standing face can render stands unperformed in
+the account with its missing glyphs named (issue #3080) —
+never drawn as placeholder boxes. A character the standing
+face lacks renders in the CJK face where this machine has
+taken its optional download (issue #3197), on the mono grid
+beside the row's Latin; where it has not, the row refuses by
+name and the account names the undownloaded face. The
+with-face tests stand where the face stands downloaded on
+the machine running them, through the product's own
+DD_CJK_FACE_FILE override; the refusal tests stand in both
+standings.
 """
 from __future__ import annotations
 
@@ -18,15 +29,28 @@ import hashlib
 import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
 from depthdriver.config.load import load_game
 from depthdriver.core import pictures as picreg
 from depthdriver.core.store import Layout, Store
+from depthdriver.style import cjk_face
 from depthdriver.style import typeset as typeset_mod
 from depthdriver.style import typeset_render
 from tests.helpers import RootCase, template_game
+
+# The machine's own download standing, read clear of the test
+# harness's DD_HOST_FILE (which points the host file into the
+# repo, where no download ever stands).
+_MACHINE_ENV = {k: v for k, v in os.environ.items()
+                if k not in ("DD_HOST_FILE", "DD_CJK_FACE_FILE")}
+_MACHINE_FACE = cjk_face.face_path(_MACHINE_ENV)
+needs_cjk_face = unittest.skipUnless(
+    _MACHINE_FACE.is_file(),
+    "the CJK face stands downloaded on this machine "
+    "(dd style fetch-face)")
 
 PANELS = [
     {"id": "bins", "description": "A figure crouched by the refuse bins.",
@@ -157,6 +181,104 @@ class TheRender(TypesetCase):
         self.assertEqual(details["caption face"]["performed"], "format")
 
 
+class TheGlyphRefusal(TypesetCase):
+    """Issue #3080: a declared character the faces cannot render
+    is refused by name in the account, never drawn as a
+    placeholder box. Issue #3197: a character the standing face
+    lacks renders in the downloaded CJK face where it stands,
+    and refuses by name — the account naming the undownloaded
+    face — where it does not."""
+
+    def _with_channel_row(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"]["lettering"].append(
+            {"panel": "bins", "key": "channel", "text": "通道01",
+             "face": "a mono register", "placement": "low-left"})
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+
+    def _with_faceless_row(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"]["lettering"].append(
+            {"panel": "bins", "key": "faceless", "text": "CAMERA \ue000",
+             "face": "a mono register", "placement": "low-left"})
+        self.store.save(doc)
+        self.doc = self.store.load("caught-at-the-bins")
+
+    @needs_cjk_face
+    def test_the_cjk_row_renders_whole(self):
+        self._with_channel_row()
+        self.approve_picture("bins")
+        with mock.patch.dict(
+                os.environ,
+                {"DD_CJK_FACE_FILE": str(_MACHINE_FACE)}):
+            account = self.typeset()
+        rows = {r["key"]: r for r in account["lettering"]}
+        channel = rows["channel"]
+        self.assertIn("at", channel)
+        self.assertEqual(channel["cjk_face"],
+                         "Noto Sans Mono CJK SC")
+        self.assertEqual(channel["cjk_glyphs"],
+                         ["通 (U+901A)", "道 (U+9053)"])
+        self.assertNotIn("missing_glyphs", channel)
+        # The glyphs stand on the picture: the channel row's
+        # corner, bare dark before, now carries white ink.
+        out = Image.open(self.root / account["output"])
+        x0, y0 = channel["at"]
+        white = sum(1 for x in range(x0, min(out.width, x0 + 200))
+                    for y in range(y0, min(out.height, y0 + 40))
+                    if out.getpixel((x, y)) == (255, 255, 255))
+        self.assertGreater(white, 10)
+
+    def test_the_cjk_row_refuses_where_the_face_is_not_downloaded(self):
+        self._with_channel_row()
+        self.approve_picture("bins")
+        missing = self.root / "no-face-downloaded.otf"
+        with mock.patch.dict(
+                os.environ, {"DD_CJK_FACE_FILE": str(missing)}):
+            account = self.typeset()
+        rows = {r["key"]: r for r in account["lettering"]}
+        channel = rows["channel"]
+        self.assertIsNone(channel["performed"])
+        self.assertEqual(channel["missing_glyphs"],
+                         ["通 (U+901A)", "道 (U+9053)"])
+        self.assertIn("not downloaded", channel["note"])
+        self.assertIn("dd style fetch-face", channel["note"])
+        self.assertIn("never drawn as a placeholder box",
+                      channel["note"])
+        self.assertNotIn("at", channel)
+        # The rows the standing face can render still stand
+        # performed.
+        self.assertIn("at", rows["date"])
+        self.assertIn("at", rows["camera"])
+
+    def test_the_row_stands_unperformed_and_names_its_glyphs(self):
+        self._with_faceless_row()
+        self.approve_picture("bins")
+        account = self.typeset()
+        rows = {r["key"]: r for r in account["lettering"]}
+        faceless = rows["faceless"]
+        self.assertIsNone(faceless["performed"])
+        self.assertEqual(faceless["missing_glyphs"],
+                         ["\ue000 (U+E000)"])
+        self.assertIn("never drawn as a placeholder box",
+                      faceless["note"])
+        self.assertNotIn("at", faceless)
+        # The rows the faces can render still stand performed.
+        self.assertIn("at", rows["date"])
+        self.assertIn("at", rows["camera"])
+
+    def test_the_refused_row_draws_nothing(self):
+        self.approve_picture("bins")
+        plain = self.typeset(out="wip/plain.typeset.png")
+        self._with_faceless_row()
+        refused = self.typeset(out="wip/refused.typeset.png")
+        digest = lambda rel: hashlib.sha256(
+            (self.root / rel).read_bytes()).hexdigest()
+        self.assertEqual(digest(plain["output"]),
+                         digest(refused["output"]))
+
+
 class TheRefusals(TypesetCase):
     def test_a_panel_that_does_not_stand_refuses(self):
         with self.assertRaises(typeset_mod.TypesetError) as caught:
@@ -205,12 +327,93 @@ class TheReading(unittest.TestCase):
         self.assertEqual(typeset_render._placement(""),
                          ("centre", "centre", False))
 
+    def test_the_missing_glyph_read(self):
+        font = typeset_render._font(40)
+        self.assertEqual(
+            typeset_render._missing_glyphs("CAMERA 01", font), [])
+        self.assertEqual(
+            typeset_render._missing_glyphs("通道01", font),
+            ["通", "道"])
+        # A space renders blank — it draws nothing, not a box.
+        self.assertEqual(
+            typeset_render._missing_glyphs("A B", font), [])
+        # The text's own order, each glyph named once.
+        self.assertEqual(
+            typeset_render._missing_glyphs("道通 道", font),
+            ["道", "通"])
+
     def test_a_mono_line_is_fixed_advance(self):
         strip = typeset_render._line_strip("WW", 40, "mono", "standing",
                                            "white")
         one = typeset_render._line_strip("W", 40, "mono", "standing",
                                          "white")
         self.assertEqual(strip.width, 2 * one.width - 2)
+
+    def test_the_unrenderable_read(self):
+        # A character no standing face holds refuses by name in
+        # either download standing, and the standing face's own
+        # repertoire renders in both.
+        self.assertEqual(
+            typeset_render._unrenderable("CAMERA \ue000", 40),
+            ["\ue000"])
+        self.assertEqual(typeset_render._unrenderable("CAMERA 01", 40),
+                         [])
+
+    @needs_cjk_face
+    def test_the_unrenderable_read_with_the_download(self):
+        # The downloaded CJK face holds what the standing face
+        # lacks.
+        with mock.patch.dict(
+                os.environ,
+                {"DD_CJK_FACE_FILE": str(_MACHINE_FACE)}):
+            self.assertEqual(
+                typeset_render._unrenderable("通道01", 40), [])
+            self.assertEqual(
+                typeset_render._cjk_glyphs("通道01", 40),
+                ["通", "道"])
+
+    def test_the_unrenderable_read_without_the_download(self):
+        # Without the download, the CJK glyphs are the refusal's
+        # missing glyphs and no glyph is read as CJK-drawn.
+        with mock.patch.dict(
+                os.environ,
+                {"DD_CJK_FACE_FILE": "/nonexistent/no-face.otf"}):
+            self.assertEqual(
+                typeset_render._unrenderable("通道01", 40),
+                ["通", "道"])
+            self.assertEqual(
+                typeset_render._cjk_glyphs("通道01", 40), [])
+
+    @needs_cjk_face
+    def test_a_mono_cjk_line_keeps_its_grid(self):
+        with mock.patch.dict(
+                os.environ,
+                {"DD_CJK_FACE_FILE": str(_MACHINE_FACE)}):
+            self._the_grid_reads()
+
+    def _the_grid_reads(self):
+        one = typeset_render._line_strip("通", 100, "mono", "standing",
+                                         "white")
+        two = typeset_render._line_strip("通道", 100, "mono", "standing",
+                                         "white")
+        # Each CJK character takes the same full cell.
+        self.assertEqual(two.width - one.width, one.width - 2)
+        mixed = typeset_render._line_strip("A通", 100, "mono",
+                                           "standing", "white")
+        latin = typeset_render._line_strip("A", 100, "mono", "standing",
+                                           "white")
+        # The mixed row is the Latin cell and the CJK cell, summed.
+        self.assertEqual(mixed.width,
+                         (latin.width - 2) + (one.width - 2) + 2)
+        # The glyphs stand as glyphs, not the missing-glyph box:
+        # the clock row's strip differs from the same row drawn
+        # with the box character in their place.
+        clock = typeset_render._line_strip("14:06 PM 通道01", 100,
+                                           "mono", "standing", "white")
+        boxed = typeset_render._line_strip("14:06 PM \uffff\uffff01",
+                                           100, "mono", "standing",
+                                           "white")
+        self.assertNotEqual(clock.tobytes(), boxed.tobytes())
 
 
 if __name__ == "__main__":

@@ -172,8 +172,10 @@ jobs:
       # The roadmap guard (tools/roadmap_check.py, the guards' first
       # step) judges with the coupled GameRight tree (issue #2112,
       # protocol/coupling.md): GameRight main checked out beside the
-      # tree and installed editable into the prescribed venv
-      # (~/.venvs/gameright — docs/GAMERIGHT.md), so the guard judges
+      # tree and installed into the prescribed venv
+      # (~/.venvs/gameright — docs/GAMERIGHT.md) from the staged
+      # checkout (GR #2962's form: the coupled checkout installed
+      # into the job's environment), so the guard judges
       # with the live tree, never a published copy. Without the
       # install the guard cannot run and passes without examining
       # anything (issue #996), so the check steps below also carry
@@ -184,7 +186,13 @@ jobs:
           ref: main
           path: .coupling/GameRight
       - name: Install the coupled GameRight tooling (for the roadmap guard)
-        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --venv ~/.venvs/gameright --no-config
+        run: |
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          python3 -m venv ~/.venvs/gameright
+          ( cd "$src" && ~/.venvs/gameright/bin/pip install ./packages/gameright-*/ . )
       # Naming (issue #1222, carried to the tree by #2112): the
       # install above is the coupled GameRight tree at its main, so
       # this step names what it resolved —

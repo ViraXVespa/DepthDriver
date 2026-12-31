@@ -15,7 +15,10 @@ and the refusals: a declaration whose art does not stand is a
 named gap, never an invented picture, and nothing partial is
 written. A lay no keying cut — the key found no plate on the
 art's border — is named in the account with the ground it
-stands on (issue #3076).
+stands on (issue #3076). An effect whose performance is a
+full-field terminal state separates from the still (issue
+#3191): the still stands as the panel's picture, the
+performance as its own artefact beside it.
 """
 from __future__ import annotations
 
@@ -311,6 +314,296 @@ class TheRefusals(CompositeCase):
         self.assertIn("no panel called missing", str(caught.exception))
 
 
+class TheEffects(CompositeCase):
+    """The declared effects (issue #2897) performed inside the
+    stack at their declared depths (issue #3073): laid over the
+    plate before the placements, over the subjects before the
+    treatments, over the finished frame after them — in the
+    still-side leg's performance terms, with the account naming
+    each effect laid or unperformed."""
+
+    def with_effects(self, rows, **extra):
+        return {**self.fields,
+                "effects": [dict(r, panel="caught") for r in rows],
+                **extra}
+
+    def pixel(self, x, y):
+        with Image.open(self.dest) as im:
+            return im.convert("RGB").getpixel((x, y))
+
+    def figure_centre(self, made, index=0):
+        laid = made["laid"][index]
+        return (laid["left"] + laid["size"][0] // 2,
+                laid["top"] + laid["size"][1] // 2)
+
+    def test_an_over_plate_effect_is_laid_under_the_subjects(self):
+        fields = self.with_effects([
+            {"key": "flash-a", "kind": "flash", "source": "procedural",
+             "depth": "over-plate", "strength": 1.0}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertEqual(entry["performed"], "laid")
+        self.assertEqual(entry["depth"], "over-plate")
+        # The plate stands flashed white; the subject stands over it.
+        self.assertEqual(self.pixel(2, 2), (255, 255, 255))
+        px = self.pixel(*self.figure_centre(made))
+        self.assertGreater(px[0], 150)
+        self.assertLess(px[1], 100)
+
+    def test_an_over_subjects_effect_is_laid_over_the_subjects(self):
+        fields = self.with_effects([
+            {"key": "flash-b", "kind": "flash", "source": "procedural",
+             "depth": "over-subjects", "strength": 1.0}])
+        made = self.composite(fields)
+        self.assertEqual(made["effects"][0]["performed"], "laid")
+        # The flash's performance is a full-field terminal state,
+        # so it separates (issue #3191): the white field stands in
+        # the performance's own artefact, and the picture at dest
+        # is the panel's still — the figure reads there.
+        self.assertTrue(made["effects"][0]["terminal"])
+        px = self.pixel(*self.figure_centre(made))
+        self.assertGreater(px[0], 150)
+        self.assertLess(px[1], 100)
+        with Image.open(made["effects_output"]) as im:
+            px = im.convert("RGB").getpixel(self.figure_centre(made))
+        self.assertGreater(min(px), 240)
+
+    def test_an_over_frame_effect_stands_over_the_treatments(self):
+        vig = [{"id": "vig", "kind": "vignette", "layer": "frame",
+                "strength": 1.0, "panels": "caught"}]
+        under = self.with_effects(
+            [{"key": "flash-c", "kind": "flash", "source": "procedural",
+              "depth": "over-subjects", "strength": 1.0}],
+            treatments=vig)
+        made = self.composite(under)
+        # The vignette is applied after the over-subjects stage,
+        # so in the performance the flashed corner stands darkened
+        # by it; the still at dest is the panel's picture finished
+        # with the same vignette — its corner the plate's green
+        # darkened, never the white field (issue #3191).
+        with Image.open(made["effects_output"]) as im:
+            corner = im.convert("RGB").getpixel((0, 0))
+        self.assertLess(max(corner), 200)
+        self.assertLess(max(self.pixel(0, 0)), 200)
+        self.assertNotEqual(self.pixel(0, 0), (255, 255, 255))
+        over = self.with_effects(
+            [{"key": "flash-c", "kind": "flash", "source": "procedural",
+              "depth": "over-frame", "strength": 1.0}],
+            treatments=vig)
+        made = self.composite(over)
+        # Over the frame, the flash stands after the treatments in
+        # the performance — its corner white whole — while the
+        # still at dest keeps the treated picture.
+        with Image.open(made["effects_output"]) as im:
+            self.assertEqual(im.convert("RGB").getpixel((0, 0)),
+                             (255, 255, 255))
+        self.assertNotEqual(self.pixel(0, 0), (255, 255, 255))
+
+    def test_an_art_sourced_effect_is_laid_at_its_depth(self):
+        fields = self.with_effects([
+            {"key": "bearer-ghost", "kind": "custom", "source": "art",
+             "art": "token-bearer", "depth": "over-subjects",
+             "placement": "top-left"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertEqual(entry["performed"], "laid")
+        self.assertEqual(entry["via"], "art")
+        # The bearer's picture stands centred on the top-left anchor
+        # (40, 20): its blue figure reads there, where the plain
+        # composite reads the plate's green.
+        px = self.pixel(40, 20)
+        self.assertGreater(px[2], 150)
+        self.assertLess(px[0], 100)
+
+    def test_a_plate_sourced_effect_is_laid_at_its_depth(self):
+        fields = self.with_effects([
+            {"key": "receptionist-plate", "kind": "custom",
+             "source": "plate", "art": "guild-receptionist",
+             "form": "standing", "depth": "over-plate"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertEqual(entry["performed"], "laid")
+        self.assertEqual(entry["via"], "plate")
+        self.assertEqual(entry["form"], "standing")
+        # The keyed figure stands at the frame's centre over the
+        # plate, above where the placement's figure lands.
+        px = self.pixel(100, 50)
+        self.assertGreater(px[0], 150)
+        self.assertLess(px[1], 100)
+
+    def test_a_kind_the_hand_does_not_perform_is_named_not_laid(self):
+        fields = self.with_effects([
+            {"key": "bolt", "kind": "lightning", "source": "procedural",
+             "depth": "over-subjects"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertIsNone(entry["performed"])
+        self.assertIn("no procedural render", entry["note"])
+        # Nothing was laid: the picture is the plain composite's.
+        plain = self.root / "wip" / "plain.png"
+        composite_flow.composite_panel(self.store, self.root,
+                                       self.fields, "caught", plain)
+        self.assertEqual(self.dest.read_bytes(), plain.read_bytes())
+
+    def test_an_effects_missing_material_joins_the_refusal(self):
+        fields = self.with_effects([
+            {"key": "ghost", "kind": "custom", "source": "art",
+             "art": "token-bearer", "depth": "over-frame"},
+            {"key": "seated-glow", "kind": "glow", "source": "plate",
+             "art": "guild-receptionist", "form": "seated",
+             "depth": "over-plate"}])
+        doc = self.store.load("token-bearer")
+        doc["pictures"] = {}
+        self.store.save(doc)
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        text = str(caught.exception)
+        self.assertIn("effect 'ghost'", text)
+        self.assertIn("holds no approved picture yet", text)
+        self.assertIn("effect 'seated-glow'", text)
+        self.assertIn("'seated'", text)
+        self.assertFalse(self.dest.exists())
+
+    def test_the_account_stands_in_row_order(self):
+        fields = self.with_effects([
+            {"key": "late-static", "kind": "static",
+             "source": "procedural", "depth": "over-frame"},
+            {"key": "early-glow", "kind": "glow",
+             "source": "procedural", "depth": "over-plate"}])
+        made = self.composite(fields)
+        self.assertEqual([e["key"] for e in made["effects"]],
+                         ["late-static", "early-glow"])
+        self.assertEqual([e["performed"] for e in made["effects"]],
+                         ["laid", "laid"])
+
+    def test_a_procedural_effect_renders_deterministically(self):
+        fields = self.with_effects([
+            {"key": "static-a", "kind": "static", "source": "procedural",
+             "depth": "over-frame"}])
+        self.composite(fields)
+        again = self.root / "wip" / "again.png"
+        composite_flow.composite_panel(self.store, self.root, fields,
+                                       "caught", again)
+        self.assertEqual(self.dest.read_bytes(), again.read_bytes())
+
+    def test_an_effect_at_no_depth_in_the_stack_is_named(self):
+        fields = self.with_effects([
+            {"key": "lost", "kind": "glow", "source": "procedural",
+             "depth": "behind-everything"}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertIsNone(entry["performed"])
+        self.assertIn("no depth in the stack", entry["note"])
+class TheTerminalSeparation(CompositeCase):
+    """A declared effect whose performance is a full-field
+    terminal state separates from the panel's still (issue
+    #3191): the still stands at dest as the panel's picture and
+    the performance beside it as its own artefact, in the
+    still-side leg's naming. The two shapes are the ones
+    Attempt 7's first leg met — a strobe-head flash (S22) and
+    flash-frames into a whiteout-end (S29), each steps-shaped
+    and declared over the finished frame at full strength: both
+    wrote a pure white field as the composite's only output,
+    and no still of either panel existed from the run."""
+
+    def with_effects(self, rows, **extra):
+        return {**self.fields,
+                "effects": [dict(r, panel="caught") for r in rows],
+                **extra}
+
+    def pixel(self, path, x, y):
+        with Image.open(path) as im:
+            return im.convert("RGB").getpixel((x, y))
+
+    def figure_centre(self, made, index=0):
+        laid = made["laid"][index]
+        return (laid["left"] + laid["size"][0] // 2,
+                laid["top"] + laid["size"][1] // 2)
+
+    def test_a_strobe_head_flash_preserves_the_still(self):
+        fields = self.with_effects([
+            {"key": "strobe-head", "kind": "flash",
+             "source": "procedural", "depth": "over-frame",
+             "shape": "steps", "strength": 1.0}])
+        made = self.composite(fields)
+        entry = made["effects"][0]
+        self.assertEqual(entry["performed"], "laid")
+        self.assertEqual(entry["shape"], "steps")
+        self.assertTrue(entry["terminal"])
+        # The still at dest is the panel's picture: the plate's
+        # green at the corner, the figure standing at its centre.
+        self.assertEqual(self.pixel(self.dest, 2, 2), GREEN)
+        px = self.pixel(self.dest, *self.figure_centre(made))
+        self.assertGreater(px[0], 150)
+        self.assertLess(px[1], 100)
+        # The performance stands beside it as its own artefact,
+        # the white field whole.
+        out = made["effects_output"]
+        self.assertEqual(out.name, "composite.effects.png")
+        self.assertEqual(self.pixel(out, 2, 2), (255, 255, 255))
+        self.assertEqual(self.pixel(out, *self.figure_centre(made)),
+                         (255, 255, 255))
+
+    def test_flash_frames_into_a_whiteout_end_preserve_the_still(self):
+        fields = self.with_effects([
+            {"key": "flash-frames", "kind": "flash",
+             "source": "procedural", "depth": "over-frame",
+             "shape": "steps", "strength": 1.0},
+            {"key": "whiteout-end", "kind": "whiteout",
+             "source": "procedural", "depth": "over-frame",
+             "shape": "steps", "strength": 1.0}])
+        made = self.composite(fields)
+        self.assertEqual([e["performed"] for e in made["effects"]],
+                         ["laid", "laid"])
+        self.assertTrue(all(e["terminal"] for e in made["effects"]))
+        self.assertEqual(self.pixel(self.dest, 2, 2), GREEN)
+        self.assertEqual(self.pixel(made["effects_output"], 2, 2),
+                         (255, 255, 255))
+
+    def test_a_part_strength_flash_lays_into_the_picture(self):
+        # No terminal state: at part strength the base survives
+        # in the performance, so nothing separates — one output,
+        # the picture lightened toward the flash.
+        fields = self.with_effects([
+            {"key": "soft-flash", "kind": "flash",
+             "source": "procedural", "depth": "over-frame",
+             "strength": 0.5}])
+        made = self.composite(fields)
+        self.assertNotIn("effects_output", made)
+        self.assertNotIn("terminal", made["effects"][0])
+        px = self.pixel(self.dest, 2, 2)
+        self.assertGreater(px[1], GREEN[1])
+        self.assertLess(px[1], 255)
+
+    def test_the_job_registers_the_still_and_carries_the_performance(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = self.with_effects([
+            {"key": "strobe-head", "kind": "flash",
+             "source": "procedural", "depth": "over-frame",
+             "shape": "steps", "strength": 1.0}])
+        self.store.save(doc)
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        result = body(job)
+        self.assertTrue(result["ok"])
+        self.assertIn("effects_output", result)
+        self.assertEqual(len(result["outs"]), 2)
+        # Exactly one picture stands registered for the panel —
+        # the still; the performance is no panel picture.
+        doc = self.store.load("caught-at-the-bins")
+        entries = [e for e in picreg.registry(doc).values()
+                   if e.get("panel") == "caught"]
+        self.assertEqual(len(entries), 1)
+        still = self.root / entries[0]["file"]
+        self.assertEqual(self.pixel(still, 2, 2), GREEN)
+        performed = self.root / result["effects_output"]
+        self.assertEqual(self.pixel(performed, 2, 2), (255, 255, 255))
+
+
 class TheTreatmentsAccount(CompositeCase):
     """The account names what the still contains beyond its lays
     (issue #3082): every post treatment the step performed, at the
@@ -361,6 +654,93 @@ class TheTreatmentsAccount(CompositeCase):
         self.assertEqual(len(result["laid"]), 2)
 
 
+class TheRotateAccount(CompositeCase):
+    """Issue #3194: a rotate treatment performed by the composite —
+    the record names it by its degrees, in strength's place."""
+
+    def test_the_record_names_a_rotate_by_its_degrees(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "degrees": -15, "span": "panel", "panels": ["caught"]}]}
+        made = self.composite(fields)
+        self.assertEqual(made["treatments"], [
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "degrees": -15.0}])
+        plain_dest = self.root / "wip" / "plain.png"
+        composite_flow.composite_panel(self.store, self.root, self.fields,
+                                       "caught", plain_dest)
+        self.assertNotEqual(self.dest.read_bytes(), plain_dest.read_bytes())
+
+
+class TheUnreadTreatments(CompositeCase):
+    """Issue #3204: a treatment row the resolution cannot read is a
+    named gap, never a silent omission from a done job's account —
+    the run refuses once, naming the row and its cause, and writes
+    nothing. (On stale serving code S24's rotate row was dropped
+    exactly this way; the refusal is owed by any code, stale or
+    current, that meets a kind it does not hold.)"""
+
+    def test_a_kind_the_vocabulary_does_not_hold_refuses_by_name(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "mono-known", "kind": "monochrome", "layer": "frame",
+             "strength": 1.0, "span": "panel", "panels": ["caught"]},
+            {"id": "mystery-row", "kind": "zanzibar-haze", "layer": "frame",
+             "strength": 0.5, "span": "panel", "panels": ["caught"]}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        message = str(caught.exception)
+        self.assertIn("'mystery-row'", message)
+        self.assertIn("'zanzibar-haze'", message)
+        self.assertIn("the treatment vocabulary does not hold", message)
+        self.assertFalse(self.dest.exists())
+
+    def test_a_rotate_with_no_degrees_refuses_by_name(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "span": "panel", "panels": ["caught"]}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("name the turn in the row's degrees column",
+                      str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_an_unnumbered_strength_refuses_by_name(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "haze", "kind": "grain", "layer": "frame",
+             "strength": "lots", "span": "panel", "panels": ["caught"]}]}
+        with self.assertRaises(PanelError) as caught:
+            self.composite(fields)
+        self.assertIn("names strength 'lots', which is not a number",
+                      str(caught.exception))
+        self.assertFalse(self.dest.exists())
+
+    def test_an_unread_row_covering_another_panel_refuses_nothing(self):
+        fields = {**self.fields, "treatments": [
+            {"id": "elsewhere", "kind": "zanzibar-haze", "layer": "frame",
+             "strength": 0.5, "span": "panel", "panels": ["elsewhere"]}]}
+        made = self.composite(fields)
+        self.assertEqual(made["treatments"], [])
+
+    def test_the_full_known_stack_names_every_declaration(self):
+        # S24's stack in its landed forms (issues #3193, #3194):
+        # monochrome, negative, rotate — each performed, each named
+        # in the account, in the standing application order.
+        fields = {**self.fields, "treatments": [
+            {"id": "mono", "kind": "monochrome", "layer": "frame",
+             "strength": 1.0, "look": "cool", "span": "panel",
+             "panels": ["caught"]},
+            {"id": "neg", "kind": "negative", "layer": "frame",
+             "strength": 1.0, "span": "panel", "panels": ["caught"]},
+            {"id": "turn", "kind": "rotate", "layer": "frame",
+             "degrees": -15, "span": "panel", "panels": ["caught"]}]}
+        made = self.composite(fields)
+        self.assertEqual([t["id"] for t in made["treatments"]],
+                         ["mono", "neg", "turn"])
+        self.assertEqual(made["treatments"][2],
+                         {"id": "turn", "kind": "rotate", "layer": "frame",
+                          "degrees": -15.0})
+
+
 class TheJob(CompositeCase):
     def test_the_job_registers_the_composite_as_the_panels_picture(self):
         backend = Backend(self.game)
@@ -380,6 +760,25 @@ class TheJob(CompositeCase):
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["state"], "pending")
         self.assertTrue((self.root / entries[0]["file"]).is_file())
+
+    def test_the_job_carries_the_effects_account(self):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = {
+            **self.fields,
+            "effects": [{"key": "flash-d", "kind": "flash",
+                         "source": "procedural", "depth": "over-plate",
+                         "strength": 1.0, "panel": "caught"}]}
+        self.store.save(doc)
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        result = body(job)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["effects"][0]["key"], "flash-d")
+        self.assertEqual(result["effects"][0]["performed"], "laid")
 
     def test_the_job_refuses_a_panel_that_was_not_picked(self):
         from depthdriver.studio.backend import ApiError

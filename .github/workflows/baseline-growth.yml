@@ -91,7 +91,8 @@ jobs:
           python-version: "3.15"
       # The coupled GameRight tooling, for the landed read
       # below: GameRight main checked out beside the tree and
-      # installed editable into the prescribed venv, the same
+      # installed into the prescribed venv from the staged
+      # checkout (GR #2962's form), the same
       # install the CI guards job makes (issue #2112), so the
       # read judges with the partner's live main.
       - uses: actions/checkout@v4
@@ -100,7 +101,13 @@ jobs:
           ref: main
           path: .coupling/GameRight
       - name: Install the coupled GameRight tooling (for the landed read)
-        run: python3 tools/coupling.py setup --partner-path .coupling/GameRight --venv ~/.venvs/gameright --no-config
+        run: |
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          python3 -m venv ~/.venvs/gameright
+          ( cd "$src" && ~/.venvs/gameright/bin/pip install ./packages/gameright-*/ . )
       # A render would silently drop a hand-carried record,
       # so the naming read stands at every landing; the
       # render step runs it before its render too.

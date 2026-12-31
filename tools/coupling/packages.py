@@ -1,4 +1,6 @@
+# GENERATED from the coupled gameright tree — written by tools/coupling.py setup, refreshed by advance; never edit this copy. The tool's one home is the gameright tree (DD #3183).
 from __future__ import annotations
+import os
 import re
 import tomllib
 from pathlib import Path
@@ -30,18 +32,18 @@ def _req_name(spec: object) -> str:
 
 
 def derive_packages(tree: Path) -> tuple[list[str] | None, list[str]]:
-    """The install list the partner tree's own declaration names.
+    """The package list the partner tree's own declaration names.
 
     (packages, notes): packages is the tree-relative package
-    paths to install — the root project first, then the
+    paths a consumer's path set is built from — the root project first, then the
     distributions its pins name, in pin order — or None where
     no derivation stands, with notes holding the plain line
     that says why. The tree states its distributions
     twice over: the pyprojects that carry them (the root's and
     each packages/*/'s — a name-to-path map) and the root
     project's dependency pins (the set an install of the root
-    resolves, and so the set a consumer's install must
-    satisfy). The derivation is the pins read through the
+    resolves, and so the set a consumer's path set must
+    cover). The derivation is the pins read through the
     pyprojects: a distribution joining or leaving the tree
     enters or leaves the list with no hand carried anywhere.
     A dependency the tree does not carry is a third party's —
@@ -85,7 +87,7 @@ def derive_packages(tree: Path) -> tuple[list[str] | None, list[str]]:
 
 def resolve_packages(partner: dict,
                      tree: Path) -> tuple[list[str], list[str]]:
-    """The package list a setup installs for a consumed partner,
+    """The package list a consumption builds its path set from,
     and the lines it prints on the way.
 
     The tree's own derivation is the list; the declared list is
@@ -115,3 +117,58 @@ def resolve_packages(partner: dict,
                  "tree's own declaration (" + "; ".join(parts) +
                  ") — the tree's set is installed"]
     return derived, notes
+
+
+def _package_src_dirs(tree: Path, package_rel: str) -> list[Path]:
+    """The source directories one derived package contributes
+    to a path set: its own declaration's setuptools find
+    ``where`` set (the src layout every suite package
+    declares), or the package directory itself where no find
+    stands. An explicit empty package list — the root
+    metapackage's form — ships no code and contributes none.
+    """
+    package_dir = tree / package_rel
+    path = package_dir / "pyproject.toml"
+    if not path.is_file():
+        return [package_dir]
+    try:
+        with path.open("rb") as fh:
+            data = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        return [package_dir]
+    setuptools_table = data.get("tool", {}).get("setuptools", {})
+    packages = setuptools_table.get("packages")
+    if isinstance(packages, list):
+        return [package_dir] if packages else []
+    where = None
+    if isinstance(packages, dict):
+        where = packages.get("find", {}).get("where")
+    if isinstance(where, list) and where:
+        return [package_dir / str(entry) for entry in where]
+    return [package_dir]
+
+
+def path_set(partner: dict, tree: Path) -> tuple[str, list[str]]:
+    """The path form of a consumed partner (GR #2924): the
+    os.pathsep-joined set of source directories a consumer
+    puts on its import path to consume the partner tree as it
+    stands — no install, no venv. The package set is the
+    tree's own derivation (resolve_packages: the declared list
+    is the check, the tree is the source), each package mapped
+    to the source directories its own declaration names. The
+    line is absolute, so a shim consumes it verbatim from any
+    working directory.
+    """
+    packages, notes = resolve_packages(partner, tree)
+    dirs: list[str] = []
+    for package_rel in packages:
+        for src_dir in _package_src_dirs(tree, package_rel):
+            resolved = str(src_dir.resolve())
+            if resolved not in dirs:
+                dirs.append(resolved)
+    notes = [
+        note.replace("the tree's set is installed",
+                     "the tree's set is the path set")
+        for note in notes
+    ]
+    return os.pathsep.join(dirs), notes
