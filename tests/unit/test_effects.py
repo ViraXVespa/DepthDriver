@@ -49,6 +49,8 @@ EFFECTS = [
      "words": "a blue glow behind the bins"},
     {"panel": "bins", "key": "bolt", "kind": "lightning",
      "source": "procedural"},
+    {"panel": "bins", "key": "drift", "kind": "snow",
+     "source": "procedural"},
 ]
 
 
@@ -172,8 +174,9 @@ class TheLaying(EffectsCase):
         self.assertEqual(rows["static"]["shape"], "loop")
         self.assertIsNone(rows["backglow"]["performed"])
         self.assertIn("over-plate", rows["backglow"]["note"])
-        self.assertIsNone(rows["bolt"]["performed"])
-        self.assertIn("no procedural render", rows["bolt"]["note"])
+        self.assertEqual(rows["bolt"]["performed"], "laid")
+        self.assertIsNone(rows["drift"]["performed"])
+        self.assertIn("no procedural render", rows["drift"]["note"])
         out = Image.open(self.root / account["output"])
         self.assertEqual(out.size, (640, 360))
         changed = sum(1 for x in range(0, 640, 7) for y in range(0, 360, 7)
@@ -219,6 +222,44 @@ class TheLaying(EffectsCase):
         out = Image.open(self.root / account["output"])
         self.assertEqual(out.getpixel((320, 180)), (250, 250, 250))
         self.assertEqual(out.getpixel((4, 4)), (30, 34, 48))
+
+
+class ThePerKindLaying(EffectsCase):
+    """The per-kind performers laid through the leg (issue
+    #3213): a drawn custom form and a transform custom form
+    stand performed in the account, over the panel's own
+    picture."""
+
+    def test_a_drawn_and_a_transform_custom_are_laid(self):
+        self.set_effects([
+            {"panel": "bins", "key": "wipe-blocks", "kind": "custom",
+             "source": "procedural", "strength": 0.6,
+             "words": "magenta-pink rectangular wipe blocks"},
+            {"panel": "bins", "key": "warp", "kind": "custom",
+             "source": "procedural", "strength": 0.7,
+             "words": "a cyan-teal liquid-refraction warp"},
+            {"panel": "bins", "key": "unnamed-form", "kind": "custom",
+             "source": "procedural"}])
+        self.approve_picture("bins")
+        account = self.lay()
+        rows = {e["key"]: e for e in account["effects"]}
+        self.assertEqual(rows["wipe-blocks"]["performed"], "laid")
+        self.assertEqual(rows["warp"]["performed"], "laid")
+        self.assertIsNone(rows["unnamed-form"]["performed"])
+        self.assertIn("no procedural render",
+                      rows["unnamed-form"]["note"])
+        self.set_effects([
+            {"panel": "bins", "key": "wipe-blocks", "kind": "custom",
+             "source": "procedural", "strength": 0.6,
+             "words": "magenta-pink rectangular wipe blocks"}])
+        account = self.lay(out="wip/wipe.effects.png")
+        out = Image.open(self.root / account["output"])
+        magenta = sum(1 for x in range(0, 640, 5)
+                      for y in range(0, 360, 5)
+                      if out.getpixel((x, y))[0] > 120
+                      and out.getpixel((x, y))[2] > 80
+                      and out.getpixel((x, y))[1] < 90)
+        self.assertGreater(magenta, 20)
 
 
 class TheRefusals(EffectsCase):
@@ -275,13 +316,15 @@ class TheRenderHand(unittest.TestCase):
                          effects_render.GLOW_DEFAULT)
 
     def test_the_procedural_kinds_the_hand_performs(self):
-        for kind in ("flash", "whiteout", "static", "glow"):
+        for kind in ("flash", "whiteout", "static", "glow",
+                     "lightning", "rain"):
             layer = effects_render.procedural_layer(
                 {"key": "k", "kind": kind}, (64, 36), "p1")
             self.assertIsNotNone(layer, kind)
             self.assertEqual(layer.size, (64, 36))
-        self.assertIsNone(effects_render.procedural_layer(
-            {"key": "k", "kind": "lightning"}, (64, 36), "p1"))
+        for kind in ("snow", "fog"):
+            self.assertIsNone(effects_render.procedural_layer(
+                {"key": "k", "kind": kind}, (64, 36), "p1"), kind)
 
     def test_static_is_seeded_from_the_declaration(self):
         one = effects_render.procedural_layer(
@@ -292,6 +335,44 @@ class TheRenderHand(unittest.TestCase):
             {"key": "k", "kind": "static"}, (64, 36), "p2")
         self.assertEqual(one.tobytes(), two.tobytes())
         self.assertNotEqual(one.tobytes(), other.tobytes())
+
+    def test_the_named_custom_forms_the_tools_perform(self):
+        base = Image.new("RGB", (64, 36), (90, 80, 70))
+        for x in range(0, 64, 8):
+            for y in range(0, 36, 6):
+                if (x // 8 + y // 6) % 2:
+                    base.paste((200, 160, 60), (x, y, x + 8, y + 6))
+        for key in ("scratches", "light-block", "wipe-blocks",
+                    "face-overlay", "end-fade"):
+            layer = effects_render.procedural_layer(
+                {"key": key, "kind": "custom"}, (64, 36), "p1")
+            self.assertIsNotNone(layer, key)
+            self.assertEqual(layer.size, (64, 36))
+        for key in ("datamosh", "thermal", "posterise-cycle",
+                    "smear", "slice-glitch", "warp"):
+            self.assertIsNone(effects_render.procedural_layer(
+                {"key": key, "kind": "custom"}, (64, 36), "p1"), key)
+            layer = effects_render.procedural_layer(
+                {"key": key, "kind": "custom"}, (64, 36), "p1", base)
+            self.assertIsNotNone(layer, key)
+            self.assertNotEqual(layer.convert("RGB").tobytes(),
+                                base.tobytes(), key)
+        self.assertIsNone(effects_render.procedural_layer(
+            {"key": "no-such-form", "kind": "custom"}, (64, 36),
+            "p1", base))
+
+    def test_the_per_kind_renders_are_deterministic(self):
+        base = Image.new("RGB", (64, 36), (90, 80, 70))
+        base.paste((200, 160, 60), (8, 6, 40, 24))
+        for effect in ({"key": "bolt", "kind": "lightning"},
+                       {"key": "rain", "kind": "rain"},
+                       {"key": "warp", "kind": "custom"},
+                       {"key": "slice-glitch", "kind": "custom"}):
+            one = effects_render.procedural_layer(
+                effect, (64, 36), "p1", base)
+            two = effects_render.procedural_layer(
+                effect, (64, 36), "p1", base)
+            self.assertEqual(one.tobytes(), two.tobytes(), effect)
 
     def test_a_blend_stands_at_its_strength(self):
         base = Image.new("RGB", (8, 8), (100, 100, 100))
