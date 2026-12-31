@@ -314,10 +314,59 @@ not a check.
   candidate and never blocks the entries behind it; the feeder's
   state names every hold with the condition's current state,
   every cycle. A predecessor that ends failed / refused /
-  skipped / withdrawn never meets the condition: the hold names
-  the terminal state, and release is an agent act (unstage,
-  re-stage) — the feeder never guesses past a failure. The
-  condition rides onto the dispatched job file as provenance.
+  skipped never meets the condition: the hold is a **safety
+  hold** — it keeps gating, the cycle announces it to the
+  entry's owner in the announcing form (the next bullet), and
+  release past the failure remains an agent act (unstage,
+  re-stage); the feeder never guesses past a failure. A
+  condition whose ground no longer stands — the predecessor
+  entry withdrawn, or the reference naming nothing in the
+  records — is a **relic**: the cycle dissolves the condition,
+  records the dissolution on the entry's record, and judges
+  the entry on its remaining standings. A predecessor
+  dispatched without a job id stands in neither form: the
+  cycle announces it and never releases it — the defect is
+  the record's, and the cycle does not guess past it either.
+  The condition rides onto the dispatched job file as
+  provenance.
+- **The queue's default motion is forward (#3173).** The
+  Author (2026-12-30): "Shouldn't that queue work on a 'work
+  is not happening, start the next job' principal?" ("principal"
+  as transmitted — read principle.) When work is not happening,
+  the queue starts the next job. Every standing state of the
+  form *lane idle + a queued job unstarted* is a defect state,
+  in one of two cures: the cycle starts the next eligible job,
+  or the hold that prevents it announces itself to the job's
+  owner — the ground named, the owner charged — in the cycle
+  that finds it standing. Silence is not a third state. Holds
+  stand in three forms: **sequencing** (ordering only — a live
+  release condition, a board hold, a chain reservation: the
+  cycle evaluates and releases these itself, and their grounds
+  stand named in its state), **safety** (a predecessor's
+  failure genuinely bars the successor — a dead release
+  condition over a failed or skipped predecessor, a broken
+  route, a route-less entry: these keep gating, and the cycle
+  announces each in the state's `announcements`, entry by
+  entry with its owner, in the cycle that finds it standing),
+  and **relics** (a condition whose ground no longer stands:
+  the cycle dissolves it, the dissolution recorded on the
+  entry's record). One form stands outside the three, priced
+  on #3173's face: a predecessor dispatched without a job
+  id — announced every cycle, never released, never silent.
+  **Supersession:** #2394/#2864's release-is-an-agent-act
+  semantics stands superseded where it conflicts — release
+  remains an agent act only where the safety form names it
+  (past a failure); sequencing releases and relic
+  dissolutions are the cycle's own acts. **The design's
+  home:** the principle and the taxonomy stand in the
+  generic resource queue system's design record (GameRight,
+  `design/signal-resource-monitor.md` — the settlement of
+  GR #1716 Question 1, answered 2026-12-21: the CPU and GPU
+  queues as separate config entries in a single resource
+  queue system in GameRight). This protocol remains the live
+  generation's operating record until a cutover is
+  commissioned; its statements of the queue family's design
+  are read under the generic record, not beside it.
 - **An entry declares its route, and failure is route-scoped
   (#2394, as amended by the Author 2026-12-17: "Shouldn't it flag
   that route as broken and move on to the next queued job that
@@ -974,6 +1023,20 @@ hidden consoles and were verified windowless by the same sampling.
   carry no guard. The specimen is the 2026-12-14 phantom staging
   record for #797; the per-member read and the refusal's pricing
   stand on #2589's face and in the section above.
+- 2026-12-30 (#3173): the queue's default motion is forward.
+  The Author's declaration of the same day: when work is not
+  happening, the queue starts the next job — a lane idle over
+  an unstarted queued job is a defect state, cured by the
+  cycle starting the job or by the hold announcing itself to
+  the job's owner (the ground named, the owner charged);
+  silence is not a third state. Holds stand as sequencing
+  (the cycle releases), safety (the cycle announces; the
+  gating stands) or relics (the cycle dissolves, recorded);
+  #2394/#2864's release-is-an-agent-act semantics stands
+  superseded where it conflicts. The principle's design home
+  is the generic resource queue system's record in GameRight
+  (GR #1716 Question 1's settlement); this protocol carries
+  the live generation's form of it.
 - 2026-12-28 (#3018): the protocol gains the act for a preflight
   refusal on a legitimate path, and the preflight's distinction is
   amended to match. A job declares its read targets in its own
