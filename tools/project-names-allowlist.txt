@@ -13,3 +13,5 @@ design/issue-organization.md | #a87acd53 | desk label names: the issue-organizat
 design/issue-organization.md | #c485fa74 | desk label names: the issue-organization system's live desk identities; renaming them is an org decision, not a text scrub
 design/contributor-protocol.md | #a87acd53 | desk names: the protocol names the house desks — the same live desk identities the desk: labels carry; renaming them is an org decision, not a text scrub
 design/contributor-protocol.md | #c485fa74 | desk names: the protocol names the house desks — the same live desk identities the desk: labels carry; renaming them is an org decision, not a text scrub
+design/carriage-stores.yaml | #a87acd53 | carriage registry coordinates: the store's name is a live desk's store identity — the carriage leg's coordinate, which the registry must name to be read; an operational fact, not game content
+design/carriage-stores.yaml | #cca4f95a | carriage registry coordinates: the store's game folder is the sibling path the carriage leg resolves — the mechanism's coordinate, an operational fact, not game content

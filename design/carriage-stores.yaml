@@ -1,0 +1,37 @@
+# DepthDriver's consuming stores — the named registry the pre-PR
+# landing gate's store-carriage leg reads (issue #3224).
+#
+# A store is a game whose type copies came from the shipped
+# starter template (depthdriver/templates/project/) and are its
+# own from then on. When a landing changes the template's
+# vocabulary, each store's copy has to be carried forward by a
+# file act on the store — and that carriage went unverified in
+# every landing's course until this registry stood: three
+# landings' vocabulary reached the isekai store late, by hand,
+# or was found missing by the consuming desk's next leg (issues
+# #3074, #3084, #3214). The gate's carriage leg
+# (tools/pre_pr_gate.py) runs only when a branch's range touches
+# the template tree; for each store named here it runs the
+# standing type-drift read (depthdriver/typedrift, issue #2893)
+# over the store's game, measured against the branch's own
+# template tree, and names any drift by entry.
+#
+# This file declares only what is true everywhere: who the
+# consuming stores are and where a checkout of this repo finds
+# each by default — the coupling file's form (coupling.toml).
+# A `game` path is the game's root, written relative to this
+# checkout's root (a sibling path, in the default layout) or
+# with a leading ~ for a home-anchored one. Where a store does
+# not stand on the machine, the leg reads it as a named absence
+# — never a silent skip — and the landing record names the
+# absence with its ground.
+#
+# The desks that own a store write its entry here. The isekai
+# store is the standing entry: the game the Isekai desk drives,
+# rooted at the isekai-contest checkout (its content in that
+# checkout's stankyverse folder), beside this checkout in the
+# house layout.
+schema: dd.carriage-stores/1
+stores:
+  - name: isekai store
+    game: ../isekai-contest
