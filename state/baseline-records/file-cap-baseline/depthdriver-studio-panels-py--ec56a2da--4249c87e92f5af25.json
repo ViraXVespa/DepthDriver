@@ -1,0 +1,64 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/studio/panels.py"
+  },
+  "after": [
+    "b7b40a2e0f9aef27b44748caed9ce15400bc2bba75b777b8ca950f2de23b265c"
+  ],
+  "entry": {
+    "path": "depthdriver/studio/panels.py",
+    "bytes": 25439,
+    "raises": [
+      {
+        "from": 22000,
+        "to": 22041,
+        "reason": "the structured camera vocabulary lands (issue #2539): style/panels.py gains the camera word maps and camera_words, data/__init__.py the scene check's camera line, studio/panels.py its docstring's word, and design/story-scenes.md the Panels paragraph that records the vocabulary",
+        "issue": "#2539"
+      },
+      {
+        "from": 22041,
+        "to": 22099,
+        "reason": "the treatments system grows the files it extends: the scene check, the imaging CLI op table, the panel composition call sites, the film compile and job; design/story-scenes.md gains the treatments section",
+        "issue": "#2550"
+      },
+      {
+        "from": 22099,
+        "to": 23970,
+        "reason": "DD #2894: the panels family's _composite job body \u2014 the flow's studio route, registering the composite as the panel's picture",
+        "issue": "#2894"
+      },
+      {
+        "from": 23970,
+        "to": 24084,
+        "reason": "DD #3041: fixes from the sprite trial",
+        "issue": "#3041"
+      },
+      {
+        "from": 24079,
+        "to": 24373,
+        "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
+        "issue": "#3044"
+      },
+      {
+        "from": 24373,
+        "to": 24423,
+        "reason": "issue #3082: the composite account names the performed treatments at their layers",
+        "issue": "#3082"
+      },
+      {
+        "from": 24423,
+        "to": 24467,
+        "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
+        "issue": "#3073"
+      },
+      {
+        "from": 24467,
+        "to": 25439,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3195"
+      }
+    ]
+  }
+}
