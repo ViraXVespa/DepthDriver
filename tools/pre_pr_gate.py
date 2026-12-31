@@ -22,11 +22,28 @@ The GameRight-grammar checks (prove, changelog, code-map) are
 consumed through `gameright status landing-check` over the
 tree's own declaration, design/landing.yaml (issues #2013,
 #2055). The rest of the set — the claim, the commit-message scan,
-the scoped guards — a static declaration cannot name
+the scoped guards, the store carriage — a static declaration
+cannot name
 (each is computed from the branch, the interpreter, or the
 change's own files), so the gate runs those as direct steps; the
 declaration names them as such in its direct: section, where the
 coverage read landing-check prints accounts for them.
+
+The store-carriage leg (issue #3224) is the youngest of those
+direct steps. The type-drift read (issue #2893) measures a
+game's type copies against the shipped starter template, but it
+ran only from a game's seat, pointed at that game — a
+DepthDriver landing that changed the template's vocabulary
+never opened a consuming store, so three landings' carriage
+reached the isekai store late and by hand, or was found missing
+by the consuming desk's next leg (issues #3074, #3084, #3214).
+The leg runs that read in the landing's own course: owed only
+when the branch's range touches the template tree, over each
+store named in design/carriage-stores.yaml, measured against
+this tree's own template — the template as the branch leaves
+it. Its place in a carried run is the claim's: the store is an
+input this tree's byte-identity cannot vouch for, so a
+byte-identical tree still reads the leg live.
 
 That split is the file's whole nature (issue #2233): the local
 runner for the declaration's direct: steps, plus the one
@@ -103,6 +120,10 @@ PASS, MISS, NOT_RUN = "PASS", "MISS", "NOT RUN"
 APP_BUNDLE_STEP = "studio app bundle is current"
 TIMEOUT = 900
 DECLARATION = REPO / "design" / "landing.yaml"
+CARRIAGE_REGISTRY = REPO / "design" / "carriage-stores.yaml"
+CARRIAGE_TEMPLATE_DIR = (REPO / "depthdriver" / "templates" / "project"
+                         / "depthdriver" / "types")
+TEMPLATE_PREFIX = "depthdriver/templates/project/"
 DECLARED = ("prove", "changelog", "code-map")  # the gate's checks the declaration covers
 LANDING_TIMEOUT = len(DECLARED) * TIMEOUT + 120  # the declared entries' budgets, plus slack
 _ENTRY_OK = re.compile(r"^ok (\S+) — .* in ([\d.]+)s \(")
@@ -622,6 +643,133 @@ def check_messages(base_ref: str) -> Result:
     return Result("commit messages", PASS, secs)
 
 
+def template_touched(files: list[str]) -> bool:
+    """Whether the branch's range touches the shipped template
+    tree — the one fact that owes the carriage leg a run. A
+    landing that touches no template file pays nothing."""
+    return any(f.startswith(TEMPLATE_PREFIX) for f in files)
+
+
+def _checkout_root() -> Path:
+    """The main checkout's root — the anchor the registry's
+    sibling store paths resolve against. A worktree's own root
+    sits deeper than the checkout's, so the anchor is read from
+    git (the common dir's parent), not from this file's tree;
+    git unable to name it falls back to this tree."""
+    proc = subprocess.run(["git", "rev-parse", "--path-format=absolute",
+                           "--git-common-dir"], cwd=REPO,
+                          capture_output=True, text=True)
+    if proc.returncode or not proc.stdout.strip():
+        return REPO
+    return Path(proc.stdout.strip()).parent
+
+
+def _store_path(raw: str, anchor: Path) -> Path:
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        path = anchor / path
+    return Path(os.path.normpath(path))
+
+
+def carriage_stores(registry: Path, anchor: Path) -> tuple[list[dict], str | None]:
+    """The registry's stores, read and judged at the door: the
+    entries that stand in form ({name, root}, the root resolved
+    against the anchor), or a problem in plain words when the
+    registry cannot be read as its written shape — never a
+    silent empty list, which would read as every store carried."""
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from depthdriver import yamlio
+    try:
+        doc = yamlio.load(registry)
+    except Exception:
+        return [], f"the carriage registry at {registry} cannot be read"
+    if not isinstance(doc, dict) or not isinstance(doc.get("stores"), list):
+        return [], (f"the carriage registry at {registry} carries no "
+                    "stores list — it names no consuming store")
+    stores: list[dict] = []
+    for index, item in enumerate(doc["stores"], start=1):
+        if (not isinstance(item, dict)
+                or not isinstance(item.get("name"), str) or not item["name"]
+                or not isinstance(item.get("game"), str) or not item["game"]):
+            return [], (f"the carriage registry's entry {index} does not "
+                        "name its store — a name and a game path — so it "
+                        "stands in no form the leg can read")
+        stores.append({"name": item["name"],
+                       "root": _store_path(item["game"], anchor)})
+    if not stores:
+        return [], (f"the carriage registry at {registry} names no "
+                    "consuming stores — the leg has nothing to read")
+    return stores, None
+
+
+def check_carriage(files: list[str], registry: Path = CARRIAGE_REGISTRY,
+                   template_dir: Path = CARRIAGE_TEMPLATE_DIR,
+                   anchor: Path | None = None) -> Result | None:
+    """The store-carriage leg (issue #3224): owed only by a
+    branch whose range touches the shipped template tree — any
+    other branch returns None and pays nothing. For each
+    consuming store named in the registry the leg runs the
+    standing type-drift read (depthdriver.typedrift, issue
+    #2893) over the store's game, measured against this tree's
+    own template. A drifted copy is a MISS naming the store and
+    each missing declaration in the read's own words; a named
+    store not standing on this machine is a named absence and
+    the leg is NOT RUN — the read did not run over it here, and
+    an unrun read is never a pass over a stale copy."""
+    if not template_touched(files):
+        return None
+    started = time.monotonic()
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from depthdriver import CONFIG_NAME
+    from depthdriver.config.load import load_game
+    from depthdriver.typedrift import type_drift
+    stores, problem = carriage_stores(
+        registry, anchor if anchor is not None else _checkout_root())
+    if problem:
+        return Result("store carriage", NOT_RUN,
+                      time.monotonic() - started, [problem])
+    detail: list[str] = []
+    drifted = False
+    absent = False
+    for store in stores:
+        root = store["root"]
+        if not root.is_dir():
+            absent = True
+            detail.append(f"{store['name']}: not standing on this machine "
+                          f"({root}) — a named absence; the carriage read "
+                          "did not run over it")
+            continue
+        if not (root / CONFIG_NAME).is_file():
+            absent = True
+            detail.append(f"{store['name']}: {root} carries no "
+                          f"{CONFIG_NAME} — not a store standing there; "
+                          "the carriage read did not run over it")
+            continue
+        drift = type_drift(load_game(root), template_dir=template_dir)
+        if drift["fail"]:
+            drifted = True
+            detail.append(f"{store['name']} ({root}): {drift['message']}")
+            for row in drift["rows"]:
+                for word in row["drift"]:
+                    detail.append(f"  {row['type']}: {word}")
+        else:
+            detail.append(f"{store['name']}: {drift['message']}")
+        for word in drift.get("record_refusals") or []:
+            detail.append(f"  record: {word}")
+    secs = time.monotonic() - started
+    if drifted:
+        return Result("store carriage", MISS, secs, detail,
+                      "bring the named store's copy forward — a file act "
+                      "on the game, in the open — and re-run the gate; "
+                      "or name the drift standing, with its ground, on "
+                      "the landing record (issue #3224)")
+    if absent:
+        return Result("store carriage", NOT_RUN, secs, detail)
+    return Result("store carriage", PASS, secs, detail)
+
+
 def report(r: Result) -> None:
     print(f"{r.verdict:<7} {r.name} — {r.seconds:.1f}s", flush=True)
     for ln in r.detail:
@@ -661,7 +809,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pre_pr_gate: {exc}", file=sys.stderr)
         return 2
     if plan.mode == "carried":
-        return _run_carried(plan, branch, head, tree, base_sha, args)
+        return _run_carried(plan, branch, head, tree, base_sha, args, files)
     with GateSlot.acquire():
         rc = _run_gate(plan.base, files, branch, args, plan,
                        entry_ref=base_ref)
@@ -683,22 +831,34 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _run_carried(plan: Plan, branch: str, head: str, tree: str,
-                 base_sha: str, args: argparse.Namespace) -> int:
+                 base_sha: str, args: argparse.Namespace,
+                 files: list[str]) -> int:
     """The empty delta (issue #2602): HEAD's tree is byte-identical
     to the last green run's, so every tree-bound check's inputs are
     unchanged and its verdict carries — no slot is taken and no
     check re-runs. The claim's input is the board, not the tree,
     so it is read live: a claim released since the green run
-    still fails here."""
+    still fails here. The carriage leg's second input is the
+    store, not the tree — a store carried backward since the
+    green run is not this tree's byte-identity to vouch for —
+    so where the branch's range touches the template tree the
+    leg is read live here too, the claim's own treatment
+    (issue #3224)."""
     issue = args.issue or issue_from_branch(branch)
     print("pre_pr_gate: the preventable set for this branch, run locally "
           "before it becomes a PR.\n"
           f"pre_pr_gate: {plan.reason}\n"
           "pre_pr_gate: the claim is read live — its input is the "
           "board, not the tree.")
+    results: list[Result] = []
     r = check_claim(issue)
     report(r)
-    if r.verdict == PASS:
+    results.append(r)
+    carriage = check_carriage(files)
+    if carriage is not None:
+        report(carriage)
+        results.append(carriage)
+    if tally(results) == 0:
         if store_marker(plan.marker_path, branch, head, tree, base_sha):
             print(f"pre_pr_gate: OK — the preventable set passes "
                   f"(carried from {plan.marker_head[:12]}; marker "
@@ -707,10 +867,10 @@ def _run_carried(plan: Plan, branch: str, head: str, tree: str,
             print(f"pre_pr_gate: OK — the preventable set passes "
                   f"(carried from {plan.marker_head[:12]}).")
         return 0
-    print("pre_pr_gate: FAILED — the claim does not stand; the "
-          "tree-bound verdict still carries, and this run re-reads "
-          "the claim once it is restored.")
-    return tally([r])
+    print("pre_pr_gate: FAILED — the live-read checks above do not "
+          "all stand; the tree-bound verdict still carries, and "
+          "this run re-reads them once they are restored.")
+    return tally(results)
 
 
 def _run_gate(base_ref: str, files: list[str], branch: str,
@@ -764,6 +924,12 @@ def _run_gate(base_ref: str, files: list[str], branch: str,
             collect(r)
             if name in check_pr.FRESH_INIT_CHAIN and r.verdict == MISS:
                 chain_failed = True
+        # A direct step: the store-carriage leg is computed from
+        # this change's own files — owed only when the range
+        # touches the shipped template tree (issue #3224).
+        carriage = check_carriage(files)
+        if carriage is not None:
+            collect(carriage)
         collect(declared["changelog"])
     for name, why in EXCLUDED:
         if name != APP_BUNDLE_STEP or dropped:

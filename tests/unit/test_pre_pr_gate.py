@@ -427,5 +427,163 @@ class Marker(unittest.TestCase):
             self.assertIn("no branch, head and tree", problem)
 
 
+_CARRIAGE_CONFIG = """\
+schema = "dd.config/1"
+name = "Carriagestore"
+depthdriver = ">=0.1"
+
+[paths]
+content = "depthdriver"
+wip = "depthdriver/wip"
+export = "export"
+
+[types]
+order = ["story-scene"]
+
+[storage]
+backend = "files"
+"""
+
+
+def _panels_step(doc: dict) -> dict:
+    return next(s for s in doc["steps"] if s.get("id") == "panels")
+
+
+def _field(step: dict, key: str) -> dict:
+    return next(f for f in step["fields"] if f.get("key") == key)
+
+
+class Carriage(unittest.TestCase):
+    """The store-carriage leg (issue #3224): owed only when the
+    range touches the template tree; the standing type-drift read
+    over each registry store, measured against the template tree
+    it is handed. The fixtures are the three historical drifts
+    reconstructed from the branch's real story-scene template —
+    the elements table's absence (#3214), the sketch option's
+    absence (#3084), and the block-glitch / posterise / negative
+    options' absence (#3074) — each firing naming exactly the
+    entry its landing owed."""
+
+    TOUCHED = ["depthdriver/templates/project/depthdriver/types/story-scene.yaml"]
+
+    def setUp(self) -> None:
+        from depthdriver import yamlio
+        self.yamlio = yamlio
+        self.base = Path(tempfile.mkdtemp(prefix="dd-carriage-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.base, ignore_errors=True))
+        self.template = yamlio.load(
+            REPO / "depthdriver" / "templates" / "project" / "depthdriver"
+            / "types" / "story-scene.yaml")
+        self.templates = self.base / "templates"
+        self.templates.mkdir()
+        self._write(self.templates / "story-scene.yaml", self.template)
+
+    def _write(self, path: Path, doc: dict) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(self.yamlio.dumps(doc), encoding="utf-8")
+
+    def _store(self, copy: dict, name: str = "store") -> Path:
+        root = self.base / name
+        (root / "depthdriver" / "types").mkdir(parents=True)
+        (root / "depthdriver.toml").write_text(_CARRIAGE_CONFIG, encoding="utf-8")
+        self._write(root / "depthdriver" / "types" / "story-scene.yaml", copy)
+        return root
+
+    def _registry(self, *entries: dict) -> Path:
+        path = self.base / "carriage-stores.yaml"
+        path.write_text(self.yamlio.dumps(
+            {"schema": "dd.carriage-stores/1", "stores": list(entries)}),
+            encoding="utf-8")
+        return path
+
+    def _run(self, copy: dict, templates: Path | None = None) -> pg.Result:
+        self._store(copy)
+        registry = self._registry({"name": "fixture store", "game": "store"})
+        return pg.check_carriage(self.TOUCHED, registry=registry,
+                                 template_dir=templates or self.templates,
+                                 anchor=self.base)
+
+    def _drift_lines(self, result: pg.Result) -> list[str]:
+        return [ln for ln in result.detail if ln.startswith("  story-scene:")]
+
+    def test_a_range_off_the_template_tree_owes_no_run(self):
+        self.assertFalse(pg.template_touched(["tools/pre_pr_gate.py"]))
+        self.assertTrue(pg.template_touched(self.TOUCHED))
+        registry = self._registry({"name": "fixture store", "game": "store"})
+        self.assertIsNone(pg.check_carriage(
+            ["tools/pre_pr_gate.py"], registry=registry,
+            template_dir=self.templates, anchor=self.base))
+
+    def test_the_elements_tables_absence_fires_naming_it(self):
+        import copy as copy_mod
+        doc = copy_mod.deepcopy(self.template)
+        step = _panels_step(doc)
+        step["fields"] = [f for f in step["fields"] if f.get("key") != "elements"]
+        result = self._run(doc)
+        self.assertEqual(result.verdict, pg.MISS)
+        self.assertEqual(self._drift_lines(result), [
+            "  story-scene: the panels step's elements table — not in the copy"])
+
+    def test_the_sketch_options_absence_fires_naming_it(self):
+        import copy as copy_mod
+        doc = copy_mod.deepcopy(self.template)
+        kind = next(c for c in _field(_panels_step(doc), "treatments")["columns"]
+                    if c.get("key") == "kind")
+        kind["options"] = [o for o in kind["options"] if o != "sketch"]
+        result = self._run(doc)
+        self.assertEqual(result.verdict, pg.MISS)
+        self.assertEqual(self._drift_lines(result), [
+            "  story-scene: the panels step's treatments table's kind "
+            "column's sketch option — not in the copy"])
+
+    def test_the_three_kinds_absence_fires_naming_each(self):
+        import copy as copy_mod
+        doc = copy_mod.deepcopy(self.template)
+        kind = next(c for c in _field(_panels_step(doc), "treatments")["columns"]
+                    if c.get("key") == "kind")
+        kind["options"] = [o for o in kind["options"]
+                           if o not in ("block-glitch", "posterise", "negative")]
+        result = self._run(doc)
+        self.assertEqual(result.verdict, pg.MISS)
+        self.assertEqual(self._drift_lines(result), [
+            "  story-scene: the panels step's treatments table's kind "
+            "column's block-glitch option — not in the copy",
+            "  story-scene: the panels step's treatments table's kind "
+            "column's posterise option — not in the copy",
+            "  story-scene: the panels step's treatments table's kind "
+            "column's negative option — not in the copy"])
+
+    def test_a_carried_copy_passes(self):
+        result = self._run(self.template)
+        self.assertEqual(result.verdict, pg.PASS)
+        self.assertEqual(self._drift_lines(result), [])
+
+    def test_the_measure_is_the_template_tree_it_is_handed(self):
+        import copy as copy_mod
+        older = copy_mod.deepcopy(self.template)
+        step = _panels_step(older)
+        step["fields"] = [f for f in step["fields"] if f.get("key") != "elements"]
+        templates = self.base / "older-templates"
+        templates.mkdir()
+        self._write(templates / "story-scene.yaml", older)
+        result = self._run(self.template, templates=templates)
+        self.assertEqual(result.verdict, pg.PASS)
+
+    def test_a_named_store_absent_is_named_never_skipped(self):
+        registry = self._registry({"name": "gone store", "game": "not-there"})
+        result = pg.check_carriage(self.TOUCHED, registry=registry,
+                                   template_dir=self.templates, anchor=self.base)
+        self.assertEqual(result.verdict, pg.NOT_RUN)
+        self.assertTrue(any("gone store" in ln and "not standing" in ln
+                            for ln in result.detail))
+
+    def test_a_registry_in_no_readable_form_is_a_problem(self):
+        registry = self._registry({"name": "shapeless store"})
+        result = pg.check_carriage(self.TOUCHED, registry=registry,
+                                   template_dir=self.templates, anchor=self.base)
+        self.assertEqual(result.verdict, pg.NOT_RUN)
+        self.assertTrue(any("carriage registry" in ln for ln in result.detail))
+
+
 if __name__ == "__main__":
     unittest.main()

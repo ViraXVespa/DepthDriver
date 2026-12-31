@@ -4088,6 +4088,18 @@
     ]
   },
   {
+    "path": "depthdriver/sound_finish.py",
+    "bytes": 11766,
+    "raises": [
+      {
+        "from": null,
+        "to": 11766,
+        "reason": "DD #3218: the limiter's domain correction \u2014 the oversampled limiter pass and its measured second application \u2014 grows sound_finish.py; the growth is the cure's own code and its module record",
+        "issue": "#3218"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/studio/api.py",
     "bytes": 40602,
     "raises": [
@@ -4873,13 +4885,25 @@
   },
   {
     "path": "depthdriver/style/elements_render.py",
-    "bytes": 17139,
+    "bytes": 22161,
     "raises": [
       {
         "from": null,
         "to": 17139,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3217"
+      },
+      {
+        "from": 17139,
+        "to": 18428,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3225"
+      },
+      {
+        "from": 18428,
+        "to": 22161,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3226"
       }
     ]
   },
@@ -6209,7 +6233,7 @@
   },
   {
     "path": "tools/pre_pr_gate.py",
-    "bytes": 33846,
+    "bytes": 41783,
     "raises": [
       {
         "from": 14734,
@@ -6252,6 +6276,12 @@
         "to": 33846,
         "reason": "the delta re-gate's declaration split: declaration_for carries the range ref and the entry ref apart, with the substitution scoped to the changelog entry (issue #2971)",
         "issue": "#2971"
+      },
+      {
+        "from": 33846,
+        "to": 41783,
+        "reason": "the store-carriage leg's build: the gate's new direct step, its registry read and its account, in tools/pre_pr_gate.py",
+        "issue": "#3224"
       }
     ]
   },

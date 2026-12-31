@@ -7,7 +7,11 @@ the figure and under nothing else, from the figure's geometry:
 the landmarks are fractions of the figure's content box, refined
 by the figure's own alpha — at a landmark's height, the figure's
 opaque runs set the band's span, so a rope at the thighs reads
-two legs as two bands and a skirt's single run as one. The draw
+two legs as two bands and a skirt's single run as one; at the
+thighs the spans are read from the rows below the landmark,
+where a spread standing in the landmark row does not follow the
+legs down, so what merges with a leg at that row is not wrapped
+as leg. The draw
 carries the discipline the acceptance names — an element that
 reads as pasted detail fails, however exactly it is declared:
 
@@ -92,6 +96,30 @@ def _centre_x(alpha: np.ndarray, y0: int, y1: int) -> float | None:
     return float((band.sum(axis=0) * xs).sum() / total)
 
 
+def _leg_spans(alpha: np.ndarray) -> list[tuple[int, int]]:
+    """The figure's leg spans, read from the rows below the
+    thighs landmark (0.74 / 0.78 / 0.82 of the height): a spread
+    standing behind the legs does not follow them down, so the
+    runs a little below the landmark name the legs themselves.
+    The rows' runs are clustered by overlap — one leg drifting
+    across the rows is one span, its extent the cluster's
+    union — and returned in standing order."""
+    h, w = alpha.shape
+    spans: list[tuple[int, int]] = []
+    for frac in (0.74, 0.78, 0.82):
+        row = min(int(frac * h), h - 1)
+        spans.extend(r for r in _runs(alpha, row)
+                     if r[1] - r[0] >= 0.045 * w)
+    spans.sort()
+    legs: list[tuple[int, int]] = []
+    for left, right in spans:
+        if legs and left < legs[-1][1]:
+            legs[-1] = (legs[-1][0], max(legs[-1][1], right))
+        else:
+            legs.append((left, right))
+    return legs
+
+
 def _landmark(element: dict, alpha: np.ndarray) -> \
         list[tuple[float, float, float]] | None:
     """One element's bands over the figure, as (left, right, y)
@@ -105,7 +133,14 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
     heights (read from the plates' head crops), so the eyes
     landmark stands at 0.155 and the blindfold — a wide cloth in
     the panels' own declarations — spans them; the waist at
-    0.43, the wrists at 0.52, the thighs at 0.70."""
+    0.43, the wrists at 0.52, the thighs at 0.70. The thighs'
+    spans are not read off the landmark row alone: a spread
+    standing in that row merges with a leg there, and the row
+    would name limb + spread as limb — so the leg spans are read
+    from the rows below the landmark (see _leg_spans), where the
+    spread does not follow the legs down, and each of the
+    landmark row's runs is cut to the leg spans overlapping it
+    where those are materially narrower."""
     h, w = alpha.shape
     anchor = element["anchor"]
     if anchor == "eyes":
@@ -149,13 +184,55 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
                 if r[1] - r[0] >= 0.045 * w]
         if not runs:
             return None
-        if len(runs) == 1 and runs[0][1] - runs[0][0] > 0.5 * w:
-            left, right = runs[0]
-            span = right - left
-            return [(left + 0.12 * span, right - 0.12 * span, float(y))]
-        return [(left + 0.08 * (right - left),
-                 right - 0.08 * (right - left), float(y))
-                for left, right in runs]
+        legs = _leg_spans(alpha)
+        if not legs:
+            # Nothing stands below the landmark to read (a plate
+            # cropped at the knees): the landmark row's own runs
+            # stand as the spans, the form's fallback.
+            if len(runs) == 1 and runs[0][1] - runs[0][0] > 0.5 * w:
+                left, right = runs[0]
+                span = right - left
+                return [(left + 0.12 * span, right - 0.12 * span,
+                         float(y))]
+            return [(left + 0.08 * (right - left),
+                     right - 0.08 * (right - left), float(y))
+                    for left, right in runs]
+        # The landmark row's runs are suspect wherever a spread
+        # can stand in them, as the waist's run is: a caped
+        # figure's run at the thigh row is limb + spread, and a
+        # band over the whole run wraps the spread as limb — the
+        # plank the centre's S22 stood with. Each run is cut to
+        # the leg spans read below it: where those together are
+        # materially narrower than the run, the run carries a
+        # spread and the bands are the legs' own spans, split at
+        # the figure's own gaps; where they are not — the run is
+        # the limb, or a skirt standing merged above and below
+        # alike — the run's own span stands as before. A run no
+        # leg span overlaps, while leg spans stand elsewhere, is
+        # a spread standing apart: no band on it. Where no run
+        # carries a leg at all, the landmark does not stand.
+        bands: list[tuple[float, float, float]] = []
+        for left, right in runs:
+            cut = [(max(left, ll), min(right, rr))
+                   for ll, rr in legs
+                   if max(left, ll) < min(right, rr)]
+            if not cut:
+                continue
+            if sum(r - l for l, r in cut) < 0.8 * (right - left):
+                bands.extend(
+                    (l + 0.08 * (r - l), r - 0.08 * (r - l),
+                     float(y)) for l, r in cut)
+            elif len(runs) == 1 and right - left > 0.5 * w:
+                span = right - left
+                bands.append((left + 0.12 * span,
+                              right - 0.12 * span, float(y)))
+            else:
+                bands.append((left + 0.08 * (right - left),
+                              right - 0.08 * (right - left),
+                              float(y)))
+        if not bands:
+            return None
+        return bands
     if anchor == "wrists":
         y = int(0.52 * h)
         cx = _centre_x(alpha, 0, h)
@@ -166,7 +243,14 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
                 return []
             torso = min(runs, key=lambda r: abs(
                 (r[0] + r[1]) / 2 - (cx or w / 2)))
-            return [r for r in runs if r != torso]
+            # A run too narrow to be an arm a band could wrap —
+            # an edge, a bar, a notch of the figure's own mass —
+            # is not an arm, however it stands apart (issue
+            # #3221: a 6px cage-edge sliver on a 687px figure was
+            # taken for an arm and banded inside the cape, and
+            # the account called the patch laid).
+            return [r for r in runs if r != torso
+                    and r[1] - r[0] >= 0.03 * w]
 
         arms = arms_at(y)
         if not arms:
@@ -175,10 +259,16 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
             # touching both sides — while standing apart a little
             # above it. Project the nearest separate arm runs
             # downward, and hold each only where the figure still
-            # stands under it at the wrist's row; where no arm
-            # stands apart anywhere near, the landmark does not
-            # stand (a cape's edge is not a wrist), and the
-            # element is named unperformed.
+            # stands under it at the wrist's row and the span
+            # stands at the merged mass's edge there: where the
+            # mass stands on both sides of the span, the span is
+            # the mass's interior — no wrist stands in it, and a
+            # band drawn there is a patch on the body, not a wrap
+            # on a wrist (issue #3221). Where no arm stands apart
+            # anywhere near, the landmark does not stand (a
+            # cape's edge is not a wrist), and the element is
+            # named unperformed.
+            base_runs = _runs(alpha, min(y, h - 1))
             for row in range(y, max(int(0.40 * h), y - int(0.07 * h)),
                              -1):
                 found = arms_at(row)
@@ -187,8 +277,19 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
                 held = []
                 for left, right in found:
                     rows = alpha[max(0, y - 2):y + 3, left:right]
-                    if rows.size and (rows > _OPAQUE).mean() >= 0.55:
-                        held.append((left, right))
+                    if not rows.size \
+                            or (rows > _OPAQUE).mean() < 0.55:
+                        continue
+                    if base_runs:
+                        host = next(
+                            (r for r in base_runs
+                             if r[0] <= (left + right) / 2 < r[1]),
+                            None)
+                        if host is not None \
+                                and left - host[0] > right - left \
+                                and host[1] - right > right - left:
+                            continue
+                    held.append((left, right))
                 arms = held
                 break
         if not arms:
