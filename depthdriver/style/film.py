@@ -600,7 +600,16 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
     moment. A cue a beat names that the scene does not declare is
     named in the notes and carried nowhere, panel_cues' own rule.
     Nothing here speaks a cue in a prompt; the sheet is data, and the
-    legs that render sound read it."""
+    legs that render sound read it.
+
+    The sheet also carries the timeline's own span as `seconds`
+    (issue #3202): the sum of every panel's declared length — the
+    length the packet declares, which a sound run renders at. It
+    stands as a number only where the compile can stand behind the
+    whole timeline: every panel states a length, the way each cue's
+    `at` is timed only over stated lengths before it. Where one
+    panel states none, the span stands None beside the note naming
+    that panel — no total is invented over a gap."""
     from depthdriver import sound_classes
 
     section = (doc.get("sections") or {}).get(step) or {}
@@ -614,6 +623,7 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
     starts: dict[str, float | None] = {}
     at = 0.0
     timed = True
+    stated_panels = 0
     unstated: str | None = None
     for row in panel_comp.panel_rows(fields):
         pid = str(row.get("id") or "")
@@ -627,6 +637,8 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
                 unstated = pid
         else:
             at += secs
+            stated_panels += 1
+    span = round(at, 3) if timed and stated_panels else None
     cues: list[dict] = []
     bed: list[dict] = []
     notes: list[str] = []
@@ -663,7 +675,7 @@ def scene_cue_sheet(doc: dict, step: str) -> dict:
                              f"or after it carries a timestamp — their "
                              f"place is their panel and beat")
             (bed if cue.get("class") == "bed" else cues).append(cue)
-    return {"cues": cues, "bed": bed, "notes": notes}
+    return {"cues": cues, "bed": bed, "notes": notes, "seconds": span}
 
 
 def _segment(game, store, doc: dict, step: str, rows: list[dict], row: dict,

@@ -670,6 +670,17 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
 
         sheet = film_mod.scene_cue_sheet(record, step)
         if sheet["cues"] or sheet["bed"]:
+            if seconds is None and sheet.get("seconds") is not None:
+                # The packet declares its length (issue #3202): the
+                # sheet's timeline span is the length this run renders
+                # at, taken here where the packet is composed — a
+                # caller who stated their own seconds keeps them, the
+                # standing precedence. Before this the declared length
+                # reached no request: the run rendered at the
+                # workflow's saved default while the packet's own
+                # timeline said otherwise, and nothing named the
+                # difference.
+                seconds = float(sheet["seconds"])
             def _cue_words(cue: dict, bed: bool = False) -> str:
                 stated = cue.get("stated") or {}
                 secs = stated.get("seconds") or {}
