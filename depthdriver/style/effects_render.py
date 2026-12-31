@@ -4,8 +4,12 @@ picture work of style/effects.py, split out under the file cap.
 Given a frame size and one effect as panel_effects reads it,
 procedural_layer returns the effect's own picture for the kinds
 the hand performs — a flash and a whiteout as solid white, static
-as seeded noise, a glow as a tinted radial disc — or None for a
-kind it does not perform. fit_layer makes a frame-sized layer of
+as seeded noise, a glow as a tinted radial disc — and, since
+issue #3213, the per-kind tools beside it (style/effects_kinds.py
+draws lightning, rain and the named drawn custom forms;
+style/effects_transforms.py works the picture for the named
+transform custom forms, and takes the picture as its input) —
+or None for a kind no tool performs. fit_layer makes a frame-sized layer of
 a source picture (standing art, a keyed plate): a picture that
 covers the frame is cover-fit and cropped at the declaration's
 anchor; a smaller piece is placed at the anchor at its declared
@@ -74,13 +78,20 @@ def glow_colour(words: str) -> tuple[int, int, int]:
 
 
 def procedural_layer(effect: dict, size: tuple[int, int],
-                     panel: str) -> Image.Image | None:
+                     panel: str,
+                     base: Image.Image | None = None
+                     ) -> Image.Image | None:
     """One effect's own picture, rendered procedurally at the
-    frame's size, or None where the hand performs no render of
+    frame's size, or None where no tool performs a render of
     the effect's kind — the declaration then names standing art
-    or a plate as its source, or stands as data for a tool of its
-    own. The layer's alpha stands full; the declared strength is
-    lay's to apply, so the same layer serves every strength."""
+    or a plate as its source, or stands named unperformed. The
+    kinds this hand renders inline stand first; the per-kind
+    tools beside it (issue #3213) take the rest — the drawn
+    forms from the declaration alone, the transform forms from
+    `base`, the picture the effect stands on, without which a
+    transform renders nothing. The layer's alpha stands full;
+    the declared strength is lay's to apply, so the same layer
+    serves every strength."""
     kind = effect["kind"]
     w, h = size
     if kind in ("flash", "whiteout"):
@@ -110,6 +121,14 @@ def procedural_layer(effect: dict, size: tuple[int, int],
                                size)
         layer.paste(glow, (cx - disc // 2, cy - disc // 2), glow)
         return layer
+    from depthdriver.style import effects_kinds
+    layer = effects_kinds.drawn_layer(effect, size, panel)
+    if layer is not None:
+        return layer
+    if base is not None:
+        from depthdriver.style import effects_transforms
+        return effects_transforms.transform_layer(effect, size, panel,
+                                                  base)
     return None
 
 
