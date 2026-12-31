@@ -227,6 +227,26 @@ the course then spent two successions on).
   declines those pushes, so the carry is gone — the render
   rides the branch as the machinery's composition, never a
   push to main behind the merge.
+- **The baselines' database form** (issue #3230, GameRight
+  #2976's Step 3 cutover): the record populations stand in
+  baselines_depthdriver and the tree carries the renders —
+  the steps above stand as the file form's record, for the
+  trees whose populations stand. A branch's save banks its
+  claims as rows under the branch's context through
+  GameRight's repointed record acts; chaining is the
+  landing act over rows; the fold files and the ledger are
+  refreshed as the database's renders. The pawl reads each
+  side's form from its tree: in the database form it judges
+  the renders and the change's shape (a render deleted
+  fails; a hand-edited or stale render is named from the
+  tree alone; record files standing over a crossed base
+  are refused), and the renders' correspondence to the
+  rows — a record in a render with no row carrying it, a
+  row no render carries — is adjudicated in the weekly
+  consolidation act's seat-side course, where the database
+  is reachable. `tools/baseline_growth.py` names the
+  database form and writes nothing where the population
+  does not stand.
 - Branch hygiene: `delete_branch_on_merge` is enabled on this repo,
   so merged PRs clean up automatically. Workers on unmerged or
   abandoned work delete their remote branch when the job ends without

@@ -60,6 +60,18 @@ written. It does not write the ledger (issue #2211): the
 ledger renders on main at landing — the union the checks
 judge is computed from the growth records, never read from
 a branch's copy of the ledger.
+
+The database form (issue #3230, GameRight #2976's Step 3
+cutover): the growth records crossed to
+baselines_depthdriver and the ledger stands in the tree as
+the database's render. Where the growth record population
+does not stand, this tool's render and assembly — acts
+over the file population — name the database form in plain
+words and write nothing: the ledger renders from the
+database through GameRight's baselines-render, and a claim
+banks as a row through the record acts, its chaining the
+landing act over rows. Where the population stands, the
+tool works as it always worked.
 """
 from __future__ import annotations
 
@@ -316,6 +328,17 @@ def main(argv: list[str] | None = None) -> int:
                     help="the ref the assembly chains against — the "
                          "landing base (default HEAD)")
     args = ap.parse_args(argv)
+    if not (REPO / GROWTH_RECORD_DIR).is_dir():
+        print(f"baseline_growth: the growth record population "
+              f"does not stand in this tree — the populations "
+              f"retired to baselines_depthdriver (issue #3230): "
+              f"the ledger renders from the database through "
+              f"GameRight's baselines-render, and a claim banks "
+              f"as a row through the record acts, its chaining "
+              f"the landing act over rows. This tool's render "
+              f"and assembly are acts over the file population; "
+              f"they write nothing here.")
+        return 1
     if args.assemble:
         try:
             assembled = assemble_claims(REPO, base_ref=args.base)

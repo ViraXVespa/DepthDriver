@@ -848,16 +848,22 @@ class TheLandedRead(unittest.TestCase):
 
 
 class TheLandedReadOnTheStandingTree(unittest.TestCase):
-    """The standing tree itself, read whole: the migration's
-    records (design/baseline-growth.d/0000-ledger.json) and
-    every landed growth record stand in the committed ledger,
-    and the ledger is their render — the state the landed
-    read must pass, or it would fail every landing. A branch
+    """The standing tree itself, read whole, in the form it
+    stands. In the records form: the migration's records
+    (design/baseline-growth.d/0000-ledger.json) and every
+    landed growth record stand in the committed ledger, and
+    the ledger is their render — the state the landed read
+    must pass, or it would fail every landing. A branch
     carrying growth records not yet landed (issue #2211) is
     the one permitted difference: its records stand
     unrendered — and, in this form, unassembled — until the
     landing act, so the bare read may name only those, and
-    the read with the lag permitted passes whole."""
+    the read with the lag permitted passes whole. In the
+    database form (issue #3230): the tree carries the
+    renders, and the landed read judges them whole — the
+    populations' fidelity was digest-proved at the
+    crossing, and their correspondence to the database's
+    rows is the weekly consolidation act's seat-side read."""
 
     def _ledger(self):
         ledger, problem = bp.parse_records(
@@ -869,6 +875,14 @@ class TheLandedReadOnTheStandingTree(unittest.TestCase):
         groups, problems = bp._head_groups()
         self.assertEqual(problems, [])
         ledger = self._ledger()
+        if not (REPO / bp.GROWTH_RECORD_DIR).is_dir():
+            banks = {rel: bp._head_bank(rel) for rel in bp.BASELINES}
+            self.assertEqual(
+                bp.check_landed(
+                    groups, ledger, head_banks=banks,
+                    head_ledger_text=bp._head_exact(bp.LEDGER),
+                    records_form=False), [])
+            return
         self.assertEqual(
             bp.check_landed(groups, ledger, allow_unrendered=True), [])
         for problem in bp.check_landed(groups, ledger):
@@ -877,9 +891,23 @@ class TheLandedReadOnTheStandingTree(unittest.TestCase):
                 or "stands unassembled" in problem, problem)
 
     def test_the_migrations_records_stand_in_the_ledger(self):
+        migration_file = REPO / bp.GROWTH_RECORD_DIR / "0000-ledger.json"
+        if not migration_file.is_file():
+            # The database form (issue #3230): the migration's
+            # records stand as rows in baselines_depthdriver;
+            # their tree-side trace is this render, judged
+            # whole — every record grammar-clean, the text
+            # the render's canonical text of its records.
+            ledger = self._ledger()
+            self.assertTrue(ledger)
+            for rec in ledger:
+                self.assertEqual(bp._record_problem(rec), "", rec)
+            text = (REPO / bp.LEDGER).read_text(encoding="utf-8")
+            self.assertEqual(text, bp._render_text(ledger))
+            return
         migration, problem = bp.parse_records(
-            (REPO / bp.GROWTH_RECORD_DIR / "0000-ledger.json").read_text(
-                encoding="utf-8-sig"), "0000-ledger.json")
+            migration_file.read_text(encoding="utf-8-sig"),
+            "0000-ledger.json")
         self.assertEqual(problem, "")
         self.assertTrue(migration)
         ledger_canons = {bp._canon(r) for r in self._ledger()}
@@ -1004,6 +1032,185 @@ class TheTipJudgment(unittest.TestCase):
                          head_ledger_text=bp._render_text([stood]),
                          head_contains_base=True)
         self.assertEqual(found, [])
+
+
+def db_bank(rel, payload):
+    """A bank standing in the database form: no record
+    files, the baseline standing as its render."""
+    return bank(rel, payload=payload, records={})
+
+
+def db_banks(fc_payload=(), docs_payload=()):
+    return {FC: db_bank(FC, list(fc_payload)),
+            DOCS: db_bank(DOCS, list(docs_payload))}
+
+
+class TheDatabaseForm(unittest.TestCase):
+    """Issue #3230: the populations crossed to
+    baselines_depthdriver and the tree carries the renders.
+    The pawl judges the renders and the change's shape; the
+    renders' correspondence to the database's rows is the
+    weekly consolidation act's seat-side read, not a
+    tree-side judgement."""
+
+    def test_the_cutover_shape_passes_whole(self):
+        stood = record()
+        base = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                              "records": {"bank--a.json":
+                                          bank_rec("tools/x.py", 100)}})
+        head = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check(base, head, [[stood]], [], [stood], [stood],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=bp._render_text([stood]),
+                         head_records_form=False)
+        self.assertEqual(found, [])
+
+    def test_the_cutover_carries_the_unassembled_claims(self):
+        # PR #3219's hand merge left claims standing in the
+        # fragments the fold never assembled; the crossing
+        # carries them as the database carries them.
+        claim = {"baseline": FC, "path": "tools/x.py", "to": 200,
+                 "reason": "the wiring this change adds",
+                 "issue": "#3213"}
+        base = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                              "records": {"bank--a.json":
+                                          bank_rec("tools/x.py", 100)}})
+        head = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check(base, head, [[claim]], [], [], [claim],
+                         base_ledger_text=bp._render_text([]),
+                         head_ledger_text=bp._render_text([claim]),
+                         head_records_form=False)
+        self.assertEqual(found, [])
+
+    def test_a_record_dropped_by_the_crossing_is_named(self):
+        stood = record()
+        base = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                              "records": {"bank--a.json":
+                                          bank_rec("tools/x.py", 100)}})
+        head = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check(base, head, [[stood]], [], [stood], [],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=bp._render_text([]),
+                         head_records_form=False)
+        self.assertTrue(any("tools/x.py 100 -> 200" in p
+                            and "carries the population whole" in p
+                            for p in found), found)
+
+    def test_a_record_beyond_the_crossing_is_named(self):
+        stood = record()
+        extra = record(path="tools/y.py", frm=None, to=50)
+        base = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                              "records": {"bank--a.json":
+                                          bank_rec("tools/x.py", 100)}})
+        head = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check(base, head, [[stood]], [],
+                         [stood], [stood, extra],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=bp._render_text([stood, extra]),
+                         head_records_form=False)
+        self.assertTrue(any("tools/y.py" in p for p in found), found)
+
+    def test_the_crossing_moves_no_entry(self):
+        stood = record()
+        base = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                              "records": {"bank--a.json":
+                                          bank_rec("tools/x.py", 100)}})
+        head = db_banks(fc_payload=[E("tools/x.py", 150)])
+        found = bp.check(base, head, [[stood]], [], [stood], [stood],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=bp._render_text([stood]),
+                         head_records_form=False)
+        self.assertTrue(any("the crossing moves no entry" in p
+                            for p in found), found)
+
+    def test_a_database_form_change_in_render_form_passes(self):
+        stood = record()
+        grown = record(path="tools/y.py", frm=200, to=260)
+        base = db_banks(fc_payload=[E("tools/x.py", 100)])
+        head = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check(base, head, [], [], [stood], [stood, grown],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=bp._render_text([stood, grown]),
+                         base_records_form=False,
+                         head_records_form=False)
+        self.assertEqual(found, [])
+
+    def test_a_database_form_change_out_of_render_form_fails(self):
+        stood = record()
+        base = db_banks(fc_payload=[E("tools/x.py", 100)])
+        head = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check(base, head, [], [], [stood], [stood],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=json.dumps([stood], indent=2),
+                         base_records_form=False,
+                         head_records_form=False)
+        self.assertTrue(any("not the render's canonical text" in p
+                            for p in found), found)
+
+    def test_a_deleted_render_fails(self):
+        stood = record()
+        base = db_banks(fc_payload=[E("tools/x.py", 100)])
+        head = {FC: bank(FC, records={}, json_text=None),
+                DOCS: db_bank(DOCS, [])}
+        found = bp.check(base, head, [], [], [stood], [stood],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=bp._render_text([stood]),
+                         base_records_form=False,
+                         head_records_form=False)
+        self.assertTrue(any("does not stand" in p for p in found),
+                        found)
+
+    def test_the_retired_form_returning_is_refused(self):
+        stood = record()
+        base = db_banks(fc_payload=[E("tools/x.py", 100)])
+        head = make_banks(fc={"payload": [E("tools/x.py", 100)],
+                              "records": {"claim--a.json":
+                                          claim_rec("tools/x.py", 200)}})
+        found = bp.check(base, head, [], [[gclaim()]], [stood], [stood],
+                         base_ledger_text=bp._render_text([stood]),
+                         head_ledger_text=bp._render_text([stood]),
+                         base_records_form=False)
+        self.assertTrue(any("the file form retired" in p
+                            for p in found), found)
+
+    def test_the_landed_database_form_passes_whole(self):
+        stood = record()
+        banks = db_banks(fc_payload=[E("tools/x.py", 100)])
+        self.assertEqual(
+            bp.check_landed([], [stood], head_banks=banks,
+                            head_ledger_text=bp._render_text([stood]),
+                            records_form=False),
+            [])
+
+    def test_a_hand_edited_render_is_named_in_the_landed_read(self):
+        stood = record()
+        banks = {FC: bank(FC, payload=[E("tools/x.py", 100)],
+                          records={},
+                          json_text=json.dumps([E("tools/x.py", 100)])),
+                 DOCS: db_bank(DOCS, [])}
+        found = bp.check_landed([], [stood], head_banks=banks,
+                                head_ledger_text=bp._render_text([stood]),
+                            records_form=False)
+        self.assertTrue(any("not the render's canonical "
+                            "materialization" in p for p in found),
+                        found)
+
+    def test_a_broken_ledger_record_is_named_in_the_landed_read(self):
+        broken = record(issue="no-issue-named")
+        banks = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check_landed([], [broken], head_banks=banks,
+                                head_ledger_text=bp._render_text([broken]),
+                                records_form=False)
+        self.assertTrue(any("cannot stand" in p for p in found),
+                        found)
+
+    def test_a_missing_ledger_is_named_in_the_landed_read(self):
+        banks = db_banks(fc_payload=[E("tools/x.py", 100)])
+        found = bp.check_landed([], [], head_banks=banks,
+                                head_ledger_text=None,
+                                records_form=False)
+        self.assertTrue(any("does not stand" in p for p in found),
+                        found)
 
 
 if __name__ == "__main__":

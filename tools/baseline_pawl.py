@@ -105,6 +105,62 @@ the ledger is the render of the tree's growth records,
 with a record standing in the ledger that no growth
 record carries named as hand-carried.
 
+The database form (issue #3230, GameRight #2976's Step 3
+cutover): the populations crossed to baselines_depthdriver
+— 2,660 records, 1,719 growth entries, 83 layer relations,
+digest-proved against the files before any file moved —
+and the tree carries the renders: the fold JSONs and the
+ledger, rendered from the database. The pawl is repointed
+to that form, never stood down: the form is read from
+each side's tree at the read site — the working tree's
+files for a head, the ref's tree for a base — and handed
+to the judgements as a fact, never configured; a side
+whose record populations do not stand (no baseline record
+files, no growth record files) is judged in the database
+form, and a side whose populations stand is judged in the
+records form above, whole, so every pre-cutover base
+reads as it read. In the database form the tree-side judgements move
+to the renders and the change's shape:
+
+- a baseline render deleted fails, as a baseline deleted
+  failed in the records form — the render is the
+  baseline's standing tree form;
+- render grammar: each fold parses as a baseline, and
+  every ledger record parses as a record;
+- render form: each render's text is the canonical
+  materialization of its own content (the folds in the
+  materialized text form, the ledger in the render's
+  one-record-per-line form) — a hand-edited or stale
+  render is named from the tree alone;
+- the ledger stands: a database-form tree carries it as
+  the database's render, and its absence fails;
+- between database-form sides a render may move only in
+  render form; and record files standing over a
+  database-form base are refused in plain words — the
+  populations' home is the database, and a claim banks
+  as a row through the record acts, not as a file.
+
+The cutover itself — a records-form base, a database-form
+head — is judged as its own shape: the folds stand as
+they stood, byte-equal (the crossing moves no entry), and
+the head ledger is the byte-exact render of the union of
+the base's growth records, the unassembled claims carried
+as the database carries them — no record lost in the
+deletion. Any other records-to-database shape is refused
+in plain words: the crossing is one act with this shape.
+
+What the database form moves off the tree is named, not
+dropped: the hand-carried adjudication in its database
+form — a record standing in a render with no row carrying
+it in baselines_depthdriver, and a row no render carries —
+and the chaining and assembly over rows are judged where
+the rows stand, in the weekly consolidation act's
+seat-side course, where the database is reachable (the
+weekly act reads the fold from the views clean); the
+pawl's database-form pass line names that home on every
+pass. The writers of rows are GameRight's repointed
+record acts (GameRight PR #2980); this pawl never was one.
+
 Judged: design/file-cap-baseline.json and
 design/docs-baseline.json and their records (dupe records
 are not size entries). An unreadable or deleted baseline
@@ -558,19 +614,190 @@ def _decision(record: dict) -> tuple:
 
 # --- the change read ----------------------------------------------
 
+def _records_stand(banks: dict[str, Bank],
+                   groups: list[list[dict]]) -> bool:
+    """Whether one side of a read stands in the records
+    form (issue #3230): any baseline record files stand,
+    or any growth record file carries records. A side with
+    neither stands in the database form — its populations'
+    home is baselines_depthdriver and the tree carries the
+    renders. The form is read from the tree at the read
+    site (the working tree's files for a head, the ref's
+    tree for a base), never configured, and handed to the
+    judgements as a fact, the way the tip fact is."""
+    if any(bank.files for bank in banks.values()):
+        return True
+    return any(groups)
+
+
+def _base_records_stand(base: str) -> bool:
+    """Whether the base ref's tree stands in the records
+    form: any file stands under the records root or the
+    growth record directory at that ref."""
+    r = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", base, "--",
+         RECORDS_ROOT, GROWTH_RECORD_DIR],
+        cwd=REPO, capture_output=True, text=True)
+    return bool(r.stdout.strip())
+
+
+def _render_problems(banks: dict[str, Bank],
+                     ledger: list[dict],
+                     ledger_text: str | None,
+                     *, side: str) -> list[str]:
+    """The database form's render judgements over one side
+    (issue #3230): each baseline stands as its render, in
+    the render's canonical materialized form; the ledger
+    stands, its records parse as records, and its text is
+    the render's canonical text of its own records. A
+    hand-edited or stale render is named from the tree
+    alone. The renders' correspondence to the database's
+    rows is not judged here — it stands in the weekly
+    consolidation act's seat-side course, named on the
+    pawl's pass line."""
+    problems: list[str] = []
+    for rel in BASELINES:
+        bank = banks[rel]
+        if bank.json_text is None:
+            problems.append(
+                f"{rel} does not stand at the {side} — in the "
+                "database form the baseline stands in the tree "
+                "as the database's render; its records "
+                "discharge entries in baselines_depthdriver, "
+                "and the render materializes what stands")
+        elif not bank.problems and bank.json_text != payload_text(
+                bank.chain_payload):
+            problems.append(
+                f"{rel}: the baseline at the {side} is not the "
+                "render's canonical materialization of its "
+                "content — the renders render from "
+                "baselines_depthdriver (GameRight's "
+                "baselines-render) in one canonical form; a "
+                "hand-edited or stale render is named here, "
+                "and the render's correspondence to the "
+                "database's rows is the weekly consolidation "
+                "act's seat-side read")
+    if ledger_text is None:
+        problems.append(
+            f"{LEDGER} does not stand at the {side} — in the "
+            "database form the tree carries the ledger as the "
+            "database's render of its growth rows")
+    else:
+        for record in ledger:
+            why = _record_problem(record)
+            if why:
+                problems.append(
+                    f"{LEDGER}: a record standing in the ledger "
+                    f"at the {side} cannot stand: {why}")
+        if ledger_text != _render_text(ledger):
+            problems.append(
+                f"{LEDGER}: the ledger at the {side} is not the "
+                "render's canonical text of its own records — "
+                "the ledger renders from baselines_depthdriver "
+                "in one canonical form (one record per line, "
+                "the records in their standing order); a "
+                "hand-edited or stale render is named here")
+    return problems
+
+
+def _check_database_change(base_banks: dict[str, Bank],
+                           head_banks: dict[str, Bank],
+                           base_ledger: list[dict],
+                           head_ledger: list[dict],
+                           *, base_ledger_text: str | None = None,
+                           head_ledger_text: str | None = None
+                           ) -> list[str]:
+    """The change read between two database-form sides
+    (issue #3230): the renders and the change's shape. A
+    render may move only in render form — grammar and the
+    canonical form judged at the head (the base is the
+    standing tree, judged whole by the landed read there).
+    Whether a moved render corresponds to the database's
+    rows is the weekly consolidation act's adjudication,
+    where the database is reachable."""
+    return _render_problems(head_banks, head_ledger,
+                            head_ledger_text, side="head")
+
+
+def _check_cutover(base_banks: dict[str, Bank],
+                   head_banks: dict[str, Bank],
+                   base_groups: list[list[dict]],
+                   head_ledger: list[dict],
+                   *, head_ledger_text: str | None = None
+                   ) -> list[str]:
+    """The cutover judged as its own shape (issue #3230): a
+    records-form base, a database-form head. The folds
+    stand as they stood, byte-equal — the crossing moves
+    no entry — and the head ledger is the byte-exact
+    render of the union of the base's growth records, the
+    unassembled claims carried as the database carries
+    them: no record lost in the deletion. Any other
+    records-to-database shape is refused here in plain
+    words: the crossing is one act with this shape, and a
+    different shape is judged when its own charge names
+    it."""
+    problems: list[str] = []
+    for rel in BASELINES:
+        if head_banks[rel].json_text != base_banks[rel].json_text:
+            problems.append(
+                f"{rel}: this change crosses the populations "
+                "to the database and moves the baseline — the "
+                "crossing moves no entry: the fold stands as "
+                "the database's render of the chain that stood "
+                "at the base, byte-equal to the fold that "
+                "stood there. A move is another act, judged "
+                "in its own charge; land it apart from the "
+                "crossing")
+    problems.extend(_render_problems(head_banks, head_ledger,
+                                     head_ledger_text, side="head"))
+    if problems:
+        return problems
+    union = _union(base_groups)
+    if head_ledger != union:
+        head_count = Counter(_canon(r) for r in head_ledger)
+        union_count = Counter(_canon(r) for r in union)
+        by_canon: dict[str, dict] = {}
+        for record in union + head_ledger:
+            by_canon.setdefault(_canon(record), record)
+        for canon in (union_count - head_count).elements():
+            problems.append(
+                f"{LEDGER}: the record ({_describe(by_canon[canon])}) "
+                f"stands in the base's growth records in "
+                f"{GROWTH_RECORD_DIR}/ and not in the ledger this "
+                "crossing carries — the crossing carries the "
+                "population whole: the ledger it lands is the "
+                "render of the union of the base's growth "
+                "records, every record the files carried, the "
+                "unassembled claims among them as the database "
+                "carries them")
+        for canon in (head_count - union_count).elements():
+            problems.append(
+                f"{LEDGER}: the record ({_describe(by_canon[canon])}) "
+                "stands in the ledger this crossing carries "
+                f"with no growth record at the base in "
+                f"{GROWTH_RECORD_DIR}/ carrying it — the crossing "
+                "renders the population that stood, whole; a "
+                "record beyond it is another act's, judged in "
+                "its own charge")
+    return problems
+
+
 def check(base_banks: dict[str, Bank], head_banks: dict[str, Bank],
           base_groups: list[list[dict]], head_groups: list[list[dict]],
           base_ledger: list[dict], head_ledger: list[dict],
           *, base_ledger_text: str | None = None,
           head_ledger_text: str | None = None,
-          head_contains_base: bool = False) -> list[str]:
+          head_contains_base: bool = False,
+          base_records_form: bool = True,
+          head_records_form: bool = True) -> list[str]:
     """The pawl's verdict on one change, as problem lines
     (empty is a pass). The banks carry each baseline's two
     states; the group args are each side's growth record
     files' record lists, in name order; the ledger texts are
     the two sides' ledger files as written (None: that
     side's file does not stand, or the caller reads records
-    only)."""
+    only). The form args carry each side's form as read
+    from its tree at the read site (issue #3230)."""
     problems: list[str] = []
     for rel in BASELINES:
         problems.extend(f"at the base: {p}"
@@ -581,9 +808,39 @@ def check(base_banks: dict[str, Bank], head_banks: dict[str, Bank],
             problems.append(
                 f"{rel} does not stand in this change — a baseline "
                 "is not deleted; its records discharge entries, "
-                "and the landing store materializes what stands")
+                "and what stands is materialized — the fold of "
+                "its records in the records form, the database's "
+                "render in the database form (issue #3230)")
     if problems:
         return problems
+    # The form each side stands in (issue #3230), handed in
+    # as read from its tree: the records form where its
+    # populations stand, the database form where they have
+    # crossed. Two records sides judge as they always
+    # judged; the cutover and the database form judge in
+    # their own shapes below; record files standing over a
+    # database-form base are the retired form returning,
+    # refused as a shape.
+    if not base_records_form and not head_records_form:
+        return _check_database_change(
+            base_banks, head_banks, base_ledger, head_ledger,
+            base_ledger_text=base_ledger_text,
+            head_ledger_text=head_ledger_text)
+    if base_records_form and not head_records_form:
+        return _check_cutover(
+            base_banks, head_banks, base_groups, head_ledger,
+            head_ledger_text=head_ledger_text)
+    if not base_records_form and head_records_form:
+        return [
+            "the record populations stand in this change over "
+            "a base whose populations have crossed to "
+            "baselines_depthdriver — the file form retired at "
+            "the cutover (issue #3230): a baseline record or a "
+            f"growth record stands as a row in the database, "
+            "banked by the record acts under the change's "
+            "context, and the tree carries the renders. Land "
+            "no record files; the pawl judges the renders and "
+            "the change's shape"]
     base_records = _union(base_groups)
     head_records = _union(head_groups)
     by_canon = {}
@@ -1253,7 +1510,9 @@ def _check_recomputation(base_banks, head_banks,
 def check_landed(head_groups: list[list[dict]], head_ledger: list[dict],
                  *, allow_unrendered: bool = False,
                  head_banks: dict[str, Bank] | None = None,
-                 lag: list[str] | None = None) -> list[str]:
+                 lag: list[str] | None = None,
+                 head_ledger_text: str | None = None,
+                 records_form: bool = True) -> list[str]:
     """The landed read (issue #2187): the tree as it stands,
     no base — the ledger against the render of its own
     growth records, whole; the baselines' folds whole, their
@@ -1268,7 +1527,20 @@ def check_landed(head_groups: list[list[dict]], head_ledger: list[dict],
     and growth claims unassembled are the landing act's lag
     in the same form — named always, permitted only under
     allow_unrendered. A ledger holding the render's records
-    in another order is named as such. Empty is a pass."""
+    in another order is named as such. Empty is a pass.
+
+    In the database form (issue #3230 — no record
+    population stands) the read judges the renders: each
+    baseline stands, in the render's canonical form; the
+    ledger stands, its records parse, its text the
+    render's canonical text. The renders' correspondence
+    to baselines_depthdriver's rows — the hand-carried
+    adjudication in its database form — is the weekly
+    consolidation act's seat-side read, named on the
+    pawl's pass line, not judged from the tree."""
+    if head_banks is not None and not records_form:
+        return _render_problems(head_banks, head_ledger,
+                                head_ledger_text, side="landed tree")
     problems: list[str] = []
     if lag is None:
         lag = []
@@ -1488,16 +1760,28 @@ def main(argv: list[str] | None = None) -> int:
         if problem:
             problems.append(problem)
         head_banks = {rel: _head_bank(rel) for rel in BASELINES}
+        records_form = _records_stand(head_banks, head_groups)
         problems.extend(check_landed(head_groups, head_ledger or [],
                                      allow_unrendered=args.allow_unrendered,
-                                     head_banks=head_banks, lag=lag))
+                                     head_banks=head_banks, lag=lag,
+                                     head_ledger_text=_head_exact(LEDGER),
+                                     records_form=records_form))
         for line in lag:
             print(f"baseline_pawl: permitted lag — {line}")
         if problems:
             for problem in problems:
                 print(f"baseline_pawl: {problem}")
             return 1
-        if args.allow_unrendered:
+        if not records_form:
+            print("baseline_pawl: the landed tree stands in the "
+                  "database form — the renders stand whole and "
+                  "in render form; a record standing in a render "
+                  "with no row carrying it in "
+                  "baselines_depthdriver, and a row no render "
+                  "carries, are judged by the weekly "
+                  "consolidation act's seat-side read, where "
+                  "the database is reachable (issue #3230)")
+        elif args.allow_unrendered:
             print("baseline_pawl: no hand-carried record stands in "
                   "the landed ledger")
         else:
@@ -1533,17 +1817,27 @@ def main(argv: list[str] | None = None) -> int:
     r = subprocess.run(["git", "merge-base", "--is-ancestor",
                         tip_ref, "HEAD"],
                        cwd=REPO, capture_output=True, text=True)
+    head_records_form = _records_stand(head_banks, head_groups)
     problems.extend(check(base_banks, head_banks, base_groups, head_groups,
                           base_ledger or [], head_ledger or [],
                           base_ledger_text=base_ledger_text,
                           head_ledger_text=head_ledger_text,
-                          head_contains_base=r.returncode == 0))
+                          head_contains_base=r.returncode == 0,
+                          base_records_form=_base_records_stand(base),
+                          head_records_form=head_records_form))
     if problems:
         for problem in problems:
             print(f"baseline_pawl: {problem}")
         return 1
-    print("baseline_pawl: no baseline move without its record, "
-          "in the claims form")
+    if not head_records_form:
+        print("baseline_pawl: the change stands in the database "
+              "form — the renders in render form; the renders' "
+              "correspondence to baselines_depthdriver is the "
+              "weekly consolidation act's seat-side read "
+              "(issue #3230)")
+    else:
+        print("baseline_pawl: no baseline move without its record, "
+              "in the claims form")
     return 0
 
 

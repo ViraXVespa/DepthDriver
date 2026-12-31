@@ -34,7 +34,14 @@
 # record in a growth record in design/baseline-growth.d/
 # (the ledger design/baseline-growth.json renders at
 # landing from them, issue #2179), under the baseline
-# pawl (tools/baseline_pawl.py, issue #1730).
+# pawl (tools/baseline_pawl.py, issue #1730). Since issue
+# #3230 the populations stand in baselines_depthdriver:
+# the record is a growth row banked under the change's
+# context, the baselines and the ledger stand in the tree
+# as the database's renders, and the pawl judges the
+# renders and the change's shape, its correspondence
+# adjudication standing in the weekly consolidation act's
+# seat-side course.
 checks:
   # The one departure from the carried failure-class
   # mapping: a catalog entry naming a workflow or brick
