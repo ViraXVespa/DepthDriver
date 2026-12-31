@@ -1,0 +1,20 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "bank",
+  "key": {
+    "path": "depthdriver/style/elements_render.py"
+  },
+  "after": [],
+  "entry": {
+    "path": "depthdriver/style/elements_render.py",
+    "bytes": 17139,
+    "raises": [
+      {
+        "from": null,
+        "to": 17139,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3217"
+      }
+    ]
+  }
+}
