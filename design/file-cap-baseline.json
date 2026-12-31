@@ -1217,7 +1217,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 281180,
+    "bytes": 283968,
     "raises": [
       {
         "from": 161972,
@@ -1458,6 +1458,12 @@
         "to": 281180,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
+      },
+      {
+        "from": 281180,
+        "to": 283968,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -1879,7 +1885,7 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 18526,
+    "bytes": 18712,
     "raises": [
       {
         "from": null,
@@ -1910,6 +1916,12 @@
         "to": 18526,
         "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
         "issue": "#3073"
+      },
+      {
+        "from": 18526,
+        "to": 18712,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -2427,7 +2439,7 @@
   },
   {
     "path": "depthdriver/imaging/cli.py",
-    "bytes": 130394,
+    "bytes": 131424,
     "raises": [
       {
         "from": 118368,
@@ -2488,6 +2500,12 @@
         "to": 130394,
         "reason": "issue #3076: composite keying on an unsaturated ground names its outcome \u2014 the composite keeps the key stats and names the unkeyed lay with its ground, remap_plate returns its report, and the plate answers (the img plate CLI answer, the plate op's facts) carry it",
         "issue": "#3076"
+      },
+      {
+        "from": 130394,
+        "to": 131424,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -2643,7 +2661,7 @@
   },
   {
     "path": "depthdriver/imaging/treat.py",
-    "bytes": 14304,
+    "bytes": 16573,
     "raises": [
       {
         "from": null,
@@ -2668,6 +2686,12 @@
         "to": 14304,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
+      },
+      {
+        "from": 14304,
+        "to": 16573,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -5101,7 +5125,7 @@
   },
   {
     "path": "depthdriver/style/treatments.py",
-    "bytes": 12649,
+    "bytes": 14047,
     "raises": [
       {
         "from": null,
@@ -5126,6 +5150,12 @@
         "to": 12649,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
+      },
+      {
+        "from": 12649,
+        "to": 14047,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
@@ -5753,7 +5783,7 @@
   },
   {
     "path": "tools/gpu_board_list.py",
-    "bytes": 15607,
+    "bytes": 16466,
     "raises": [
       {
         "from": null,
@@ -5766,6 +5796,12 @@
         "to": 15607,
         "reason": "DD #2888: the board-list derivation learns the deferred state",
         "issue": "#2888"
+      },
+      {
+        "from": 15607,
+        "to": 16466,
+        "reason": "the empty standing's dedup cure and its tests (issue #3188)",
+        "issue": "#3188"
       }
     ]
   },

@@ -1919,7 +1919,7 @@
   },
   {
     "path": "protocol/coupling.md",
-    "bytes": 8323,
+    "bytes": 12206,
     "raises": [
       {
         "from": null,
@@ -1932,6 +1932,12 @@
         "to": 8323,
         "reason": "prove judges' scope widened in the GR #1942 restoration (GR #1980/#1981/#1982); newly in scope, banked at measured size",
         "issue": "#2810"
+      },
+      {
+        "from": 8323,
+        "to": 12206,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3201"
       }
     ]
   },
