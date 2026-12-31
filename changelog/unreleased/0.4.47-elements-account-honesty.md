@@ -1,0 +1,5 @@
+bump: patch
+kind: fixed
+ship: yes
+
+Declared elements (issue #3221): the composite's elements account claimed a wrist rope laid where the picture carried no band. The wrists landmark's projection fallback — the read that locates arms merged at the wrist's own row by the arm runs standing apart above it — took any non-torso run for an arm: on a caped plate a narrow sliver of the figure's own mass (a cage plate's edge, 6px on a 687px figure) qualified, and its hold test, which asks only that the figure stand under the projected span at the wrist row, was satisfied by the cape's merged run itself. A band was drawn inside the cape, hidden at the waist band's end, and accounted laid. The landmark now takes an arm only where a span reads as one: a run narrower than 0.03 of the figure's width is not an arm a band could wrap, on either read; and a projected span is held only where the wrist row's run does not stand on both sides of it — a span the merged mass surrounds is the mass's interior, where no wrist stands. Where no arm stands, the element is named unperformed with its cause and nothing is drawn for it, so the account accounts what stands in the picture.
