@@ -1038,6 +1038,11 @@ class PictureChecksMixin:
                            "target_lufs": fin["target_lufs"],
                            "cap_dbtp": fin["cap_dbtp"],
                            "gain_db": fin["gain_db"]})
+            if fin.get("dynamics") is not None:
+                # The dynamics stage ran on this sound (issue #3212):
+                # its settings and effect stand on the sound's record
+                # beside the delivered measures.
+                record["dynamics"] = fin["dynamics"]
             if fin["defect"]:
                 record["defects"].append(fin["defect"])
         for defect in record["defects"]:
