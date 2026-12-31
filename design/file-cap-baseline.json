@@ -1975,7 +1975,7 @@
   },
   {
     "path": "depthdriver/drivers/execute.py",
-    "bytes": 14494,
+    "bytes": 14943,
     "raises": [
       {
         "from": null,
@@ -2000,6 +2000,12 @@
         "to": 14494,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3209"
+      },
+      {
+        "from": 14494,
+        "to": 14943,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3215"
       }
     ]
   },
@@ -4375,7 +4381,7 @@
   },
   {
     "path": "depthdriver/studio/picchecks.py",
-    "bytes": 100420,
+    "bytes": 100710,
     "raises": [
       {
         "from": 88940,
@@ -4448,6 +4454,12 @@
         "to": 100420,
         "reason": "the pose-frame workflows and their checks grow the capped files the claims name",
         "issue": "#3090"
+      },
+      {
+        "from": 100420,
+        "to": 100710,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3215"
       }
     ]
   },
