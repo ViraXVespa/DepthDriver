@@ -73,18 +73,28 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
+      - name: Couple gameright by path (coupled tree)
         run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
-      - name: Report the installed gameright version
-        run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+          paths="$(python3 tools/coupling.py path --partner-path .coupling/GameRight --partner gameright)"
+          if [ -z "$paths" ]; then
+            echo "The coupled tree's path set could not be named; a check that cannot name the tree it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "PYTHONPATH=$paths${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+          echo "coupled by path: $paths"
+      - name: Report the coupled gameright version
+        run: |
+          version="$(python3 -c 'import pathlib, sys, tomllib; root = pathlib.Path(sys.argv[1]); dist = sys.argv[2]; cands = [root / 'pyproject.toml', *sorted(root.glob('packages/*/pyproject.toml'))]; print(next((str(d['project']['version']) for p in cands if p.is_file() and (d := tomllib.loads(p.read_text(encoding='utf-8'))).get('project', {}).get('name') == dist and 'version' in d['project']), ''))' .coupling/GameRight gameright-core)"
+          head="$(git -C .coupling/GameRight rev-parse HEAD)"
+          if [ -z "$version" ] || [ -z "$head" ]; then
+            echo "The coupled tree's version or head could not be named; a check that cannot name the tree it judges with must not pass."
+            exit 1
+          fi
+          echo "gameright $version — coupled tree at $head"
+          {
+            echo "## gameright $version (coupled tree)"
+            echo "This job consumes the coupled checkout at $head by path and proves against that tree (GR #2924: no install stands between the tree and the checks)."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Sweep the open pull requests
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
