@@ -4,11 +4,20 @@ picture work of style/typeset.py, split out under the file cap.
 Given a picture, a panel's lettering rows as panel_lettering
 reads them and its detail objects as detail_state reads them,
 render returns the picture with the declarations performed on it
-and the performance's account. It is pure: the same picture and
-declarations render the same picture, byte for byte — no clock,
-no randomness, no system fonts (the face is Pillow's embedded
-default at the computed size, the form data/sheet.py typesets a
-reference sheet's identity lines in).
+and the performance's account. It is pure: the same picture,
+declarations and download standing render the same picture,
+byte for byte — no clock, no randomness, no system fonts (the
+standing face is Pillow's
+embedded default at the computed size, the form data/sheet.py
+typesets a reference sheet's identity lines in, and the glyphs
+it does not hold are drawn from the CJK face where this
+machine has taken its optional download — Noto Sans Mono CJK
+SC, under the SIL Open Font License 1.1, fetched by
+`dd style fetch-face` into the machine's asset home beside
+the host file and resolved there, never from a machine's
+font library: the standing face never varies, and the account
+names the CJK face where it drew, so a render's standing is
+read from its account, not assumed).
 
 The direction is prose, read by the standing tables stated in
 style/typeset.py's docstring: face words (mono renders
@@ -22,17 +31,23 @@ Detail objects are performed in their kinds: a border is drawn,
 a face / caption / overlay object is the panel's format object
 and fills the lettering rows' blanks, and any other object is
 named in the account as standing unperformed — never dropped.
-A lettering row is performed only in glyphs the face holds: a
-declared character the face cannot render would draw as the
-face's missing-glyph box, so a row holding one is not drawn —
-its account entry names the missing glyphs as a refusal, in
-the same unperformed form. Never silent placeholder boxes
-(issue #3080).
+A lettering row is performed only in glyphs the faces hold: a
+declared character the standing face cannot render is drawn
+from the CJK face where the downloaded face stands and holds
+it (issue #3197), and a character no standing face can render
+would draw as a missing-glyph box, so a row holding one is
+not drawn — its account entry names the missing glyphs as a
+refusal, in the same unperformed form, and names the
+undownloaded face where the download is the refusal's ground.
+Never silent placeholder boxes (issue #3080).
 """
 
 from __future__ import annotations
 
 from PIL import Image, ImageDraw, ImageFont
+
+from depthdriver.style.cjk_face import FACE_NAME as CJK_FACE_NAME
+from depthdriver.style.cjk_face import face_path as _cjk_face_path
 
 SIZE_DIVISOR = 18
 FIT_SHARE = 0.94
@@ -46,6 +61,34 @@ def _font(size: int):
         return ImageFont.load_default(size)
     except TypeError:  # Pillow older than 10.1
         return ImageFont.load_default()
+
+
+def _cjk_font(size: int):
+    """The downloaded CJK face at a size, or None where it does
+    not stand on this machine — the standing face's refusal
+    form then stands alone, exactly as it stood before the
+    download existed. The face resolves at its download home
+    (style/cjk_face.py), never from a system font library."""
+    try:
+        return ImageFont.truetype(str(_cjk_face_path()), size)
+    except OSError:
+        return None
+
+
+def _cjk_downloaded() -> bool:
+    """Whether the CJK face's file stands at its download home
+    — the read the refusal's account names its ground by."""
+    return _cjk_face_path().is_file()
+
+
+def _cjk_face_name(size: int) -> str:
+    face = _cjk_font(size)
+    if face is not None:
+        try:
+            return face.getname()[0]
+        except Exception:
+            pass
+    return CJK_FACE_NAME
 
 
 _NOTDEF = "\uffff"  # a noncharacter no face carries
@@ -73,6 +116,52 @@ def _missing_glyphs(text: str, font) -> list[str]:
         if mask[0] is not None and mask == box:
             missing.append(ch)
     return missing
+
+
+def _unrenderable(text: str, size: int) -> list[str]:
+    """The declared characters neither the standing face nor
+    the CJK face holds, in the text's own order — the glyphs a
+    row still refuses by name. A character the standing face
+    lacks is renderable where the CJK face holds it."""
+    missing = _missing_glyphs(text, _font(size))
+    if not missing:
+        return []
+    cjk = _cjk_font(size)
+    if cjk is None:
+        return missing
+    also_missing = set(_missing_glyphs(text, cjk))
+    return [ch for ch in missing if ch in also_missing]
+
+
+def _cjk_glyphs(text: str, size: int) -> list[str]:
+    """The declared characters drawn from the CJK face, in the
+    text's own order: the ones the standing face lacks and the
+    CJK face holds."""
+    cjk = _cjk_font(size)
+    if cjk is None:
+        return []
+    held = set(_missing_glyphs(text, cjk))
+    return [ch for ch in _missing_glyphs(text, _font(size))
+            if ch not in held]
+
+
+def _faces_for(text: str, size: int) -> dict:
+    """Each distinct character of the text with the face that
+    renders it: the standing face where it holds the glyph, the
+    CJK face where it does not and the CJK face does. A row the
+    render performs holds no character without a face — the
+    render refuses such a row before a strip is built."""
+    standing = _font(size)
+    cjk = _cjk_font(size)
+    faces = {}
+    for ch in set(text):
+        if ch == "\n":
+            continue
+        if cjk is not None and _missing_glyphs(ch, standing):
+            faces[ch] = cjk
+        else:
+            faces[ch] = standing
+    return faces
 
 
 def _face(words: str) -> str:
@@ -109,25 +198,55 @@ def _placement(words: str) -> tuple[str, str, bool]:
 
 def _line_strip(text: str, size: int, face: str, weight: str,
                 ink: str) -> Image.Image:
-    """One lettering row's text as a transparent strip, drawn whole."""
+    """One lettering row's text as a transparent strip, drawn
+    whole. Each character is drawn in the face that renders it:
+    in a mono row the standing face's characters share the row's
+    one fixed advance and a CJK-face character takes its own
+    full cell beside them — the CJK face's grid, one CJK cell
+    standing where its advance measures; in the other faces,
+    runs of one face draw whole at their natural advance."""
     f = _font(size)
+    faces = _faces_for(text, size)
     stroke = {"bold": max(1, size // 20),
               "black": max(1, size // 12)}.get(weight, 0)
     fill = _INKS[ink]
     stroke_fill = _INKS["black" if ink == "white" else "white"]
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     lines = text.split("\n") or [""]
+
+    def runs(line: str) -> list:
+        out = []
+        for ch in line:
+            ch_face = faces.get(ch, f)
+            if out and out[-1][1] is ch_face:
+                out[-1][0] += ch
+            else:
+                out.append([ch, ch_face])
+        return out
+
     advance = 0.0
     if face == "mono":
-        advance = max((probe.textlength(ch, font=f) for ch in set(text)),
-                      default=0.0)
+        advance = max((probe.textlength(ch, font=f) for ch in set(text)
+                       if faces.get(ch, f) is f), default=0.0)
+
+    def cell(ch: str) -> float:
+        ch_face = faces.get(ch, f)
+        return advance if ch_face is f \
+            else probe.textlength(ch, font=ch_face)
+
     widths, heights = [], []
     for line in lines:
-        widths.append(advance * len(line) if face == "mono"
-                      else probe.textlength(line, font=f))
-        box = probe.textbbox((0, 0), line or " ", font=f,
-                             stroke_width=stroke)
-        heights.append(box[3] - box[1])
+        if face == "mono":
+            widths.append(sum(cell(ch) for ch in line))
+        else:
+            widths.append(sum(probe.textlength(run, font=run_face)
+                              for run, run_face in runs(line)))
+        line_heights = []
+        for run, run_face in runs(line) or [[" ", f]]:
+            box = probe.textbbox((0, 0), run, font=run_face,
+                                 stroke_width=stroke)
+            line_heights.append(box[3] - box[1])
+        heights.append(max(line_heights))
     pitch = max(heights) + max(2, size // 5)
     strip = Image.new("RGBA", (max(1, int(max(widths)) + 2 * stroke + 2),
                                max(1, pitch * len(lines))), (0, 0, 0, 0))
@@ -135,13 +254,17 @@ def _line_strip(text: str, size: int, face: str, weight: str,
     for i, line in enumerate(lines):
         y = i * pitch
         if face == "mono":
-            for j, ch in enumerate(line):
-                draw.text((stroke + 1 + j * advance, y), ch, font=f,
-                          fill=fill, stroke_width=stroke,
-                          stroke_fill=stroke_fill)
+            x = float(stroke + 1)
+            for ch in line:
+                draw.text((x, y), ch, font=faces.get(ch, f), fill=fill,
+                          stroke_width=stroke, stroke_fill=stroke_fill)
+                x += cell(ch)
         else:
-            draw.text((stroke + 1, y), line, font=f, fill=fill,
-                      stroke_width=stroke, stroke_fill=stroke_fill)
+            x = float(stroke + 1)
+            for run, run_face in runs(line):
+                draw.text((x, y), run, font=run_face, fill=fill,
+                          stroke_width=stroke, stroke_fill=stroke_fill)
+                x += probe.textlength(run, font=run_face)
     if face == "condensed":
         strip = strip.resize(
             (max(1, int(strip.width * CONDENSED_SQUASH)), strip.height),
@@ -243,20 +366,38 @@ def render(image: Image.Image, rows: list[dict],
         for field in ("hold", "enter", "exit"):
             if row.get(field) is not None:
                 entry[field] = row[field]
-        missing = _missing_glyphs(str(row["text"]), _font(size))
+        missing = _unrenderable(str(row["text"]), size)
         if missing:
             named = ", ".join(f"{ch} (U+{ord(ch):04X})"
                               for ch in missing)
             entry["performed"] = None
             entry["missing_glyphs"] = [
                 f"{ch} (U+{ord(ch):04X})" for ch in missing]
-            entry["note"] = (
-                f"the standing face holds no glyph for {named} — "
-                f"the row stands unperformed: a declared character "
-                f"the face cannot render is refused by name, never "
-                f"drawn as a placeholder box")
+            if _cjk_downloaded():
+                entry["note"] = (
+                    f"neither the standing face nor the CJK face "
+                    f"({_cjk_face_name(size)}) holds a glyph for "
+                    f"{named} — the row stands unperformed: a "
+                    f"declared character the faces cannot render "
+                    f"is refused by name, never drawn as a "
+                    f"placeholder box")
+            else:
+                entry["note"] = (
+                    f"the standing face holds no glyph for "
+                    f"{named}, and the CJK face "
+                    f"({CJK_FACE_NAME}) is not downloaded on "
+                    f"this machine — the row stands unperformed: "
+                    f"a declared character the standing face "
+                    f"cannot render is refused by name, never "
+                    f"drawn as a placeholder box; "
+                    f"`dd style fetch-face` downloads the face")
             account["lettering"].append(entry)
             continue
+        cjk_glyphs = _cjk_glyphs(str(row["text"]), size)
+        if cjk_glyphs:
+            entry["cjk_face"] = _cjk_face_name(size)
+            entry["cjk_glyphs"] = [
+                f"{ch} (U+{ord(ch):04X})" for ch in cjk_glyphs]
         strip, size = _fit_size(str(row["text"]), size, face, weight,
                                 ink, w, full)
         entry["size"] = size

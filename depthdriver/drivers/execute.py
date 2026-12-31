@@ -19,6 +19,14 @@ never reported by the backend), the references the run was fed, the
 prompt it was made from, and the cost when the route reported one,
 beside the standing provenance (seed, settings, workflow, job, step).
 Registration is by file, the registry's own rule.
+
+An audio run's record also carries its level account (issue #3203):
+the finishing pass (issue #2703) pointed at the register-back seam —
+the saved sound leveled to the cue sheet's bed declaration before
+it is filed, so the sha256 is the delivered file's, and the
+delivered loudness stands in the record beside the declared target.
+A sheet that states no bed target is measured only: no target is
+invented for it.
 """
 from __future__ import annotations
 
@@ -65,6 +73,11 @@ def step_record(game, plan, *, route: str, job_id: str) -> dict:
         record["refs"] = [dict(r) for r in plan.refs_used]
     if plan.provenance.get("cost") not in (None, ""):
         record["cost"] = plan.provenance["cost"]
+    if plan.provenance.get("level") is not None:
+        # The run's level account (issue #3203): the declared target
+        # and the delivered loudness the register-back pass measured
+        # — or leveled to — beside it, defects named.
+        record["level"] = plan.provenance["level"]
     if plan.provenance.get("outputs") is not None:
         # The run's clearing account (issue #2916): what its close
         # cleared from the server's output folder, or the residue it
@@ -79,6 +92,65 @@ def step_record(game, plan, *, route: str, job_id: str) -> dict:
         # entry carries it, and the step's per-panel count reads it.
         record["panel"] = plan.panel
     return record
+
+
+def _level_account(plan) -> dict | None:
+    """An audio run's level account (issue #3203): the finishing pass
+    over the run's saved sounds, run at register-back — the one audio
+    seam that filed its artifacts unmeasured, where the studio's own
+    sound path has accounted since issue #2703.
+
+    The declaration is the cue sheet's bed: the sheet the plan carries
+    (`composed["cues"]`) stands its bed apart, and the bed class's
+    stated loudness target is the level the track is declared at.
+    With a target standing, each saved sound is finished to it in
+    place — measured, one linear gain bounded by the true-peak cap,
+    re-measured — before it is filed, and the
+    account carries the delivered measures beside the target, the
+    cap's defect named where it binds. With no bed target standing,
+    no target is invented (the sound-class table's own rule): the
+    sounds are measured only, and the account carries the measured
+    loudness against a target of None. A pass that cannot run on a
+    sound names itself as that sound's defect inside the account and
+    never fails the filing — the run's verdict is its artifacts'.
+
+    None for a run that is not an audio run, or saved nothing."""
+    if (getattr(plan, "workflow", None) or {}).get("kind") != "audio":
+        return None
+    if not plan.saved:
+        return None
+    from depthdriver import audio_measures, sound_finish
+
+    sheet = plan.composed.get("cues") or {}
+    target = None
+    for bed in sheet.get("bed") or []:
+        stated = bed.get("stated") or {}
+        if stated.get("loudness_lufs") is not None:
+            target = float(stated["loudness_lufs"])
+            break
+    files = []
+    for path in plan.saved:
+        entry: dict = {"file": Path(path).name}
+        try:
+            if target is not None:
+                fin = sound_finish.finish(path, target_lufs=target)
+                entry.update({"loudness_lufs": fin["loudness_lufs"],
+                              "true_peak_dbtp": fin["true_peak_dbtp"],
+                              "gain_db": fin["gain_db"],
+                              "cap_dbtp": fin["cap_dbtp"],
+                              "defect": fin["defect"],
+                              "provenance": fin["provenance"]})
+            else:
+                m = audio_measures.measure_audio(path)
+                entry.update({"loudness_lufs": m["integrated_lufs"],
+                              "true_peak_dbtp": m["true_peak_dbtp"],
+                              "gain_db": 0,
+                              "defect": None,
+                              "provenance": m["provenance"]})
+        except (ValueError, RuntimeError, OSError) as exc:
+            entry["defect"] = f"the level pass could not run ({exc})"
+        files.append(entry)
+    return {"target_lufs": target, "files": files}
 
 
 def register_back(game, store, subject: str, plan, *, route: str,
@@ -120,6 +192,14 @@ def register_back(game, store, subject: str, plan, *, route: str,
         from depthdriver.ops import chains
 
         chains.finish_files(game, doc["type"], step, plan.saved)
+    level = _level_account(plan)
+    if level is not None:
+        # The level pass stands on the plan's provenance before the
+        # record is built (issue #3203): the step record carries it,
+        # here and in the job result's own record alike — and it runs
+        # before filing, so a leveled sound's sha256 is the delivered
+        # file's.
+        plan.provenance["level"] = level
     record = step_record(game, plan, route=route, job_id=job_id)
     added = []
     for path in plan.saved:

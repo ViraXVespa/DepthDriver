@@ -880,5 +880,157 @@ class ComfyClose(TempDirCase):
         self.assertEqual(record["outputs"]["cleared"], 2)
 
 
+from depthdriver import clip as _clip_mod
+
+needs_ffmpeg = unittest.skipUnless(_clip_mod.have_ffmpeg(), "ffmpeg not installed")
+
+
+def _tone(path: Path, seconds: float = 2.0, amp: int = 12000, rate: int = 22050) -> Path:
+    """A steady sine of a known height, written with the wave module:
+    its loudness and peak are the arithmetic of its amplitude, so the
+    leveling has a known answer."""
+    import math
+    import wave
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(
+            int(amp * math.sin(2 * math.pi * 220 * i / rate)).to_bytes(2, "little", signed=True)
+            for i in range(int(rate * seconds))))
+    return path
+
+
+def _burst(path: Path, seconds: float = 2.0, burst_sec: float = 0.05,
+           amp: int = 30000, rate: int = 22050) -> Path:
+    """A short hot burst in a quiet file: modest overall loudness, a
+    true peak over the finishing cap — the shape whose peaks pin the
+    render and the cap binds (Attempt 7 Leg 4's render's shape)."""
+    import math
+    import wave
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        n, b = int(rate * seconds), int(rate * burst_sec)
+        w.writeframes(b"".join(
+            (int(amp * math.sin(2 * math.pi * 220 * i / rate)) if i < b else 0)
+            .to_bytes(2, "little", signed=True) for i in range(n)))
+    return path
+
+
+class LevelAccount(LoadedGameCase):
+    """The audio level account at register-back (issue #3203): an
+    audio run's step record carries the declared level beside the
+    delivered one — the register-back seam was the one audio surface
+    that filed its artifacts unmeasured, so a quiet (or hot) render
+    was named by nothing the tooling returned."""
+
+    def setUp(self):
+        super().setUp()
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("coin", "Gold", "gold")
+
+    def _plan(self, saved, *, cues=None):
+        from types import SimpleNamespace
+
+        composed = {} if cues is None else {"cues": cues}
+        return SimpleNamespace(
+            saved=saved, panel=None, provenance={"tool": "scripted-tool"},
+            sent={}, composed=composed, used={},
+            workflow={"id": "stable-audio", "kind": "audio"},
+            refs_used=[], streams_excluded=[])
+
+    def _register(self, plan, job_id="lvl-1"):
+        added = execute.register_back(self.game, self.store, "gold", plan,
+                                      route="agent", job_id=job_id, step="panels")
+        self.assertEqual(len(added), 1)
+        return added[0]
+
+    @needs_ffmpeg
+    def test_a_declared_bed_target_is_leveled_and_accounted(self):
+        made = _tone(self.game.root / "wip" / "gen" / "bed.wav")
+        cues = {"cues": [], "notes": [], "bed": [
+            {"cue": "bed", "class": "bed",
+             "stated": {"seconds": {"min": 1.0, "max": 900.0},
+                        "loudness_lufs": -18.0, "varied": False}}]}
+        row = self._register(self._plan([made], cues=cues))
+        level = row["level"]
+        self.assertEqual(level["target_lufs"], -18.0)
+        entry = level["files"][0]
+        self.assertIsNone(entry["defect"], entry)
+        self.assertAlmostEqual(entry["loudness_lufs"], -18.0, delta=0.5)
+        # The filed file is the delivered (leveled) sound, and the
+        # entry's sha256 is the delivered file's.
+        from depthdriver import audio_measures
+
+        self.assertAlmostEqual(audio_measures.measure_audio(made)["integrated_lufs"],
+                               -18.0, delta=0.5)
+        self.assertEqual(row["sha256"], execute.sha256_file(made))
+
+    @needs_ffmpeg
+    def test_a_shortfall_inside_the_cap_is_named_never_a_silent_pass(self):
+        """Leg 4's shape: the render's peaks pin past the cap, so the
+        declared target cannot be reached inside it — the account
+        carries the named defect and the delivered loudness standing
+        under the target, in place of the silence the record kept."""
+        made = _burst(self.game.root / "wip" / "gen" / "hot-bed.wav")
+        cues = {"cues": [], "notes": [], "bed": [
+            {"cue": "bed", "class": "bed",
+             "stated": {"seconds": {"min": 1.0, "max": 900.0},
+                        "loudness_lufs": -12.0, "varied": False}}]}
+        row = self._register(self._plan([made], cues=cues), job_id="lvl-2")
+        entry = row["level"]["files"][0]
+        self.assertIsNotNone(entry["defect"], entry)
+        self.assertIn("cannot be leveled", entry["defect"])
+        self.assertLess(entry["loudness_lufs"], -12.0)
+        from depthdriver import sound_finish
+
+        self.assertLessEqual(entry["true_peak_dbtp"],
+                             sound_finish.TRUE_PEAK_CAP_DBTP + 0.15)
+
+    @needs_ffmpeg
+    def test_no_bed_target_is_measured_only_and_none_invented(self):
+        made = _tone(self.game.root / "wip" / "gen" / "plain.wav")
+        raw = made.read_bytes()
+        row = self._register(self._plan([made]), job_id="lvl-3")
+        level = row["level"]
+        self.assertIsNone(level["target_lufs"])
+        entry = level["files"][0]
+        self.assertIsNone(entry["defect"], entry)
+        self.assertEqual(entry["gain_db"], 0)
+        self.assertIsNotNone(entry["loudness_lufs"])
+        self.assertEqual(made.read_bytes(), raw, "measured only — the file stands as made")
+
+    @needs_ffmpeg
+    def test_an_unreadable_sound_names_its_defect_and_still_files(self):
+        made = self.game.root / "wip" / "gen" / "not-audio.wav"
+        made.parent.mkdir(parents=True, exist_ok=True)
+        made.write_text("this is not a sound", encoding="utf-8")
+        cues = {"cues": [], "notes": [], "bed": [
+            {"cue": "bed", "class": "bed",
+             "stated": {"seconds": {"min": 1.0, "max": 900.0},
+                        "loudness_lufs": -12.0, "varied": False}}]}
+        row = self._register(self._plan([made], cues=cues), job_id="lvl-4")
+        entry = row["level"]["files"][0]
+        self.assertIn("could not run", entry["defect"])
+
+    def test_a_still_run_carries_no_level_account(self):
+        from types import SimpleNamespace
+
+        made = _png(self.game.root / "wip" / "gen" / "pic.png")
+        plan = SimpleNamespace(
+            saved=[made], panel=None, provenance={"tool": "scripted-tool"},
+            sent={}, composed={}, used={},
+            workflow={"id": "klein", "kind": "still"},
+            refs_used=[], streams_excluded=[])
+        row = self._register(plan, job_id="lvl-5")
+        self.assertNotIn("level", row)
+
+
 if __name__ == "__main__":
     unittest.main()
