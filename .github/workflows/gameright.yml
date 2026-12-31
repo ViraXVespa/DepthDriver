@@ -5,10 +5,11 @@
 #
 # This tree is a coupled consumer (coupling.toml): every job
 # checks the declared partner out beside the tree and installs
-# its toolsets editable from that checkout, so the checks judge
-# with the partner's live main — the same tree a coupled
-# workstation judges with — and no job installs a published
-# copy (issue #806). The version each job reports is the
+# its toolsets from that checkout into its own environment,
+# so the checks judge with the partner's live main as an
+# installed build — the same tree a coupled workstation
+# judges with — and no job installs a published copy
+# (issue #806). The version each job reports is the
 # partner's core dist's, which is the coupled tree's version.
 #
 # This tree declares its guards (the guard registry in
@@ -88,27 +89,25 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Couple gameright by path (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          paths="$(python3 tools/coupling.py path --partner-path .coupling/GameRight --partner gameright)"
-          if [ -z "$paths" ]; then
-            echo "The coupled tree's path set could not be named; a check that cannot name the tree it judges with must not pass."
-            exit 1
-          fi
-          echo "PYTHONPATH=$paths${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          echo "coupled by path: $paths"
-      - name: Report the coupled gameright version
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
+      - name: Report the installed gameright version
         run: |
-          version="$(python3 -c 'import pathlib, sys, tomllib; root = pathlib.Path(sys.argv[1]); dist = sys.argv[2]; cands = [root / 'pyproject.toml', *sorted(root.glob('packages/*/pyproject.toml'))]; print(next((str(d['project']['version']) for p in cands if p.is_file() and (d := tomllib.loads(p.read_text(encoding='utf-8'))).get('project', {}).get('name') == dist and 'version' in d['project']), ''))' .coupling/GameRight gameright-core)"
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
           head="$(git -C .coupling/GameRight rev-parse HEAD)"
-          if [ -z "$version" ] || [ -z "$head" ]; then
-            echo "The coupled tree's version or head could not be named; a check that cannot name the tree it judges with must not pass."
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version — coupled tree at $head"
+          echo "gameright $resolved — coupled checkout at $head"
           {
-            echo "## gameright $version (coupled tree)"
-            echo "This job consumes the coupled checkout at $head by path and proves against that tree (GR #2924: no install stands between the tree and the checks)."
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Classify the changed paths
         id: classify
@@ -138,27 +137,25 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Couple gameright by path (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          paths="$(python3 tools/coupling.py path --partner-path .coupling/GameRight --partner gameright)"
-          if [ -z "$paths" ]; then
-            echo "The coupled tree's path set could not be named; a check that cannot name the tree it judges with must not pass."
-            exit 1
-          fi
-          echo "PYTHONPATH=$paths${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          echo "coupled by path: $paths"
-      - name: Report the coupled gameright version
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
+      - name: Report the installed gameright version
         run: |
-          version="$(python3 -c 'import pathlib, sys, tomllib; root = pathlib.Path(sys.argv[1]); dist = sys.argv[2]; cands = [root / 'pyproject.toml', *sorted(root.glob('packages/*/pyproject.toml'))]; print(next((str(d['project']['version']) for p in cands if p.is_file() and (d := tomllib.loads(p.read_text(encoding='utf-8'))).get('project', {}).get('name') == dist and 'version' in d['project']), ''))' .coupling/GameRight gameright-core)"
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
           head="$(git -C .coupling/GameRight rev-parse HEAD)"
-          if [ -z "$version" ] || [ -z "$head" ]; then
-            echo "The coupled tree's version or head could not be named; a check that cannot name the tree it judges with must not pass."
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version — coupled tree at $head"
+          echo "gameright $resolved — coupled checkout at $head"
           {
-            echo "## gameright $version (coupled tree)"
-            echo "This job consumes the coupled checkout at $head by path and proves against that tree (GR #2924: no install stands between the tree and the checks)."
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the change set's changelog entry
         env:
@@ -221,27 +218,25 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Couple gameright by path (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          paths="$(python3 tools/coupling.py path --partner-path .coupling/GameRight --partner gameright)"
-          if [ -z "$paths" ]; then
-            echo "The coupled tree's path set could not be named; a check that cannot name the tree it judges with must not pass."
-            exit 1
-          fi
-          echo "PYTHONPATH=$paths${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          echo "coupled by path: $paths"
-      - name: Report the coupled gameright version
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
+      - name: Report the installed gameright version
         run: |
-          version="$(python3 -c 'import pathlib, sys, tomllib; root = pathlib.Path(sys.argv[1]); dist = sys.argv[2]; cands = [root / 'pyproject.toml', *sorted(root.glob('packages/*/pyproject.toml'))]; print(next((str(d['project']['version']) for p in cands if p.is_file() and (d := tomllib.loads(p.read_text(encoding='utf-8'))).get('project', {}).get('name') == dist and 'version' in d['project']), ''))' .coupling/GameRight gameright-core)"
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
           head="$(git -C .coupling/GameRight rev-parse HEAD)"
-          if [ -z "$version" ] || [ -z "$head" ]; then
-            echo "The coupled tree's version or head could not be named; a check that cannot name the tree it judges with must not pass."
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version — coupled tree at $head"
+          echo "gameright $resolved — coupled checkout at $head"
           {
-            echo "## gameright $version (coupled tree)"
-            echo "This job consumes the coupled checkout at $head by path and proves against that tree (GR #2924: no install stands between the tree and the checks)."
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Prove the change set under the tree's ruleset
         env:
@@ -319,27 +314,25 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Couple gameright by path (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          paths="$(python3 tools/coupling.py path --partner-path .coupling/GameRight --partner gameright)"
-          if [ -z "$paths" ]; then
-            echo "The coupled tree's path set could not be named; a check that cannot name the tree it judges with must not pass."
-            exit 1
-          fi
-          echo "PYTHONPATH=$paths${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
-          echo "coupled by path: $paths"
-      - name: Report the coupled gameright version
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
+      - name: Report the installed gameright version
         run: |
-          version="$(python3 -c 'import pathlib, sys, tomllib; root = pathlib.Path(sys.argv[1]); dist = sys.argv[2]; cands = [root / 'pyproject.toml', *sorted(root.glob('packages/*/pyproject.toml'))]; print(next((str(d['project']['version']) for p in cands if p.is_file() and (d := tomllib.loads(p.read_text(encoding='utf-8'))).get('project', {}).get('name') == dist and 'version' in d['project']), ''))' .coupling/GameRight gameright-core)"
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
           head="$(git -C .coupling/GameRight rev-parse HEAD)"
-          if [ -z "$version" ] || [ -z "$head" ]; then
-            echo "The coupled tree's version or head could not be named; a check that cannot name the tree it judges with must not pass."
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version — coupled tree at $head"
+          echo "gameright $resolved — coupled checkout at $head"
           {
-            echo "## gameright $version (coupled tree)"
-            echo "This job consumes the coupled checkout at $head by path and proves against that tree (GR #2924: no install stands between the tree and the checks)."
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Fetch the base ref for the diff
         env:
