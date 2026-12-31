@@ -1031,7 +1031,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21770,
+    "bytes": 21862,
     "raises": [
       {
         "from": null,
@@ -1374,6 +1374,12 @@
         "to": 21770,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3199"
+      },
+      {
+        "from": 21770,
+        "to": 21862,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3225"
       }
     ]
   },
