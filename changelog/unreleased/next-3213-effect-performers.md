@@ -1,0 +1,5 @@
+bump: minor
+kind: added
+ship: yes
+
+The effects layer's per-kind performers stand (issue #3213): the rendering hand performed four kinds procedurally — flash, whiteout, static, glow — and every other declared effect stood named unperformed in the composite's account, a boundary carried since issue #2897. The hand now gains its per-kind tools: lightning and rain as procedural renders of their kinds, drawn from the declaration alone; the custom rows performed by the tool each row's key names — the drawn forms scratches, light-block, wipe-blocks, face-overlay and end-fade, and the transforms datamosh, thermal, posterise-cycle, smear, slice-glitch and warp, whose renders take the picture the effect stands on as an input and return it worked. Both faces of the class — the composite step at the declared depth and the still-side leg over the frame — gain the performances through the one hand, every render deterministic, seeded from the declaration itself. On the film's own scene the sixteen effects that stood unperformed now stand performed; a custom key with no tool, and the kinds snow and fog, stand named unperformed still — the open set stays open.
