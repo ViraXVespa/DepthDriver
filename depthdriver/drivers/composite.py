@@ -78,7 +78,13 @@ figure's feet rest.
 A declaration whose art does not stand is a named gap, never an
 invented picture: every gap the panel carries — a placement's or
 an effect's — is collected and the run refuses once, naming them
-all, and no partial composite is written. A placement naming a
+all, and no partial composite is written. A treatment row the
+resolution cannot read (a kind the vocabulary does not hold, a
+turn or a strength that does not read as a number) is a gap of
+the same kind: the account this flow settles is exhaustive over
+the panel's declarations it performs, so the run refuses naming
+the row and its cause rather than settle done over a declaration
+dropped in silence (issue #3204). A placement naming a
 subject with no record behind it is refused the way the composition
 itself refuses it. Lettering and standing detail objects are not
 laid here — they are the typesetting leg's (issue #2895) — and
@@ -372,6 +378,8 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
                                                  effect, gaps)
             if picture is not None:
                 resolved[effect["key"]] = picture
+    for unread in treat_style.unread_treatments(fields, panel):
+        gaps.append(unread["problem"])
     if gaps:
         raise PanelError(f"Panel {panel} cannot be composited: "
                          + "; ".join(gaps) + ".")
