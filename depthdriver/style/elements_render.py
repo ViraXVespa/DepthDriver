@@ -1,6 +1,6 @@
 """The declared elements' rendering hand (issue #3214): the pure
 picture work of the element performance, beside the effects leg's
-hand in style/effects_render.py.
+own rendering hand.
 
 An element is drawn in the placed figure's own coordinates, over
 the figure and under nothing else, from the figure's geometry:
@@ -36,9 +36,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 # An element's colour, by the colour word its declaration names —
-# the glow table's shape (style/effects_render.py): the words are
-# read for a name, and the kind's standing colour stands when no
-# colour is named.
+# the effects leg's glow-table shape: the words are read for a
+# name, and the kind's standing colour stands when no colour is
+# named.
 ELEMENT_COLOURS = {"brown": (122, 84, 50), "red": (150, 44, 38),
                    "black": (26, 24, 30), "white": (228, 224, 214),
                    "natural": (168, 138, 96), "hemp": (168, 138, 96),
