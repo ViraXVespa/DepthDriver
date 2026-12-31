@@ -283,7 +283,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22319,
+    "bytes": 22424,
     "raises": [
       {
         "from": null,
@@ -386,6 +386,12 @@
         "to": 22319,
         "reason": "The plate keying pass's design restatement: the refs_add and refs_plate rows carry registration keying and the entry's keying account (issue #3081)",
         "issue": "#3081"
+      },
+      {
+        "from": 22319,
+        "to": 22424,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
       }
     ]
   },
@@ -1007,7 +1013,7 @@
   },
   {
     "path": "design/suite-map.md",
-    "bytes": 21712,
+    "bytes": 21770,
     "raises": [
       {
         "from": null,
@@ -1344,6 +1350,12 @@
         "to": 21712,
         "reason": "Merge-up union at DD #3081's landing: the merged suite record carries every side's rows \u2014 DD #3075's test_mcp_scene_walk line and this change's test_platekey line \u2014 restated over the merged tree at its merged measurement",
         "issue": "#3081"
+      },
+      {
+        "from": 21712,
+        "to": 21770,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
       }
     ]
   },
@@ -1397,7 +1409,7 @@
   },
   {
     "path": "docs/CONFIG.md",
-    "bytes": 29106,
+    "bytes": 29477,
     "raises": [
       {
         "from": 16885,
@@ -1518,6 +1530,12 @@
         "to": 29147,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 29106,
+        "to": 29477,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
       }
     ]
   },

@@ -1,0 +1,28 @@
+{
+  "baseline": "design/file-cap-baseline.json",
+  "kind": "raise",
+  "key": {
+    "path": "depthdriver/style/typeset_render.py"
+  },
+  "after": [
+    "c609d39f922e09acaf70ab26ae5574c1ce9cb9c0e1ad88f27eef1552874318f9"
+  ],
+  "entry": {
+    "path": "depthdriver/style/typeset_render.py",
+    "bytes": 17149,
+    "raises": [
+      {
+        "from": null,
+        "to": 11669,
+        "reason": "issue #3080: typeset_render.py takes its first baseline record for the glyph-coverage read",
+        "issue": "#3080"
+      },
+      {
+        "from": 11669,
+        "to": 17149,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3199"
+      }
+    ]
+  }
+}

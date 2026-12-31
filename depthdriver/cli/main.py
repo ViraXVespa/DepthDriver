@@ -1331,6 +1331,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_audio_parser(sub)
     from depthdriver.glyphs import add_parser as add_glyphs_parser
     add_glyphs_parser(sub)
+    from depthdriver.style.cli import add_parser as add_style_parser
+    add_style_parser(sub)
     from depthdriver.brand import add_parser as add_brand_parser
     add_brand_parser(sub)
     from depthdriver.godot.cli import add_parser as add_godot_parser
