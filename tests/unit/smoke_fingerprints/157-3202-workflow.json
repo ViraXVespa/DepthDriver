@@ -4,7 +4,7 @@
   ],
   "note": "The workflow view of the packet-length move (issue #3202): the workflow cases hash the same driver core leg, so their fingerprints move with it. The workflow baseline never pinned these cases' current values \u2014 they are derived live \u2014 so the record carries only what it superseded, read from the derivation on the change's base tree. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3202_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 157,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "9abd681e9372d8fd",
     "workflow:birefnet-v2": "fd8473b8b2af8c80",

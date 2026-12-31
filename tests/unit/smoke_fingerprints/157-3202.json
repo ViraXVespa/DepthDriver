@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every action case carried until DD #3202 carried the sound packet's declared length into the job request. The driver part each case hashes \u2014 its core leg \u2014 covers depthdriver/drivers/run.py's plan and depthdriver/style/film.py, both of which the change grows (the cue sheet carries its timeline's span as its seconds, and the plan's cue-sheet branch takes that span as the run's seconds where the caller stated none), so every action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3202_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 157,
   "supersedes": {
     "action:body": "4c8210b51655af77",
     "action:correct": "a81bc77c422fe67d",

@@ -4,7 +4,7 @@
   ],
   "note": "The territory view of the packet-length move (issue #3202): the territory action cases hash the same driver core leg, so their fingerprints move with it. The territory baseline never pinned these cases' current values \u2014 they are derived live \u2014 so the record carries only what it superseded, read from the derivation on the change's base tree. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3202_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 157,
   "supersedes": {
     "action:animate": "2a201dd0d1277693",
     "action:body@boss/model": "cefc085632f058ab",
