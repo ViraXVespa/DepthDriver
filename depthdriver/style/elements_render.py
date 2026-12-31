@@ -166,7 +166,14 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
                 return []
             torso = min(runs, key=lambda r: abs(
                 (r[0] + r[1]) / 2 - (cx or w / 2)))
-            return [r for r in runs if r != torso]
+            # A run too narrow to be an arm a band could wrap —
+            # an edge, a bar, a notch of the figure's own mass —
+            # is not an arm, however it stands apart (issue
+            # #3221: a 6px cage-edge sliver on a 687px figure was
+            # taken for an arm and banded inside the cape, and
+            # the account called the patch laid).
+            return [r for r in runs if r != torso
+                    and r[1] - r[0] >= 0.03 * w]
 
         arms = arms_at(y)
         if not arms:
@@ -175,10 +182,16 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
             # touching both sides — while standing apart a little
             # above it. Project the nearest separate arm runs
             # downward, and hold each only where the figure still
-            # stands under it at the wrist's row; where no arm
-            # stands apart anywhere near, the landmark does not
-            # stand (a cape's edge is not a wrist), and the
-            # element is named unperformed.
+            # stands under it at the wrist's row and the span
+            # stands at the merged mass's edge there: where the
+            # mass stands on both sides of the span, the span is
+            # the mass's interior — no wrist stands in it, and a
+            # band drawn there is a patch on the body, not a wrap
+            # on a wrist (issue #3221). Where no arm stands apart
+            # anywhere near, the landmark does not stand (a
+            # cape's edge is not a wrist), and the element is
+            # named unperformed.
+            base_runs = _runs(alpha, min(y, h - 1))
             for row in range(y, max(int(0.40 * h), y - int(0.07 * h)),
                              -1):
                 found = arms_at(row)
@@ -187,8 +200,19 @@ def _landmark(element: dict, alpha: np.ndarray) -> \
                 held = []
                 for left, right in found:
                     rows = alpha[max(0, y - 2):y + 3, left:right]
-                    if rows.size and (rows > _OPAQUE).mean() >= 0.55:
-                        held.append((left, right))
+                    if not rows.size \
+                            or (rows > _OPAQUE).mean() < 0.55:
+                        continue
+                    if base_runs:
+                        host = next(
+                            (r for r in base_runs
+                             if r[0] <= (left + right) / 2 < r[1]),
+                            None)
+                        if host is not None \
+                                and left - host[0] > right - left \
+                                and host[1] - right > right - left:
+                            continue
+                    held.append((left, right))
                 arms = held
                 break
         if not arms:
