@@ -5,10 +5,11 @@
 #
 # This tree is a coupled consumer (coupling.toml): every job
 # checks the declared partner out beside the tree and installs
-# its toolsets editable from that checkout, so the checks judge
-# with the partner's live main — the same tree a coupled
-# workstation judges with — and no job installs a published
-# copy (issue #806). The version each job reports is the
+# its toolsets from that checkout into its own environment,
+# so the checks judge with the partner's live main as an
+# installed build — the same tree a coupled workstation
+# judges with — and no job installs a published copy
+# (issue #806). The version each job reports is the
 # partner's core dist's, which is the coupled tree's version.
 #
 # This tree declares its guards (the guard registry in
@@ -88,18 +89,26 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
       - name: Report the installed gameright version
         run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
+          head="$(git -C .coupling/GameRight rev-parse HEAD)"
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "gameright $resolved — coupled checkout at $head"
+          {
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Classify the changed paths
         id: classify
         env:
@@ -128,18 +137,26 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
       - name: Report the installed gameright version
         run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
+          head="$(git -C .coupling/GameRight rev-parse HEAD)"
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "gameright $resolved — coupled checkout at $head"
+          {
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the change set's changelog entry
         env:
           BASE_REF: origin/${{ github.base_ref }}
@@ -201,18 +218,26 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
       - name: Report the installed gameright version
         run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
+          head="$(git -C .coupling/GameRight rev-parse HEAD)"
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "gameright $resolved — coupled checkout at $head"
+          {
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Prove the change set under the tree's ruleset
         env:
           BASE_REF: origin/${{ github.base_ref }}
@@ -289,18 +314,26 @@ jobs:
           repository: ViraXVespa/GameRight
           ref: main
           path: .coupling/GameRight
-      - name: Install gameright (coupled tree)
+      - name: Install gameright (coupled checkout)
         run: |
-          python3 tools/coupling.py setup --partner-path .coupling/GameRight --partner gameright --current --no-config
+          src="$RUNNER_TEMP/gameright-coupled-checkout"
+          mkdir -p "$src"
+          cp -r .coupling/GameRight/packages "$src/"
+          cp .coupling/GameRight/pyproject.toml .coupling/GameRight/README.md .coupling/GameRight/LICENSE "$src/"
+          ( cd "$src" && python3 -m pip install ./packages/gameright-*/ . )
       - name: Report the installed gameright version
         run: |
-          version=$(python3 -m pip show gameright-core | sed -n 's/^Version: //p')
-          if [ -z "$version" ]; then
-            echo "The installed gameright version could not be named; a check that cannot name the version it judges with must not pass."
+          resolved="$(python3 -m pip show gameright-core | grep '^Version:' | cut -d ' ' -f 2)"
+          head="$(git -C .coupling/GameRight rev-parse HEAD)"
+          if [ -z "$resolved" ] || [ -z "$head" ]; then
+            echo "The coupled build's version or the checkout's head could not be named; a check that cannot name the build it judges with must not pass."
             exit 1
           fi
-          echo "gameright $version"
-          echo "gameright $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "gameright $resolved — coupled checkout at $head"
+          {
+            echo "## gameright $resolved (coupled checkout)"
+            echo "This job installed the coupled checkout at $head into its environment and proves against that build (GR #2962)."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Fetch the base ref for the diff
         env:
           BASE_BRANCH: ${{ github.base_ref || github.event.repository.default_branch }}

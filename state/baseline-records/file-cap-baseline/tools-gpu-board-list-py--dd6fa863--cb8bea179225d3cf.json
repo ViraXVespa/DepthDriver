@@ -4,6 +4,9 @@
   "key": {
     "path": "tools/gpu_board_list.py"
   },
+  "after": [
+    "05d7374ef8f0e7e548b25070c636727b2bf2dbac9beb9a7258bfe6fb40be1500"
+  ],
   "entry": {
     "path": "tools/gpu_board_list.py",
     "bytes": 16466,
