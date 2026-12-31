@@ -303,6 +303,7 @@ class PanelsMixin:
                   "added": self.register(subject_id, [dest], job,
                                          extra={"panel": panel}),
                   "laid": made["laid"],
+                  "elements": made["elements"],
                   "treatments": made["treatments"],
                   "effects": made["effects"]}
         if made.get("effects_output") is not None:
