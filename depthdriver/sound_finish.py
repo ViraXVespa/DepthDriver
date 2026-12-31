@@ -30,7 +30,22 @@ under the sound's own measured peak, so it works at any track level —
 and, where the cap still binds after it, a limiter at the ceiling
 the gain leaves. Compression lowers the peaks against the body and
 lifts the body the peaks were hiding; the gain is then recomputed
-against the staged sound. A sound that still cannot reach its target
+against the staged sound.
+
+The limiter's ceiling is a true-peak quantity — the cap and the gain
+both stand in the measures' true-peak domain — so the limiter works
+in that domain too: it limits the sound oversampled fourfold, where
+the samples stand where the true-peak read reads, and its ceiling
+stands clamped to the band ffmpeg's alimiter states for its limit,
+[0.0625, 1]. A sample-domain limiter cannot hold a true-peak ceiling
+on integer material (issue #3218): the model's renders are integer
+PCM whose samples stand at full scale while their true peak reads
+decibels over it, and where the recomputed gain levels a hot render
+*down*, the ceiling arithmetic (cap − gain) stands above full scale
+— outside the filter's range, and the stage errored on the attempt's
+real render. Where the cap still binds after the limiter's first
+application, it applies once more at the ceiling stepped down by the
+measured excess. A sound that still cannot reach its target
 inside the cap after the stage is leveled as far as the cap allows,
 and the shortfall stands as a named defect on its record — never a
 silent pass-through. The stage is bounded and honest: it cannot
@@ -43,6 +58,7 @@ new binary dependency.
 """
 from __future__ import annotations
 
+import math
 import subprocess
 from pathlib import Path
 
@@ -109,16 +125,28 @@ def _apply_dynamics(path: Path, peak_dbtp: float) -> float:
     return threshold_db
 
 
-def _apply_limit(path: Path, ceiling_dbtp: float) -> None:
-    """The dynamics stage's limiter pass over `path`, in place: no
-    sample stands above the ceiling, and no auto-level rides with it
-    — the pass's own gain remains the leveling act."""
-    limit = 10 ** (ceiling_dbtp / 20)
-    chain = (f"alimiter=limit={limit:.5f}"
+def _apply_limit(path: Path, ceiling_dbtp: float) -> float:
+    """The dynamics stage's limiter pass over `path`, in place: the
+    sound is limited in the ceiling's own domain — oversampled
+    fourfold, so the samples the limiter sees stand where the
+    true-peak read reads — at the ceiling clamped to the band
+    ffmpeg's alimiter states for its limit, [0.0625, 1], then
+    returned to its own rate. No auto-level rides with it — the
+    pass's own gain remains the leveling act (issue #3218).
+
+    Returns the ceiling actually applied, in dB — the ask clamped
+    to the filter's band — so the caller's step arithmetic runs on
+    the ceiling the limiter held, not the one it was asked for."""
+    limit = min(1.0, max(0.0625, 10 ** (ceiling_dbtp / 20)))
+    rate = audio_measures.audio_facts(path)["rate"]
+    chain = (f"aresample={rate * 4},"
+             f"alimiter=limit={limit:.5f}"
              f":attack={DYNAMICS['limiter_attack_ms']:g}"
              f":release={DYNAMICS['limiter_release_ms']:g}"
-             f":level=false")
+             f":level=false,"
+             f"aresample={rate}")
     _rewrite(path, chain, "the dynamics stage's limiter")
+    return round(20 * math.log10(limit), 2)
 
 
 def finish(path, *, target_lufs: float) -> dict:
@@ -155,12 +183,26 @@ def finish(path, *, target_lufs: float) -> dict:
         gain = round(target - loud, 2)
         limited = False
         if peak + gain > TRUE_PEAK_CAP_DBTP:
-            _apply_limit(path, round(TRUE_PEAK_CAP_DBTP - gain, 2))
+            ceiling = _apply_limit(path, round(TRUE_PEAK_CAP_DBTP - gain, 2))
             limited = True
             staged = audio_measures.measure_audio(path)
             loud = float(staged["integrated_lufs"])
             peak = float(staged["true_peak_dbtp"])
             gain = round(target - loud, 2)
+            if peak + gain > TRUE_PEAK_CAP_DBTP:
+                # The limiter's first application left the cap binding
+                # by the measured excess — a limited peak does not
+                # land on its ceiling to the last fraction of the
+                # reconstruction — so it applies once more at the
+                # ceiling stepped down by exactly that excess, and
+                # the gain is recomputed against the result (issue
+                # #3218).
+                _apply_limit(path, round(ceiling - (peak + gain
+                                                    - TRUE_PEAK_CAP_DBTP), 2))
+                staged = audio_measures.measure_audio(path)
+                loud = float(staged["integrated_lufs"])
+                peak = float(staged["true_peak_dbtp"])
+                gain = round(target - loud, 2)
         dynamics = {**DYNAMICS,
                     "threshold_db": threshold_db,
                     "crest_before_db": crest_before,

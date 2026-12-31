@@ -70,6 +70,31 @@ def hot_bed(path: Path, seconds: float = 10.0, rate: int = 22050) -> Path:
     return path
 
 
+def hot_integer_bed(path: Path, seconds: float = 10.0, rate: int = 22050) -> Path:
+    """A sustained body under transient crests written as 16-bit PCM
+    — the real render's form (issue #3218): the crests a short burst
+    at a quarter of the sample rate once a second, hot enough that
+    the written samples clip at full scale, so the file's samples
+    stand at 0 dBFS while its true peak — the reconstruction between
+    the samples — reads decibels over full scale, the shape the
+    model's integer renders actually arrive in."""
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        frames = []
+        for i in range(int(rate * seconds)):
+            t = i / rate
+            body = 0.50 * math.sin(2 * math.pi * 220 * t)
+            burst = (1.90 * math.sin(2 * math.pi * (rate / 4) * t + math.pi / 4)
+                     if (t % 1.0) < 0.03 else 0.0)
+            s = burst if burst else body
+            frames.append(max(-32768, min(32767, int(32767 * s)))
+                          .to_bytes(2, "little", signed=True))
+        w.writeframes(b"".join(frames))
+    return path
+
+
 class Finish(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp(prefix="dd-finish-"))
@@ -134,6 +159,48 @@ class Finish(unittest.TestCase):
         dyn = out["dynamics"]
         self.assertIsNotNone(dyn, out)
         self.assertEqual(dyn["ratio"], sound_finish.DYNAMICS["ratio"])
+        self.assertLess(dyn["crest_after_db"], dyn["crest_before_db"])
+        # The file on disk is the finished sound, not the raw one.
+        self.assertAlmostEqual(audio_measures.measure_audio(path)["integrated_lufs"],
+                               target, delta=0.5)
+
+    @needs_ffmpeg
+    def test_a_hot_integer_render_levels_inside_the_cap_through_the_stage(self):
+        """The real render's shape (issue #3218): integer PCM whose
+        samples stand at full scale while its true peak reads over
+        it, against a target whose gain levels the track *down* —
+        the regime where the limiter's ceiling arithmetic (cap −
+        gain) stands above full scale and the stage errored on
+        Attempt 7's Leg 8 render (ffmpeg ERANGE at the limiter,
+        the track filed unleveled and over the cap). The limiter
+        now works in its ceiling's own domain: the delivered track
+        stands at its declared target, its true peak inside the
+        cap, no defect, and the account names the stage."""
+        path = hot_integer_bed(self.dir / "hot-integer-bed.wav")
+        with wave.open(str(path), "rb") as w:
+            raw = w.readframes(w.getnframes())
+        samples = struct.unpack(f"<{len(raw) // 2}h", raw)
+        self.assertGreaterEqual(max(max(samples), -min(samples)), 32767,
+                                "the specimen's samples must stand at full scale")
+        before = audio_measures.measure_audio(path)
+        self.assertGreater(before["true_peak_dbtp"], 0.0,
+                           "the specimen's true peak must read over full scale")
+        # The specimen's calibration is Leg 4's own, as the float
+        # specimen's is: a −3.84 dB ask the cap's allowance falls
+        # short of on the linear path.
+        target = round(before["integrated_lufs"] - 3.84, 2)
+        ask = round(target - before["integrated_lufs"], 2)
+        self.assertGreater(before["true_peak_dbtp"] + ask,
+                           sound_finish.TRUE_PEAK_CAP_DBTP,
+                           "the specimen must bind on the linear path")
+        out = sound_finish.finish(path, target_lufs=target)
+        self.assertIsNone(out["defect"], out)
+        self.assertAlmostEqual(out["loudness_lufs"], target, delta=0.5)
+        self.assertLessEqual(out["true_peak_dbtp"],
+                             sound_finish.TRUE_PEAK_CAP_DBTP + 0.15)
+        dyn = out["dynamics"]
+        self.assertIsNotNone(dyn, out)
+        self.assertTrue(dyn["limited"], out)
         self.assertLess(dyn["crest_after_db"], dyn["crest_before_db"])
         # The file on disk is the finished sound, not the raw one.
         self.assertAlmostEqual(audio_measures.measure_audio(path)["integrated_lufs"],
