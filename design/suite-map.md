@@ -78,6 +78,7 @@ line.
 | test_check_pr | Repo tooling | `tests/unit/test_check_pr.py` |
 | test_check_single_pass | Core store & flow | `tests/unit/test_check_single_pass.py` |
 | test_check_sweep_guards | Core store & flow | `tests/unit/test_check_sweep_guards.py` |
+| test_cjk_face | Style | `tests/unit/test_cjk_face.py` |
 | test_claims | Repo tooling | `tests/unit/test_claims.py` |
 | test_cli | CLI | `tests/unit/test_cli.py` |
 | test_clip | Clip | `tests/unit/test_clip.py` |
