@@ -1963,7 +1963,7 @@
   },
   {
     "path": "depthdriver/drivers/execute.py",
-    "bytes": 10547,
+    "bytes": 14494,
     "raises": [
       {
         "from": null,
@@ -1982,6 +1982,12 @@
         "to": 10547,
         "reason": "2D body route, Godot import, recipe ops, background removal, and the prompt fixes the showcase needed, re-stated over main",
         "issue": "#3044"
+      },
+      {
+        "from": 10547,
+        "to": 14494,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3209"
       }
     ]
   },
