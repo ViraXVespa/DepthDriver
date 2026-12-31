@@ -178,8 +178,9 @@ def panel_treatments(fields: dict | None, panel: str) -> list[dict]:
     the angle holding constant across its span. Rows the vocabulary
     does not hold (an unknown kind, an unnumbered strength, a rotate
     with no degrees) resolve to nothing: `dd check` reports them on
-    the scene, and the composition never speaks or applies a
-    treatment it cannot read."""
+    the scene, the composition never speaks or applies a treatment
+    it cannot read, and `unread_treatments` names them for a surface
+    that must account for the panel's declarations whole."""
     from depthdriver.style.panels import panel_rows
 
     panel_ids = [str(r.get("id") or "") for r in panel_rows(fields) if r.get("id")]
@@ -215,6 +216,59 @@ def panel_treatments(fields: dict | None, panel: str) -> list[dict]:
                 effective = strength + (far - strength) * share
             entry["strength"] = effective
         out.append(entry)
+    return out
+
+
+def unread_treatments(fields: dict | None, panel: str) -> list[dict]:
+    """One panel's declared treatments the resolution cannot read,
+    in table order, each as {id, kind, problem} — the companion read
+    to panel_treatments: exactly the covering rows it resolves to
+    nothing, each named with its cause in the scene check's own
+    words (the treatment problems the scene check reports). A kind
+    the vocabulary does not hold, a degrees kind whose turn does
+    not read as a number, a kind whose strength does not read as a
+    number. The composition never speaks these and no leg performs
+    them; a surface that settles an account over the panel reads
+    this to name what it did not perform, so a declaration is never
+    dropped in silence (issue #3204)."""
+    from depthdriver.style.panels import panel_rows
+
+    panel_ids = [str(r.get("id") or "") for r in panel_rows(fields) if r.get("id")]
+    out: list[dict] = []
+    for row in treatment_rows(fields):
+        kind = str(row.get("kind") or "").strip()
+        if panel not in _span_panels(fields, row, panel_ids):
+            continue
+        tid = str(row.get("id") or "").strip()
+        label = f"treatment {tid!r}" if tid else "a treatment"
+        if kind not in TREATMENT_KINDS:
+            problem = (f"{label} names kind {kind!r}, which the "
+                       f"treatment vocabulary does not hold — its kinds "
+                       f"are: {', '.join(TREATMENT_KINDS)}")
+        elif kind in DEGREES_KINDS:
+            if _number(row.get("degrees")) is not None:
+                continue
+            raw = row.get("degrees")
+            if raw is None:
+                problem = (f"{label} is a {kind}, which reads its turn "
+                           f"from the row — name the turn in the row's "
+                           f"degrees column")
+            else:
+                problem = (f"{label} names degrees {raw!r}, which is "
+                           f"not a number — a turn is a number of "
+                           f"degrees from -360 to 360")
+        else:
+            if _number(row.get("strength")) is not None:
+                continue
+            raw = row.get("strength")
+            if raw is None:
+                problem = (f"{label} names no strength — a treatment "
+                           f"carries a strength from 0 to 1")
+            else:
+                problem = (f"{label} names strength {raw!r}, which is "
+                           f"not a number — a treatment carries a "
+                           f"strength from 0 to 1")
+        out.append({"id": tid, "kind": kind, "problem": problem})
     return out
 
 
