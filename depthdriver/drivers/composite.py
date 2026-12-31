@@ -51,7 +51,23 @@ primitives, with no model run:
    resolution, its rendering hand), shared not copied: a still
    stands at the declared strength, the timing carried in the
    record's effects account, where an effect the hand performs
-   no render of stands named unperformed, never silently dropped.
+   no render of stands named unperformed, never silently dropped;
+5. an effect laid after the placements whose performance is a
+   full-field terminal state — the laid result stands identical
+   over the base and over the base's inverse, so the base
+   contributes nothing to it (a strobe's or a whiteout's white
+   field, at full strength) — separates the still from the
+   performance (issue #3191): the stack as it stands before that
+   effect, finished with the panel's treatments where they stand
+   after it, is written as the panel's still, and the stack
+   completed as declared is written beside it in the still-side
+   leg's naming (<stem>.effects.png) as its own artefact,
+   performed but not the panel's picture — the separation
+   Attempt 6's composite/effects split carried, restored inside
+   the merged stack at the one point the still would otherwise
+   be destroyed. An effect over the plate never separates:
+   placements lay after it, so the picture still stands to be
+   built over the performance.
 
 The anchor is the placement's standing point: its x and y are frame
 shares, y the ground point the derivation itself reads against the
@@ -75,6 +91,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+from PIL import ImageChops
 
 from depthdriver.imaging import color as color_mod
 from depthdriver.imaging import compare as compare_mod
@@ -165,39 +182,86 @@ def _effect_entry(effect: dict) -> dict:
     return entry
 
 
-def _lay_effect(base, effect: dict, entry: dict, picture,
-                panel: str):
-    """One effect laid over `base` at its declared strength, in
-    the still-side leg's performance terms: a procedural layer
-    rendered by the hand, or a frame-sized layer made of the
-    source picture the resolution stood (`picture`, resolved
-    before the stage runs).
-    Returns the new base. An effect the hand performs no
-    procedural render of is laid nowhere, and its entry names it
-    — the leg's form for kinds of its own it does not perform."""
+def _effect_layer(effect: dict, entry: dict, picture,
+                  panel: str, size):
+    """One effect's layer, in the still-side leg's performance
+    terms: a procedural layer rendered by the hand, or a
+    frame-sized layer made of the source picture the resolution
+    stood (`picture`, resolved before the stage runs). Returns
+    the layer, or None where the hand performs no procedural
+    render of the kind — the entry then names it, the leg's form
+    for kinds of its own it does not perform."""
     if entry["source"] == "procedural":
-        layer = effects_render.procedural_layer(effect, base.size,
-                                                panel)
+        layer = effects_render.procedural_layer(effect, size, panel)
         if layer is None:
             entry["note"] = ("the rendering hand performs no "
                              "procedural render of this kind — it "
                              "names standing art or a plate as its "
                              "source, or stands as data for a tool "
                              "of its own")
-            return base
-    else:
-        layer = effects_render.fit_layer(picture, base.size, effect)
-        entry["via"] = entry["source"]
-        if effect.get("art"):
-            entry["art"] = effect["art"]
-        if effect.get("form"):
-            entry["form"] = effect["form"]
+        return layer
+    layer = effects_render.fit_layer(picture, size, effect)
+    entry["via"] = entry["source"]
+    if effect.get("art"):
+        entry["art"] = effect["art"]
+    if effect.get("form"):
+        entry["form"] = effect["form"]
+    return layer
+
+
+def _strength_of(effect: dict, entry: dict) -> float:
+    """An effect's declared strength, read into its account
+    entry: the stated number, or full strength where the
+    declaration states none (or no number)."""
     strength = effect.get("strength")
     strength = strength if isinstance(strength, (int, float)) \
         and not isinstance(strength, bool) else 1.0
     entry["strength"] = strength
+    return strength
+
+
+def _lay_effect(base, effect: dict, entry: dict, picture,
+                panel: str):
+    """One effect laid over `base` at its declared strength.
+    Returns the new base. An effect the hand performs no
+    procedural render of is laid nowhere, and its entry names
+    it."""
+    layer = _effect_layer(effect, entry, picture, panel, base.size)
+    if layer is None:
+        return base
+    strength = _strength_of(effect, entry)
     entry["performed"] = "laid"
     return effects_render.lay(base, layer, entry["blend"], strength)
+
+
+def _lay_effect_watched(base, effect: dict, entry: dict, picture,
+                        panel: str, watch: dict):
+    """One effect laid at a depth the separation watches — over
+    the subjects or over the frame, the depths after the last
+    placement lays (issue #3191). The laying itself proceeds
+    exactly as declared; beside it, the performance is tested
+    for a full-field terminal state: laid over the base's
+    inverse as well as over the base, and where the two results
+    stand byte-identical the base contributed nothing to the
+    performance — the entry names the fact (`terminal`), and
+    the first such effect separates the still from the
+    performance: the base as it stands before it is kept in
+    `watch` as the still, to be written as the panel's picture
+    while the completed stack stands beside it as the
+    performance's own artefact."""
+    layer = _effect_layer(effect, entry, picture, panel, base.size)
+    if layer is None:
+        return base
+    strength = _strength_of(effect, entry)
+    entry["performed"] = "laid"
+    laid = effects_render.lay(base, layer, entry["blend"], strength)
+    inverse = ImageChops.invert(base.convert("RGB"))
+    twin = effects_render.lay(inverse, layer, entry["blend"], strength)
+    if twin.tobytes() == laid.tobytes():
+        entry["terminal"] = True
+        if watch["still"] is None:
+            watch["still"] = base.copy()
+    return laid
 
 
 def _lay_depth(base, pairs: list, resolved: dict, panel: str):
@@ -207,6 +271,19 @@ def _lay_depth(base, pairs: list, resolved: dict, panel: str):
     for effect, entry in pairs:
         base = _lay_effect(base, effect, entry,
                            resolved.get(effect["key"]), panel)
+    return base
+
+
+def _lay_depth_watched(base, pairs: list, resolved: dict,
+                       panel: str, watch: dict):
+    """One watched depth's effects laid over `base`, in row
+    order, under the separation watch (issue #3191): each pair
+    is an effect and its account entry, the entry marked as the
+    laying, the naming or the separation leaves it."""
+    for effect, entry in pairs:
+        base = _lay_effect_watched(base, effect, entry,
+                                   resolved.get(effect["key"]),
+                                   panel, watch)
     return base
 
 
@@ -224,9 +301,16 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     degrees in strength's place), and the effects account — one
     entry per declared effect, laid at its depth or named
     unperformed — so a reader of the record can tell what the
-    still contains beyond its lays (issues #3082, #3076). Raises
-    PanelError, naming every gap, when a declaration the panel
-    makes has no standing art to perform it."""
+    still contains beyond its lays (issues #3082, #3076). Where
+    an effect laid after the placements performs a full-field
+    terminal state, the record carries the separation (issue
+    #3191): the effect's entry is marked `terminal`, the still
+    written to `dest` is the stack as it stood before that
+    effect, and the record's `effects_output` names the
+    completed stack written beside it as the performance's own
+    artefact. Raises PanelError, naming every gap, when a
+    declaration the panel makes has no standing art to perform
+    it."""
     row = panel_comp.panel_row(fields, panel)
     if row is None:
         ids = ", ".join(str(r.get("id")) for r in panel_comp.panel_rows(fields)
@@ -369,22 +453,43 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
             entry["unkeyed"] = True
             entry["ground"] = _border_ground(loaded)
         laid.append(entry)
-    base = _lay_depth(base, by_depth.get("over-subjects", []),
-                      resolved, panel)
+    watch: dict = {"still": None}
+    base = _lay_depth_watched(base, by_depth.get("over-subjects", []),
+                              resolved, panel, watch)
     posts = treat_style.post_treatments(fields, panel)
+    still = watch["still"]
     if posts:
         base = treat_img.apply_treatments(base, posts)
-    base = _lay_depth(base, by_depth.get("over-frame", []),
-                      resolved, panel)
+        if still is not None:
+            # The still is the panel's picture in its finished
+            # form: where the separation stands before the
+            # treatments, they finish the still as they finish
+            # the performance.
+            still = treat_img.apply_treatments(still, posts)
+    base = _lay_depth_watched(base, by_depth.get("over-frame", []),
+                              resolved, panel, watch)
+    if still is None:
+        still = watch["still"]
     dest.parent.mkdir(parents=True, exist_ok=True)
-    imgio.save(base, dest)
-    return {"path": dest, "panel": panel, "size": [width, height],
-            "laid": laid,
-            "treatments": [{"id": t["id"], "kind": t["kind"],
-                            "layer": t["layer"],
-                            **({"degrees": t["degrees"]}
-                               if t["kind"] == "rotate"
-                               else {"strength": t["strength"]}),
-                            **({"look": t["look"]} if t["look"] else {})}
-                           for t in posts],
-            "effects": entries}
+    record = {"path": dest, "panel": panel, "size": [width, height],
+              "laid": laid,
+              "treatments": [{"id": t["id"], "kind": t["kind"],
+                              "layer": t["layer"],
+                              **({"degrees": t["degrees"]}
+                                 if t["kind"] == "rotate"
+                                 else {"strength": t["strength"]}),
+                              **({"look": t["look"]} if t["look"] else {})}
+                             for t in posts],
+              "effects": entries}
+    if still is None:
+        imgio.save(base, dest)
+        return record
+    # A terminal performance separated the still (issue #3191):
+    # the still stands at dest as the panel's picture, and the
+    # completed stack stands beside it in the still-side leg's
+    # naming, as the performance's own artefact.
+    imgio.save(still, dest)
+    performed = dest.with_name(f"{dest.stem}.effects.png")
+    imgio.save(base, performed)
+    record["effects_output"] = performed
+    return record

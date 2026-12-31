@@ -1891,7 +1891,7 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 18712,
+    "bytes": 23587,
     "raises": [
       {
         "from": null,
@@ -1928,6 +1928,12 @@
         "to": 18712,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3201"
+      },
+      {
+        "from": 18712,
+        "to": 23587,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3195"
       }
     ]
   },
@@ -4309,7 +4315,7 @@
   },
   {
     "path": "depthdriver/studio/panels.py",
-    "bytes": 24467,
+    "bytes": 25439,
     "raises": [
       {
         "from": 22000,
@@ -4352,6 +4358,12 @@
         "to": 24467,
         "reason": "issue #3073: the composite step gains the effects stage \u2014 declared effects performed at their declared depths, the effects account carried in the composite's record and the Studio composite job's result",
         "issue": "#3073"
+      },
+      {
+        "from": 24467,
+        "to": 25439,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3195"
       }
     ]
   },
