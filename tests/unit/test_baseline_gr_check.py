@@ -101,7 +101,8 @@ class BaselineGrCheck(unittest.TestCase):
                 code, out = run_gate(["--base", "BASESHA"])
             self.assertEqual(code, 1)
             self.assertIn("refuses this change", out)
-            self.assertIn("claim under state/baseline-records/", out)
+            self.assertIn("claim row under the branch's context", out)
+            self.assertIn("baselines_depthdriver", out)
 
     def test_an_unnamed_version_is_not_judged_with(self):
         with tempfile.TemporaryDirectory() as tmp:

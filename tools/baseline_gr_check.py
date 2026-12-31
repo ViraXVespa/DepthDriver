@@ -69,6 +69,22 @@ and passes; CI sets BASELINE_GR_REQUIRED=1 on the check
 steps, where "cannot run here" is a failure, not a pass
 (the roadmap gate's discipline, issue #996).
 
+The database form (issue #3230, GameRight #2976's Step 3
+cutover): the record populations crossed to
+baselines_depthdriver, GameRight's record acts repointed
+in GameRight PR #2980 — a save banks its decision as a
+claim row under the branch's context, the landing act
+chains claims over rows, and the baseline JSONs and the
+growth ledger stand in the tree as the database's renders.
+The adjudication below is GameRight's command in its own
+current form; what this wrapper restates is the record it
+names — no claim file under state/baseline-records/ and
+no growth-claim file under design/baseline-growth.d/
+stands owed beside a save, and the pawl's tree-side
+judgements read the renders, its correspondence
+adjudication standing in the weekly consolidation act's
+seat-side course.
+
 Run by tools/check_pr.py beside the pawl; by hand:
 `python tools/baseline_gr_check.py [--base REF]` — the base
 defaults to the merge base with origin/main, as the pawl's.
@@ -165,12 +181,13 @@ def main() -> int:
               "record standing on it. Record the raise in the same change "
               "(re-save through `gameright prove baselines --save "
               "--allow-raise \"<reason>\" --raise-issue #<issue>\" — "
-              "since issue #2935 the save writes the decision as a "
-              "claim under state/baseline-records/, and the baseline "
-              "JSON is not carried by the change; the landing act "
-              "chains the claim), or bring the file down instead. The "
-              "pawl's growth claim under design/baseline-growth.d/ is "
-              "still owed beside it.")
+              "the save banks the decision as a claim row under the "
+              "branch's context in baselines_depthdriver (issue "
+              "#3230), the baseline JSON is not carried by the "
+              "change, and the landing act chains the claim over "
+              "rows), or bring the file down instead. No growth "
+              "record file stands owed beside it: the growth record "
+              "is a row banked in the same act.")
         return 1
     print("baseline_gr_check: no upward re-save without its raise "
           "record on the entry (GameRight's adjudication, beside the "

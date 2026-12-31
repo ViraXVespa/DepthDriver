@@ -1,1 +1,0 @@
-[{"baseline":"design/file-cap-baseline.json","from":25616,"issue":"#2839","path":"depthdriver/clip/cli.py","reason":"clip trim's frame-addressed form at the CLI: --start-frame/--end-frame, the mixed seconds-and-frames forms refused in plain words (issue #2839)","to":26541}]

@@ -1,1 +1,0 @@
-[{"baseline":"design/file-cap-baseline.json","from":null,"issue":"#3218","path":"depthdriver/sound_finish.py","reason":"DD #3218: the limiter's domain correction — the oversampled limiter pass and its measured second application — grows sound_finish.py; the growth is the cure's own code and its module record","to":11766}]

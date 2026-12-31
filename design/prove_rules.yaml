@@ -34,7 +34,14 @@
 # record in a growth record in design/baseline-growth.d/
 # (the ledger design/baseline-growth.json renders at
 # landing from them, issue #2179), under the baseline
-# pawl (tools/baseline_pawl.py, issue #1730).
+# pawl (tools/baseline_pawl.py, issue #1730). Since issue
+# #3230 the populations stand in baselines_depthdriver:
+# the record is a growth row banked under the change's
+# context, the baselines and the ledger stand in the tree
+# as the database's renders, and the pawl judges the
+# renders and the change's shape, its correspondence
+# adjudication standing in the weekly consolidation act's
+# seat-side course.
 checks:
   # The one departure from the carried failure-class
   # mapping: a catalog entry naming a workflow or brick
@@ -379,6 +386,101 @@ checks:
       - "design/prove_rules.yaml|depthdriver/core/buildlist.py"
       - "design/prove_rules.yaml|depthdriver/core/flow.py"
       - "design/prove_rules.yaml|depthdriver/core/notproven.py"
+      # The baselines cutover (issue #3230, GameRight
+      # #2976) retired the growth record files
+      # (design/baseline-growth.d/) and the warnscan
+      # baseline: the populations stand in
+      # baselines_depthdriver, and the tree carries
+      # the database's renders. The retired files'
+      # names survive in the fold baselines' standing
+      # reasons, where they name the record that
+      # authorised a move as it stood then; in this
+      # ruleset's earlier confessions, which named
+      # the files as the survival sites of other
+      # removed things — the records themselves now
+      # stand in the ledger render and the database's
+      # rows; in the pawl specimens, which name the
+      # migration's seed record by its path as the
+      # form's record; in the staging record's prose;
+      # and, for the warnscan baseline, in the
+      # harness doc's worked example, which names the
+      # path as it stood. Those surviving namings are
+      # confessed here, file by file — this ruleset's
+      # own naming of them, in this confession,
+      # included; any other naming of a retired
+      # record file is drift and fails.
+      - "design/docs-baseline.json|2078-clip-cli.json"
+      - "design/docs-baseline.json|2078-docs-tools.json"
+      - "design/docs-baseline.json|2720-suite-map-row.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/1013-piece-b-train-lora.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/1896-1878-job-execution-pair.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/1897-check-sweep-guards.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2078-clip-edit.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2109-2109-field-notes-readme.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2367-suite-map.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2390-subject-scoping.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2397-2399-smoke-signals.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2720-agent-run-detached.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2720-suite-map-row.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2864-code-map-board-list-row.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2864-laptop-queue-board-list.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2864-suite-map-board-list-row.json"
+      - "design/docs-baseline.json|design/baseline-growth.d/2954-2955-flagged-cases.json"
+      - "design/file-cap-baseline.json|2078-clip-cli.json"
+      - "design/file-cap-baseline.json|2078-docs-tools.json"
+      - "design/file-cap-baseline.json|2720-suite-map-row.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/1013-piece-b-train-lora.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/1896-1878-job-execution-pair.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/1897-check-sweep-guards.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2078-clip-edit.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2323-export-anchors.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2357-measurement-first-slice1.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2390-subject-scoping.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2397-2399-smoke-signals.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2599-detachment-determination.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2668-2668-train-config-musubi.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2720-agent-run-detached.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2738-host-layer-identity.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2864-gpu-board-list-tool.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2864-gpu-feeder-board-hold.json"
+      - "design/file-cap-baseline.json|design/baseline-growth.d/2954-2955-flagged-cases.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/0000-ledger.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1062-depth-build.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1698-1698-composition-entry.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1775-left-out-kind.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1785-studio-copy.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1794-m3-packages.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1809-gap-notproven.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1810-1810-gap-dispositions.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1815-review-continuity-gap.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1817-asset-plan-gaps.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1820-pack-setup.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1855-1855-bom-encoding.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1901-1901-code-map-row.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1901-1901-issue-sort-tool.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1903-seen-stamp.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1905-pack-second-step.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1911-1911-decision-index.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1914-brick-requires.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1946-flow-actor.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/1950-gpu-vendor-scope.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2109-2109-code-map.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2133-carry-guard.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2184-workflow-drift.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2213-pr-sweep-head-movement.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2242-2242-sorter-state.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2366-carry-guard-code-map.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2403-remaining-code-rename.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2404-2404-prose-surfaces-issue-sort.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2471-org-address-restatement.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2474-carry-guard-limit.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2542-2542-flow-counting.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/2993-per-game-ground.json"
+      - "design/prove_rules.yaml|design/baseline-growth.d/3035-macos-setup.json"
+      - "docs/GAMERIGHT.md|design/warnscan-baseline.json"
+      - "test-righting-staging.md|design/baseline-growth.d/0000-ledger.json"
+      - "tests/unit/test_baseline_pawl.py|0000-ledger.json"
+      - "tests/unit/test_baseline_pawl.py|design/baseline-growth.d/0000-ledger.json"
   # The size checks stand down in every course (issue
   # #3167, carrying the Author's ruling of 2026-12-30:
   # "There shouldn't be any size checks outside of the

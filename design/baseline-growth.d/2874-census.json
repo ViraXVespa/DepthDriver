@@ -1,1 +1,0 @@
-[{"baseline": "design/file-cap-baseline.json", "from": 92730, "issue": "#2874", "path": "depthdriver/smoke/runner.py", "reason": "the op-case plant's ruled exception stated in place (issue #2874)", "to": 93214}]

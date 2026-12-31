@@ -1,1 +1,0 @@
-[{"baseline":"design/docs-baseline.json","from":20186,"issue":"#2023","path":"design/suite-map.md","reason":"the suite record names the sibling test module this cut creates, tests/unit/test_smoke_signals_primitive.py, beside test_smoke_signals (DD #2023)","to":20274}]

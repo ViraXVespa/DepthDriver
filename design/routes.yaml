@@ -43,7 +43,14 @@ code_roots: [depthdriver, tools]
 # pawl (tools/baseline_pawl.py, in the PR checks) refuses an
 # upward re-save without one (issue #1730: before the pawl,
 # a third of the baseline's landings raised an entry in the
-# same change that grew the file, and every gate passed). One entry carries a
+# same change that grew the file, and every gate passed).
+# Since issue #3230 the populations stand in
+# baselines_depthdriver: the record is a growth row banked
+# under the change's context in the same act, the ledger
+# and the baselines stand in the tree as the database's
+# renders, and the pawl judges the renders and the change's
+# shape, its correspondence adjudication standing in the
+# weekly consolidation act's seat-side course. One entry carries a
 # release-check note on its own line: the smoke package's media
 # module's filename hashes onto the release check's game-word
 # list, and a re-save regenerates the file without the note —

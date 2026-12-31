@@ -1,1 +1,0 @@
-[{"baseline":"design/file-cap-baseline.json","from":14893,"issue":"#2888","path":"tools/gpu_board_list.py","reason":"DD #2888: the board-list derivation learns the deferred state — the composition's deferred branch (its ground naming the state, the open blockers under it, and a staged entry held against it) and the docstring's ground enumeration grow the tool once","to":15607}]

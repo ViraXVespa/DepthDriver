@@ -1,1 +1,0 @@
-[{"baseline": "design/docs-baseline.json", "from": 14786, "issue": "#2864", "path": "design/code-map.md", "reason": "the rendered code map gains the derivation tool in the Repo tooling row, over the current base", "to": 14807}]

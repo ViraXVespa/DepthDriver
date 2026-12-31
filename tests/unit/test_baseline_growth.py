@@ -87,10 +87,19 @@ class TheCommittedTree(unittest.TestCase):
         # (the hand-carried shape) fails here, as does a shuffle.
         # Byte-equality with the whole union is the carry's own
         # check on main, not a branch invariant (issue #2211).
-        records, problems = bg.collect(REPO)
-        self.assertEqual(problems, [])
+        # In the database form (issue #3230) the growth records
+        # stand as rows, not files: the tree-side statement is
+        # that the ledger stands as a render — its text the
+        # canonical render of its own records — and the
+        # correspondence to the rows is the weekly act's read.
         ledger = json.loads((REPO / bg.LEDGER).read_text(
             encoding="utf-8-sig"))
+        if not (REPO / bg.GROWTH_RECORD_DIR).is_dir():
+            text = (REPO / bg.LEDGER).read_text(encoding="utf-8")
+            self.assertEqual(text, bg.render_text(ledger))
+            return
+        records, problems = bg.collect(REPO)
+        self.assertEqual(problems, [])
         standing = [bg.render_text([r]) for r in records]
         carried = [bg.render_text([r]) for r in ledger]
         self.assertTrue(all(c in standing for c in carried))
@@ -101,12 +110,21 @@ class TheCommittedTree(unittest.TestCase):
         # The pawl's record grammar, applied to the whole union:
         # the migration carried the ledger's history whole, so
         # every standing record names its baseline, path, move,
-        # reason and issue.
+        # reason and issue. In the database form (issue #3230)
+        # the union stands in the ledger render itself, and
+        # the grammar judges its records there.
         import importlib.util as iu
         spec2 = iu.spec_from_file_location(
             "baseline_pawl", REPO / "tools" / "baseline_pawl.py")
         bp = iu.module_from_spec(spec2)
         spec2.loader.exec_module(bp)
+        if not (REPO / bg.GROWTH_RECORD_DIR).is_dir():
+            records = json.loads((REPO / bg.LEDGER).read_text(
+                encoding="utf-8-sig"))
+            self.assertTrue(records)
+            for rec in records:
+                self.assertEqual(bp._record_problem(rec), "", rec)
+            return
         records, problems = bg.collect(REPO)
         self.assertEqual(problems, [])
         self.assertTrue(records)
@@ -275,6 +293,36 @@ class RefusalForm(unittest.TestCase):
         for records in cases:
             self.assertEqual(bp._render_text(records),
                              bg.render_text(records), records)
+
+
+class TheDatabaseForm(unittest.TestCase):
+    """Issue #3230: where the growth record population does
+    not stand, the tool's render and assembly name the
+    database form and write nothing — the ledger renders
+    from baselines_depthdriver, and a claim banks as a row."""
+
+    def test_every_mode_refuses_and_writes_nothing(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "design").mkdir(parents=True)
+            ledger = root / bg.LEDGER
+            ledger.write_text("[]\n", encoding="utf-8")
+            stood = bg.REPO
+            bg.REPO = root
+            try:
+                for argv in ([], ["--write"], ["--assemble"]):
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out):
+                        code = bg.main(argv)
+                    self.assertEqual(code, 1, argv)
+                    self.assertIn("baselines_depthdriver",
+                                  out.getvalue())
+            finally:
+                bg.REPO = stood
+            self.assertEqual(ledger.read_text(encoding="utf-8"),
+                             "[]\n")
 
 
 if __name__ == "__main__":
