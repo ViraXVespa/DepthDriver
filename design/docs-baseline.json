@@ -283,7 +283,7 @@
   },
   {
     "path": "design/code-map-rows.md",
-    "bytes": 22519,
+    "bytes": 22588,
     "raises": [
       {
         "from": null,
@@ -398,6 +398,12 @@
         "to": 22519,
         "reason": "the re-home own growths at the re-stood tip, recorded under the issue",
         "issue": "#3183"
+      },
+      {
+        "from": 22519,
+        "to": 22588,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3217"
       }
     ]
   },
@@ -827,7 +833,7 @@
   },
   {
     "path": "design/story-scenes.md",
-    "bytes": 57238,
+    "bytes": 59318,
     "raises": [
       {
         "from": 20357,
@@ -948,6 +954,12 @@
         "to": 57238,
         "reason": "DD #3084: design/story-scenes.md carries the sketch kind in its treatments enumeration - the design statement rides the build",
         "issue": "#3084"
+      },
+      {
+        "from": 57238,
+        "to": 59318,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3217"
       }
     ]
   },

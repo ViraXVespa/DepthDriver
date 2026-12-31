@@ -1223,7 +1223,7 @@
   },
   {
     "path": "depthdriver/data/__init__.py",
-    "bytes": 283968,
+    "bytes": 289305,
     "raises": [
       {
         "from": 161972,
@@ -1470,6 +1470,12 @@
         "to": 283968,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3201"
+      },
+      {
+        "from": 283968,
+        "to": 289305,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3217"
       }
     ]
   },
@@ -1891,7 +1897,7 @@
   },
   {
     "path": "depthdriver/drivers/composite.py",
-    "bytes": 24063,
+    "bytes": 26737,
     "raises": [
       {
         "from": null,
@@ -1940,6 +1946,12 @@
         "to": 24063,
         "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
         "issue": "#3206"
+      },
+      {
+        "from": 24063,
+        "to": 26737,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3217"
       }
     ]
   },
@@ -4854,6 +4866,18 @@
     ]
   },
   {
+    "path": "depthdriver/style/elements_render.py",
+    "bytes": 17139,
+    "raises": [
+      {
+        "from": null,
+        "to": 17139,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3217"
+      }
+    ]
+  },
+  {
     "path": "depthdriver/style/film.py",
     "bytes": 45482,
     "raises": [
@@ -5047,7 +5071,7 @@
   },
   {
     "path": "depthdriver/style/panels.py",
-    "bytes": 67769,
+    "bytes": 73553,
     "raises": [
       {
         "from": null,
@@ -5174,6 +5198,12 @@
         "to": 67769,
         "reason": "issue #3079: the plate channel for a formless placement \u2014 general_plate_entry in style/panels.py, the channel named in data/refs.py's plate design",
         "issue": "#3079"
+      },
+      {
+        "from": 67769,
+        "to": 73553,
+        "reason": "carried at landing to the weekly consolidation act: growth beyond the landing's recorded claims, recorded by the composition act \u2014 the weekly act judges the growth",
+        "issue": "#3217"
       }
     ]
   },

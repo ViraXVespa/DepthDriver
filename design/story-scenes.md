@@ -638,6 +638,42 @@ data beside its spoken sentence. `dd check` judges the
 table: the panel declared, the latitude standing, one
 declaration per panel.
 
+**Declared elements (issue #3214).** Content can also stand
+*bound to a figure*: an *elements* table on the panels step
+declares, one row per element, a piece of content anchored to
+a placed subject — a rope at its wrists, waist or thighs, a
+blindfold at its eyes, a strap across its torso. The ruling
+that seats the class is the Author's, on the ritual centre of
+the benchmark film: the bound state is composed from declared
+elements over the subject's standing plate, not generated and
+not substituted. An element is not an effect (issue #2897): an
+effect is a layer standing on the frame, with a picture of its
+own got from art, a plate, or a frame-sized procedural render;
+an element has no picture — the composite draws it from the
+placed figure's own geometry at the figure's lay, the
+landmarks read as fractions of the figure's content box and
+refined by the figure's own alpha (at a landmark's height,
+the figure's opaque runs set the band's span). The draw is
+disciplined against the register the film audits fault —
+content that reads as pasted detail: the element is clipped
+to the figure's silhouette, shaded as a wrap, modulated by
+the figure's own luminance, and rested on a contact shadow,
+and it is laid with the figure, before the panel's post
+treatments, so the plate's grade treats it with the figure.
+The composite's record accounts for every declared element —
+performed, or named unperformed with its cause where the
+figure's geometry names no landmark to bind — and a row the
+vocabulary cannot read, or one binding a subject the panel
+places no standing figure of, is a named gap the run refuses
+on, in issue #3204's form. `dd check` judges the table: the
+panel declared, the key standing once on its panel, the
+subject standing, the kind in its vocabulary, the anchor a
+landmark of its kind, the extent a number more than none.
+Elements are performed by the tooling exactly and never
+spoken into a generation prompt; the film compile does not
+carry them — an element stands in the still the composite
+writes, which is the film leg's material.
+
 **Scene-level notation law (issue #2623).** The action
 notation is judged twice: per panel, by the check that reads
 each row's text on its own, and over the scene, by a pass that

@@ -689,6 +689,126 @@ def panel_effects(fields: dict | None, panel: str) -> list[dict]:
     return out
 
 
+# The declared elements' vocabularies (issue #3214): the kinds an
+# element can be, and the landmark each kind binds on the figure it
+# stands on. An element is content anchored to a placed figure —
+# a rope at the figure's waist, a blindfold at its eyes — drawn
+# from the figure's own geometry by the composite, where an effect
+# is a layer standing on the frame. The type declares these as
+# its elements table's choice options and the scene check
+# (`dd check`, in data/__init__.py) judges a row's values against
+# the same lists — one list read three ways, like the effects'.
+ELEMENT_KINDS = ("rope", "blindfold", "strap")
+ELEMENT_ANCHORS = {
+    "rope": ("wrists", "wrists-out", "waist", "thighs"),
+    "blindfold": ("eyes",),
+    "strap": ("torso-diagonal",),
+}
+# Every anchor any kind binds — the type's anchor options.
+ELEMENT_ANCHOR_WORDS = ("eyes", "wrists", "wrists-out", "waist",
+                        "thighs", "torso-diagonal")
+
+
+def element_rows(fields: dict | None) -> list[dict]:
+    """The elements table's rows, in row order (issue #3214): one
+    row is one element standing on one panel — a piece of content
+    bound to one placed subject, declared with its kind, the
+    landmark it binds on that figure, its extent, and its own
+    words."""
+    return [r for r in (fields or {}).get("elements") or []
+            if isinstance(r, dict)]
+
+
+def panel_elements(fields: dict | None, panel: str) -> list[dict]:
+    """One panel's declared elements as data (issue #3214): each
+    row naming the panel, read as {key, subject, kind, anchor}
+    with the declaration it states beside it — its extent (the
+    band's thickness as a share of the figure's height) and its
+    own words. An element is performed by the composite at its
+    subject's lay, drawn from the figure's geometry and clipped
+    to the figure, and is never spoken into a generation prompt:
+    it is content the tooling performs exactly, the flat-light
+    rule the treatments and effects stand on carried to the
+    figure's own layer. A row the vocabulary cannot read (an
+    unknown kind, an anchor the kind does not bind, no subject,
+    an extent that is no number) resolves to nothing here and is
+    named by `unread_elements` for a surface that must account
+    for the panel's declarations whole."""
+    out: list[dict] = []
+    for row in element_rows(fields):
+        if str(row.get("panel") or "").strip() != panel:
+            continue
+        key = str(row.get("key") or "").strip()
+        subject = str(row.get("subject") or "").strip()
+        kind = str(row.get("kind") or "").strip()
+        anchor = str(row.get("anchor") or "").strip()
+        if not key or not subject or kind not in ELEMENT_KINDS \
+                or anchor not in ELEMENT_ANCHORS[kind]:
+            continue
+        extent = row.get("extent")
+        if extent is not None and not (isinstance(extent, str)
+                                       and not extent.strip()):
+            if _as_number(extent) is None:
+                continue
+        entry: dict = {"key": key, "subject": subject, "kind": kind,
+                       "anchor": anchor}
+        number = _as_number(row.get("extent"))
+        if number is not None:
+            entry["extent"] = number
+        words = row.get("words")
+        if isinstance(words, str) and words.strip():
+            entry["words"] = words.strip()
+        out.append(entry)
+    return out
+
+
+def unread_elements(fields: dict | None, panel: str) -> list[dict]:
+    """One panel's declared elements the resolution cannot read,
+    in table order, each as {key, problem} — the companion read
+    to panel_elements, in unread_treatments' form (issue #3204):
+    exactly the covering rows it resolves to nothing, each named
+    with its cause in the scene check's own words. A surface that
+    settles an account over the panel reads this to name what it
+    did not perform, so a declaration is never dropped in
+    silence."""
+    out: list[dict] = []
+    for row in element_rows(fields):
+        if str(row.get("panel") or "").strip() != panel:
+            continue
+        key = str(row.get("key") or "").strip()
+        subject = str(row.get("subject") or "").strip()
+        kind = str(row.get("kind") or "").strip()
+        anchor = str(row.get("anchor") or "").strip()
+        label = f"element {key!r}" if key else "an element row"
+        if not key:
+            problem = (f"{label} names no key — an element is cited "
+                       f"by its key; name one")
+        elif not subject:
+            problem = (f"{label} names no subject — an element binds "
+                       f"a placed subject of its panel; name one")
+        elif kind not in ELEMENT_KINDS:
+            problem = (f"{label} names kind {kind!r}, which the "
+                       f"elements vocabulary does not hold — its "
+                       f"kinds are: {', '.join(ELEMENT_KINDS)}")
+        elif anchor not in ELEMENT_ANCHORS[kind]:
+            problem = (f"{label} is a {kind}, which binds "
+                       f"{', '.join(ELEMENT_ANCHORS[kind])} — it "
+                       f"names anchor {anchor!r}, which is no "
+                       f"landmark of its kind")
+        else:
+            extent = row.get("extent")
+            if extent is None or (isinstance(extent, str)
+                                  and not extent.strip()) \
+                    or _as_number(extent) is not None:
+                continue
+            problem = (f"{label} names extent {extent!r}, which is "
+                       f"not a number — an extent is the band's "
+                       f"thickness as a share of the figure's "
+                       f"height, more than none")
+        out.append({"key": key, "problem": problem})
+    return out
+
+
 def fill_rows(fields: dict | None) -> list[dict]:
     """The fills table's rows, in row order (issue #2584): one row
     declares one panel's detail generative — the storyboard saying

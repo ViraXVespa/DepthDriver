@@ -181,6 +181,7 @@ line.
 | test_ops | Ops | `tests/unit/test_ops.py` |
 | test_packs | Style | `tests/unit/test_packs.py` |
 | test_panel_composite | Drivers + Style + Studio | `tests/unit/test_panel_composite.py` |
+| test_panel_elements | Drivers + Style + Game data | `tests/unit/test_panel_elements.py` |
 | test_panel_film | Style + Studio + MCP server | `tests/unit/test_panel_film.py` |
 | test_panel_packets | Style + MCP server | `tests/unit/test_panel_packets.py` |
 | test_pictures_registry | Core store & flow | `tests/unit/test_pictures_registry.py` |
