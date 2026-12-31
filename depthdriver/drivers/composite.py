@@ -204,16 +204,18 @@ def _effect_entry(effect: dict) -> dict:
 
 
 def _effect_layer(effect: dict, entry: dict, picture,
-                  panel: str, size):
+                  panel: str, size, base=None):
     """One effect's layer, in the still-side leg's performance
-    terms: a procedural layer rendered by the hand, or a
+    terms: a procedural layer rendered by the hand (a transform
+    kind works `base`, the picture the stage stands on), or a
     frame-sized layer made of the source picture the resolution
     stood (`picture`, resolved before the stage runs). Returns
-    the layer, or None where the hand performs no procedural
-    render of the kind — the entry then names it, the leg's form
-    for kinds of its own it does not perform."""
+    the layer, or None where no tool performs a procedural
+    render of the kind — the entry then names it, the leg's
+    form for kinds of its own it does not perform."""
     if entry["source"] == "procedural":
-        layer = effects_render.procedural_layer(effect, size, panel)
+        layer = effects_render.procedural_layer(effect, size, panel,
+                                                base)
         if layer is None:
             entry["note"] = ("the rendering hand performs no "
                              "procedural render of this kind — it "
@@ -247,7 +249,8 @@ def _lay_effect(base, effect: dict, entry: dict, picture,
     Returns the new base. An effect the hand performs no
     procedural render of is laid nowhere, and its entry names
     it."""
-    layer = _effect_layer(effect, entry, picture, panel, base.size)
+    layer = _effect_layer(effect, entry, picture, panel, base.size,
+                          base)
     if layer is None:
         return base
     strength = _strength_of(effect, entry)
@@ -270,7 +273,8 @@ def _lay_effect_watched(base, effect: dict, entry: dict, picture,
     `watch` as the still, to be written as the panel's picture
     while the completed stack stands beside it as the
     performance's own artefact."""
-    layer = _effect_layer(effect, entry, picture, panel, base.size)
+    layer = _effect_layer(effect, entry, picture, panel, base.size,
+                          base)
     if layer is None:
         return base
     strength = _strength_of(effect, entry)

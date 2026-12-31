@@ -42,8 +42,9 @@ the composition itself lends); a declared plate is the pool
 entry carrying the form the row names (issues #2561, #2568),
 keyed off its flat ground and trimmed, the way a placed subject
 is; a procedural render is drawn by the rendering hand for the
-kinds it performs (static, flash, whiteout, glow) — a kind it
-does not perform names art or a plate as its source, or stands
+kinds it performs (static, flash, whiteout, glow, and the
+per-kind tools of issue #3213 beside it) — a kind no tool
+performs names art or a plate as its source, or stands
 named in the account as unperformed, the typesetter's form for
 objects it does not perform. A declaration whose named material
 does not stand is a gap: every gap the panel carries is
@@ -184,7 +185,7 @@ def effects_panel(game, store, doc: dict, step: str, panel: str,
         layer = None
         if entry["source"] == "procedural":
             layer = effects_render.procedural_layer(effect, base.size,
-                                                    panel)
+                                                    panel, base)
             if layer is None:
                 entry["performed"] = None
                 entry["note"] = ("the rendering hand performs no "

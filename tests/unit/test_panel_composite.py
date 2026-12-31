@@ -433,7 +433,7 @@ class TheEffects(CompositeCase):
 
     def test_a_kind_the_hand_does_not_perform_is_named_not_laid(self):
         fields = self.with_effects([
-            {"key": "bolt", "kind": "lightning", "source": "procedural",
+            {"key": "drift", "kind": "snow", "source": "procedural",
              "depth": "over-subjects"}])
         made = self.composite(fields)
         entry = made["effects"][0]
