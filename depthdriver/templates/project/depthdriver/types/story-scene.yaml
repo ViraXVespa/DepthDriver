@@ -785,6 +785,62 @@ steps:
       label: Words
       kind: long
       help: The effect in your own words, beyond its kind — a procedural render's parameters (a glow's colour, static's density), a custom effect's whole statement. Leave blank to say nothing beyond the kind.
+  - key: elements
+    label: Declared elements
+    kind: table
+    help: A panel's declared elements (issue #3214) — content bound to a placed figure, performed by the composite at the figure's lay: a rope at its waist, a blindfold at its eyes, a strap across its torso. One row is one element on one panel: the subject it binds, its kind, and the landmark of the figure it binds — the composite draws it from the figure's own geometry, clipped to the figure and shaded in the plate's light, and accounts for it in the composite's record, performed or named unperformed with its cause. An element is not an effect (issue #2897) — an effect is a layer standing on the frame with a picture of its own; an element has no picture, it is drawn from the figure it binds. Elements are performed by the tooling exactly and are never spoken into a generation prompt.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id from the Panels table above — the panel this element stands on.
+    - key: key
+      label: Key
+      kind: text
+      help: The element's name — the breakdown and the plan cite it. Unique on its panel.
+    - key: subject
+      label: Subject
+      kind: text
+      help: The placed subject the element binds, named the way the panel's cast names them. The element is drawn over that subject's figure at its lay, anchored to the figure as it stands in its plate.
+    - key: kind
+      label: Kind
+      kind: choice
+      options:
+      - rope
+      - blindfold
+      - strap
+      labels:
+        rope: Rope (bound at a landmark)
+        blindfold: Blindfold
+        strap: Diagonal strap
+      help: What the element is. A rope binds the figure at its landmark as wraps; a blindfold is a cloth band at the eyes; a strap crosses the torso diagonally.
+    - key: anchor
+      label: Anchor (landmark)
+      kind: choice
+      options:
+      - eyes
+      - wrists
+      - wrists-out
+      - waist
+      - thighs
+      - torso-diagonal
+      labels:
+        eyes: The eyes (a blindfold)
+        wrists: The wrists, arms at the sides (a rope)
+        wrists-out: The wrists, arms outstretched (a rope)
+        waist: The waist (a rope)
+        thighs: The thighs (a rope)
+        torso-diagonal: Across the torso, diagonally (a strap)
+      help: The landmark of the figure the element binds. Each kind binds its own landmarks — a blindfold binds the eyes, a strap the torso's diagonal, a rope the wrists (at the sides, or outstretched), the waist or the thighs. The composite locates the landmark in the figure's own geometry as it stands in its plate.
+    - key: extent
+      label: Extent (band thickness)
+      kind: number
+      step: 0.01
+      help: The band's thickness as a share of the figure's height. Leave blank for the kind's standing thickness.
+    - key: words
+      label: Words
+      kind: long
+      help: The element in your own words, beyond its kind — its colour and material (a plain brown strap, a hemp rope), read by the rendering hand for the colour it names. Leave blank to say nothing beyond the kind.
   - use: sounds
   actions:
   - generate

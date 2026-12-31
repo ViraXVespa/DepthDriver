@@ -67,7 +67,18 @@ primitives, with no model run:
    the merged stack at the one point the still would otherwise
    be destroyed. An effect over the plate never separates:
    placements lay after it, so the picture still stands to be
-   built over the performance.
+   built over the performance;
+6. the panel's declared elements (issue #3214) are drawn over
+   each placed figure at its lay, in the figure's own
+   coordinates, before it is laid — content anchored to the
+   figure (a rope at its waist, a blindfold at its eyes, a strap
+   across its torso), drawn from the figure's geometry and
+   clipped to the figure by the elements' rendering hand
+   (style/elements_render.py), so the elements take the lay's
+   scale and the panel's treatments with the figure. An element
+   is performed where its landmark stands in the figure's
+   geometry, and named unperformed in the record with its cause
+   where it does not — never silently omitted.
 
 The anchor is the placement's standing point: its x and y are frame
 shares, y the ground point the derivation itself reads against the
@@ -84,7 +95,10 @@ turn or a strength that does not read as a number) is a gap of
 the same kind: the account this flow settles is exhaustive over
 the panel's declarations it performs, so the run refuses naming
 the row and its cause rather than settle done over a declaration
-dropped in silence (issue #3204). A placement naming a
+dropped in silence (issue #3204). An element row stands the same
+way: a row the resolution cannot read, and a row binding a
+subject the panel places no standing figure of, are gaps of that
+kind, collected and named the same way. A placement naming a
 subject with no record behind it is refused the way the composition
 itself refuses it. Lettering and standing detail objects are not
 laid here — they are the typesetting leg's (issue #2895) — and
@@ -107,6 +121,7 @@ from depthdriver.imaging import key as key_mod
 from depthdriver.imaging import treat as treat_img
 from depthdriver.style import effects as effects_mod
 from depthdriver.style import effects_render
+from depthdriver.style import elements_render
 from depthdriver.style import panels as panel_comp
 from depthdriver.style import treatments as treat_style
 
@@ -304,10 +319,13 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     treatments entry per post treatment performed (its id, its
     kind, the layer it stands at — its depth — its strength, and
     its look where one stands; a rotate's entry carries its
-    degrees in strength's place), and the effects account — one
-    entry per declared effect, laid at its depth or named
-    unperformed — so a reader of the record can tell what the
-    still contains beyond its lays (issues #3082, #3076). Where
+    degrees in strength's place), the elements account — one
+    entry per declared element, drawn over its figure at its lay
+    or named unperformed with its cause (issue #3214) — and the
+    effects account — one entry per declared effect, laid at its
+    depth or named unperformed — so a reader of the record can
+    tell what the still contains beyond its lays (issues #3082,
+    #3076). Where
     an effect laid after the placements performs a full-field
     terminal state, the record carries the separation (issue
     #3191): the effect's entry is marked `terminal`, the still
@@ -380,6 +398,20 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
                 resolved[effect["key"]] = picture
     for unread in treat_style.unread_treatments(fields, panel):
         gaps.append(unread["problem"])
+    elements = panel_comp.panel_elements(fields, panel)
+    placed = {str(r.get("subject") or "").strip()
+              for r in panel_comp.placement_rows(fields)
+              if str(r.get("panel") or "").strip() == panel
+              and str(r.get("subject") or "").strip()
+              and not r.get("vacated")}
+    for element in elements:
+        if element["subject"] not in placed:
+            gaps.append(f"element {element['key']!r} on panel {panel} "
+                        f"binds {element['subject']}, but the panel "
+                        f"places no standing figure of theirs to "
+                        f"anchor it")
+    for unread in panel_comp.unread_elements(fields, panel):
+        gaps.append(unread["problem"])
     if gaps:
         raise PanelError(f"Panel {panel} cannot be composited: "
                          + "; ".join(gaps) + ".")
@@ -393,6 +425,7 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
     base = _lay_depth(base, by_depth.get("over-plate", []),
                       resolved, panel)
     laid: list[dict] = []
+    element_entries: list[dict] = []
     for r, cdoc, art, source in picked:
         cid = str(r.get("subject") or "").strip()
         name = str(cdoc.get("name") or "").strip() or cid
@@ -429,6 +462,21 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
                              f"standing — the picture keys away whole, "
                              f"so panel {panel} cannot be composited "
                              f"from it")
+        rows_here = [e for e in elements if e["subject"] == cid]
+        if rows_here:
+            # The figure's declared elements, drawn over it in its
+            # own coordinates before it is laid (issue #3214): the
+            # account names each performed, or unperformed with
+            # its cause — never silently omitted.
+            figure, outcomes = elements_render.draw_elements(
+                figure, rows_here)
+            for element, outcome in zip(rows_here, outcomes):
+                entry = {"key": element["key"], "subject": cid,
+                         "kind": element["kind"],
+                         "anchor": element["anchor"], **outcome}
+                if "extent" in element:
+                    entry["extent"] = element["extent"]
+                element_entries.append(entry)
         x = _number(r.get("x"))
         y = _number(r.get("y"))
         anchor_base = ((x if x is not None else 0.5) * width,
@@ -480,7 +528,7 @@ def composite_panel(store, root: Path, fields: dict | None, panel: str,
         still = watch["still"]
     dest.parent.mkdir(parents=True, exist_ok=True)
     record = {"path": dest, "panel": panel, "size": [width, height],
-              "laid": laid,
+              "laid": laid, "elements": element_entries,
               "treatments": [{"id": t["id"], "kind": t["kind"],
                               "layer": t["layer"],
                               **({"degrees": t["degrees"]}

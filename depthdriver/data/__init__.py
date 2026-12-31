@@ -3424,7 +3424,10 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     Its lettering and its generative fill declarations are judged
     alongside as well (_scene_lettering_problems, issue #2553;
     _scene_fill_problems, issue #2584), and its effects layers
-    (_scene_effect_problems, issue #2897).
+    (_scene_effect_problems, issue #2897). Its declared elements
+    are judged alongside too (_scene_element_problems, issue
+    #3214): content bound to a placed subject, judged against the
+    elements vocabulary the resolution reads.
     """
     out: list[tuple[str, str]] = []
     sections = doc.get("sections")
@@ -3653,6 +3656,7 @@ def _scene_panel_problems(doc: dict) -> list[tuple[str, str]]:
     out.extend(_scene_detail_problems(doc, declared_set))
     out.extend(_scene_lettering_problems(doc, declared_set))
     out.extend(_scene_effect_problems(doc, declared_set))
+    out.extend(_scene_element_problems(doc, declared_set))
     out.extend(_scene_fill_problems(doc, declared_set))
     out.extend(_scene_form_problems(doc, declared_set))
     out.extend(_scene_entity_problems(doc, declared_set))
@@ -4273,6 +4277,105 @@ def _scene_effect_problems(doc: dict,
                                       f"— a change in that shape "
                                       f"states the state it starts "
                                       f"in and the state it ends in"))
+    return out
+
+
+def _scene_element_problems(doc: dict,
+                            declared: set[str]) -> list[tuple[str, str]]:
+    """A panel's declared elements, judged against its panels
+    (issue #3214): the rows of any section data carrying an
+    `elements` table (the story-scene type's panels step). An
+    element row is content bound to one placed subject of its
+    panel: its panel must be declared, its key must stand and
+    stand once on its panel, its subject must stand, and its kind
+    and anchor must stand in the elements vocabulary — the anchor
+    a landmark of its kind (style/panels.py's lists; the type's
+    options, the resolution and this check are one list read
+    three ways). Its extent is judged as a share more than none
+    where one is stated."""
+    from depthdriver.style.panels import ELEMENT_ANCHORS, ELEMENT_KINDS
+
+    out: list[tuple[str, str]] = []
+    sections = doc.get("sections")
+    if not isinstance(sections, dict):
+        return out
+    keys: dict[str, set[str]] = {}
+    for sec_name, section in sections.items():
+        if not isinstance(section, dict):
+            continue
+        data = section.get("data")
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("elements")
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            panel = row.get("panel")
+            panel = panel.strip() if isinstance(panel, str) else ""
+            key = row.get("key")
+            key = key.strip() if isinstance(key, str) else ""
+            label = (f"element {key!r} on panel {panel!r}"
+                     if key and panel else "an element row")
+            if not panel:
+                out.append((sec_name, f"{label} names no panel — "
+                                      f"an element stands on a panel; "
+                                      f"name one from the panels table"))
+            elif panel not in declared:
+                out.append((sec_name, f"{label} names panel {panel!r}, "
+                                      f"which this scene does not declare"))
+            if not key:
+                out.append((sec_name, f"{label} names no key — an "
+                                      f"element is cited by its key; "
+                                      f"name one"))
+            elif panel:
+                held = keys.setdefault(panel, set())
+                if key in held:
+                    out.append((sec_name, f"{label} stands twice on "
+                                          f"panel {panel!r} — a key "
+                                          f"stands once on its panel"))
+                held.add(key)
+            subject = row.get("subject")
+            subject = subject.strip() if isinstance(subject, str) else ""
+            if not subject:
+                out.append((sec_name, f"{label} names no subject — an "
+                                      f"element binds a placed subject "
+                                      f"of its panel; name one"))
+            kind = row.get("kind")
+            kind = kind.strip() if isinstance(kind, str) else ""
+            anchor = row.get("anchor")
+            anchor = anchor.strip() if isinstance(anchor, str) else ""
+            if not kind:
+                out.append((sec_name, f"{label} names no kind — the "
+                                      f"kind is the element the "
+                                      f"composite performs; name one"))
+            elif kind not in ELEMENT_KINDS:
+                out.append((sec_name, f"{label} names kind {kind!r}, "
+                                      f"which the elements vocabulary "
+                                      f"does not hold — its values are: "
+                                      f"{', '.join(ELEMENT_KINDS)}"))
+            elif anchor not in ELEMENT_ANCHORS[kind]:
+                out.append((sec_name, f"{label} is a {kind}, which "
+                                      f"binds "
+                                      f"{', '.join(ELEMENT_ANCHORS[kind])} "
+                                      f"— it names anchor {anchor!r}, "
+                                      f"which is no landmark of its kind"))
+            value = row.get("extent")
+            if value is not None and not (isinstance(value, str)
+                                          and not value.strip()):
+                parsed = None
+                if not isinstance(value, bool):
+                    try:
+                        parsed = float(str(value).strip())
+                    except (TypeError, ValueError):
+                        parsed = None
+                if parsed is None or parsed <= 0:
+                    out.append((sec_name, f"{label} names extent "
+                                          f"{value!r}, which is not a "
+                                          f"number more than none — name "
+                                          f"one, or leave the extent "
+                                          f"blank"))
     return out
 
 
