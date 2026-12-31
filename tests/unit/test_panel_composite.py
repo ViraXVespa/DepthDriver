@@ -654,6 +654,61 @@ class TheTreatmentsAccount(CompositeCase):
         self.assertEqual(len(result["laid"]), 2)
 
 
+class TheElementsAccount(CompositeCase):
+    """The account names the elements the step performed on a
+    placed figure, and the ones it could not perform, with their
+    causes (issue #3214) — and the job result carries it beside
+    the lays, as it carries the treatments, so the account stands
+    reachable by the job route's own read (issue #3223)."""
+
+    ELEMENTS = [
+        {"panel": "caught", "key": "waist-rope",
+         "subject": "guild-receptionist", "kind": "rope",
+         "anchor": "waist", "extent": 0.05, "words": "a hemp rope"},
+    ]
+    ACCOUNT = [
+        {"key": "waist-rope", "subject": "guild-receptionist",
+         "kind": "rope", "anchor": "waist", "performed": "laid",
+         "extent": 0.05},
+    ]
+
+    def element_fields(self):
+        return {**self.fields, "elements": self.ELEMENTS}
+
+    def run_job(self, fields):
+        doc = self.store.load("caught-at-the-bins")
+        doc["sections"]["panels"]["data"] = fields
+        self.store.save(doc)
+        backend = Backend(self.game)
+        body = backend.body_for("composite", "caught-at-the-bins",
+                                {"panel": "caught"})
+        job = Job("composite", "caught-at-the-bins", {"panel": "caught"},
+                  gpu=False, simulated=False)
+        job.step = "panels"
+        return body(job)
+
+    def test_the_record_names_the_performed_elements(self):
+        made = self.composite(self.element_fields())
+        self.assertEqual(made["elements"], self.ACCOUNT)
+
+    def test_a_panel_declaring_no_elements_carries_an_empty_account(self):
+        made = self.composite()
+        self.assertEqual(made["elements"], [])
+
+    def test_the_job_result_carries_the_elements_beside_the_lays(self):
+        made = self.composite(self.element_fields())
+        result = self.run_job(self.element_fields())
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["elements"], made["elements"])
+        self.assertEqual(result["elements"], self.ACCOUNT)
+        self.assertEqual(len(result["laid"]), 2)
+
+    def test_the_job_result_carries_an_empty_account_not_no_account(self):
+        result = self.run_job(self.fields)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["elements"], [])
+
+
 class TheRotateAccount(CompositeCase):
     """Issue #3194: a rotate treatment performed by the composite —
     the record names it by its degrees, in strength's place."""
