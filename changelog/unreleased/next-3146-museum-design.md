@@ -15,7 +15,7 @@ rule, the phasing as the positive fit census (issue #3250) re-stated
 it — Phase A A0–A14 on the tiny macOS setup, Phase B the power-up
 alone ending at the comparison wall — and the completion condition
 (all eighteen types exhibited through DepthDriver itself, before the
-WhatDwellsBelow game's work starts). `design/studio-capability-layer.md`
+actual game's work starts). `design/studio-capability-layer.md`
 gains the Studio-reuse leg in its terrain: the museum exhibits named
 as the standing source for Studio's preview and display layer, in
 the settlement's one-way form, with issue #1744's gate (G-7)

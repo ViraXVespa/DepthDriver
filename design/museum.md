@@ -46,7 +46,7 @@ names, in its three acts as one form:
 The project's goal, stated once because everything in this design
 serves it: **every subject type proved and generated through
 DepthDriver itself, completed before work starts on the actual
-WhatDwellsBelow game.** The museum is the acceptance instrument for
+game it de-risks.** The museum is the acceptance instrument for
 that goal — its completion condition stands at the end of this
 record.
 
@@ -323,5 +323,4 @@ crosses automatically, and nothing in the museum waits on Studio.
   DepthDriver itself — the small phase's types from the macOS
   course, the rest from the power-up, story-scene homed from the
   Isekai line — and the comparison wall stands open. On that
-  completion, and not before, work starts on the actual
-  WhatDwellsBelow game.
+  completion, and not before, work starts on the actual game.
