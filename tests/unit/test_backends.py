@@ -370,6 +370,71 @@ class RefusalAnswer(AgentSession):
                             message="blocked")
 
 
+class FilingCollision(AgentSession):
+    """Issue #3251: an answer's filing never overwrites a standing
+    file. Wave 2's S01 named its destination plain, then the renamed
+    form on collision — both names stood taken by other takes, and
+    the filing silently overwrote the renamed form's standing file
+    (Attempt 6's clip) and filed no row of its own. Where both names
+    stand taken by different bytes, the filing refuses, naming the
+    collision, and both standing files keep their bytes."""
+
+    def _execute_with(self, session: Path, request: dict, timeout=5):
+        plan = R.plan(self.game, "video", type_id="hero", step="animation",
+                      seed=1)
+        backend = B.AgentBackend(capabilities=B.CAPABILITIES)
+        return backend.execute(self.game, plan, kind="video", dest=None,
+                               timeout=timeout, cancelled=None, replan=None,
+                               emit=None, session_dir=session, request=request)
+
+    def _session_with_request(self):
+        session = self.root / "session"
+        session.mkdir()
+        plan = R.plan(self.game, "video", type_id="hero", step="animation",
+                      seed=1)
+        request = B.request_from_plan(plan, type_id="hero", step="animation",
+                                      subject=None)
+        (session / B.REQUEST_FILE).write_text(json.dumps(request),
+                                              encoding="utf-8")
+        return session, request
+
+    def test_a_filing_onto_two_taken_names_refuses_and_leaves_both_standing(self):
+        session, request = self._session_with_request()
+        folder = self.game.wip / "gen" / "hero-animation"
+        folder.mkdir(parents=True, exist_ok=True)
+        plain = folder / "S01.mp4"
+        plain.write_bytes(b"attempt-six-take")
+        renamed = folder / "clips-mint-S01.mp4"
+        renamed.write_bytes(b"another-standing-take")
+        made = self.root / "made" / "clips-mint" / "S01.mp4"
+        made.parent.mkdir(parents=True, exist_ok=True)
+        made.write_bytes(b"wave-two-take")
+        B.write_answer(session, [made], tool="stub-video-tool")
+        with self.assertRaises(B.BackendError) as caught:
+            self._execute_with(session, request)
+        self.assertIn("S01.mp4", str(caught.exception))
+        self.assertIn("clips-mint-S01.mp4", str(caught.exception))
+        self.assertEqual(plain.read_bytes(), b"attempt-six-take")
+        self.assertEqual(renamed.read_bytes(), b"another-standing-take")
+        self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                         ["S01.mp4", "clips-mint-S01.mp4"])
+
+    def test_a_filing_onto_one_taken_name_takes_the_renamed_form(self):
+        session, request = self._session_with_request()
+        folder = self.game.wip / "gen" / "hero-animation"
+        folder.mkdir(parents=True, exist_ok=True)
+        plain = folder / "S01.mp4"
+        plain.write_bytes(b"attempt-six-take")
+        made = self.root / "made" / "clips-mint" / "S01.mp4"
+        made.parent.mkdir(parents=True, exist_ok=True)
+        made.write_bytes(b"wave-two-take")
+        B.write_answer(session, [made], tool="stub-video-tool")
+        outcome = self._execute_with(session, request)
+        self.assertEqual(plain.read_bytes(), b"attempt-six-take")
+        self.assertEqual([p.name for p in outcome.saved], ["clips-mint-S01.mp4"])
+        self.assertEqual(outcome.saved[0].read_bytes(), b"wave-two-take")
+
+
 class ScriptedBackend(B.Backend):
     """A route that makes its artifact in-process: the registry's
     stand-in for a future route, and this suite's execution layer."""
@@ -430,6 +495,68 @@ class JobOfRecord(LoadedGameCase):
         self.assertEqual(first.status, "done", first.error)
         self.assertEqual(second.status, "done", second.error)
         self.assertEqual(second.result["added"], [])
+
+
+class FixedTakeBackend(B.Backend):
+    """A route that writes its take to one standing destination —
+    the shape of a run whose output lands at a fixed name, so a
+    second take arrives at a path a registry row already holds
+    (issue #3251's register-back specimen). The take's colour is
+    the test's to set between runs: a new colour is a new take,
+    with new bytes under the same name."""
+
+    id = "fixed-take"
+    label = "the fixed-take route (tests)"
+    capabilities = None
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.colour = (200, 40, 30)
+
+    def execute(self, game, plan, *, kind, dest, timeout, cancelled, replan,
+                emit, session_dir, request):
+        made = _png(self.folder / "take.png", colour=self.colour)
+        plan.dest = made
+        return B.Outcome(plan=plan, saved=[made],
+                         provenance={"tool": "fixed-take-tool"})
+
+
+class RowSetRead(LoadedGameCase):
+    """Issue #3251: register-back's done read stands against the row
+    set. A saved file whose path a standing row holds under a
+    different hash — the bytes under a registered name changed
+    without a filing of their own, wave 2's S01 standing — is a
+    failed filing named as one: the job does not read done over an
+    empty added list, and the standing row keeps its claim."""
+
+    def setUp(self):
+        super().setUp()
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("coin", "Gold", "gold")
+        self.backend = FixedTakeBackend(self.game.wip / "gen" / "coin-art")
+        B.register(self.backend)
+
+    def tearDown(self):
+        B._BACKENDS.pop("fixed-take", None)
+        super().tearDown()
+
+    def test_a_held_path_with_other_bytes_fails_the_filing_named(self):
+        kw = dict(backend_name="fixed-take", type_id="coin", step="art",
+                  subject="gold", fields={}, seed=5)
+        first = execute.run_to_end(self.game, self.store, "still", **kw)
+        self.assertEqual(first.status, "done", first.error)
+        self.assertEqual(len(first.result["added"]), 1)
+        claimed = first.result["added"][0]["sha256"]
+        self.backend.colour = (30, 200, 90)
+        second = execute.run_to_end(self.game, self.store, "still", **kw)
+        self.assertNotEqual(second.status, "done")
+        self.assertIn("take.png", second.error)
+        doc = self.store.load("gold")
+        from depthdriver.core import pictures as picreg
+        entries = [e for e in picreg.registry(doc).values()
+                   if str(e.get("file", "")).endswith("take.png")]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["sha256"], claimed)
 
 
 class RefusingBackend(B.Backend):
