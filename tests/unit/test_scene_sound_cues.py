@@ -245,7 +245,7 @@ class CueSheet(RootCase):
         sheet = film_comp.scene_cue_sheet(self.doc, "panels")
         bed = sheet["bed"][0]
         self.assertEqual(bed["stated"]["seconds"], {"min": 1.0, "max": 900.0})
-        self.assertEqual(bed["stated"]["loudness_lufs"], -12.0)
+        self.assertEqual(bed["stated"]["loudness_lufs"], -7.0)
 
     def test_an_undeclared_cue_is_named_and_carried_nowhere(self):
         doc = self.store.load("caught-at-the-bins")

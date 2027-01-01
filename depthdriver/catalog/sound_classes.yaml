@@ -86,5 +86,5 @@ classes:
     fields. Its loudness is a hot bed's — present in every second,
     under everything the piece lays over it.
   seconds: {min: 1.0, max: 900.0}
-  loudness_lufs: -12.0
+  loudness_lufs: -7.0
   varied: false
