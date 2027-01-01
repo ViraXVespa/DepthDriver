@@ -379,7 +379,7 @@ doors:
       setup: design/story-scenes.md
   studio-capability-layer:
     file: design/studio-capability-layer.md
-    read_when: "the Studio's capability layer: how the Studio knows which consumer is calling, the per-consumer restriction matrix, the local AI's tunability on the same routes, and the contribution side — prompt pre-tuning for the local AI, its home, its routes and its standing proof"
+    read_when: "the Studio's capability layer: how the Studio knows which consumer is calling, the per-consumer restriction matrix, the local AI's tunability on the same routes, and the contribution side — prompt pre-tuning for the local AI, its home, its routes and its standing proof; and the museum exhibits as the standing source for the Studio's preview and display terrain"
     systems: [Studio, MCP server]
     # jobs: none — one design record, taken whole — its sections are the design's, and they stand or fall together.
     jobs: {}
@@ -407,6 +407,10 @@ doors:
     file: design/region-patches.md
     read_when: "region patches: an agent-route edit that declares its region first — the patch format, its precondition, atomic apply and counted audit"
     # jobs: none — one contract, taken whole — its clauses are one mechanism, not parts.
+    jobs: {}
+  museum:
+    file: design/museum.md
+    read_when: "the museum and showcase settlement: the navigable interactive museum of DepthDriver exhibits, its staging and phasing, the scope ruling, the measure-before-cutting rule, and the exhibits as the Studio display layer's standing source"
     jobs: {}
 
 # The deliberate no-door decisions: the code-map rows no
