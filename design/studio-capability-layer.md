@@ -263,6 +263,30 @@ home is a new home beside the recipes; the block's eventual removal
 is data cleanup under #2872's rule-set unity, not this design's
 build.
 
+## The museum exhibits as a display source
+
+The Studio's preview and display layer has a standing source
+outside this design's own builds: the museum's exhibits
+(`design/museum.md` — the Author's settlement of 2026-12-29, its
+Studio extension act). Each exhibit is one artifact in two homes —
+the museum room and the Studio pages in non-game form — and with
+the museum's Three.js form the leg is literal: an exhibit's display
+component is written to be lifted into the Studio pages unchanged,
+the same code in both homes.
+
+The flow is one-way, in the settlement's form. The museum's
+implementations — proved small, on real subjects, in the macOS
+courses — are candidates for Studio's preview and display terrain:
+a proved implementation is adopted through the desk's ordinary
+course, priced against Studio's standing terrain as it lands, and
+nothing crosses automatically. The Studio does not feed the museum
+back, and nothing in the museum waits on the Studio.
+
+This names a source; it does not start the Studio rework. Issue
+#1744's layout gate (G-7) is untouched — the rework's start remains
+the Author's act, as gated, and the exhibits stand as the terrain's
+standing source whenever that act comes.
+
 ## What this design refuses
 
 - No consumer reaches the store except through the Studio — the
