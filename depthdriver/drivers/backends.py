@@ -566,7 +566,26 @@ class AgentBackend(Backend):
                 saved.append(target)
                 continue
             if target.exists():
-                target = folder / f"{src.parent.name}-{src.name}"
+                # A filing never overwrites a standing file (issue
+                # #3251): the renamed form is the answer's own name
+                # when it stands free or already holds these bytes —
+                # and when both names stand taken by other takes'
+                # bytes, the filing refuses, naming the collision,
+                # rather than silently overwriting the renamed form's
+                # file the way wave 2's S01 overwrote Attempt 6's clip.
+                renamed = folder / f"{src.parent.name}-{src.name}"
+                if renamed.is_file() and _same_bytes(renamed, src):
+                    saved.append(renamed)
+                    continue
+                if renamed.exists():
+                    raise BackendError(
+                        f"the answer's artifact {src.name} cannot be filed: "
+                        f"{target} and {renamed} both already stand with "
+                        f"different contents, and a filing never overwrites "
+                        f"a standing file — move or rename one of the "
+                        f"standing files, or answer with a differently "
+                        f"named artifact")
+                target = renamed
             shutil.copy2(src, target)
             saved.append(target)
         provenance = {"tool": answer.get("tool") or self.tool or "agent"}
