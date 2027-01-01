@@ -4,7 +4,7 @@
   ],
   "note": "The workflow view of the clip-filing cure (issue #3251): the workflow cases hash the same driver core leg, so their fingerprints move with it. The workflow baseline never pinned these cases' current values \u2014 they are derived live \u2014 so the record carries only what it superseded, read from the derivation at the move's base; the values the cure's derivation gives stand in the cases themselves.",
   "pin": "PRE_3251_WORKFLOW_FINGERPRINTS",
-  "seq": null,
+  "seq": 158,
   "supersedes": {
     "workflow:ace-step-1.5-turbo": "4e7bbdd8291155f0",
     "workflow:birefnet-v2": "312f1e3d7199ff62",

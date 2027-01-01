@@ -4,7 +4,7 @@
   ],
   "note": "The fingerprints every action case carried until DD #3251 cured the clip filing. The driver part each case hashes \u2014 its core leg \u2014 is the shared run path's closure: drivers/run.py's plan and run, walked into the backends and register-back the run delegates to. The cure changes two of those files: depthdriver/drivers/backends.py (an agent answer's filing never overwrites a standing file \u2014 where both its plain name and its renamed form stand taken by other takes' bytes, the filing refuses, naming the collision) and depthdriver/drivers/execute.py (register-back reads its done state against the row set \u2014 a saved file a standing row holds under a different sha256 fails the filing, named, instead of the job reading done over an empty added list). So every action fingerprint moved. Entries recorded under the old values read stale and are owed one re-run under the new.",
   "pin": "PRE_3251_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 158,
   "supersedes": {
     "action:body": "07087653087b0a75",
     "action:correct": "f4dcbf64af989319",

@@ -4,7 +4,7 @@
   ],
   "note": "The territory view of the clip-filing cure (issue #3251): the territory cases hash the same driver core leg, so their fingerprints move with it. The territory baseline never pinned these cases' current values \u2014 they are derived live \u2014 so the record carries only what it superseded, read from the derivation at the move's base; the values the cure's derivation gives stand in the cases themselves.",
   "pin": "PRE_3251_TERRITORY_ACTION_FINGERPRINTS",
-  "seq": null,
+  "seq": 158,
   "supersedes": {
     "action:animate": "ce90ec40214a7513",
     "action:body@boss/model": "793c3fbbe281e241",
