@@ -7,7 +7,7 @@ New design doc `design/museum.md`: the navigable, interactive museum
 of DepthDriver exhibits — one per subject type and creation method,
 built from the macOS courses' actual assets and implementations as
 they progress — with its exhibit unit, the scope ruling (the catalog
-minus storyboarding and the Isekai film-route video, image-to-video
+minus storyboarding and the film course's film-route video, image-to-video
 for the 2D sprite route inside, the sprite route's dependence
 governing where a video row serves both), the Three.js form and its
 division from the standing Godot proof, the measure-before-cutting

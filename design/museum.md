@@ -142,13 +142,13 @@ wang-tile, frames, pose, audio, video, segment, depth**.
 ## The scope ruling
 
 The showcase is the catalog **minus the storyboarding workflows
-and the Isekai course's film-route video** — except **image-to-video
+and the film course's film-route video** — except **image-to-video
 where the 2D sprite route needs it, which stands inside**. Where a
 video row serves both, the sprite route's dependence governs: the
 tie-breaker is the dependence, not the row's name.
 
 So video enters the museum exactly once, as the sprite route's
-motion leg. The story-scene type's exhibit is homed from the Isekai
+motion leg. The story-scene type's exhibit is homed from the film
 line's proved work rather than the macOS course. Lore, a text
 subject, is exhibited as the written artifact itself on its
 lectern.
@@ -322,5 +322,5 @@ crosses automatically, and nothing in the museum waits on Studio.
   types stand exhibited, every specimen generated through
   DepthDriver itself — the small phase's types from the macOS
   course, the rest from the power-up, story-scene homed from the
-  Isekai line — and the comparison wall stands open. On that
+  film line — and the comparison wall stands open. On that
   completion, and not before, work starts on the actual game.
