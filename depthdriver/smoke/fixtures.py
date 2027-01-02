@@ -42,6 +42,11 @@ sweep, generic, and chosen so the verdicts have something to measure.
 - `guide` — the same figure as a flat silhouette with an alpha channel at
   512x512: the guide a guide-redraw run must keep, in the shape production
   guides come in (a render with transparency, not an opaque card).
+- `guide_strip` — the guide figure laid out once per frame cell in a
+  1024x256 strip: the control picture a frames run feeds, so every cell
+  is conditioned on the pose that cell is judged against (issue #3235).
+  The guide itself stays the judge's material; the strip is only what
+  the run is fed.
 - `mask` — black with one white disc: the red channel is what the masked
   workflows read.
 - `grass` / `stone` — two different material pictures, the pair a Wang
@@ -359,6 +364,32 @@ def guide(path: Path) -> Path:
     return path
 
 
+# The frames strip's cell count: the frames case's declared frame count
+# (caseasks' FRAMES_COUNT), restated here because the fixture is drawn
+# before any case exists — the two must agree, and the smoke tests pin
+# the strip's shape against the case's run size.
+GUIDE_STRIP_CELLS = 4
+
+
+def guide_strip(path: Path) -> Path:
+    """The guide laid out as a frames strip: the same figure once per
+    frame cell, at the frames case's run geometry (four 256x256 cells in
+    a 1024x256 strip), in the guide's own shape — figure opaque, ground
+    transparent. A frames run feeds this as its control picture: the
+    workflow's one control image spans the whole strip, so a single
+    square guide fed whole would stand stretched across every cell and
+    no cell would be conditioned on the pose it is judged against
+    (issue #3235)."""
+    cell = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    _figure(ImageDraw.Draw(cell), (70, 70, 75, 255))
+    im = Image.new("RGBA", (SIZE * GUIDE_STRIP_CELLS, SIZE), (0, 0, 0, 0))
+    for i in range(GUIDE_STRIP_CELLS):
+        im.paste(cell, (i * SIZE, 0))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return path
+
+
 def mask(path: Path) -> Path:
     im = Image.new("RGB", (SIZE, SIZE), (0, 0, 0))
     ImageDraw.Draw(im).ellipse([64, 64, 192, 192], fill=(255, 255, 255))
@@ -463,7 +494,8 @@ _FILES = {"card": "card.png", "card512": "card-512.png", "card1024": "card-1024.
           "review": "review.json", "silhouette": "silhouette.png",
           "view_front": "view-front.png", "view_left": "view-left.png",
           "view_back": "view-back.png", "view_right": "view-right.png",
-          "guide": "guide.png", "mask": "mask.png", "grass": "grass.png",
+          "guide": "guide.png", "guide_strip": "guide-strip.png",
+          "mask": "mask.png", "grass": "grass.png",
           "stone": "stone.png", "mesh": "mesh.glb", "figure_mesh": "figure-mesh.glb"}
 
 
@@ -477,7 +509,7 @@ def write_fixture(name: str, folder: Path) -> Path:
                "blocks": blocks, "speckled": speckled, "tones": tones, "fake": fake,
                "review": review, "silhouette": silhouette, "view_front": view_front,
                "view_left": view_left, "view_back": view_back, "view_right": view_right,
-               "guide": guide, "mask": mask, "grass": grass, "stone": stone,
+               "guide": guide, "guide_strip": guide_strip, "mask": mask, "grass": grass, "stone": stone,
                "mesh": mesh, "figure_mesh": figure_mesh}
     if name not in writers:
         raise ValueError(f"no fixture named {name}")

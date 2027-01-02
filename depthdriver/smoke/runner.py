@@ -351,7 +351,7 @@ def _fixture_role(kind: str, name: str) -> str:
         # The card at any drawn size (card, card512, card1024) is the
         # test card — the same words review.py's fallback uses.
         return "The test card"
-    if name == "guide":
+    if name == "guide" or name == "guide_strip":
         return "The guide it had to follow"
     if name == "mask":
         return "The mask"

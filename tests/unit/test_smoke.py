@@ -603,6 +603,12 @@ class DerivationTests(unittest.TestCase):
             with self.subTest(family="frames"):
                 strip = self.by_id["workflow:frames-2d"]
                 self.assertIs(strip.run.get("solo"), True)
+                # The case feeds the strip-shaped guide (issue #3235):
+                # the workflow's one control image spans the whole
+                # strip, so the fed picture is the guide laid out once
+                # per frame cell, not the single square guide stretched
+                # across all four cells.
+                self.assertEqual(strip.run["pictures"], ["guide_strip"])
                 plan = planned(strip)
                 # The final prompt is the strip ask, exactly — the colour
                 # words included, word for word as the case declares it:
@@ -2441,6 +2447,19 @@ class VerdictTests(TempDirCase):
             alpha = set(guide.getchannel("A").getdata())
         self.assertIn(0, alpha)      # a transparent ground
         self.assertIn(255, alpha)    # an opaque figure
+        # The strip-shaped guide (issue #3235): the guide figure once
+        # per frame cell at the frames case's run geometry — four
+        # identical 256x256 cells in a 1024x256 strip, each holding
+        # the figure on a transparent ground.
+        with Image.open(made["guide_strip"]) as strip:
+            self.assertEqual(strip.size, (1024, 256))
+            self.assertEqual(strip.mode, "RGBA")
+            cells = [strip.crop((i * 256, 0, (i + 1) * 256, 256)) for i in range(4)]
+            cell_bytes = [c.tobytes() for c in cells]
+            strip_alpha = set(strip.getchannel("A").getdata())
+        self.assertEqual(len(set(cell_bytes)), 1)
+        self.assertIn(0, strip_alpha)
+        self.assertIn(255, strip_alpha)
         views = [made[n].read_bytes() for n in
                  ("view_front", "view_left", "view_back", "view_right")]
         self.assertEqual(len(set(views)), 4)
