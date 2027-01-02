@@ -130,6 +130,14 @@ def _adjust_run(w: dict, kind: str, run: dict, inputs: set) -> None:
         # definition, so retuning the noise re-proves the case.
         run["expect"] = {"noise_sigma": fixtures.NOISE_SIGMA}
     if w["id"] == "frames-2d":
+        # The strip-shaped guide: the workflow's one control image spans
+        # the whole strip, so the case feeds the guide laid out once per
+        # frame cell (the guide_strip fixture) — a single square guide
+        # fed whole stands stretched across the strip and no frame cell
+        # is conditioned on the pose the frames judge reads it against
+        # (issue #3235). The judge's material stays the guide fixture
+        # itself, which the case derivation adds beside the fed strip.
+        run["pictures"] = ["guide_strip"]
         run["frames"] = FRAMES_COUNT
     if w["id"] == "sd15-pose-frames":
         # The reference and the OpenPose map, in slot order.
