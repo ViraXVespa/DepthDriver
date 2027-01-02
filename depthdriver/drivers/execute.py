@@ -167,8 +167,18 @@ def register_back(game, store, subject: str, plan, *, route: str,
     registry rows in the presentation shape the studio's register
     returns. A subject the store does not hold registers nothing —
     the run's outputs still stand in its folder, and the job record
-    says where."""
+    says where.
+
+    A saved file a standing row already holds files nothing new when
+    the row's claimed sha256 matches the bytes — the same take,
+    registered once. When the claimed sha256 disagrees with the bytes
+    on disk, the bytes under a registered name changed without a
+    filing of their own: the filing fails, naming the disagreement,
+    rather than leaving the row claiming its hash over another
+    take's bytes and the job reading done over an empty added list
+    (issue #3251)."""
     from depthdriver.core import pictures as picreg
+    from depthdriver.drivers.run import RunError
     from depthdriver.grammar import now
 
     if not subject or not plan.saved or not store.exists(subject):
@@ -182,7 +192,6 @@ def register_back(game, store, subject: str, plan, *, route: str,
         # the artifact is never filed against a row that does not
         # stand. This is the validation the answer-only path reaches
         # without the composer's own refusal in front of it.
-        from depthdriver.drivers.run import RunError
         from depthdriver.style import panels as panel_comp
 
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
@@ -214,7 +223,19 @@ def register_back(game, store, subject: str, plan, *, route: str,
             rel = Path(path).resolve().relative_to(Path(game.root).resolve()).as_posix()
         except (ValueError, OSError):
             rel = str(path)
-        if picreg.find_by_file(doc, rel) is not None:
+        held = picreg.find_by_file(doc, rel)
+        if held is not None:
+            claimed = held.get("sha256")
+            actual = sha256_file(Path(path)) if claimed is not None else None
+            if claimed is not None and claimed != actual:
+                raise RunError(
+                    f"the run's saved file {rel} cannot be filed: the "
+                    f"subject's record already holds that file under a "
+                    f"row claiming sha256 {claimed}, but the file on "
+                    f"disk hashes to {actual} — the bytes under a "
+                    f"registered name changed without a filing of "
+                    f"their own, and filing this run would leave the "
+                    f"row claiming its hash over another take's bytes")
             continue
         entry = picreg.add_picture(doc, {"file": rel, "cmd": "generate",
                                          "args": {}, "at": now(),
