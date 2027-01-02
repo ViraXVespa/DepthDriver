@@ -33,7 +33,10 @@ Two readings sources:
 
 Scoring, the bar in numbers (design §6): good entries — zero
 corroborated flags across every reading, and at most one good entry
-suspicion-heavy (suspicions in a majority of its readings); defect
+suspicion-heavy (priced suspicions in a majority of its readings —
+a counted refuted suspicion does not price into the allowance:
+main's ruling on issue #2666, carried into the bar by issue
+#2690); defect
 entries — flagged with an expected claim class in at least two of
 three readings (scaled: ceil(2n/3) of n), and no defect class left
 with an entry unflagged in all readings; unparseable readings at most
@@ -1069,16 +1072,28 @@ def score_configuration(rows: list[dict], entries: list[dict]) -> dict:
             reverse=True)
         flagged = [r for r in distinct_rows if r["judged"]["state"] == "flagged"]
         with_suspicions = [r for r in distinct_rows if r["judged"]["suspicions"]]
+        # The corrected suspicion counting (main's ruling on issue
+        # #2666, carried into the bar by issue #2690): a counted
+        # refuted suspicion does not price into the suspicion
+        # allowance. A reading prices in only on a counted suspicion
+        # that stands unrefuted, and the record names the priced
+        # count beside the counted count, so the computed bar and
+        # the weighed bar are one instrument.
+        with_priced_suspicions = [
+            r for r in distinct_rows
+            if any(s.get("outcome") != cor.REFUTED
+                   for s in r["judged"]["suspicions"])]
         unparseable = [r for r in distinct_rows if r["review"].get("outcome") == "unparseable"]
         record = {"readings": n, "distinct_readings": d,
                   "independent": not duplicate_groups,
                   "duplicate_groups": duplicate_groups,
                   "flagged": len(flagged),
                   "with_suspicions": len(with_suspicions),
+                  "with_priced_suspicions": len(with_priced_suspicions),
                   "unparseable": len(unparseable)}
         if entry["kind"] == "good":
             good_flags += len(flagged)
-            if d and len(with_suspicions) * 2 > d:  # suspicions in a majority of readings
+            if d and len(with_priced_suspicions) * 2 > d:  # priced suspicions in a majority of readings
                 suspicion_heavy.append(entry_id)
         else:
             expected = set((entry.get("expected") or {}).get("claims") or [])

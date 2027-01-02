@@ -276,6 +276,46 @@ class Harness(unittest.TestCase):
         self.assertFalse(score["bar_passed"])
         self.assertTrue(any("good-set flags" in line for line in score["bar_failures"]))
 
+    def test_refuted_suspicions_do_not_price_into_the_allowance(self):
+        # Issue #2690, act 3 (main's ruling on #2666): a counted
+        # refuted suspicion does not price into the suspicion
+        # allowance. A good entry heavy only with refuted suspicions
+        # is not suspicion-heavy — the counted count stands on the
+        # record beside the priced count, and the bar passes.
+        refuted = {"state": "unverified", "suspicions": [
+            {"outcome": cor.REFUTED, "class": "missing_part", "source": "vl"}],
+            "flag_written": False}
+        rows = [self._row(self.entry,
+                          _fail_review(f"The head is missing. ({i})"), refuted)
+                for i in range(3)]
+        score = run.score_configuration(rows, [self.entry])
+        record = score["entries"][self.entry["id"]]
+        self.assertEqual(record["with_suspicions"], 3)
+        self.assertEqual(record["with_priced_suspicions"], 0)
+        self.assertEqual(score["suspicion_heavy"], [])
+        self.assertTrue(score["bar_passed"], score["bar_failures"])
+
+    def test_unrefuted_suspicions_price_into_the_allowance(self):
+        # The other half: a counted suspicion that stands unrefuted
+        # prices in — including beside a refuted one in the same
+        # reading — and priced suspicions in a majority of an
+        # entry's readings stand the entry suspicion-heavy.
+        mixed = {"state": "unverified", "suspicions": [
+            {"outcome": cor.REFUTED, "class": "missing_part", "source": "vl"},
+            {"outcome": cor.INDETERMINATE, "class": "proportion", "source": "vl"}],
+            "flag_written": False}
+        clean = {"state": "clean", "suspicions": [], "flag_written": False}
+        rows = [self._row(self.entry,
+                          _fail_review("The head is missing. (0)"), mixed),
+                self._row(self.entry,
+                          _fail_review("The head is missing. (1)"), mixed),
+                self._row(self.entry, _pass_review(), clean)]
+        score = run.score_configuration(rows, [self.entry])
+        record = score["entries"][self.entry["id"]]
+        self.assertEqual(record["with_suspicions"], 2)
+        self.assertEqual(record["with_priced_suspicions"], 2)
+        self.assertEqual(score["suspicion_heavy"], [self.entry["id"]])
+
     def test_the_bar_requires_a_defect_caught_in_two_of_three(self):
         caught = {"state": "flagged", "suspicions": [
             {"outcome": cor.CORROBORATED, "class": "missing_part", "source": "structural"}],
